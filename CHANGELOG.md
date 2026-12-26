@@ -50,6 +50,12 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   the end of the results, with their total size (new optional report field `group`,
   evidence kind `cache_of_tool`). Never selected by themselves.
 - Apps installed with Scoop or Chocolatey count as installed.
+- Components (`CLSID`), file types and Explorer menu entries under
+  `HKLM\SOFTWARE\Classes` that start something in the folder of an app that is known to be
+  removed ("Likely leftovers", coverage source `components_and_menus`).
+- Names are compared by whole words, so an installed "Zephyr" no longer hides what
+  "Zephyrnote" left. A leftover with a name like that of an installed app says so, is never
+  selected and never "Safe to remove" (evidence kind `similar_name`).
 - About lists the folders Residue remembers for each app, and can forget them.
 - Workspace with `residue-core`, `residue-scan`, `residue-winsys` and `residue-cli`.
 - Report model (schema version 1) with three evidence classes: proof, strong, weak.

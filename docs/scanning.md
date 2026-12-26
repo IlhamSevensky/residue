@@ -44,8 +44,13 @@ or started through a script is never **Safe to remove**.
 | Residue's own history | A folder that an installed app used in an earlier scan is still there after that app was uninstalled |
 | File types in `HKCU\Software\Classes` | Every command starts a program that is missing |
 | [Known apps](#known-apps) | The list says whose folder it is, and what shows that this app is installed is gone |
+| Components, file types and Explorer menu entries for everyone | Every program or DLL they start is gone, and it was in the folder of an app that is known to be removed: from an earlier scan or a removal with Residue |
 | Steam libraries | A folder in `steamapps\common` that none of Steam's own records names, in a library whose records could all be read |
 | Package Cache | Setup files whose app is no longer registered with Windows. When an installed app has the same version, they are protected, because it may need them to repair or update itself |
+
+A component, file type or menu entry whose program is merely missing is left out when no
+removed app is known to have been there: a name alone says nothing about whose it is. File
+extensions such as `.txt` are always left alone, because several apps can use one.
 
 The history is kept in `%LOCALAPPDATA%\Residue\history.json` (`Residue Staging` for
 test builds) and never leaves the PC.
@@ -62,6 +67,21 @@ These can be wrong. The folder may belong to a portable app, or hold saved games
 is why they start folded, and why a folder can be selected only after its details were
 viewed. Those under 1 MB (or settings only) have a section of their own. A folder that
 changed in the last 30 days is marked **Recently changed**.
+
+## Similar names
+
+Names are compared by whole words, without a version, so "Zephyrnote" isn't "Zephyr", and
+"ZephyrNote", "zephyr_note" and "Zephyr Note" are the same app. An installed app keeps:
+
+- everything with exactly its name, or its name and more words ("Zephyr Player" for
+  "Zephyr"),
+- everything that something of it uses: a running program, a service, a task, a shortcut or
+  a path in the settings of Windows,
+- the shared folder of its maker.
+
+When a leftover only looks like an installed app, because one name starts with the other,
+the details say so under **Reasons to keep it** ("Zephyr is installed, which has a similar
+name"). Such a leftover is never selected at first and never **Safe to remove**.
 
 ## Known apps
 
