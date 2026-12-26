@@ -1,4 +1,7 @@
-//! `residue`: the command line for the Residue scanner (phase 1, read-only).
+//! `residue`: the command line for Residue.
+
+#[cfg(windows)]
+mod remove;
 
 use std::path::PathBuf;
 
@@ -10,7 +13,7 @@ use residue_core::{EvidenceClass, Report};
 #[derive(Parser)]
 #[command(
     name = "residue",
-    about = "Finds files and settings left behind by removed Windows apps. Doesn't change anything."
+    about = "Finds files and settings left behind by removed Windows apps, and moves them to a quarantine they can be restored from."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -19,7 +22,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Scan this PC and write a JSON report.
+    /// Scan this PC and write a JSON report. Doesn't change anything.
     Scan {
         /// Print the whole report as JSON instead of a summary.
         #[arg(long)]
@@ -28,15 +31,69 @@ enum Command {
         #[arg(long)]
         out: Option<PathBuf>,
     },
+    /// Move items from a scan report to quarantine.
+    #[cfg(windows)]
+    Remove {
+        /// The JSON report the items are from.
+        report: PathBuf,
+        /// Item ids in that report, such as f-0003.
+        #[arg(required = true)]
+        ids: Vec<String>,
+        #[arg(long, hide = true)]
+        use_helper: bool,
+    },
+    /// List what is in quarantine.
+    #[cfg(windows)]
+    Quarantine,
+    /// Put a removal back where it was.
+    #[cfg(windows)]
+    Restore {
+        /// The removal, as `residue quarantine` lists it.
+        removal: String,
+        /// Only these items, such as user:1.
+        items: Vec<String>,
+        #[arg(long, hide = true)]
+        use_helper: bool,
+    },
+    /// Delete a removal permanently. It can't be restored after that.
+    #[cfg(windows)]
+    Delete {
+        removal: String,
+        #[arg(long, hide = true)]
+        use_helper: bool,
+    },
 }
 
 fn main() -> Result<()> {
     use clap::{CommandFactory, FromArgMatches};
+    #[cfg(windows)]
+    if let Some(code) = residue_removal::run_if_helper() {
+        std::process::exit(code);
+    }
     // Staging builds show their channel and commit, e.g. 0.1.0-staging+abc1234.
     let version: &'static str = Box::leak(residue_core::channel::version().into_boxed_str());
     let cli = Cli::from_arg_matches(&Cli::command().version(version).get_matches())?;
     match cli.command {
         Command::Scan { json, out } => scan(json, out),
+        #[cfg(windows)]
+        Command::Remove {
+            report,
+            ids,
+            use_helper,
+        } => remove::remove(&report, &ids, use_helper),
+        #[cfg(windows)]
+        Command::Quarantine => remove::list(),
+        #[cfg(windows)]
+        Command::Restore {
+            removal,
+            items,
+            use_helper,
+        } => remove::restore(&removal, &items, use_helper),
+        #[cfg(windows)]
+        Command::Delete {
+            removal,
+            use_helper,
+        } => remove::delete(&removal, use_helper),
     }
 }
 
@@ -53,6 +110,7 @@ fn run_scan() -> Result<Report> {
         roots: residue_winsys::protected_roots(&env),
         windows_dir: env("SystemRoot"),
         history,
+        measure: None,
     };
     let (report, history) =
         residue_scan::scan_with_history(&residue_winsys::WindowsView::new(), &config);

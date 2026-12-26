@@ -1,0 +1,680 @@
+// Removing and undoing: details, review, progress, result and Quarantine.
+// Follows the approved mockup.
+
+import { ScrollView } from "std-widgets.slint";
+import { Ui, P, Pill, GhostButton, PrimaryButton, CheckBox, Bar } from "theme.slint";
+
+// What is selected, by finding number and by card number. Kept apart from the
+// cards, so a click changes one flag and not the whole list.
+export global Pick {
+    // Findings: 0 not selected, 2 selected.
+    in property <[int]> on;
+    // Findings: 0 can only be viewed, 1 has to be viewed first, 2 can be selected.
+    in property <[int]> can;
+    // Cards: 0 none, 1 some, 2 all of what can be selected.
+    in property <[int]> card-on;
+    in property <[bool]> card-can;
+    callback toggle(int);
+    callback toggle-card(int);
+    callback view(int);
+}
+
+export struct Details {
+    id: int,
+    app: string,
+    ini: string,
+    tint: color,
+    path: string,
+    level: int,
+    size: string,
+    files: string,
+    about: string,
+    yes: [string],
+    no: [string],
+    personal: string,
+    // Why it can't be selected; empty when it can.
+    blocked: string,
+    folder: bool,
+}
+
+export struct ReviewRow {
+    app: string,
+    kind: string,
+    path: string,
+    size: string,
+    admin: bool,
+}
+
+export struct WorkRow {
+    app: string,
+    kind: string,
+    state: int, // 0 waiting, 1 verifying, 2 moved, 3 skipped
+}
+
+export struct SkippedRow {
+    app: string,
+    path: string,
+    why: string,
+}
+
+export struct QuarantineItem {
+    app: string,
+    kind: string,
+    path: string,
+    size: string,
+}
+
+export struct QuarantineEntry {
+    title: string,
+    apps: string,
+    // Set when it has been here for a long time.
+    reminder: string,
+    // Set when the record can't be used any more.
+    damaged: string,
+    admin: bool,
+    items: [QuarantineItem],
+}
+
+export struct Conflict {
+    title: string,
+    text: string,
+    path: string,
+    note: string,
+    can-open: bool,
+}
+
+component Shield inherits Text {
+    text: "\u{EA18}";
+    font-family: "Segoe Fluent Icons";
+    font-size: 14px;
+    color: P.act;
+    vertical-alignment: center;
+    accessible-role: image;
+    accessible-label: "Needs administrator permission";
+}
+
+component Badge inherits Rectangle {
+    in property <string> ini;
+    in property <color> tint;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: root.tint;
+    Text {
+        text: root.ini;
+        color: #ffffff;
+        font-size: 15px;
+        font-weight: 700;
+    }
+}
+
+component Title inherits Text {
+    font-family: "Segoe UI Variable Display";
+    font-size: 22px;
+    font-weight: 700;
+    color: P.tx;
+    wrap: word-wrap;
+    min-width: 0px;
+}
+
+component Body inherits Text {
+    font-size: 14px;
+    color: P.tx2;
+    wrap: word-wrap;
+    min-width: 0px;
+}
+
+component PathText inherits Text {
+    font-family: "Cascadia Mono";
+    font-size: 12px;
+    color: P.tx2;
+    wrap: word-wrap;
+    min-width: 0px;
+}
+
+// The dialog surface: Acrylic over a dimmed window.
+component Dialog inherits Rectangle {
+    in property <length> wanted: 640px;
+    in property <string> label;
+    callback dismiss();
+    background: P.scrim;
+    accessible-role: groupbox;
+    accessible-label: root.label;
+    TouchArea {
+        clicked => { root.dismiss(); }
+    }
+    Rectangle {
+        width: min(root.wanted, root.width - 40px);
+        height: min(content.preferred-height, root.height - 40px);
+        border-radius: 12px;
+        backdrop-blur: 30px;
+        background: P.dlg;
+        border-width: 1px;
+        border-color: P.ln;
+        drop-shadow-blur: 48px;
+        drop-shadow-color: #00000060;
+        TouchArea { }
+        content := VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            @children
+        }
+    }
+}
+
+component Signs inherits VerticalLayout {
+    in property <string> title;
+    in property <[string]> lines;
+    in property <color> dot;
+    horizontal-stretch: 1;
+    // Both columns get the same width whatever they say.
+    preferred-width: 100px;
+    spacing: 8px;
+    alignment: start;
+    Text {
+        text: root.title;
+        font-size: 15px;
+        font-weight: 600;
+        color: P.tx;
+        wrap: word-wrap;
+        min-width: 0px;
+    }
+    if root.lines.length == 0: Body { text: "None found."; }
+    for l in root.lines: HorizontalLayout {
+        spacing: 10px;
+        VerticalLayout {
+            padding-top: 6px;
+            alignment: start;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: root.dot;
+            }
+        }
+        Body {
+            horizontal-stretch: 1;
+            text: l;
+            color: P.tx;
+        }
+    }
+}
+
+export component DetailsDialog inherits Dialog {
+    in property <Details> data;
+    callback add();
+    callback drop();
+    callback ignore();
+    callback open-folder();
+    label: root.data.app;
+    property <bool> picked: Pick.on[root.data.id] == 2;
+    HorizontalLayout {
+        spacing: 14px;
+        VerticalLayout {
+            alignment: start;
+            Badge { ini: root.data.ini; tint: root.data.tint; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Title { text: root.data.app; }
+            PathText { text: root.data.path; }
+        }
+        VerticalLayout {
+            alignment: start;
+            Pill {
+                level: root.data.level;
+                text: root.data.level == 0 ? "Safe to remove" : root.data.level == 1 ? "Likely leftover" : "Possible leftover";
+            }
+        }
+    }
+    if root.data.folder: HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        Text {
+            text: root.data.size;
+            font-size: 24px;
+            font-weight: 700;
+            color: P.tx;
+        }
+        Text {
+            text: root.data.files;
+            font-size: 14px;
+            color: P.tx2;
+            vertical-alignment: center;
+        }
+    }
+    Body { text: root.data.about; }
+    HorizontalLayout {
+        spacing: 24px;
+        Signs { title: "Signs it's a leftover"; lines: root.data.yes; dot: P.ac; }
+        Signs { title: "Reasons to keep it"; lines: root.data.no; dot: P.qt; }
+    }
+    if root.data.folder: Bar {
+        Body {
+            horizontal-stretch: 1;
+            text: "Personal files: " + root.data.personal;
+            color: P.tx;
+            vertical-alignment: center;
+        }
+        GhostButton {
+            text: "Open folder";
+            clicked => { root.open-folder(); }
+        }
+    }
+    if root.data.blocked != "": Body { text: root.data.blocked; color: P.mdt; }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        GhostButton { text: "Close"; clicked => { root.dismiss(); } }
+        GhostButton { text: "Ignore this item"; clicked => { root.ignore(); } }
+        PrimaryButton {
+            text: root.picked ? "Clear selection" : "Select for removal";
+            enabled: root.data.blocked == "";
+            clicked => {
+                if root.picked { root.drop(); } else { root.add(); }
+            }
+        }
+    }
+}
+
+export component ReviewDialog inherits Dialog {
+    in property <[ReviewRow]> rows;
+    in property <string> heading;
+    in property <string> admin-note;
+    in property <string> space-note;
+    callback go();
+    label: root.heading;
+    VerticalLayout {
+        spacing: 4px;
+        Title { text: root.heading; }
+        Body { text: "You can restore these items at any time."; }
+    }
+    list := ScrollView {
+        content-width: self.visible-width;
+        // Grows with its list up to a limit, then scrolls.
+        preferred-height: min(rows-box.preferred-height, 300px);
+        min-height: 60px;
+        rows-box := VerticalLayout {
+            width: list.visible-width;
+            alignment: start;
+            padding-right: 14px;
+            for r[i] in root.rows: VerticalLayout {
+                Rectangle { height: 1px; background: P.ln; }
+                HorizontalLayout {
+                    padding-top: 9px;
+                    padding-bottom: 9px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            Text { text: r.app; font-size: 14px; font-weight: 600; color: P.tx; }
+                            Text { text: r.kind; font-size: 12px; color: P.tx2; vertical-alignment: center; }
+                            if r.admin: Shield { }
+                        }
+                        PathText { text: r.path; }
+                    }
+                    Text { text: r.size; font-size: 12px; color: P.tx2; }
+                }
+            }
+        }
+    }
+    if root.admin-note != "": HorizontalLayout {
+        spacing: 8px;
+        Shield { }
+        Body { horizontal-stretch: 1; text: root.admin-note; color: P.tx; }
+    }
+    Body { text: root.space-note; color: P.tx; }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        GhostButton { text: "Cancel"; clicked => { root.dismiss(); } }
+        PrimaryButton { text: "Move to Quarantine"; clicked => { root.go(); } }
+    }
+}
+
+export component ConflictDialog inherits Dialog {
+    in property <Conflict> data;
+    callback open-copy();
+    label: root.data.title;
+    wanted: 560px;
+    VerticalLayout {
+        spacing: 4px;
+        Title { text: root.data.title; }
+        Body { text: root.data.text; }
+    }
+    if root.data.path != "": PathText { text: root.data.path; color: P.tx; }
+    if root.data.note != "": Bar {
+        Body { horizontal-stretch: 1; text: root.data.note; color: P.tx; }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        if root.data.can-open: GhostButton { text: "Open quarantined copy"; clicked => { root.open-copy(); } }
+        PrimaryButton { text: "Close"; clicked => { root.dismiss(); } }
+    }
+}
+
+// A column in the middle of the window for progress and result.
+component Middle inherits HorizontalLayout {
+    alignment: center;
+    VerticalLayout {
+        width: min(640px, root.width - 48px);
+        padding-top: 24px;
+        padding-bottom: 24px;
+        spacing: 18px;
+        alignment: center;
+        @children
+    }
+}
+
+component Eyebrow inherits Text {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    color: P.act;
+}
+
+component Big inherits Text {
+    font-family: "Segoe UI Variable Display";
+    font-size: 56px;
+    font-weight: 700;
+    color: P.tx;
+}
+
+export component ProgressView inherits Rectangle {
+    in property <[WorkRow]> rows;
+    in property <string> heading;
+    in property <string> note;
+    in property <int> finished;
+    in property <bool> can-stop;
+    in property <bool> stopping;
+    callback stop();
+    Middle {
+        width: root.width;
+        height: root.height;
+        VerticalLayout {
+            spacing: 4px;
+            Eyebrow { text: root.heading; }
+            Big { text: root.finished + " of " + root.rows.length; }
+            Body { text: root.note; }
+        }
+        Rectangle {
+            height: 10px;
+            border-radius: 5px;
+            background: P.sf2;
+            clip: true;
+            Rectangle {
+                x: 0;
+                height: 100%;
+                border-radius: 5px;
+                width: root.rows.length == 0 ? 0px : parent.width * root.finished / root.rows.length;
+                animate width { duration: 300ms; easing: ease-out; enabled: Ui.motion; }
+                background: P.ac;
+            }
+        }
+        list := ScrollView {
+            content-width: self.visible-width;
+            preferred-height: min(box.preferred-height, 380px);
+            min-height: 60px;
+            box := VerticalLayout {
+                width: list.visible-width;
+                alignment: start;
+                padding-right: 14px;
+                for r in root.rows: VerticalLayout {
+                    Rectangle { height: 1px; background: P.ln; }
+                    HorizontalLayout {
+                        padding-top: 9px;
+                        padding-bottom: 9px;
+                        spacing: 8px;
+                        Text { text: r.app; font-size: 14px; font-weight: 600; color: P.tx; overflow: elide; vertical-alignment: center; }
+                        Text { text: r.kind; font-size: 12px; color: P.tx2; vertical-alignment: center; }
+                        Rectangle { horizontal-stretch: 1; }
+                        Pill {
+                            level: r.state == 2 ? 0 : r.state == 0 ? 3 : 1;
+                            text: r.state == 0 ? "Waiting" : r.state == 1 ? "Verifying" : r.state == 2 ? "Moved" : "Skipped";
+                        }
+                    }
+                }
+            }
+        }
+        if root.can-stop: HorizontalLayout {
+            alignment: start;
+            GhostButton {
+                text: root.stopping ? "Stopping…" : "Stop";
+                enabled: !root.stopping;
+                clicked => { root.stop(); }
+            }
+        }
+    }
+}
+
+export component ResultView inherits Rectangle {
+    in property <string> heading;
+    in property <string> big;
+    in property <string> note;
+    in property <[SkippedRow]> skipped;
+    in property <string> skipped-title;
+    in property <bool> can-retry;
+    in property <bool> can-undo;
+    callback retry();
+    callback undo();
+    callback quarantine();
+    callback back();
+    Middle {
+        width: root.width;
+        height: root.height;
+        VerticalLayout {
+            spacing: 4px;
+            Eyebrow { text: root.heading; }
+            Big { text: root.big; }
+            Body { text: root.note; }
+        }
+        if root.skipped.length > 0: Bar {
+            warn: true;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 8px;
+                Text { text: root.skipped-title; font-size: 15px; font-weight: 600; color: P.tx; wrap: word-wrap; min-width: 0px; }
+                list := ScrollView {
+                    content-width: self.visible-width;
+                    preferred-height: min(box.preferred-height, 220px);
+                    min-height: 40px;
+                    box := VerticalLayout {
+                        width: list.visible-width;
+                        alignment: start;
+                        spacing: 8px;
+                        padding-right: 14px;
+                        for s in root.skipped: VerticalLayout {
+                            Text { text: s.app; font-size: 13px; font-weight: 600; color: P.tx; }
+                            PathText { text: s.path; }
+                            Body { text: s.why; font-size: 13px; color: P.tx; }
+                        }
+                    }
+                }
+            }
+            if root.can-retry: VerticalLayout {
+                alignment: center;
+                GhostButton { text: "Try again"; clicked => { root.retry(); } }
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 10px;
+            PrimaryButton { text: "View Quarantine"; clicked => { root.quarantine(); } }
+            if root.can-undo: GhostButton { text: "Undo"; clicked => { root.undo(); } }
+            GhostButton { text: "Back to leftovers"; clicked => { root.back(); } }
+        }
+    }
+}
+
+// Runs only after it has been held for a second, so one click never deletes.
+component HoldButton inherits Rectangle {
+    in property <string> text;
+    callback done();
+    property <float> held;
+    accessible-role: button;
+    accessible-label: root.text;
+    min-height: 34px;
+    border-radius: self.height / 2;
+    border-width: 1px;
+    border-color: P.ln;
+    background: ta.has-hover ? P.sf2 : P.sf;
+    clip: true;
+    Rectangle {
+        x: 0;
+        width: parent.width * root.held;
+        background: P.badb;
+    }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        Text { text: root.text; font-size: 13px; color: P.bad; vertical-alignment: center; }
+    }
+    ta := TouchArea { }
+    Timer {
+        interval: 25ms;
+        running: ta.pressed && root.held < 1;
+        triggered => {
+            root.held += 0.025;
+            if root.held >= 1 { root.done(); }
+        }
+    }
+    Timer {
+        interval: 25ms;
+        running: !ta.pressed && root.held > 0;
+        triggered => { root.held = 0; }
+    }
+}
+
+component EntryCard inherits Rectangle {
+    in property <QuarantineEntry> data;
+    in property <bool> narrow;
+    callback restore(int);
+    callback restore-all();
+    callback delete();
+    callback open-folder();
+    property <bool> open: root.data.items.length <= 6;
+    border-radius: 18px;
+    background: P.sf;
+    border-width: 1px;
+    border-color: P.ln;
+    VerticalLayout {
+        padding: 18px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 8px;
+                    Text { text: root.data.title; font-size: 17px; font-weight: 600; color: P.tx; }
+                    if root.data.admin: Shield { }
+                }
+                Body { text: root.data.apps; font-size: 12px; }
+            }
+            if !root.narrow: VerticalLayout {
+                alignment: center;
+                buttons := HorizontalLayout {
+                    spacing: 10px;
+                    if root.data.damaged == "": GhostButton { text: "Restore all"; clicked => { root.restore-all(); } }
+                    if root.data.damaged != "": GhostButton { text: "Open folder"; clicked => { root.open-folder(); } }
+                    HoldButton { text: "Hold to delete permanently"; done => { root.delete(); } }
+                }
+            }
+        }
+        if root.narrow: HorizontalLayout {
+            alignment: start;
+            spacing: 10px;
+            if root.data.damaged == "": GhostButton { text: "Restore all"; clicked => { root.restore-all(); } }
+            if root.data.damaged != "": GhostButton { text: "Open folder"; clicked => { root.open-folder(); } }
+            HoldButton { text: "Hold to delete permanently"; done => { root.delete(); } }
+        }
+        if root.data.damaged != "": Bar { warn: true; Body { horizontal-stretch: 1; text: root.data.damaged; color: P.tx; } }
+        if root.data.reminder != "": Bar { warn: true; Body { horizontal-stretch: 1; text: root.data.reminder; color: P.tx; } }
+        if root.data.items.length > 6: HorizontalLayout {
+            alignment: start;
+            GhostButton {
+                text: root.open ? "Hide details" : "Show details";
+                clicked => { root.open = !root.open; }
+            }
+        }
+        if root.open: VerticalLayout {
+            for it[i] in root.data.items: VerticalLayout {
+                Rectangle { height: 1px; background: P.ln; }
+                HorizontalLayout {
+                    padding-top: 9px;
+                    padding-bottom: 9px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            Text { text: it.app; font-size: 14px; font-weight: 600; color: P.tx; }
+                            Text { text: it.kind + (it.size == "" ? "" : " · " + it.size); font-size: 12px; color: P.tx2; vertical-alignment: center; }
+                        }
+                        PathText { text: it.path; }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        GhostButton { text: "Restore"; clicked => { root.restore(i); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component QuarantineView inherits VerticalLayout {
+    in property <[QuarantineEntry]> entries;
+    in property <string> total;
+    in property <string> hint;
+    in property <string> notice;
+    callback restore(int, int);
+    callback restore-all(int);
+    callback delete(int);
+    callback open-folder(int);
+    sv := ScrollView {
+        content-width: self.visible-width;
+        VerticalLayout {
+            width: sv.visible-width;
+            alignment: start;
+            padding-top: 20px;
+            padding-left: 16px;
+            padding-right: 40px;
+            padding-bottom: 24px;
+            spacing: 20px;
+            VerticalLayout {
+                spacing: 6px;
+                Eyebrow { text: "Quarantine"; color: P.qt; }
+                Text {
+                    text: root.total;
+                    font-family: "Segoe UI Variable Display";
+                    font-size: 60px;
+                    font-weight: 700;
+                    color: P.tx;
+                }
+                Text {
+                    text: root.hint;
+                    font-size: 15px;
+                    color: P.tx2;
+                    wrap: word-wrap;
+                }
+                if root.notice != "": Text { text: root.notice; font-size: 13px; color: P.act; wrap: word-wrap; }
+            }
+            for e[i] in root.entries: EntryCard {
+                data: e;
+                narrow: sv.visible-width < 760px;
+                restore(n) => { root.restore(i, n); }
+                restore-all => { root.restore-all(i); }
+                delete => { root.delete(i); }
+                open-folder => { root.open-folder(i); }
+            }
+        }
+    }
+}

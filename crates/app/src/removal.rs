@@ -1,0 +1,961 @@
+//! Selecting, removing, restoring and deleting: what the window's buttons do.
+//! Everything that can take a while runs on a thread of its own.
+
+use std::cell::RefCell;
+use std::collections::HashSet;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::SystemTime;
+
+use residue_core::{EvidenceClass, EvidenceKind, Finding, FolderFacts, Report, Target};
+use residue_removal::{
+    in_order, Entry, IgnoreList, Manifest, OpError, Outcome, Phase, Picked, Removal, Scope,
+    State as Moved, Watch, REMIND_AFTER_DAYS,
+};
+use residue_scan::summary::{format_size, initials, kind_label};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel, Weak};
+
+use crate::desk::{desk, Desk, Trouble};
+use crate::results::{plural, show_report, tint};
+use crate::{
+    win, Conflict, Details, MainWindow, Pick, QuarantineEntry, QuarantineItem, ReviewRow,
+    SkippedRow, WorkRow,
+};
+
+#[derive(Default)]
+struct State {
+    /// The scan as it was; what is exported.
+    full: Option<Report>,
+    /// Without what is in quarantine or ignored; what the screen shows. Numbers
+    /// in the window are positions in here.
+    shown: Vec<Finding>,
+    blocked: Vec<Option<String>>,
+    /// The findings behind each card.
+    cards: Vec<Vec<usize>>,
+    /// Ids of selected findings, and of folders whose details were viewed.
+    picked: HashSet<String>,
+    seen: HashSet<String>,
+    entries: Vec<Entry>,
+    details: Option<usize>,
+    skipped: Vec<Picked>,
+    last_group: Option<String>,
+    conflict_copy: Option<PathBuf>,
+}
+
+thread_local! {
+    static STATE: RefCell<State> = RefCell::default();
+}
+
+static BUSY: AtomicBool = AtomicBool::new(false);
+
+/// Whether something is being moved right now.
+pub fn is_busy() -> bool {
+    BUSY.load(Ordering::SeqCst)
+}
+
+fn with<T>(f: impl FnOnce(&mut State) -> T) -> T {
+    STATE.with(|s| f(&mut s.borrow_mut()))
+}
+
+pub fn last_report() -> Option<Report> {
+    with(|s| s.full.clone())
+}
+
+fn ignore_list() -> Option<IgnoreList> {
+    desk().ignore_path().map(|p| IgnoreList::load(&p))
+}
+
+/// A scan has finished: only what is safe to remove starts selected.
+pub fn new_report(app: &MainWindow, report: Report) {
+    let desk = desk();
+    with(|s| {
+        s.seen.clear();
+        s.picked = report
+            .findings
+            .iter()
+            .filter(|f| f.would_preselect && desk.blocked(f).is_none())
+            .map(|f| f.id.clone())
+            .collect();
+        s.full = Some(report);
+        s.last_group = None;
+    });
+    app.set_has_results(true);
+    refresh(app);
+}
+
+/// Reads the quarantine again and redraws both lists.
+fn refresh(app: &MainWindow) {
+    let desk = desk();
+    let entries = desk.list();
+    let ignored = ignore_list();
+    let held: Vec<Target> = entries
+        .iter()
+        .flat_map(|e| match e {
+            Entry::Removal(r) => r.held().map(|(_, i)| i.target.clone()).collect(),
+            Entry::Damaged { .. } => Vec::new(),
+        })
+        .collect();
+    show_quarantine(app, desk.as_ref(), &entries);
+    let interrupted = entries.iter().find_map(|e| match e {
+        Entry::Removal(r) if r.interrupted() => Some(r),
+        _ => None,
+    });
+    app.set_interrupted(interrupted.map(interrupted_text).unwrap_or_default().into());
+    app.set_account_note(if desk.is_own_account() {
+        SharedString::new()
+    } else {
+        "Residue is running as another account, so items from your own account aren't shown. Start it without \"Run as administrator\" to see them.".into()
+    });
+    let full = with(|s| {
+        s.entries = entries;
+        s.full.clone()
+    });
+    let Some(mut report) = full else { return };
+    let is_ignored = |f: &Finding| ignored.as_ref().is_some_and(|l| l.contains(&f.target));
+    let hidden = report.findings.iter().filter(|f| is_ignored(f)).count();
+    app.set_ignored_note(if hidden == 0 {
+        SharedString::new()
+    } else {
+        format!(
+            "{} hidden.",
+            plural(hidden, "ignored item", "ignored items")
+        )
+        .into()
+    });
+    report
+        .findings
+        .retain(|f| !held.contains(&f.target) && !is_ignored(f));
+    let blocked: Vec<Option<String>> = report.findings.iter().map(|f| desk.blocked(f)).collect();
+    let cards = show_report(app, &report, &blocked);
+    with(|s| {
+        s.shown = report.findings;
+        s.blocked = blocked;
+        s.cards = cards;
+        let there: HashSet<&String> = s.shown.iter().map(|f| &f.id).collect();
+        s.picked.retain(|id| there.contains(id));
+    });
+    show_selection(app);
+}
+
+fn interrupted_text(r: &Removal) -> String {
+    let all = r.records.iter().map(|m| m.items.len()).sum();
+    let moved = r
+        .records
+        .iter()
+        .flat_map(|m| &m.items)
+        .filter(|i| matches!(i.state, Moved::Moved | Moved::Partial))
+        .count();
+    format!(
+        "It stopped after {moved} of {}. Restore puts back everything it moved.",
+        plural(all, "item", "items")
+    )
+}
+
+/// 0 view only, 1 view it first, 2 can be selected.
+fn can(s: &State, i: usize) -> i32 {
+    let f = &s.shown[i];
+    if s.blocked[i].is_some() {
+        0
+    } else if f.class != EvidenceClass::Proof
+        && matches!(f.target, Target::Folder { .. })
+        && !s.seen.contains(&f.id)
+    {
+        1
+    } else {
+        2
+    }
+}
+
+fn show_selection(app: &MainWindow) {
+    let model = |v: Vec<i32>| ModelRc::new(VecModel::from(v));
+    let pick = app.global::<Pick>();
+    let (count, bytes) = with(|s| {
+        let on = |i: usize| s.picked.contains(&s.shown[i].id);
+        let n = s.shown.len();
+        pick.set_can(model((0..n).map(|i| can(s, i)).collect()));
+        pick.set_on(model((0..n).map(|i| if on(i) { 2 } else { 0 }).collect()));
+        let open: Vec<Vec<usize>> = s
+            .cards
+            .iter()
+            .map(|c| c.iter().copied().filter(|&i| can(s, i) == 2).collect())
+            .collect();
+        pick.set_card_can(ModelRc::new(VecModel::from(
+            open.iter().map(|c| !c.is_empty()).collect::<Vec<_>>(),
+        )));
+        pick.set_card_on(model(
+            open.iter()
+                .map(|c| match c.iter().filter(|&&i| on(i)).count() {
+                    0 => 0,
+                    k if k == c.len() => 2,
+                    _ => 1,
+                })
+                .collect(),
+        ));
+        let mine = (0..n).filter(|&i| on(i));
+        mine.fold((0usize, 0u64), |(c, b), i| {
+            (c + 1, b + s.shown[i].size_bytes.unwrap_or(0))
+        })
+    });
+    let items = plural(count, "item", "items");
+    app.set_can_review(count > 0);
+    app.set_review_button(format!("Review {items}").into());
+    app.set_selected(
+        match (count, bytes) {
+            (0, _) => "No items selected".to_string(),
+            (_, 0) => format!("{items} selected"),
+            _ => format!("{items} selected · {}", format_size(bytes)),
+        }
+        .into(),
+    );
+}
+
+fn toggle(app: &MainWindow, i: usize) {
+    with(|s| {
+        if i < s.shown.len() && can(s, i) == 2 {
+            let id = s.shown[i].id.clone();
+            if !s.picked.remove(&id) {
+                s.picked.insert(id);
+            }
+        }
+    });
+    show_selection(app);
+}
+
+fn toggle_card(app: &MainWindow, card: usize) {
+    with(|s| {
+        let Some(items) = s.cards.get(card) else {
+            return;
+        };
+        let ids: Vec<String> = items
+            .iter()
+            .filter(|&&i| can(s, i) == 2)
+            .map(|&i| s.shown[i].id.clone())
+            .collect();
+        if ids.iter().all(|id| s.picked.contains(id)) {
+            ids.iter().for_each(|id| {
+                s.picked.remove(id);
+            });
+        } else {
+            s.picked.extend(ids);
+        }
+    });
+    show_selection(app);
+}
+
+fn count_files(c: Option<&FolderFacts>) -> String {
+    match c {
+        Some(c) if c.files == 1 => "1 file".into(),
+        Some(c) if c.complete => format!("{} files", grouped(c.files)),
+        Some(c) => format!("More than {} files", grouped(c.files)),
+        None => String::new(),
+    }
+}
+
+/// `1,204`
+fn grouped(n: u64) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, d) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(d);
+    }
+    out
+}
+
+/// Both sides of a finding: why it looks like a leftover, and why not.
+fn details_of(id: usize, f: &Finding, blocked: Option<&String>) -> Details {
+    let mut yes = Vec::new();
+    let mut no = Vec::new();
+    for e in &f.evidence {
+        match e.kind {
+            EvidenceKind::RecentlyChanged => no.push(e.detail.clone()),
+            _ => yes.push(e.detail.clone()),
+        }
+    }
+    let personal = f.contents.as_ref().map_or(0, |c| c.personal) as usize;
+    if personal > 0 {
+        no.push(format!(
+            "{} that may be yours",
+            plural(
+                personal,
+                "document, photo, video or saved game",
+                "documents, photos, videos or saved games"
+            )
+        ));
+    }
+    if f.class == EvidenceClass::Weak && f.verdict.contains("saved games") {
+        no.push("It may contain saved games or settings".into());
+    }
+    let list = |v: Vec<String>| {
+        ModelRc::new(VecModel::from(
+            v.into_iter().map(SharedString::from).collect::<Vec<_>>(),
+        ))
+    };
+    Details {
+        id: id as i32,
+        app: f.app_guess.clone().into(),
+        ini: initials(&f.app_guess).into(),
+        tint: tint(&f.app_guess),
+        path: f.target.display().into(),
+        level: match f.class {
+            EvidenceClass::Proof => 0,
+            EvidenceClass::Strong => 1,
+            EvidenceClass::Weak => 2,
+        },
+        size: f
+            .contents
+            .as_ref()
+            .map(|c| format_size(c.bytes))
+            .unwrap_or_default()
+            .into(),
+        files: count_files(f.contents.as_ref()).into(),
+        about: f.verdict.clone().into(),
+        yes: list(yes),
+        no: list(no),
+        personal: match personal {
+            0 => "None found".into(),
+            n => plural(n, "file", "files").into(),
+        },
+        blocked: blocked.cloned().unwrap_or_default().into(),
+        folder: matches!(f.target, Target::Folder { .. }),
+    }
+}
+
+fn view(app: &MainWindow, i: usize) {
+    let details = with(|s| {
+        let f = s.shown.get(i)?.clone();
+        s.seen.insert(f.id.clone());
+        s.details = Some(i);
+        Some(details_of(i, &f, s.blocked[i].as_ref()))
+    });
+    if let Some(d) = details {
+        show_selection(app);
+        app.set_details(d);
+        app.set_details_open(true);
+    }
+}
+
+fn viewed() -> Option<Finding> {
+    with(|s| s.details.and_then(|i| s.shown.get(i).cloned()))
+}
+
+fn picked_now() -> Vec<Finding> {
+    with(|s| {
+        s.shown
+            .iter()
+            .filter(|f| s.picked.contains(&f.id))
+            .cloned()
+            .collect()
+    })
+}
+
+fn kind_of(t: &Target) -> &'static str {
+    kind_label(&Finding::new(
+        t.clone(),
+        String::new(),
+        EvidenceClass::Proof,
+        0,
+        vec![],
+        String::new(),
+    ))
+}
+
+fn space_note(bytes: u64) -> String {
+    if bytes == 0 {
+        "These items contain no files, so no disk space is freed.".into()
+    } else {
+        format!(
+            "Disk space ({}) is freed after you delete these items from Quarantine.",
+            format_size(bytes)
+        )
+    }
+}
+
+fn review(app: &MainWindow) {
+    let desk = desk();
+    let found = picked_now();
+    if found.is_empty() {
+        return;
+    }
+    let rows: Vec<ReviewRow> = found
+        .iter()
+        .map(|f| ReviewRow {
+            app: f.app_guess.clone().into(),
+            kind: kind_label(f).into(),
+            path: f.target.display().into(),
+            size: f.size_bytes.map(format_size).unwrap_or_default().into(),
+            admin: desk.asks_for_admin(&f.target),
+        })
+        .collect();
+    let admin = rows.iter().filter(|r| r.admin).count();
+    app.set_review_heading(
+        format!(
+            "Move {} to Quarantine?",
+            plural(found.len(), "item", "items")
+        )
+        .into(),
+    );
+    app.set_review_admin(match admin {
+        0 => SharedString::new(),
+        1 => "1 item requires administrator permission. Windows will ask once.".into(),
+        n => format!("{n} items require administrator permission. Windows will ask once.").into(),
+    });
+    app.set_review_space(space_note(found.iter().filter_map(|f| f.size_bytes).sum()).into());
+    app.set_review_rows(ModelRc::new(VecModel::from(rows)));
+    app.set_review_open(true);
+}
+
+/// Reports a running removal to the window.
+struct Live {
+    app: Weak<MainWindow>,
+    targets: Arc<Vec<Target>>,
+    stop: Arc<AtomicBool>,
+}
+
+impl Watch for Live {
+    fn phase(&self, p: Phase) {
+        let note = match p {
+            Phase::Checking => "Checking the selected items again…",
+            Phase::AskingForAdmin => "Waiting for administrator permission…",
+            Phase::Working => "",
+        };
+        let _ = self
+            .app
+            .upgrade_in_event_loop(move |app| app.set_work_note(note.into()));
+    }
+
+    fn progress(&self, m: &Manifest) {
+        let changes: Vec<(usize, i32)> = m
+            .items
+            .iter()
+            .filter_map(|i| {
+                let row = self.targets.iter().position(|t| *t == i.target)?;
+                Some((row, row_state(i.state)))
+            })
+            .collect();
+        let _ = self.app.upgrade_in_event_loop(move |app| {
+            let rows = app.get_work_rows();
+            for (row, state) in changes {
+                if let Some(mut r) = rows.row_data(row).filter(|r| r.state != state) {
+                    r.state = state;
+                    rows.set_row_data(row, r);
+                }
+            }
+            app.set_work_done(rows.iter().filter(|r| r.state >= 2).count() as i32);
+        });
+    }
+
+    fn stop(&self) -> bool {
+        self.stop.load(Ordering::SeqCst)
+    }
+}
+
+fn row_state(s: Moved) -> i32 {
+    match s {
+        Moved::Pending => 0,
+        Moved::Moving => 1,
+        Moved::Skipped => 3,
+        _ => 2,
+    }
+}
+
+fn start(app: &MainWindow, picked: Vec<Picked>, stop: &Arc<AtomicBool>) {
+    // The order they are moved in, so the list fills from the top.
+    let desk_now = desk();
+    let mut picked = in_order(picked);
+    picked.sort_by_key(|p| desk_now.asks_for_admin(&p.target));
+    if picked.is_empty() || BUSY.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    stop.store(false, Ordering::SeqCst);
+    let rows: Vec<WorkRow> = picked
+        .iter()
+        .map(|p| WorkRow {
+            app: p.app.clone().into(),
+            kind: kind_of(&p.target).into(),
+            state: 0,
+        })
+        .collect();
+    app.set_work_rows(ModelRc::new(VecModel::from(rows)));
+    app.set_work_heading("Moving to Quarantine".into());
+    app.set_work_note(SharedString::new());
+    app.set_work_done(0);
+    app.set_work_can_stop(true);
+    app.set_work_stopping(false);
+    app.set_notice(SharedString::new());
+    app.set_screen(3);
+    let live = Live {
+        app: app.as_weak(),
+        targets: Arc::new(picked.iter().map(|p| p.target.clone()).collect()),
+        stop: stop.clone(),
+    };
+    std::thread::spawn(move || {
+        let out = desk().remove(picked, &live);
+        let stopped = live.stop();
+        let _ = live.app.upgrade_in_event_loop(move |app| {
+            BUSY.store(false, Ordering::SeqCst);
+            finished(&app, out, stopped);
+        });
+    });
+}
+
+fn finished(app: &MainWindow, out: Outcome, stopped: bool) {
+    let items = || out.records.iter().flat_map(|m| &m.items);
+    let moved = items().filter(|i| i.state.held()).count();
+    let bytes: u64 = out.records.iter().map(Manifest::held_bytes).sum();
+    let mut skipped: Vec<(Picked, String)> = out
+        .refused
+        .iter()
+        .map(|(p, why)| (p.clone(), why.to_string()))
+        .collect();
+    let picked = with(|s| {
+        s.shown
+            .iter()
+            .map(Picked::from)
+            .chain(s.skipped.iter().cloned())
+            .collect::<Vec<_>>()
+    });
+    for i in items().filter(|i| !i.state.held()) {
+        if let Some(p) = picked.iter().find(|p| p.target == i.target) {
+            skipped.push((p.clone(), i.note.clone().unwrap_or_default()));
+        }
+    }
+    app.set_result_heading(if stopped {
+        "Removal stopped".into()
+    } else {
+        "Removal complete".into()
+    });
+    app.set_result_big(format!("{moved} moved").into());
+    app.set_result_note(if moved == 0 {
+        "No items were changed.".into()
+    } else {
+        space_note(bytes).into()
+    });
+    app.set_result_skipped_title(
+        format!("{} skipped", plural(skipped.len(), "item", "items")).into(),
+    );
+    app.set_result_skipped(ModelRc::new(VecModel::from(
+        skipped
+            .iter()
+            .map(|(p, why)| SkippedRow {
+                app: p.app.clone().into(),
+                path: p.target.display().into(),
+                why: why.into(),
+            })
+            .collect::<Vec<_>>(),
+    )));
+    app.set_result_can_retry(!skipped.is_empty());
+    app.set_result_can_undo(moved > 0);
+    with(|s| {
+        s.skipped = skipped.into_iter().map(|(p, _)| p).collect();
+        s.last_group = (moved > 0).then(|| out.group.clone());
+    });
+    refresh(app);
+    app.set_screen(4);
+}
+
+/// `Today, 19:42` or `26 Dec 2026, 19:42`.
+fn when(rfc3339: &str) -> String {
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let Some([y, m, d, h, min]) = win::local_time(rfc3339) else {
+        return rfc3339.to_string();
+    };
+    let now = win::local_time(&residue_core::time::rfc3339(SystemTime::now()));
+    if now.is_some_and(|n| n[..3] == [y, m, d]) {
+        return format!("Today, {h:02}:{min:02}");
+    }
+    let month = MONTHS.get(m as usize - 1).copied().unwrap_or_default();
+    format!("{d} {month} {y}, {h:02}:{min:02}")
+}
+
+fn entry_row(desk: &dyn Desk, e: &Entry) -> QuarantineEntry {
+    let r = match e {
+        Entry::Removal(r) => r,
+        Entry::Damaged { scope, why, .. } => {
+            return QuarantineEntry {
+                title: "Can't be restored".into(),
+                damaged: format!(
+                    "{why} Residue won't use it. You can open the folder and take files out."
+                )
+                .into(),
+                admin: *scope == Scope::Machine,
+                ..Default::default()
+            }
+        }
+    };
+    let mut apps: Vec<&str> = Vec::new();
+    for (_, i) in r.held() {
+        if !apps.contains(&i.app.as_str()) {
+            apps.push(&i.app);
+        }
+    }
+    let more = apps.len().saturating_sub(4);
+    let mut names = apps[..apps.len() - more].join(", ");
+    if more > 0 {
+        names.push_str(&format!(" and {more} more"));
+    }
+    let days = r.days_old(SystemTime::now());
+    let reminder = if r.interrupted() {
+        interrupted_text(r)
+    } else if days >= REMIND_AFTER_DAYS {
+        format!("In Quarantine for {days} days. If you haven't needed these items, you can delete them permanently.")
+    } else {
+        String::new()
+    };
+    QuarantineEntry {
+        title: when(&r.created_at).into(),
+        apps: names.into(),
+        reminder: reminder.into(),
+        damaged: SharedString::new(),
+        admin: r.records.iter().any(|m| {
+            m.items
+                .iter()
+                .any(|i| i.state.held() && desk.asks_for_admin(&i.target))
+        }),
+        items: ModelRc::new(VecModel::from(
+            r.held()
+                .map(|(_, i)| QuarantineItem {
+                    app: i.app.clone().into(),
+                    kind: kind_of(&i.target).into(),
+                    path: i.target.display().into(),
+                    size: i.size_bytes.map(format_size).unwrap_or_default().into(),
+                })
+                .collect::<Vec<_>>(),
+        )),
+    }
+}
+
+fn show_quarantine(app: &MainWindow, desk: &dyn Desk, entries: &[Entry]) {
+    let removals = || {
+        entries.iter().filter_map(|e| match e {
+            Entry::Removal(r) => Some(r),
+            _ => None,
+        })
+    };
+    let bytes: u64 = removals().map(Removal::held_bytes).sum();
+    let count: usize = removals().map(|r| r.held().count()).sum();
+    app.set_quarantine_count(count as i32);
+    app.set_quarantine_total(
+        match (entries.len(), bytes) {
+            (0, _) => "Empty".to_string(),
+            (_, 0) => "0 bytes".to_string(),
+            _ => format_size(bytes),
+        }
+        .into(),
+    );
+    app.set_quarantine_hint(
+        match (entries.len(), bytes) {
+            (0, _) => "Quarantine is empty. Removed items appear here so you can restore them.",
+            (_, 0) => "You can restore these items at any time.",
+            _ => "Items here still use disk space. Restore them, or delete them permanently to free it.",
+        }
+        .into(),
+    );
+    app.set_quarantine(ModelRc::new(VecModel::from(
+        entries
+            .iter()
+            .map(|e| entry_row(desk, e))
+            .collect::<Vec<_>>(),
+    )));
+}
+
+/// Follows a restore or deletion; only the permission question is worth a word.
+struct Note(Weak<MainWindow>);
+impl Watch for Note {
+    fn phase(&self, p: Phase) {
+        if p == Phase::AskingForAdmin {
+            let _ = self.0.upgrade_in_event_loop(|app| {
+                app.set_notice("Waiting for administrator permission…".into())
+            });
+        }
+    }
+}
+
+/// Runs `job` on a thread, then `after` in the window.
+fn run<T: Send + 'static>(
+    app: &MainWindow,
+    saying: &str,
+    job: impl FnOnce(&Note) -> T + Send + 'static,
+    after: impl FnOnce(&MainWindow, T) + Send + 'static,
+) {
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    app.set_notice(saying.into());
+    let note = Note(app.as_weak());
+    std::thread::spawn(move || {
+        let result = job(&note);
+        let _ = note.0.upgrade_in_event_loop(move |app| {
+            BUSY.store(false, Ordering::SeqCst);
+            app.set_notice(SharedString::new());
+            refresh(&app);
+            after(&app, result);
+        });
+    });
+}
+
+fn restore(app: &MainWindow, r: Removal, which: Option<Vec<(Scope, u32)>>) {
+    let mine = r.clone();
+    let count = which.as_ref().map_or(r.held().count(), Vec::len);
+    let only = which
+        .as_ref()
+        .filter(|w| w.len() == 1)
+        .and_then(|w| r.held().find(|(s, i)| (*s, i.n) == w[0]))
+        .map(|(_, i)| i.app.clone());
+    run(
+        app,
+        "Restoring…",
+        move |note| desk().restore(&mine, which.as_deref(), note),
+        move |app, troubles| {
+            if troubles.is_empty() {
+                app.set_notice(
+                    match only {
+                        Some(name) => format!("{name} was restored to its original location."),
+                        None if count == 1 => {
+                            "The item was restored to its original location.".into()
+                        }
+                        None => format!("{count} items were restored to their original locations."),
+                    }
+                    .into(),
+                );
+                if app.get_screen() == 4 {
+                    app.set_screen(2);
+                }
+            } else {
+                show_conflict(app, &r, &troubles);
+            }
+        },
+    );
+}
+
+fn show_conflict(app: &MainWindow, r: &Removal, troubles: &[Trouble]) {
+    let item = |t: &Trouble| {
+        r.held()
+            .find(|(s, i)| *s == t.scope && Some(i.n) == t.n)
+            .map(|(_, i)| i.clone())
+    };
+    let first = &troubles[0];
+    let known: Vec<_> = troubles.iter().filter_map(item).collect();
+    let copy = first
+        .n
+        .and_then(|n| desk().copy_of(r, first.scope, n))
+        .filter(|p| p.is_dir());
+    let title = match (troubles.len(), known.first()) {
+        (1, Some(i)) => format!("Can't restore {}", i.app),
+        (1, None) => "Can't restore these items".into(),
+        (n, _) => format!("Can't restore {n} items"),
+    };
+    let paths: Vec<String> = known.iter().take(5).map(|i| i.target.display()).collect();
+    let note = if first.why == OpError::Exists {
+        "Residue never overwrites anything. Move or rename what is there now, then restore again."
+    } else {
+        "It stays in Quarantine."
+    };
+    app.set_conflict(Conflict {
+        title: title.into(),
+        text: first.why.to_string().into(),
+        path: paths.join("\n").into(),
+        note: note.into(),
+        can_open: copy.is_some(),
+    });
+    with(|s| s.conflict_copy = copy);
+    app.set_conflict_open(true);
+}
+
+fn removal_at(entry: i32) -> Option<Removal> {
+    with(|s| match s.entries.get(entry as usize) {
+        Some(Entry::Removal(r)) => Some(r.clone()),
+        _ => None,
+    })
+}
+
+fn problem(app: &MainWindow, what: &str, r: Result<(), OpError>, done: &str) {
+    app.set_notice(match r {
+        Ok(()) => done.into(),
+        Err(e) => format!("{what} {e}").into(),
+    });
+}
+
+/// Connects the window's buttons.
+pub fn connect(app: &MainWindow) {
+    let stop = Arc::new(AtomicBool::new(false));
+    macro_rules! on {
+        ($obj:expr, $set:ident, |$app:ident $(, $arg:ident)*| $body:expr) => {{
+            let weak = app.as_weak();
+            $obj.$set(move |$($arg),*| {
+                if let Some($app) = weak.upgrade() {
+                    let $app = &$app;
+                    $body;
+                }
+            });
+        }};
+    }
+    let pick = app.global::<Pick>();
+    on!(pick, on_toggle, |app, i| toggle(app, i as usize));
+    on!(pick, on_toggle_card, |app, i| toggle_card(app, i as usize));
+    on!(pick, on_view, |app, i| view(app, i as usize));
+    on!(app, on_review, |app| review(app));
+    on!(app, on_details_ignore, |app| {
+        if let (Some(f), Some(mut list)) = (viewed(), ignore_list()) {
+            let saved = list
+                .add(&f.target, &f.app_guess)
+                .map_err(|e| OpError::Io(e.to_string()));
+            refresh(app);
+            problem(
+                app,
+                "Couldn't save this.",
+                saved,
+                &format!(
+                    "{} is ignored and won't appear in later scans.",
+                    f.app_guess
+                ),
+            );
+        }
+    });
+    on!(app, on_stop_ignoring, |app| {
+        if let Some(mut list) = ignore_list() {
+            for i in list.items.clone() {
+                let _ = list.remove(&i.target);
+            }
+            refresh(app);
+        }
+    });
+    app.on_details_open_folder(|| {
+        if let Some(Target::Folder { path }) = viewed().map(|f| f.target) {
+            win::open_folder(path.as_ref());
+        }
+    });
+    {
+        let stop = stop.clone();
+        on!(app, on_start_removal, |app| {
+            let found = picked_now();
+            start(app, found.iter().map(Picked::from).collect(), &stop)
+        });
+    }
+    {
+        let stop = stop.clone();
+        on!(app, on_retry_removal, |app| {
+            let again = with(|s| s.skipped.clone());
+            start(app, again, &stop)
+        });
+    }
+    on!(app, on_stop_removal, |app| {
+        stop.store(true, Ordering::SeqCst);
+        app.set_work_stopping(true)
+    });
+    on!(app, on_undo_removal, |app| {
+        let last = with(|s| {
+            let g = s.last_group.clone()?;
+            s.entries.iter().find_map(|e| match e {
+                Entry::Removal(r) if r.group == g => Some(r.clone()),
+                _ => None,
+            })
+        });
+        if let Some(r) = last {
+            restore(app, r, None);
+        }
+    });
+    on!(app, on_show_leftovers, |app| {
+        if !is_busy() && app.get_screen() != 1 {
+            app.set_notice(SharedString::new());
+            app.set_screen(if app.get_has_results() { 2 } else { 0 });
+        }
+    });
+    on!(app, on_show_quarantine, |app| {
+        if !is_busy() && app.get_screen() != 1 {
+            app.set_notice(SharedString::new());
+            refresh(app);
+            app.set_screen(5);
+        }
+    });
+    on!(app, on_restore_item, |app, e, n| {
+        if let Some(r) = removal_at(e) {
+            let item = r.held().nth(n as usize).map(|(s, i)| (s, i.n));
+            if let Some(item) = item {
+                restore(app, r, Some(vec![item]));
+            }
+        }
+    });
+    on!(app, on_restore_removal, |app, e| {
+        if let Some(r) = removal_at(e) {
+            restore(app, r, None);
+        }
+    });
+    on!(app, on_delete_removal, |app, e| {
+        let Some(entry) = with(|s| s.entries.get(e as usize).cloned()) else {
+            return;
+        };
+        run(
+            app,
+            "Deleting…",
+            move |note| match &entry {
+                Entry::Removal(r) => desk().delete(r, note),
+                Entry::Damaged { scope, batch, .. } => desk().discard(*scope, batch, note),
+            },
+            |app, r| {
+                problem(
+                    app,
+                    "Couldn't delete everything.",
+                    r,
+                    "Deleted permanently.",
+                )
+            },
+        )
+    });
+    app.on_open_quarantined(|e| {
+        let folder = with(|s| match s.entries.get(e as usize) {
+            Some(Entry::Damaged { folder, .. }) => Some(folder.clone()),
+            _ => None,
+        });
+        if let Some(f) = folder {
+            win::open_folder(&f);
+        }
+    });
+    app.on_open_conflict_copy(|| {
+        if let Some(p) = with(|s| s.conflict_copy.clone()) {
+            win::open_folder(&p);
+        }
+    });
+    let interrupted = || {
+        with(|s| {
+            s.entries.iter().find_map(|e| match e {
+                Entry::Removal(r) if r.interrupted() => Some(r.clone()),
+                _ => None,
+            })
+        })
+    };
+    on!(app, on_interrupted_restore, |app| {
+        if let Some(r) = interrupted() {
+            restore(app, r, None);
+        }
+    });
+    on!(app, on_interrupted_dismiss, |app| {
+        if let Some(r) = interrupted() {
+            run(
+                app,
+                "",
+                move |note| desk().settle(&r, note),
+                |app, r| problem(app, "Couldn't update the record.", r, ""),
+            );
+        }
+    });
+    // Closing the window in the middle would leave the rest undone: stop after
+    // the item at hand and keep the window until then.
+    {
+        let weak = app.as_weak();
+        app.window()
+            .on_close_requested(move || match weak.upgrade() {
+                Some(app) if is_busy() && app.get_screen() == 3 => {
+                    app.invoke_stop_removal();
+                    slint::CloseRequestResponse::KeepWindowShown
+                }
+                _ => slint::CloseRequestResponse::HideWindow,
+            });
+    }
+    refresh(app);
+}

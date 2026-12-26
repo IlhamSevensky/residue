@@ -1,0 +1,158 @@
+//! `residue remove`, `quarantine`, `restore` and `delete`: the same removal as
+//! the app's, for scripts, tests and when the app itself won't start.
+
+use std::path::Path;
+
+use anyhow::{bail, Context, Result};
+use residue_core::Report;
+use residue_removal::*;
+
+struct Print;
+
+impl Watch for Print {
+    fn phase(&self, p: Phase) {
+        eprintln!(
+            "{}",
+            match p {
+                Phase::Checking => "Checking the selected items again...",
+                Phase::AskingForAdmin => "Waiting for administrator permission...",
+                Phase::Working => "Working...",
+            }
+        );
+    }
+}
+
+fn engine(use_helper: bool) -> Engine {
+    let e = Engine::new();
+    if use_helper {
+        e.always_ask()
+    } else {
+        e
+    }
+}
+
+pub fn remove(report: &Path, ids: &[String], use_helper: bool) -> Result<()> {
+    let text = std::fs::read(report).with_context(|| format!("reading {}", report.display()))?;
+    let report: Report = serde_json::from_slice(&text).context("not a Residue scan report")?;
+    let engine = engine(use_helper);
+    let mut picked = Vec::new();
+    for id in ids {
+        let Some(f) = report.findings.iter().find(|f| f.id == *id) else {
+            bail!("no item {id} in this report");
+        };
+        if let Some(why) = engine.blocked(f) {
+            bail!("{id} ({}) can't be removed: {why}", f.target.display());
+        }
+        picked.push(Picked::from(f));
+    }
+    let out = engine.remove(picked, &Print);
+    let mut skipped = out.refused.len();
+    for (p, why) in &out.refused {
+        println!("Skipped  {}: {why}", p.target.display());
+    }
+    for i in out.records.iter().flat_map(|m| &m.items) {
+        if i.state.held() {
+            println!("Moved    {}", i.target.display());
+        } else {
+            skipped += 1;
+            println!(
+                "Skipped  {}: {}",
+                i.target.display(),
+                i.note.as_deref().unwrap_or_default()
+            );
+        }
+    }
+    if out.records.iter().any(|m| m.held().next().is_some()) {
+        println!("In quarantine as {}", out.group);
+    }
+    if skipped > 0 {
+        bail!("{skipped} skipped");
+    }
+    Ok(())
+}
+
+pub fn list() -> Result<()> {
+    let all = Engine::new().list();
+    if all.is_empty() {
+        println!("Quarantine is empty.");
+    }
+    for e in all {
+        match e {
+            Entry::Removal(r) => {
+                let note = if r.interrupted() {
+                    " (interrupted)"
+                } else {
+                    ""
+                };
+                println!("{}  {}{note}", r.group, r.created_at);
+                for (scope, i) in r.held() {
+                    println!("  {}:{}  {}", name(scope), i.n, i.target.display());
+                }
+            }
+            Entry::Damaged {
+                scope,
+                batch,
+                folder,
+                why,
+            } => println!("{}:{batch}  {why} {}", name(scope), folder.display()),
+        }
+    }
+    Ok(())
+}
+
+fn name(s: Scope) -> &'static str {
+    match s {
+        Scope::User => "user",
+        Scope::Machine => "machine",
+    }
+}
+
+fn find(engine: &Engine, group: &str) -> Result<Removal> {
+    engine
+        .list()
+        .into_iter()
+        .find_map(|e| match e {
+            Entry::Removal(r) if r.group == group => Some(r),
+            _ => None,
+        })
+        .with_context(|| format!("no removal {group} in quarantine"))
+}
+
+pub fn restore(group: &str, items: &[String], use_helper: bool) -> Result<()> {
+    let engine = engine(use_helper);
+    let removal = find(&engine, group)?;
+    let which = items
+        .iter()
+        .map(|i| match i.split_once(':') {
+            Some(("user", n)) => Ok((Scope::User, n.parse()?)),
+            Some(("machine", n)) => Ok((Scope::Machine, n.parse()?)),
+            _ => bail!("items look like user:1 or machine:2"),
+        })
+        .collect::<Result<Vec<(Scope, u32)>>>()?;
+    let which = (!which.is_empty()).then_some(which);
+    let problems = engine.restore(&removal, which.as_deref(), &Print);
+    for p in &problems {
+        let item = removal
+            .records
+            .iter()
+            .filter(|m| m.scope == p.scope)
+            .flat_map(|m| &m.items)
+            .find(|i| Some(i.n) == p.n)
+            .map(|i| i.target.display())
+            .unwrap_or_else(|| "Some items".into());
+        println!("Not restored  {item}: {}", p.why);
+    }
+    if !problems.is_empty() {
+        bail!("{} not restored", problems.len());
+    }
+    println!("Restored.");
+    Ok(())
+}
+
+pub fn delete(group: &str, use_helper: bool) -> Result<()> {
+    let engine = engine(use_helper);
+    let removal = find(&engine, group)?;
+    engine.delete(&removal, &Print)?;
+    println!("Deleted permanently.");
+    Ok(())
+}

@@ -21,8 +21,8 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
-      - run: cargo clippy -p residue-core -p residue-scan --all-targets --locked -- -D warnings
-      - run: cargo test -p residue-core -p residue-scan --locked
+      - run: cargo clippy -p residue-core -p residue-scan -p residue-quarantine -p residue-removal --all-targets --locked -- -D warnings
+      - run: cargo test -p residue-core -p residue-scan -p residue-quarantine -p residue-removal --locked
 
   windows:
     name: Full build and tests (Windows)

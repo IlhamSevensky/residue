@@ -204,7 +204,7 @@ pub fn apps_use_dark() -> Option<bool> {
 
 #[cfg(not(windows))]
 pub fn apps_use_dark() -> Option<bool> {
-    None
+    std::env::var_os("RESIDUE_PREVIEW_LIGHT").map(|_| false)
 }
 
 /// Starts this program again as administrator (Windows asks first). Returns
@@ -319,4 +319,51 @@ pub fn show_in_explorer(path: &std::path::Path) {
     }
     #[cfg(not(windows))]
     let _ = path;
+}
+
+/// Opens a folder in File Explorer.
+pub fn open_folder(path: &std::path::Path) {
+    #[cfg(windows)]
+    if path.is_dir() {
+        let (verb, path) = (ffi::wide("explore"), ffi::wide(&path.to_string_lossy()));
+        // SAFETY: both strings are zero-terminated and outlive the call.
+        unsafe {
+            ffi::ShellExecuteW(
+                0,
+                verb.as_ptr(),
+                path.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                ffi::SW_SHOWNORMAL,
+            );
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = path;
+}
+
+/// Year, month, day, hour and minute of a UTC time, on this PC's clock.
+pub fn local_time(rfc3339: &str) -> Option<[u16; 5]> {
+    let n = |a: usize, b: usize| rfc3339.get(a..b)?.parse::<u16>().ok();
+    let utc = [n(0, 4)?, n(5, 7)?, n(8, 10)?, n(11, 13)?, n(14, 16)?];
+    #[cfg(windows)]
+    {
+        use windows::Win32::Foundation::SYSTEMTIME;
+        use windows::Win32::System::Time::SystemTimeToTzSpecificLocalTime;
+        let [year, month, day, hour, minute] = utc;
+        let from = SYSTEMTIME {
+            wYear: year,
+            wMonth: month,
+            wDay: day,
+            wHour: hour,
+            wMinute: minute,
+            ..Default::default()
+        };
+        let mut to = SYSTEMTIME::default();
+        // SAFETY: both structs are live; no zone means this PC's own.
+        if unsafe { SystemTimeToTzSpecificLocalTime(None, &from, &mut to) }.is_ok() {
+            return Some([to.wYear, to.wMonth, to.wDay, to.wHour, to.wMinute]);
+        }
+    }
+    Some(utc)
 }

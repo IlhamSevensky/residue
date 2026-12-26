@@ -6,7 +6,7 @@
 
 <p align="center">
   Finds files and settings left behind by removed Windows apps.<br>
-  <b>Phase 1 is read-only:</b> Residue looks and explains. It never changes, moves or deletes anything.
+  Removed items wait in Quarantine, so you can restore them.
 </p>
 
 ![Results screen, dark](docs/images/results-dark.png)
@@ -27,7 +27,7 @@ is a leftover, and shows the results in a section per label, with one card per
 app. An app with items under two labels gets a
 card in each section, so a card's size and label only speak for its own items.
 
-| Label | Meaning | Selected by default (phase 2) |
+| Label | Meaning | Selected by default |
 |---|---|---|
 | **Safe to remove** | The app or file these point to no longer exists | Yes |
 | **Likely leftovers** | Strong signs these belong to a removed app, such as a folder an app you uninstalled used | No |
@@ -43,7 +43,7 @@ To tell which folders an installed app uses, Residue reads the installed apps
 list, Steam's and the Epic Games Launcher's lists of installed games, and the
 names of the programs in each installed app's folder.
 
-Phase 1 looks at:
+Residue looks at:
 
 - Startup entries (`Run`, `RunOnce`, Startup folder shortcuts)
 - Entries in Installed apps whose uninstaller and folder are gone
@@ -77,8 +77,9 @@ has not been tested yet.
 **First start:** the program is not code-signed yet, so Windows SmartScreen may
 say it protected your PC. Click **More info**, then **Run anyway**.
 
-**Remove Residue:** delete the program and the folder
-`%LOCALAPPDATA%\Residue` (or `%LOCALAPPDATA%\Residue Staging`).
+**Remove Residue:** first restore or delete what is in Quarantine. Then delete the
+program and the folders `%LOCALAPPDATA%\Residue` and `%ProgramData%\Residue` (or
+`Residue Staging` in both places).
 
 ## How to use
 
@@ -86,9 +87,18 @@ say it protected your PC. Click **More info**, then **Run anyway**.
 2. To see places a normal user can't read, press **Run as administrator** under
    the Scan button first. Windows asks before it starts. The button is hidden
    when Residue already runs as administrator, as in the pictures above.
-3. On the Results screen, press **Show details** on a card to see each item, where
-   it is and why it was flagged.
-4. Press **Export report** to save everything as a JSON file. Windows asks where
+3. On the Results screen, press **Show details** or **View details** on a card to see
+   each item, where it is and why it was flagged. Only **Safe to remove** starts
+   selected. A folder can be selected once you have viewed its details. **Ignore this
+   item** hides it from later scans.
+4. Press **Review** to see everything you selected, then **Move to Quarantine**.
+   Each item is checked again first; one that changed or is in use is skipped with
+   the reason. For items outside your own account Windows asks for administrator
+   permission once.
+5. Changed your mind? Press **Undo**, or open **Quarantine** and restore one item or
+   a whole removal. Disk space is freed when you hold **Hold to delete permanently**.
+   Residue never deletes by itself.
+6. Press **Export report** to save everything as a JSON file. Windows asks where
    to save it (the reports folder at first), then File Explorer opens with the
    file selected.
 
@@ -97,12 +107,16 @@ is sent anywhere.
 
 ### Command line
 
-`residue-cli.exe` runs the same scan in a terminal:
+`residue-cli.exe` does the same in a terminal:
 
 ```
 residue-cli scan              # summary; report saved to %LOCALAPPDATA%\Residue\reports
 residue-cli scan --json       # print the full report as JSON
 residue-cli scan --out x.json # choose where the report goes
+residue-cli remove x.json f-0001 f-0002  # move items from that report to Quarantine
+residue-cli quarantine        # list what is in Quarantine
+residue-cli restore <removal> # put a removal back
+residue-cli delete <removal>  # delete it permanently
 ```
 
 ## Staging and release builds
@@ -127,7 +141,8 @@ Program Files and profile roots, `SOFTWARE\Microsoft`, `SOFTWARE\Classes` and
 policies, Windows' own scheduled tasks, and a list of system folder names.
 
 The report format and every source are described in
-[docs/phase-1.md](docs/phase-1.md).
+[docs/phase-1.md](docs/phase-1.md). How removal, Quarantine and restore work is in
+[docs/phase-2.md](docs/phase-2.md).
 
 ## Building
 
@@ -138,7 +153,7 @@ cargo build --release
 cargo test --workspace
 ```
 
-`residue-core` and `residue-scan` build and test on any OS; the Windows readers,
+`residue-core`, `residue-scan` and `residue-quarantine` build and test on any OS; the Windows readers,
 the app and the command line need Windows. The end-to-end test plants registry
 entries, so it only runs with `RESIDUE_PLANT_TESTS=1` (CI sets it on a throwaway
 runner). To look at the Results screen without scanning, run the app with
@@ -149,6 +164,9 @@ runner). To look at the Results screen without scanning, run the app with
 | `crates/core` | Report model, path and command-line parsing, protected rules |
 | `crates/scan` | The detectors, tested anywhere through a `SystemView` |
 | `crates/winsys` | `SystemView` for real Windows: registry, services, tasks, shortcuts, folders |
+| `crates/quarantine` | Records, order of steps and crash recovery of a removal |
+| `crates/winops` | The only crate that changes the machine |
+| `crates/removal` | Checks again, picks the quarantine, runs the administrator helper |
 | `crates/cli` | The command line (`residue-cli.exe`) |
 | `crates/app` | The app (`residue.exe`): Slint UI, Mica, icon |
 

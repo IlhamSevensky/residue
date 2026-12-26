@@ -29,6 +29,21 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   `\Microsoft` are shown but protected.
 - App Paths entries and SharedDLLs counters that point to files that are gone.
   SharedDLLs counters for files in the Windows folder are shown but protected.
+- Removal with undo (see `docs/phase-2.md`): selected items move to Quarantine and
+  can be restored one by one or all at once. The undo record is written before an
+  item is touched, every item is checked again right before it moves, and an
+  interrupted removal is reported and can be undone. Record format version 1.
+- Quarantine screen: sizes, restore, a reminder after 30 days, and permanent deletion
+  behind a one-second hold. Residue never deletes by itself.
+- Selecting on the Results screen: safe items start selected, folders can be
+  selected after their details were viewed, and items can be ignored
+  (`ignored.json`, format version 1).
+- Items outside the user's own account go through a short-lived administrator helper
+  and an administrators-only quarantine whose records are sealed in `HKLM`.
+- `residue remove`, `quarantine`, `restore` and `delete` commands.
+- Running programs, and portable programs the user started before, now count as
+  owners of their folders. The last change of a folder is found at any depth, and
+  the report has what is inside it (new optional field `contents`).
 - Weak findings ("Possible leftovers"), never preselected: folders in Program Files,
   ProgramData and AppData that no installed app, service, task, shortcut or
   startup entry uses; data of Store apps that are no longer installed; and keys

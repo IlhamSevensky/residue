@@ -31,7 +31,7 @@ impl Channel {
         }
     }
 
-    /// Folder under %LOCALAPPDATA% for reports, history and (phase 2) quarantine.
+    /// Folder under %LOCALAPPDATA% for reports, history and quarantine.
     pub const fn data_dir_name(self) -> &'static str {
         self.app_name()
     }

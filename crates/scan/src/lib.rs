@@ -27,6 +27,9 @@ pub struct ScanConfig {
     pub windows_dir: Option<String>,
     /// Owner history from earlier scans on this PC.
     pub history: residue_core::history::OwnerHistory,
+    /// Look inside these folders only; `None` means all. For the check right
+    /// before a removal, which needs no sizes of anything else.
+    pub measure: Option<Vec<String>>,
 }
 
 /// Runs every detector and returns the report.
@@ -192,6 +195,16 @@ impl Scan<'_> {
         let env = |n: &str| self.view.env(n);
         let exists = |p: &str| self.view.path_state(p);
         resolve(cmd, &env, &exists)
+    }
+
+    /// What is inside a folder, unless this scan leaves it out.
+    pub(crate) fn facts(&self, path: &str) -> Option<FolderFacts> {
+        let wanted = self
+            .config
+            .measure
+            .as_ref()
+            .is_none_or(|m| m.iter().any(|p| p.eq_ignore_ascii_case(path)));
+        wanted.then(|| self.view.folder_facts(path)).flatten()
     }
 
     fn in_windows_dir(&self, path: &str) -> bool {

@@ -1,8 +1,8 @@
 # Contributing to Residue
 
 This file explains how work flows through the repository and what a change needs
-before it can be released. Start with [`README.md`](README.md) and
-[`docs/phase-1.md`](docs/phase-1.md).
+before it can be released. Start with [`README.md`](README.md),
+[`docs/phase-1.md`](docs/phase-1.md) and [`docs/phase-2.md`](docs/phase-2.md).
 
 ## Branches and builds
 
@@ -35,8 +35,9 @@ plan, so these rules are kept by convention.
 ## Conventions
 
 - **English only**: code, comments, commit messages, documentation and text in the app.
-- **Read-only until phase 2.** Nothing in phase 1 changes, moves or deletes anything on
-  the machine it scans. Tests that need to change the registry are gated by
+- **Only `residue-winops` changes the machine**, and only through
+  `residue-quarantine`, which writes the undo record first. Scanning stays read-only.
+- **Tests that change the machine** use made-up items only, are gated by
   `RESIDUE_PLANT_TESTS=1` and clean up after themselves.
 - **Comments say why**, not what. Each module starts with a short comment on its job.
 - **Rules live in one place.** Detectors work against the `SystemView` trait in
@@ -56,7 +57,8 @@ plan, so these rules are kept by convention.
 
 There is no database. In its place, every file format Residue writes has a
 version number: the scan report (`schema_version` in `residue-core`), the owner
-history (`HISTORY_VERSION`) and, from phase 2, the quarantine manifest. Any change that alters what an existing field
+history (`HISTORY_VERSION`), the quarantine records (`MANIFEST_VERSION`) and the
+list of ignored items (`IGNORE_VERSION`). Any change that alters what an existing field
 means, or removes a field, bumps that number in the same commit and is listed in
 `CHANGELOG.md`. Adding a new optional field does not.
 
@@ -64,11 +66,14 @@ means, or removes a field, bumps that number in the same commit and is listed in
 
 To look at the Results screen without scanning (for example on Linux, or for
 screenshots), point the app at a saved report:
-`RESIDUE_PREVIEW_REPORT=path/to/scan.json cargo run -p residue-app`.
+`RESIDUE_PREVIEW_REPORT=path/to/scan.json cargo run -p residue-app`. Outside
+Windows the removal and Quarantine screens then work on made-up results and move
+nothing.
 
 `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`
-and `cargo test --workspace` must pass. CI runs them on Linux (core and scan) and
-on Windows (everything, including the planted-leftovers test). Describe in the
+and `cargo test --workspace` must pass. CI runs them on Linux (the crates that
+need no Windows) and on Windows (everything, including the tests that plant and
+remove made-up leftovers). Describe in the
 pull request what you checked by hand.
 
 ## Changelog

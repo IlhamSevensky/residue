@@ -1,0 +1,100 @@
+# Phase 2: removal, Quarantine and restore
+
+Removing in Residue means moving to Quarantine. Nothing is deleted until the user
+holds **Hold to delete permanently** in Quarantine. This page says how that works
+and what the format on disk looks like.
+
+## The one rule
+
+**The undo record is on disk before the item is touched.** Every item goes through
+these states, each written to disk and flushed:
+
+| State | Meaning |
+|---|---|
+| `pending` | Not touched yet |
+| `moving` | Its undo record is written; it may or may not be gone. Only seen after a crash |
+| `moved` | In Quarantine |
+| `partial` | A crash left a registry key half removed; restoring fills in the rest |
+| `skipped` | Stayed where it was; `note` says why |
+| `restored` | Back in its original place |
+| `deleted` | Deleted permanently |
+
+After a crash or power cut the app says that the last removal was interrupted.
+Nothing continues by itself. For an item that was `moving`, Residue looks at the
+machine to see what really happened.
+
+## What is checked right before a removal
+
+1. A new scan must still report the same item, unprotected, with evidence that is
+   at least as strong as what the user saw.
+2. The item must be on the allow-list (`crates/quarantine/src/allow.rs`): direct
+   subfolders of Program Files, ProgramData, AppData and the Store app data folder;
+   shortcuts; the registry entries the scan knows; services; tasks. Everything else
+   is refused, whatever the scan says. Settings keys can only be viewed.
+3. A folder must hold exactly what the scan saw (bytes, files, last change at any
+   depth), be readable in full and hold no files that are only in the cloud.
+4. No program may run from inside it, and no file inside it may be open. Windows
+   lets a folder move while a program in it runs, so Residue looks for that itself.
+
+An item that fails a check is skipped with the reason. Files in use are never
+scheduled for the next restart.
+
+## How each kind is moved
+
+| Kind | Removed by | Kept in Quarantine |
+|---|---|---|
+| Folder, file | A rename on the same drive through one opened handle: all of it moves or none. Links are refused | The item itself, with its permissions |
+| Shortcut on another drive | Copy, compare, delete | The copy |
+| Registry key or value | Registry API, after comparing it with what was saved | Types, raw bytes and permissions; also a `.reg` file for Registry Editor |
+| Scheduled task | Task Scheduler. Tasks with a saved password are refused | Its XML and permissions |
+| Service | Service Control Manager, only when it is stopped. Services with an account that needs a password are refused | Its settings and whole registry key |
+
+Restoring never overwrites. When something is already in the original place, the
+item stays in Quarantine.
+
+## Where it is kept
+
+| Items | Folder | Who can change it |
+|---|---|---|
+| The user's own: AppData, desktop, `HKCU` | `%LOCALAPPDATA%\Residue\quarantine` | The user |
+| Everything else | `%ProgramData%\Residue\quarantine` | Administrators only; users can read it |
+
+Staging builds use `Residue Staging` in both places. Each removal is a folder
+`YYYYMMDD-HHMMSS-xxxx`:
+
+```
+manifest.json          what was removed, and the state of each item
+items\1\saved.json     everything needed to put item 1 back
+items\1\key.reg        the same for Registry Editor (or task.xml, service.reg)
+items\2\Old App\       a folder that was moved
+```
+
+`manifest_version` is 1. The manifest holds the SHA-256 of every `saved.json`. For
+the administrators' store, the SHA-256 of the manifest itself is kept in
+`HKLM\SOFTWARE\Residue\Seals`, so a record that was changed or planted by another
+program is shown but never restored.
+
+After 30 days in Quarantine the app reminds the user. It never deletes by itself.
+
+## Administrator permission
+
+The app runs as a normal user. For items that need more, Windows starts the same
+program once more as administrator, after asking the user. That helper takes one
+job through a pipe that only it can answer; the job's SHA-256 is on the command
+line the user agreed to. It scans for itself, checks everything above again, touches
+only items outside the user's own, and ends.
+
+When the whole app runs as administrator in another account than the person at the
+desktop, it leaves that person's own items alone and says so.
+
+## Tests
+
+- `crates/quarantine/tests` stops a removal at every step and checks that everything
+  can be restored; it runs on any OS.
+- `crates/winops/tests` checks what Windows really does (open files, running
+  programs, links, permissions, odd registry values, tasks, services).
+- `crates/cli/tests/removal.rs` runs the real program and its helper: scan, remove,
+  restore, delete, a conflict, a change after the scan, and crashes in the middle.
+
+The last two change the machine, so they only use made-up items and only run with
+`RESIDUE_PLANT_TESTS=1`.

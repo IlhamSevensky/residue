@@ -131,7 +131,15 @@
       ],
       "verdict": "Folder that Bluefin Photo Editor used. That app is no longer installed, so this is most likely what it left behind.",
       "protected": null,
-      "size_bytes": 671088640
+      "size_bytes": 671088640,
+      "contents": {
+        "bytes": 671088640,
+        "files": 3728,
+        "changed_at": "2025-04-14T10:00:00Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
     },
     {
       "id": "f-0005",
@@ -159,7 +167,15 @@
       ],
       "verdict": "Folder that Pixelforge used. That app is no longer installed, so this is most likely what it left behind.",
       "protected": null,
-      "size_bytes": 1181116006
+      "size_bytes": 1181116006,
+      "contents": {
+        "bytes": 1181116006,
+        "files": 6561,
+        "changed_at": "2025-05-14T10:00:00Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
     },
     {
       "id": "f-0006",
@@ -203,7 +219,15 @@
       ],
       "verdict": "Folder that no installed app seems to use. It may belong to an app you removed, or to a portable app you still use, so check before removing it.",
       "protected": null,
-      "size_bytes": 325058560
+      "size_bytes": 325058560,
+      "contents": {
+        "bytes": 325058560,
+        "files": 1805,
+        "changed_at": "2025-07-14T10:00:00Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
     },
     {
       "id": "f-0008",
@@ -223,7 +247,15 @@
       ],
       "verdict": "Settings and data a Store app left behind. If you install the app again it starts fresh.",
       "protected": null,
-      "size_bytes": 48234496
+      "size_bytes": 48234496,
+      "contents": {
+        "bytes": 48234496,
+        "files": 267,
+        "changed_at": "2025-08-14T10:00:00Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
     },
     {
       "id": "f-0009",

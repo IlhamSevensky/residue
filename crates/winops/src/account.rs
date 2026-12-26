@@ -1,0 +1,97 @@
+//! Whose account this program runs in, and Windows' own folders.
+
+use residue_quarantine::OpError;
+use windows::core::{GUID, PWSTR};
+use windows::Win32::Foundation::{LocalFree, HLOCAL};
+use windows::Win32::Security::Authorization::ConvertSidToStringSidW;
+use windows::Win32::Security::{GetTokenInformation, TokenUser, TOKEN_QUERY, TOKEN_USER};
+use windows::Win32::System::Com::CoTaskMemFree;
+use windows::Win32::System::Threading::*;
+use windows::Win32::UI::Shell::*;
+use windows::Win32::UI::WindowsAndMessaging::{GetShellWindow, GetWindowThreadProcessId};
+
+use crate::{from_win, Handle};
+
+fn sid_of(process: windows::Win32::Foundation::HANDLE) -> Result<String, OpError> {
+    // SAFETY: the size is asked for first; the SID points into the live buffer.
+    unsafe {
+        let mut token = Default::default();
+        OpenProcessToken(process, TOKEN_QUERY, &mut token).map_err(from_win)?;
+        let token = Handle(token);
+        let mut need = 0u32;
+        let _ = GetTokenInformation(token.0, TokenUser, None, 0, &mut need);
+        let mut buf = vec![0u64; (need as usize).div_ceil(8).max(1)];
+        GetTokenInformation(
+            token.0,
+            TokenUser,
+            Some(buf.as_mut_ptr().cast()),
+            need,
+            &mut need,
+        )
+        .map_err(from_win)?;
+        let user = &*buf.as_ptr().cast::<TOKEN_USER>();
+        let mut text = PWSTR::null();
+        ConvertSidToStringSidW(user.User.Sid, &mut text).map_err(from_win)?;
+        let s = String::from_utf16_lossy(text.as_wide());
+        LocalFree(Some(HLOCAL(text.0.cast())));
+        Ok(s)
+    }
+}
+
+/// Whether this program runs in the account of the person at the desktop. With
+/// "Run as administrator" and another account's password it does not, and then
+/// `HKCU` and AppData are not theirs. True when there is no desktop to compare to.
+pub fn is_desktop_user() -> bool {
+    // SAFETY: plain queries with live out pointers.
+    let desktop = unsafe {
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(GetShellWindow(), Some(&mut pid));
+        if pid == 0 {
+            return true;
+        }
+        match OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) {
+            Ok(h) => sid_of(Handle(h).0),
+            // Another account's process can't always be opened.
+            Err(_) => return false,
+        }
+    };
+    let own = sid_of(unsafe { GetCurrentProcess() });
+    match (own, desktop) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
+}
+
+/// Folders asked from Windows itself. Environment variables can be changed by
+/// the user's own programs, so the administrator step never goes by them.
+pub fn folder(name: &str) -> Option<String> {
+    let id: &GUID = match name.to_ascii_uppercase().as_str() {
+        "SYSTEMROOT" | "WINDIR" => &FOLDERID_Windows,
+        "PROGRAMFILES" | "PROGRAMW6432" => &FOLDERID_ProgramFiles,
+        "PROGRAMFILES(X86)" => &FOLDERID_ProgramFilesX86,
+        "COMMONPROGRAMFILES" | "COMMONPROGRAMW6432" => &FOLDERID_ProgramFilesCommon,
+        "COMMONPROGRAMFILES(X86)" => &FOLDERID_ProgramFilesCommonX86,
+        "PROGRAMDATA" | "ALLUSERSPROFILE" => &FOLDERID_ProgramData,
+        "PUBLIC" => &FOLDERID_Public,
+        "USERPROFILE" => &FOLDERID_Profile,
+        "APPDATA" => &FOLDERID_RoamingAppData,
+        "LOCALAPPDATA" => &FOLDERID_LocalAppData,
+        "LOCALLOW" => &FOLDERID_LocalAppDataLow,
+        "PROGRAMS" => &FOLDERID_Programs,
+        "COMMONPROGRAMS" => &FOLDERID_CommonPrograms,
+        "STARTUP" => &FOLDERID_Startup,
+        "COMMONSTARTUP" => &FOLDERID_CommonStartup,
+        "DESKTOP" => &FOLDERID_Desktop,
+        "PUBLICDESKTOP" => &FOLDERID_PublicDesktop,
+        "DOCUMENTS" => &FOLDERID_Documents,
+        "SAVEDGAMES" => &FOLDERID_SavedGames,
+        _ => return None,
+    };
+    // SAFETY: Windows allocates the text; it is freed once.
+    unsafe {
+        let p = SHGetKnownFolderPath(id, KF_FLAG_DONT_VERIFY, None).ok()?;
+        let s = String::from_utf16_lossy(p.as_wide());
+        CoTaskMemFree(Some(p.0.cast()));
+        (!s.is_empty()).then_some(s)
+    }
+}

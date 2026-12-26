@@ -313,6 +313,17 @@ fn launcher_games(s: &Scan) -> Vec<(String, String)> {
     out
 }
 
+/// Whether a program that Windows remembers starting is itself an installer or
+/// updater, which says nothing about the app still being used.
+fn is_installer(program: &str) -> bool {
+    let stem = name_from_path(program).to_lowercase();
+    let file = residue_core::paths::file_name(program).to_lowercase();
+    residue_core::names::is_generic_name(file.trim_end_matches(".exe"))
+        || ["setup", "install", "update"]
+            .iter()
+            .any(|w| stem.contains(w) || file.contains(w))
+}
+
 /// Program names (exe files) in an installed app's folder and the folders
 /// directly inside it: apps often name their data folder after their program
 /// rather than their title.
@@ -409,6 +420,21 @@ fn alive(s: &Scan) -> Alive {
         a.name(&game, Some(&game));
         a.name(&name_from_path(&dir), Some(&game));
         a.path(&dir, Some(&game));
+    }
+    // Programs running now, and programs this user started before that are still
+    // there: the only trace of a portable app.
+    let running = s.view.running_programs();
+    let remembered = s.view.remembered_programs();
+    let windows = |p: &str| s.in_windows_dir(p);
+    for p in running.iter().flatten().filter(|p| !windows(p)) {
+        a.file(p, None);
+        a.name(&name_from_path(p), None);
+    }
+    for p in remembered.iter().filter(|p| !windows(p)) {
+        if !is_installer(p) && s.view.path_state(p) == residue_core::system::PathState::Exists {
+            a.file(p, None);
+            a.name(&name_from_path(p), None);
+        }
     }
     // Every installed app's own folder: the names of the programs in it.
     let owned: Vec<(String, String)> = a
@@ -529,14 +555,21 @@ fn folders(s: &mut Scan, alive: &Alive) {
                 });
                 verdict = format!("Used by {}, which is no longer installed.", o.app);
             }
-            if let Some(days) = d.idle_days.filter(|d| *d >= IDLE_DAYS) {
+            // At any depth when it can be read; otherwise what is directly in it.
+            let facts = s.facts(&d.path);
+            let idle_days = facts
+                .as_ref()
+                .and_then(|f| f.changed_at.as_deref())
+                .and_then(|t| residue_core::time::days_since(t, std::time::SystemTime::now()))
+                .or(d.idle_days);
+            if let Some(days) = idle_days.filter(|d| *d >= IDLE_DAYS) {
                 score += 20;
                 evidence.push(Evidence {
                     kind: EvidenceKind::Untouched,
-                    detail: format!("Nothing directly inside has changed in {days} days"),
+                    detail: format!("Not changed in {days} days"),
                 });
             }
-            if let Some(days) = d.idle_days.filter(|d| *d < RECENT_DAYS) {
+            if let Some(days) = idle_days.filter(|d| *d < RECENT_DAYS) {
                 evidence.push(Evidence {
                     kind: EvidenceKind::RecentlyChanged,
                     detail: match days {
@@ -560,7 +593,7 @@ fn folders(s: &mut Scan, alive: &Alive) {
                 evidence,
                 verdict,
             );
-            f.size_bytes = s.view.dir_size(&d.path);
+            set_contents(&mut f, facts);
             let why = left_alone_by_name(&d.name);
             s.add_with(f, why);
         }
@@ -578,6 +611,11 @@ fn folders(s: &mut Scan, alive: &Alive) {
         items,
         reason: (!errors.is_empty()).then(|| errors.join("; ")),
     });
+}
+
+fn set_contents(f: &mut Finding, facts: Option<FolderFacts>) {
+    f.size_bytes = facts.as_ref().filter(|c| c.complete).map(|c| c.bytes);
+    f.contents = facts;
 }
 
 /// Whether a folder is under the user's AppData (Roaming, Local or LocalLow).
@@ -648,7 +686,7 @@ fn store_packages(s: &mut Scan) {
             }],
             "Data from a Store app that is no longer installed. Removing it resets the app if you reinstall it.".into(),
         );
-        f.size_bytes = s.view.dir_size(&d.path);
+        set_contents(&mut f, s.facts(&d.path));
         // windows_ie_ac_001 and the like: Windows' own app containers.
         let why = d
             .name
