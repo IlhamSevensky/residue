@@ -114,6 +114,11 @@ function Without-Zephyr {
   Remove-Item "$pf\Zephyr", "$ad\Zephyr" -Recurse -Force; reg.exe delete 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Zephyr' /f | Out-Null; reg.exe delete 'HKCU\Software\Zephyr' /f | Out-Null
   $keep = @($items | Where-Object { $_.id -notlike 'shorter name*' }); $items.Clear(); $keep | ForEach-Object { $items.Add($_) }
 }
+function Without-Reader {
+  Remove-Item "$pf\Zephyrnote Reader", "$ad\Zephyrnote Reader", "$pd\Zephyrnote Reader", "$ad\Quillmark Labs\Zephyrnote Reader" -Recurse -Force
+  foreach ($k in 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ZephyrnoteReader', 'HKCU\Software\Zephyrnote Reader', 'HKLM\SOFTWARE\Quillmark Labs\Zephyrnote Reader', 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\zephyrnotereader.exe') { reg.exe delete $k /f | Out-Null }
+  $keep = @($items | Where-Object { $_.id -notlike 'longer name*' }); $items.Clear(); $keep | ForEach-Object { $items.Add($_) }
+}
 function Without-Service {
   sc.exe delete OrbitSync | Out-Null; schtasks.exe /delete /tn Orbit /f | Out-Null
   $keep = @($items | Where-Object { $_.id -notmatch 'service called|task called' }); $items.Clear(); $keep | ForEach-Object { $items.Add($_) }

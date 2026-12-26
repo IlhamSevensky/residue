@@ -1,7 +1,7 @@
 # Real apps for the same comparison: the app from the cloud test's own list, before and after pictures of the machine.
 $script:real = (Get-Content tests/cloud/popular.json -Raw | ConvertFrom-Json).apps
 # Everything between "function Snap" and "function New-Since" comes from the cloud test, so both count the same things.
-$src = Get-Content tests/cloud/popular.ps1 -Raw
+$src = (Get-Content tests/cloud/popular.ps1 -Raw) -replace "`r", ''
 Invoke-Expression ([regex]::Match($src, '(?s)function Snap \{.*?\n\}\n').Value)
 Invoke-Expression ([regex]::Match($src, '(?s)function Get-Setup \{.*?\n\}\n').Value)
 function Minus($x, $y) { foreach ($k in $x.Keys) { foreach ($p in $x[$k].Keys) { if (!$y[$k].ContainsKey($p)) { [pscustomobject]@{ kind = $k; path = $p } } } } }
