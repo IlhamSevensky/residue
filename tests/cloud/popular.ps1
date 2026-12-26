@@ -120,7 +120,7 @@ try {
   }
 
   # ---- Start clean: some apps come with the machine -----------------------------
-  foreach ($e in Get-Entries | Where-Object { $_.DisplayName -match $a.main }) {
+  foreach ($e in Get-Entries | Where-Object { $_.DisplayName -match $a.main -or ($a.without -and $_.DisplayName -match $a.without) }) {
     $row.notes += "the machine came with $($e.DisplayName), removed first"
     if ($e.PSChildName -match '^\{[0-9A-F-]{36}\}$') { Run-Setup msiexec.exe "/x $($e.PSChildName) /qn /norestart" }
     else { $u = $e.UninstallString -match '^"([^"]+)"' ? $Matches[1] : $e.UninstallString; Run-Setup $u '/S' }
