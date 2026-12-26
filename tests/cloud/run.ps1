@@ -89,7 +89,7 @@ try {
 
   if ($Part -in 'all', 'remove') { . "$here\part-remove.ps1" }
   if ($Part -eq 'all') { foreach ($a in $gone) { Install $a; Use-Once $a } }
-  if ($Part -in 'all', 'uninstall') { . "$here\part-uninstall.ps1"; Stop-Recording; Stop-Process -Id $app.Id -Force; Wait 500 }
+  if ($Part -in 'all', 'uninstall') { . "$here\part-uninstall.ps1"; Stop-Recording; Stop-Process -Id $app.Id -Force; $script:app = $null; Wait 500 }
   if ($Part -in 'all', 'record') { . "$here\part-record.ps1" }
 } catch {
   Check 'The test ran to its end' $false "$_ at $($_.InvocationInfo.PositionMessage -replace '\s+', ' ')"

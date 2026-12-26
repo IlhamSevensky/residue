@@ -94,7 +94,7 @@ Copy-Item "$tmp\history.json" "$data\history.json"
 Open-Screen
 . "$here\video-remove.ps1"
 Stop-Recording
-Stop-Process -Id $app.Id -Force; Wait 500
+Stop-Process -Id $app.Id -Force; $script:app = $null; Wait 500
 
 # ---- 6. What is still there afterwards ---------------------------------------
 $r = Scan 'scan-4-cleaned'

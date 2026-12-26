@@ -60,7 +60,7 @@ Press-Fixed 'Close'
 $bad = @($checks | Where-Object { $_.ok -eq $false }).Count
 Say 'Done' "The record was compared with what is really new on this PC. $(@($checks | Where-Object ok).Count) checks passed, $bad failed." 3500
 Stop-Recording
-Stop-Process -Id $app.Id -Force; Wait 500
+Stop-Process -Id $app.Id -Force; $script:app = $null; Wait 500
 
 # ---- The others, from the command line --------------------------------------------
 foreach ($a in $gone | Where-Object id -ne '7zip') {
