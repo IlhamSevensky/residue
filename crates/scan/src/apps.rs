@@ -13,7 +13,7 @@ use residue_core::paths::{expand_env, file_name, is_judgeable, is_within, normal
 use residue_core::system::*;
 use residue_core::*;
 
-use crate::launchers::{games, Game, Launcher};
+use crate::launchers::{games, still_has, Game, Launcher};
 use crate::unclaimed::{
     alive, is_system_dir, key, left_alone_by_name, program_names, roots, Claim,
 };
@@ -246,11 +246,25 @@ pub fn still_installed(
     config: &ScanConfig,
     app: &AppIdentity,
 ) -> Option<bool> {
-    let list = installed_apps(view, config);
+    let s = Scan::looking(view, config, Inventory::uninstall_only(view));
+    let list = list(&s);
     if list.apps.iter().any(|a| a.identity.id == app.id) {
         return Some(true);
     }
-    list.not_read.is_empty().then_some(false)
+    if app.source == AppSource::Store {
+        return view.store_packages().is_ok().then_some(false);
+    }
+    // One other app's unreadable entry says nothing about this app.
+    let key = app.id.splitn(3, ':').nth(2).unwrap_or_default();
+    let other = |e: &str| match e.rsplit_once(": ") {
+        Some((name, _)) => !name.contains(r"\Uninstall") && !name.eq_ignore_ascii_case(key),
+        None => false,
+    };
+    match &s.inv.uninstall {
+        Ok(r) if r.errors.iter().all(|e| other(e)) => {}
+        _ => return None,
+    }
+    still_has(view, &s.inv, &app.id)
 }
 
 impl Inventory {

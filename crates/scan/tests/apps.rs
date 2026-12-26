@@ -428,6 +428,13 @@ fn games_come_from_their_launchers_once() {
         still_installed(&pc, &config(), &steam.identity),
         Some(false)
     );
+    // Its library is on a drive that isn't there now: that is not "gone".
+    pc = pc.file(&format!(r"{lib}\libraryfolders.vdf"));
+    pc.texts.insert(
+        format!(r"{lib}\libraryfolders.vdf"),
+        r#""libraryfolders" { "1" { "path" "E:\\Games" "apps" { "77" "900" } } }"#.into(),
+    );
+    assert_eq!(still_installed(&pc, &config(), &steam.identity), None);
 }
 
 #[test]

@@ -31,21 +31,28 @@ fn engine(use_helper: bool) -> Engine {
     }
 }
 
-pub fn remove(report: &Path, ids: &[String], use_helper: bool) -> Result<()> {
+pub fn remove(report: &Path, ids: &[String], app: Option<&str>, use_helper: bool) -> Result<()> {
     let text = std::fs::read(report).with_context(|| format!("reading {}", report.display()))?;
     let report: Report = serde_json::from_slice(&text).context("not a Residue scan report")?;
     let engine = engine(use_helper);
+    let record = app
+        .map(|id| {
+            Uninstaller::new()
+                .and_then(|u| u.records().load(id))
+                .with_context(|| format!("Residue has no record of {id}"))
+        })
+        .transpose()?;
     let mut picked = Vec::new();
     for id in ids {
         let Some(f) = report.findings.iter().find(|f| f.id == *id) else {
             bail!("no item {id} in this report");
         };
-        if let Some(why) = engine.blocked(f) {
+        if let Some(why) = engine.blocked_for(f, record.as_ref()) {
             bail!("{id} ({}) can't be removed: {why}", f.target.display());
         }
         picked.push(Picked::from(f));
     }
-    let out = engine.remove(picked, &Print);
+    let out = engine.remove_for(record.as_ref(), picked, &Print);
     let mut skipped = out.refused.len();
     for (p, why) in &out.refused {
         println!("Skipped  {}: {why}", p.target.display());

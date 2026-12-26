@@ -1,10 +1,8 @@
 //! Games installed through Steam and the Epic Games Launcher, from the launchers'
 //! own manifests.
 
-use std::collections::HashSet;
-
-use residue_core::paths::normalize;
-use residue_core::system::SystemView;
+use residue_core::paths::{normalize, parent};
+use residue_core::system::{PathState, SystemView};
 
 use crate::Inventory;
 
@@ -70,36 +68,97 @@ fn vdf_pairs(text: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-pub(crate) fn games(view: &dyn SystemView, inv: &Inventory) -> Vec<Game> {
-    let mut out = Vec::new();
-    // Steam: its library list, then one manifest per installed game.
-    let mut steam_roots: Vec<String> = Vec::new();
-    if let Ok(r) = &inv.uninstall {
-        for e in &r.items {
-            if e.display_name.trim().eq_ignore_ascii_case("steam") && !e.install_location.is_empty()
-            {
-                steam_roots.push(e.install_location.trim().trim_matches('"').to_string());
-            }
+/// Steam's library folders, each with the ids Steam lists for it.
+fn steam_libraries(view: &dyn SystemView, inv: &Inventory) -> Vec<(String, Vec<String>)> {
+    let mut roots: Vec<String> = Vec::new();
+    for e in inv.uninstall.iter().flat_map(|r| &r.items) {
+        if !e.display_name.trim().eq_ignore_ascii_case("steam") {
+            continue;
+        }
+        let dir = e.install_location.trim().trim_matches('"');
+        let by_command = || parent(e.uninstall_string.trim().trim_matches('"'));
+        if !dir.is_empty() {
+            roots.push(dir.to_string());
+        } else if let Some(d) = by_command() {
+            roots.push(d);
         }
     }
     if let Some(p) = view.env("ProgramFiles(x86)") {
-        steam_roots.push(format!(r"{p}\Steam"));
+        roots.push(format!(r"{p}\Steam"));
     }
-    let mut libraries: Vec<String> = Vec::new();
-    for root in &steam_roots {
-        libraries.push(root.clone());
-        if let Some(t) = view.read_text(&format!(r"{root}\steamapps\libraryfolders.vdf")) {
-            libraries.extend(
-                vdf_pairs(&t)
-                    .into_iter()
-                    .filter(|(k, _)| k == "path")
-                    .map(|(_, v)| v),
-            );
+    let mut out: Vec<(String, Vec<String>)> = Vec::new();
+    for root in roots {
+        let text = view.read_text(&format!(r"{root}\steamapps\libraryfolders.vdf"));
+        out.push((root, Vec::new()));
+        // Each library is its "path", and later its "apps": id and size pairs.
+        for (k, v) in vdf_pairs(text.as_deref().unwrap_or_default()) {
+            if k == "path" {
+                out.push((v, Vec::new()));
+            } else if k.chars().all(|c| c.is_ascii_digit()) {
+                if let Some(lib) = out.last_mut() {
+                    lib.1.push(k);
+                }
+            }
         }
     }
-    let mut seen = HashSet::new();
-    libraries.retain(|l| seen.insert(normalize(l)));
-    for lib in libraries {
+    let mut merged: Vec<(String, Vec<String>)> = Vec::new();
+    for (lib, ids) in out {
+        match merged
+            .iter_mut()
+            .find(|m| normalize(&m.0) == normalize(&lib))
+        {
+            Some(m) => m.1.extend(ids),
+            None => merged.push((lib, ids)),
+        }
+    }
+    merged
+}
+
+/// Whether a launcher still has a game, read from its own files. `None` when it
+/// can't be told: a library on an unplugged drive, or a file being rewritten.
+pub(crate) fn still_has(view: &dyn SystemView, inv: &Inventory, id: &str) -> Option<bool> {
+    if let Some(key) = id.strip_prefix("STEAM:") {
+        let manifest = format!("appmanifest_{key}.acf");
+        for (lib, ids) in steam_libraries(view, inv) {
+            let apps = format!(r"{lib}\steamapps");
+            if view.path_state(&apps) != PathState::Exists {
+                if ids.iter().any(|i| i == key) {
+                    return None;
+                }
+                continue;
+            }
+            if view
+                .list_files(&apps)
+                .iter()
+                .any(|f| f.eq_ignore_ascii_case(&manifest))
+            {
+                return Some(true);
+            }
+        }
+    }
+    if id.starts_with("EPIC:") {
+        let dir = format!(r"{}\{EPIC_MANIFESTS}", view.env("ProgramData")?);
+        let whole = |f: &String| {
+            view.read_text(&format!(r"{dir}\{f}"))
+                .is_some_and(|t| serde_json::from_str::<serde_json::Value>(&t).is_ok())
+        };
+        let items = view.list_files(&dir);
+        if !items
+            .iter()
+            .filter(|f| f.to_lowercase().ends_with(".item"))
+            .all(whole)
+        {
+            return None;
+        }
+    }
+    Some(false)
+}
+
+const EPIC_MANIFESTS: &str = r"Epic\EpicGamesLauncher\Data\Manifests";
+
+pub(crate) fn games(view: &dyn SystemView, inv: &Inventory) -> Vec<Game> {
+    let mut out = Vec::new();
+    for (lib, _) in steam_libraries(view, inv) {
         let apps = format!(r"{lib}\steamapps");
         for f in view.list_files(&apps) {
             let lower = f.to_lowercase();
@@ -127,7 +186,7 @@ pub(crate) fn games(view: &dyn SystemView, inv: &Inventory) -> Vec<Game> {
     }
     // Epic Games Launcher: one JSON manifest per installed game.
     if let Some(pd) = view.env("ProgramData") {
-        let dir = format!(r"{pd}\Epic\EpicGamesLauncher\Data\Manifests");
+        let dir = format!(r"{pd}\{EPIC_MANIFESTS}");
         for f in view.list_files(&dir) {
             if !f.to_lowercase().ends_with(".item") {
                 continue;

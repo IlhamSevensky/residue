@@ -213,6 +213,15 @@ impl Uninstaller {
         review::leftovers(&self.view, &scan_config(None), record)
     }
 
+    /// [`Uninstaller::leftovers`] as a report, for `Engine::remove_for`.
+    pub fn report(&self, record: &AppRecord) -> residue_core::Report {
+        review::report(&self.view, &scan_config(None), record)
+    }
+
+    pub fn records(&self) -> &Records {
+        &self.records
+    }
+
     /// Bytes in the app's folders when it was recorded, and now.
     pub fn freed(&self, record: &AppRecord) -> (u64, u64) {
         review::freed(&self.view, record)
