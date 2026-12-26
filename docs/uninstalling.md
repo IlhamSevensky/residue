@@ -81,6 +81,10 @@ share is protected.
 A folder also stays while a service, scheduled task, shortcut, startup entry or running
 program uses it or has its name, and the reason says which one.
 
+The review also lists components, file types and Explorer menu entries that start a program
+or DLL in the app's own folder, once that is gone. They are **Likely leftovers**, never
+selected at first, and go to Quarantine as a whole. The name alone is never a reason.
+
 Settings for everyone are looked up by name after the uninstall, also without a
 recording: `SOFTWARE\<app>` and `SOFTWARE\<maker>\<app>`, for 64-bit and 32-bit programs.
 

@@ -22,6 +22,9 @@ pub struct Fake {
     pub open_with: Vec<OpenWithEntry>,
     pub file_types: Vec<ProgIdEntry>,
     pub fonts: Vec<FontEntry>,
+    pub classes: Vec<ClassEntry>,
+    /// Keys in a maker's key, by its lower-case name.
+    pub vendor_keys: HashMap<String, Vec<String>>,
     pub dirs: HashMap<String, Vec<DirEntry>>,
     pub families: Vec<String>,
     pub user_keys: Vec<String>,
@@ -146,6 +149,15 @@ impl SystemView for Fake {
     }
     fn user_file_types(&self) -> Result<Read<ProgIdEntry>, SourceError> {
         Ok(Read::ok(self.file_types.clone()))
+    }
+    fn class_entries(&self) -> Result<Read<ClassEntry>, SourceError> {
+        Ok(Read::ok(self.classes.clone()))
+    }
+    fn user_vendor_keys(&self, vendor: &str) -> Vec<String> {
+        self.vendor_keys
+            .get(&vendor.to_lowercase())
+            .cloned()
+            .unwrap_or_default()
     }
     fn fonts(&self) -> Result<Read<FontEntry>, SourceError> {
         Ok(Read::ok(self.fonts.clone()))

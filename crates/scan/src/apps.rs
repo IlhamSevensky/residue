@@ -9,7 +9,7 @@ use std::collections::HashSet;
 use residue_core::app::*;
 use residue_core::channel::Channel;
 use residue_core::cmdline::CmdTarget;
-use residue_core::names::{clean_app_name, clean_publisher, is_generic_name};
+use residue_core::names::{clean_app_name, clean_publisher, is_generic_name, Likeness, Name};
 use residue_core::paths::{expand_env, file_name, is_judgeable, is_within, normalize, parent};
 use residue_core::system::*;
 use residue_core::*;
@@ -407,6 +407,7 @@ impl Inventory {
             shared: none(),
             open_with: none(),
             file_types: none(),
+            classes: none().into(),
             fonts: none(),
         }
     }
@@ -533,6 +534,16 @@ fn starters(s: &Scan, dir: Option<&str>, msi: Option<&str>) -> Starters {
             add(t, &p);
         }
     }
+    for v in s.classes().iter().flat_map(|r| &r.items) {
+        if let Some(p) = all_run(&v.commands) {
+            let t = Target::RegKey {
+                hive: v.hive,
+                view: v.view,
+                key: v.key.clone(),
+            };
+            add(t, &p);
+        }
+    }
     Starters { found }
 }
 
@@ -568,7 +579,7 @@ fn own_folder(
         };
         let mut dir = parent(&p)?;
         for _ in 0..2 {
-            if usable(&dir) && named_after(file_name(&dir), &[key(&clean_app_name(name))]) {
+            if usable(&dir) && named_after(file_name(&dir), &[clean_app_name(name)]) {
                 return Some((dir, format!("The uninstaller of {name} is in it")));
             }
             dir = parent(&dir)?;
@@ -606,21 +617,24 @@ fn common_folder(s: &Scan, files: &[String]) -> Option<String> {
 
 /// Whether a folder or key is called like this app.
 pub fn is_named_after(name: &str, app: &str) -> bool {
-    let own = key(&clean_app_name(app));
-    own.len() >= 3 && !is_generic_name(name) && named_after(name, &[own])
+    let own = clean_app_name(app);
+    key(&own).len() >= 3 && !is_generic_name(name) && named_after(name, &[own])
 }
 
 /// Whether a folder or key has one of the app's own names. Whole names, or one
-/// beginning with the other when both are long enough to mean something.
+/// beginning with all the words of the other when both are long enough to mean something.
 fn named_after(name: &str, own: &[String]) -> bool {
-    let k = key(name);
-    k.len() >= 3
-        && own.iter().any(|o| {
-            *o == k
-                || (k.len() >= 6
-                    && o.len() >= 6
-                    && (o.starts_with(&k) || k.starts_with(o.as_str())))
-        })
+    let name = Name::of(name);
+    let long = |n: &Name| n.key().len() >= 6;
+    name.key().len() >= 3
+        && own
+            .iter()
+            .map(|o| Name::of(o))
+            .any(|o| match o.likeness(&name) {
+                Likeness::Same => true,
+                Likeness::Words => long(&o) && long(&name),
+                Likeness::Letters | Likeness::Different => false,
+            })
 }
 
 /// Writes down everything that belongs to one app, while it is installed.
@@ -711,7 +725,9 @@ pub fn record_app(view: &dyn SystemView, config: &ScanConfig, app: &InstalledApp
         }
         rec.names = names;
         let names = names_of(&rec);
-        rec.names.clone_from(&names);
+        rec.names = names.iter().map(|n| key(n)).collect();
+        rec.names.sort();
+        rec.names.dedup();
         let vendor = key(&clean_publisher(&app.identity.publisher));
         data_folders(&s, &mut rec, &names, &vendor);
         settings_keys(&s, &mut rec, &names, &vendor);
@@ -744,7 +760,8 @@ fn recorded_names(r: &AppRecord) -> Vec<String> {
 /// What the folders and settings of the app on a record are called.
 fn names_of(rec: &AppRecord) -> Vec<String> {
     let mut names = rec.names.clone();
-    names.push(key(&clean_app_name(&rec.app.name)));
+    // As it is written, to know its words.
+    names.push(clean_app_name(&rec.app.name));
     names.extend(recorded_names(rec));
     names.retain(|n| n.len() >= 3);
     names.sort();
@@ -1027,6 +1044,13 @@ pub(crate) fn programs_of(s: &Scan, t: &Target) -> Vec<String> {
                             .filter(|e| key_is(Hive::CurrentUser, RegView::Native64, &e.key))
                             .flat_map(|e| &e.commands),
                     )
+                    .chain(
+                        s.classes()
+                            .iter()
+                            .flat_map(|r| &r.items)
+                            .filter(|e| key_is(e.hive, e.view, &e.key))
+                            .flat_map(|e| &e.commands),
+                    )
                     .filter_map(|c| command(c)),
             );
             out
@@ -1126,6 +1150,17 @@ pub(crate) fn why_used(others: &crate::unclaimed::Alive, i: &RecordItem) -> Opti
     Some(format!("{how} {}", users_of(others, i).join(", ")))
 }
 
+/// Something with a similar name, when nobody uses this by name. Only for things that
+/// are told apart by their names.
+pub(crate) fn similar_to(others: &crate::unclaimed::Alive, i: &RecordItem) -> Option<Evidence> {
+    let name = match &i.target {
+        Target::Folder { path } => file_name(path),
+        Target::RegKey { key, .. } if is_settings(key) => file_name(key),
+        _ => return None,
+    };
+    others.similar(&[name])
+}
+
 fn short_name(i: &RecordItem) -> bool {
     matches!(&i.target, Target::Folder { path } if key(file_name(path)).len() < 3)
         && i.evidence
@@ -1142,10 +1177,10 @@ pub(crate) fn empty_parents(
     others: &crate::unclaimed::Alive,
 ) -> Vec<(String, FolderFacts)> {
     let mut names = vec![
-        key(&clean_app_name(&rec.app.name)),
-        key(&clean_publisher(&rec.app.publisher)),
+        clean_app_name(&rec.app.name),
+        clean_publisher(&rec.app.publisher),
     ];
-    names.retain(|n| n.len() >= 3);
+    names.retain(|n| key(n).len() >= 3);
     let roots: Vec<String> = roots(s).iter().map(|r| normalize(r)).collect();
     let mut out: Vec<(String, FolderFacts)> = Vec::new();
     for up in crate::review::folders(rec).iter().filter_map(|f| parent(f)) {

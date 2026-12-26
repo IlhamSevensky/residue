@@ -10,7 +10,9 @@
 use std::collections::{HashMap, HashSet};
 
 use residue_core::cmdline::CmdTarget;
-use residue_core::names::{clean_app_name, clean_publisher, name_from_entry, name_from_path};
+use residue_core::names::{
+    clean_app_name, clean_publisher, name_from_entry, name_from_path, Likeness, Name,
+};
 use residue_core::paths::{expand_env, is_within, normalize, parent};
 use residue_core::system::ShortcutPlace;
 use residue_core::*;
@@ -162,7 +164,7 @@ pub(crate) struct Alive {
     /// Normalized folders that hold something alive, and whose they are.
     paths: Vec<(String, Holder)>,
     /// Normalized app, publisher and program names, and whose they are.
-    names: Vec<(String, Holder)>,
+    names: Vec<(Name, Holder)>,
     /// Names of settings keys that a recorded app made: only the very same name.
     recorded: Vec<(String, String)>,
     /// Names of the apps installed now, for owner history.
@@ -171,7 +173,7 @@ pub(crate) struct Alive {
     /// found on PATH and the tools in [`TOOL_DATA`].
     exact: HashMap<String, Holder>,
     /// Programs in Downloads that were started before: name and file name.
-    downloads: Vec<(String, String)>,
+    downloads: Vec<(Name, String)>,
     /// Programs that were started before and are gone now: name and full path.
     ran: Vec<(String, String)>,
 }
@@ -223,9 +225,17 @@ impl Alive {
         }
     }
     fn name(&mut self, n: &str, by: &Holder) {
+        let n = Name::of(n);
+        if n.key().len() >= 3 {
+            self.names.push((n, by.clone()));
+        }
+    }
+    /// The name of a program of an installed app. "zephyrnote.exe" of "Zephyrnote" says
+    /// less than the app's own name does.
+    fn program(&mut self, n: &str, by: &Holder) {
         let k = key(n);
-        if k.len() >= 3 {
-            self.names.push((k, by.clone()));
+        if !self.names.iter().any(|(n, b)| n.key() == k && b == by) {
+            self.name(n, by);
         }
     }
 
@@ -260,7 +270,8 @@ impl Alive {
         if k.len() < 3 {
             return Some(Claim::Short);
         }
-        let named = self.names.iter().filter(|(n, _)| alike(n, &k));
+        let me = Name::of(name);
+        let named = self.names.iter().filter(|(n, _)| holds(n, &me));
         for by in self
             .exact
             .get(&k)
@@ -276,8 +287,38 @@ impl Alive {
         }
         let mut downloads = self.downloads.iter();
         downloads
-            .find(|(n, _)| alike(n, &k))
+            .find(|(n, _)| holds(n, &me))
             .map(|(_, file)| Claim::Download(file.clone()))
+    }
+
+    /// Something whose name begins with the same letters as one of these, but not with
+    /// the same words. That holds nothing, and is worth telling.
+    pub(crate) fn similar(&self, names: &[&str]) -> Option<Evidence> {
+        let names: Vec<Name> = names.iter().map(|n| Name::of(n)).collect();
+        let close = |n: &Name| {
+            let near = |m: &Name| n.key().len().min(m.key().len()) >= 4;
+            names
+                .iter()
+                .any(|m| near(m) && n.likeness(m) == Likeness::Letters)
+        };
+        let found = self.names.iter().filter(|(n, _)| close(n));
+        let mut thing = None;
+        for (_, by) in found {
+            match by {
+                Holder::App(a) | Holder::Maker(a) => {
+                    return Some(similar_name(&format!("{a} is installed")))
+                }
+                Holder::Thing(what) => {
+                    thing.get_or_insert_with(|| similar_name(&format!("There is {what}")));
+                }
+            }
+        }
+        thing.or_else(|| {
+            let mut downloads = self.downloads.iter();
+            downloads
+                .find(|(n, _)| close(n))
+                .map(|(_, file)| similar_name(&format!("{file} is in Downloads")))
+        })
     }
 
     /// Whether this folder is itself an app's own. A program that lies loose in the
@@ -301,9 +342,29 @@ impl Alive {
     }
 }
 
-/// Whether two names can be the same app's: the same, or one begins with the other.
-fn alike(n: &str, k: &str) -> bool {
-    n == k || (k.len() >= 4 && n.starts_with(k)) || (n.len() >= 4 && k.starts_with(n))
+/// Whether two names can be the same app's: the same, or one begins with all the words of
+/// the other.
+fn alike(a: &Name, b: &Name) -> bool {
+    match a.likeness(b) {
+        Likeness::Same => true,
+        Likeness::Words => a.key().len().min(b.key().len()) >= 4,
+        Likeness::Letters | Likeness::Different => false,
+    }
+}
+
+/// Whether something called `n` can be what uses `me`. A program's name is often written
+/// in one piece, so "zephyrnotesync" may well belong with "Zephyrnote".
+fn holds(n: &Name, me: &Name) -> bool {
+    let (long, short) = (n.key().len(), me.key().len());
+    alike(n, me)
+        || (n.is_plain() && short >= 4 && long > short && n.likeness(me) == Likeness::Letters)
+}
+
+fn similar_name(what: &str) -> Evidence {
+    Evidence {
+        kind: EvidenceKind::SimilarName,
+        detail: format!("{what}, which has a similar name"),
+    }
 }
 
 /// Whether a file is in a folder called Downloads.
@@ -531,7 +592,7 @@ pub(crate) fn alive(s: &Scan) -> Alive {
         if in_downloads(p) {
             let file = residue_core::paths::file_name(p).to_string();
             if key(&name).len() >= 3 {
-                a.downloads.push((key(&name), file));
+                a.downloads.push((Name::of(&name), file));
             }
         } else {
             let file = residue_core::paths::file_name(p);
@@ -556,7 +617,7 @@ pub(crate) fn alive(s: &Scan) -> Alive {
         }
         let by = Holder::App(app);
         for program in program_names(s, &dir) {
-            a.name(&program, &by);
+            a.program(&program, &by);
         }
     }
     let env_names: Vec<(String, String)> = s
@@ -567,7 +628,7 @@ pub(crate) fn alive(s: &Scan) -> Alive {
         .collect();
     for (folder, owners) in TOOL_DATA {
         let tool = owners.iter().find_map(|o| {
-            let named = a.names.iter().find(|(n, _)| n.starts_with(o));
+            let named = a.names.iter().find(|(n, _)| n.key().starts_with(o));
             on_path.get(*o).or(named.map(|(_, by)| by)).cloned()
         });
         let variable = env_names.iter().find(|(k, _)| k.starts_with(folder));
@@ -613,7 +674,7 @@ fn package_managers(s: &Scan, a: &mut Alive) {
             }
         }
     }
-    let gone = s.without.map(|r| key(&clean_app_name(&r.app.name)));
+    let gone = s.without.map(|r| Name::of(&clean_app_name(&r.app.name)));
     if let Some(root) = or("ChocolateyInstall", "ProgramData", "chocolatey") {
         for d in s
             .view
@@ -622,7 +683,7 @@ fn package_managers(s: &Scan, a: &mut Alive) {
         {
             let name = d.name.split('.').next().unwrap_or(&d.name);
             // The package of an app that was just uninstalled can stay behind.
-            if gone.as_ref().is_some_and(|g| alike(g, &key(name))) {
+            if gone.as_ref().is_some_and(|g| alike(g, &Name::of(name))) {
                 continue;
             }
             let by = Holder::Thing(format!("the Chocolatey package {name}"));
@@ -721,6 +782,7 @@ fn steam_folders(s: &mut Scan, alive: &Alive) {
                 detail: "Steam has no installed game with this folder".into(),
             }];
             evidence.extend(age(idle_days(facts.as_ref(), &d)));
+            evidence.extend(alive.similar(&[&d.name]));
             let mut f = Finding::new(
                 Target::Folder {
                     path: d.path.clone(),
@@ -799,6 +861,11 @@ fn empty_start_menu_folders(s: &mut Scan, alive: &Alive) {
             if !holds_no_files(s, &d.path, 3) {
                 continue;
             }
+            let mut evidence = vec![Evidence {
+                kind: EvidenceKind::EmptyFolder,
+                detail: "It holds no shortcuts or files".into(),
+            }];
+            evidence.extend(alive.similar(&[&d.name]));
             let mut f = Finding::new(
                 Target::Folder {
                     path: d.path.clone(),
@@ -806,10 +873,7 @@ fn empty_start_menu_folders(s: &mut Scan, alive: &Alive) {
                 d.name.clone(),
                 EvidenceClass::Strong,
                 80,
-                vec![Evidence {
-                    kind: EvidenceKind::EmptyFolder,
-                    detail: "It holds no shortcuts or files".into(),
-                }],
+                evidence,
                 "Empty Start menu folder.".into(),
             );
             // A removal checks that it is still the same, like any other folder.
@@ -1011,6 +1075,13 @@ fn unclaimed_folder(
     let mut verdict = "No installed app seems to use this folder. It might belong to an app you removed, or to a portable app you still use.".to_string();
     let facts = s.facts(&d.path);
     let days = idle_days(facts.as_ref(), &d);
+    // Only the name tells a similar app from this one, so the known apps alone, which go
+    // by names too, are not enough then.
+    let mut names = vec![d.name.as_str()];
+    if let Told::App(app, _) = &told {
+        names.push(&app.name);
+    }
+    let similar = alive.similar(&names);
     if let Some(o) = s
         .config
         .history
@@ -1038,7 +1109,7 @@ fn unclaimed_folder(
             "{} uses a folder with this name, and it doesn't seem to be installed.",
             app.name
         );
-        if let Some(sign) = sign.filter(|_| !is_recent(days)) {
+        if let Some(sign) = sign.filter(|_| !is_recent(days) && similar.is_none()) {
             class = EvidenceClass::Strong;
             score = 60;
             evidence.push(sign_gone(&app.name, &sign));
@@ -1051,7 +1122,7 @@ fn unclaimed_folder(
                 kind: EvidenceKind::KnownApp,
                 detail: format!("Known apps that use a folder in it: {names}"),
             });
-            if apps.all_gone && !is_recent(days) {
+            if apps.all_gone && !is_recent(days) && similar.is_none() {
                 // Only then is the maker's whole folder that one app's.
                 if let [one] = apps.names.as_slice() {
                     app_guess = one.clone();
@@ -1082,6 +1153,7 @@ fn unclaimed_folder(
         }
         evidence.push(e);
     }
+    evidence.extend(similar);
     let by_history = evidence
         .iter()
         .any(|e| e.kind == EvidenceKind::OwnerUninstalled);
@@ -1171,7 +1243,7 @@ fn of_a_used_maker(
         };
         let facts = s.facts(&d.path);
         let days = idle_days(facts.as_ref(), &d);
-        if is_recent(days) {
+        if is_recent(days) || alive.similar(&[&d.name, &app.name]).is_some() {
             continue;
         }
         let mut evidence = vec![
@@ -1322,15 +1394,17 @@ fn user_keys(s: &mut Scan, alive: &Alive) {
         {
             continue;
         }
+        let mut evidence = vec![Evidence {
+            kind: EvidenceKind::Unclaimed,
+            detail: "No installed app or publisher has this name".into(),
+        }];
+        evidence.extend(alive.similar(&[&k]));
         let f = Finding::new(
             target,
             k.clone(),
             EvidenceClass::Weak,
             25,
-            vec![Evidence {
-                kind: EvidenceKind::Unclaimed,
-                detail: "No installed app or publisher has this name".into(),
-            }],
+            evidence,
             "Settings for a program that no longer seems to be installed.".into(),
         );
         let why = left_alone_by_name(&k);

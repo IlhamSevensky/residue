@@ -193,9 +193,9 @@ fn key_allowed(hive: Hive, key: &str) -> bool {
             true
         }
         ["software", "classes", "applications", _] => true,
-        ["software", "classes", name] => {
-            hive == Hive::CurrentUser && !name.starts_with('.') && !CLASSES_NEVER.contains(name)
+        ["software", "classes", name] if hive == Hive::CurrentUser => {
+            !name.starts_with('.') && !CLASSES_NEVER.contains(name)
         }
-        _ => false,
+        _ => protect::class_part(hive, key).is_some(),
     }
 }
