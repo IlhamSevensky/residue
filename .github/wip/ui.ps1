@@ -102,3 +102,10 @@ function Press-It($re) {
   $b = @(Front-Buttons | Where-Object { $_.text -match $re -and $_.on -and $_.w -gt 5 })
   if ($b) { "PRESS '$($b[0].text)' at $($b[0].x),$($b[0].y)"; [U]::Click($b[0].x, $b[0].y, $false, $false); $script:pressed = $true } elseif (Find-Text $re) { Click-Text $re -last; $script:pressed = $true } else { "PRESS '$re': not there"; $script:pressed = $false }
 }
+# A small part of the screen as text, to tell a ticked box from an empty one.
+function Look-At($x, $y, $w = 22, $h = 20) {
+  $b = New-Object System.Drawing.Bitmap $w, $h; [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($x, $y, 0, 0, $b.Size)
+  $colour = 0
+  $rows = for ($j = 0; $j -lt $h; $j++) { -join $(for ($i = 0; $i -lt $w; $i++) { $c = $b.GetPixel($i, $j); if ([Math]::Max([Math]::Max($c.R, $c.G), $c.B) - [Math]::Min([Math]::Min($c.R, $c.G), $c.B) -gt 60) { $colour++ }; ' .:-=+*#%@'[[int](9 - $c.GetBrightness() * 9)] }) }
+  $b.Dispose(); [pscustomobject]@{ rows = $rows; colour = $colour }
+}
