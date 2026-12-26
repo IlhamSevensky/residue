@@ -67,6 +67,14 @@ function Get-KeyPrint($key, $rel = '') {
   }
   foreach ($s in $key.GetSubKeyNames() | Sort-Object) { $k = $key.OpenSubKey($s); Get-KeyPrint $k "$rel\$s"; $k.Dispose() }
 }
+# Permissions as their owner and every single rule. Windows may list the same rules
+# in another order, which means the same while all of them allow something. With a
+# rule that denies, the order counts, so then it is compared too.
+function Read-Sddl($s) {
+  $rules = @([regex]::Matches($s, '\([^)]*\)').Value)
+  if (!($rules -match '^\((D|OD|XD);')) { $rules = @($rules | Sort-Object) }
+  "OWNER $($s -replace 'D:.*$', '') RULES $($rules -join '')"
+}
 # Everything about an item that a restore has to bring back, as lines of text.
 # $null when the item isn't there.
 function Get-Print($t) {
@@ -87,14 +95,14 @@ function Get-Print($t) {
       $s = New-Object -ComObject Schedule.Service; $s.Connect()
       try { $task = $s.GetFolder('\').GetTask($t.path.TrimStart('\')) } catch { return }
       $xml = $task.Xml -replace '(?s)\s*<SecurityDescriptor>.*?</SecurityDescriptor>', ''
-      "$xml`nSDDL $($task.GetSecurityDescriptor(7))"
+      "$xml`n$(Read-Sddl ($task.GetSecurityDescriptor(7)))"
     }
     'service' {
       $k = Get-Item "HKLM:\SYSTEM\CurrentControlSet\Services\$($t.name)" -ErrorAction SilentlyContinue
       if (!$k -or !(Get-Service $t.name -ErrorAction SilentlyContinue)) { return }
       $lines = foreach ($n in $k.GetValueNames() | Sort-Object) { "$n = $($k.GetValue($n, $null, 'DoNotExpandEnvironmentNames') -join "`0")" }
       $subs = $k.GetSubKeyNames() | Where-Object { $_ -ne 'Security' } | Sort-Object
-      @($lines) + "subkeys $($subs -join ',')" + "SDDL $((sc.exe sdshow $t.name) -join '')" -join "`n"
+      @($lines) + "subkeys $($subs -join ',')" + (Read-Sddl ((sc.exe sdshow $t.name) -join '')) -join "`n"
     }
   }
 }
@@ -251,4 +259,79 @@ function Tick-All($labels) {
     $s = Seen; Wheel -4
     if ((Seen) -eq $s) { return }
   }
+}
+
+# ---- Quarantine --------------------------------------------------------------
+function Quarantined {
+  foreach ($s in "$env:LOCALAPPDATA\Residue Staging\quarantine", "$env:ProgramData\Residue Staging\quarantine") {
+    Get-ChildItem "$s\*\manifest.json" -ErrorAction SilentlyContinue | ForEach-Object { Read-Report $_.FullName | ForEach-Object items }
+  }
+}
+function Review-Button { $n = @(Names | Where-Object { $_ -match '^Review \d+ items?$' }); if (!$n.Count) { throw 'no Review button' }; $n[-1] }
+function Move-Them($shot) {
+  Press-Fixed (Review-Button)
+  Await 'Move to Quarantine' | Out-Null
+  Shot "$shot-review"; Wait 1500
+  Press-Fixed 'Move to Quarantine'
+  Await 'View Quarantine' 90 | Out-Null
+  Wait 800; Shot "$shot-moved"
+}
+# Opens every folder's details, as the app asks for, and selects it there.
+function Choose-Folders($folders, $all, $shot) {
+  $opened = @{}
+  $pills = @{ strong = 'Likely leftover'; weak = 'Possible leftover' }
+  foreach ($f in $folders) {
+    if ($f.class -eq 'weak') {
+      $s = ($f.size_bytes ?? 0) -lt 1MB ? 'Other possible leftovers' : 'Possible leftovers'
+      if (!$opened[$s]) { Press-Near $s 'Show'; $opened[$s] = $true }
+    }
+    # An app with one folder has "View details" on its card; with more, each has its own.
+    $same = @($all | Where-Object { !$_.protected -and $_.class -eq $f.class -and $_.app_guess -eq $f.app_guess })
+    if ($same.Count -gt 1) {
+      $k = "$($f.app_guess)/$($f.class)"
+      if (!$opened[$k]) { Press-Near $f.app_guess 'Show details' -pill $pills[$f.class]; $opened[$k] = $true }
+      Press-Near $f.target.path 'View details'
+    } else {
+      Press-Near $f.app_guess 'View details' -pill $pills[$f.class]
+    }
+    Await 'Select for removal' | Out-Null
+    $shown = [bool](All $f.target.path).Count
+    Check "Details show the right folder: $($f.target.path)" $shown
+    Shot "$shot-$(($f.target.path -split '\\')[-2..-1] -join '-')"; Wait 1500
+    Press-Fixed 'Select for removal'
+  }
+}
+
+# ---- Other programs' windows --------------------------------------------------
+# Answers the windows of an app's own uninstaller the way a person would, until
+# $done says so. Only real buttons count: not the X in a title bar.
+function Answer-Uninstaller($done, $seconds = 120) {
+  $order = 'Yes', 'Uninstall', 'Next', 'OK', 'Finish', 'Close'
+  $end = [Environment]::TickCount64 + $seconds * 1000; $asked = @()
+  while ([Environment]::TickCount64 -lt $end) {
+    if (& $done) { return $asked }
+    foreach ($w in $AE::RootElement.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
+      try {
+        if ($w.Current.ProcessId -in $script:quiet) { continue }
+        $all = @($w.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition))
+        $buttons = @($all | Where-Object { $_.Current.ClassName -in 'Button', 'TNewButton', 'TButton' -and $_.Current.IsEnabled -and !$_.Current.IsOffscreen })
+        $pick = $null
+        foreach ($n in $order) { $pick = $buttons | Where-Object { ($_.Current.Name -replace '[&<>]', '').Trim() -eq $n } | Select-Object -First 1; if ($pick) { break } }
+        if (!$pick) { continue }
+        $h = [IntPtr]$w.Current.NativeWindowHandle
+        [W]::SetWindowPos($h, [IntPtr]::new(-1), 130, 330, 0, 0, 0x0041) | Out-Null
+        [W]::SetForegroundWindow($h) | Out-Null
+        Wait 1300
+        $asked += "$($w.Current.Name): $($pick.Current.Name -replace '&', '')"
+        Write-Host "  uninstaller asks, $($asked[-1])"
+        Shot "uninstaller-$($w.Current.Name -replace '\W+', '-')-$($asked.Count)"
+        Click-At $pick
+        Wait 600
+        break
+      } catch { Write-Host "  (window went away: $_)" }
+    }
+    Wait 250
+  }
+  Shot 'uninstaller-stuck'
+  throw "the uninstaller did not finish; answered: $($asked -join ' | ')"
 }

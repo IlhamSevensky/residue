@@ -10,6 +10,11 @@ on:
       ci_run:
         description: 'CI run whose build to test (empty: the newest green one on staging)'
         required: false
+      part:
+        description: 'What to test'
+        type: choice
+        options: [all, remove, uninstall]
+        default: all
 
 permissions:
   contents: read
@@ -18,8 +23,26 @@ permissions:
 concurrency: cloud-test
 
 jobs:
+  # Cheap Linux minutes, so a typing mistake never costs a Windows run.
+  scripts:
+    name: Read the test scripts (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          $bad = foreach ($f in Get-ChildItem tests/cloud/*.ps1) {
+            $e = $null; [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$e) | Out-Null
+            $e | ForEach-Object { "$($f.Name):$($_.Extent.StartLineNumber) $($_.Message)" }
+          }
+          if ($bad) { $bad; exit 1 }
+
   windows:
     name: Real apps (Windows)
+    needs: scripts
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -39,7 +62,9 @@ jobs:
       - name: Test
         shell: pwsh
         timeout-minutes: 12
-        run: ./tests/cloud/run.ps1 -Dist dist -Out cloud-out
+        env:
+          PART: ${{ inputs.part }}
+        run: ./tests/cloud/run.ps1 -Dist dist -Out cloud-out -Part $env:PART
       - if: always()
         uses: actions/upload-artifact@v4
         with:

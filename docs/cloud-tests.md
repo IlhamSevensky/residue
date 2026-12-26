@@ -14,9 +14,10 @@ gh api -X POST repos/IlhamSevensky/residue/actions/workflows/cloud-test.yml/disp
 
 GitHub shows the button only for workflows that are also on `main`; until the first
 release, use the command. It tests the newest green `staging` build from CI, so nothing
-is compiled. Give `inputs[ci_run]` to test the build of another CI run.
+is compiled. Give `inputs[ci_run]` to test the build of another CI run, and
+`inputs[part]` (`remove` or `uninstall`) to run only half of it.
 
-A run takes about 6 Windows minutes. This is a private repository, so those count
+Each half takes about 6 Windows minutes. This is a private repository, so those count
 against the account's monthly allowance for GitHub Actions.
 
 ## What it does
@@ -35,6 +36,16 @@ against the account's monthly allowance for GitHub Actions.
 6. On video, in the real app: scan, look at each folder, move to Quarantine, restore,
    compare every item with how it was, move again, delete permanently.
 7. Checks that Notepad++ still starts and that the personal files are unchanged.
+
+Then, on a second video, the four apps are installed again and uninstalled from
+Residue's **Apps** screen. The script answers their own uninstallers (Yes, Next,
+Uninstall, OK), as a person would. What they left goes to Quarantine, and Undo is
+tried once. A document put in WinMerge's program folder has to stay.
+
+An item counts as restored when its contents, dates, settings and permissions are the
+same. For scheduled tasks and services, which Windows writes down again itself, every
+permission rule is compared, but not the order in which Windows lists them (unless a
+rule denies something, because then the order matters).
 
 ## Results
 

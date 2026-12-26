@@ -1,20 +1,5 @@
 # The part on video: scan, move to Quarantine, restore, compare, delete for good.
 # Loaded by run.ps1: uses the variables and functions of run.ps1 and lib.ps1.
-function Quarantined {
-  foreach ($s in "$env:LOCALAPPDATA\Residue Staging\quarantine", "$env:ProgramData\Residue Staging\quarantine") {
-    Get-ChildItem "$s\*\manifest.json" -ErrorAction SilentlyContinue | ForEach-Object { Read-Report $_.FullName | ForEach-Object items }
-  }
-}
-function Review-Button { $n = @(Names | Where-Object { $_ -match '^Review \d+ items?$' }); if (!$n.Count) { throw 'no Review button' }; $n[-1] }
-function Move-Them($shot) {
-  Press-Fixed (Review-Button)
-  Await 'Move to Quarantine' | Out-Null
-  Shot "$shot-review"; Wait 1500
-  Press-Fixed 'Move to Quarantine'
-  Await 'View Quarantine' 90 | Out-Null
-  Wait 800; Shot "$shot-moved"
-}
-
 Start-Recording $ffmpeg "$Out\residue-remove-and-restore.mp4"
 Say 'A throwaway Windows PC in the cloud' "Real apps were installed and used: 7-Zip, VLC, KeePassXC, WinMerge and Notepad++." 3500
 Say 'Then four of them were removed' "7-Zip, VLC and KeePassXC with their own uninstallers. WinMerge's folder was deleted by hand. Notepad++ stays." 4500
@@ -26,28 +11,7 @@ Wait 1500; Shot '1-results'
 Say '2. Safe to remove' 'References to files that no longer exist. These are already selected.' 2500
 
 Say '3. Folders the apps left' 'Folders are never selected by Residue. Each one is opened and looked at first.' 1500
-$opened = @{}
-$pills = @{ strong = 'Likely leftover'; weak = 'Possible leftover' }
-foreach ($f in $folders) {
-  if ($f.class -eq 'weak') {
-    $s = ($f.size_bytes ?? 0) -lt 1MB ? 'Other possible leftovers' : 'Possible leftovers'
-    if (!$opened[$s]) { Press-Near $s 'Show'; $opened[$s] = $true }
-  }
-  # An app with one folder has "View details" on its card; with more, each has its own.
-  $same = @($r.findings | Where-Object { !$_.protected -and $_.class -eq $f.class -and $_.app_guess -eq $f.app_guess })
-  if ($same.Count -gt 1) {
-    $k = "$($f.app_guess)/$($f.class)"
-    if (!$opened[$k]) { Press-Near $f.app_guess 'Show details' -pill $pills[$f.class]; $opened[$k] = $true }
-    Press-Near $f.target.path 'View details'
-  } else {
-    Press-Near $f.app_guess 'View details' -pill $pills[$f.class]
-  }
-  Await 'Select for removal' | Out-Null
-  $shown = [bool](All $f.target.path).Count
-  Check "Details show the right folder: $($f.target.path)" $shown
-  Shot "2-details-$(($f.target.path -split '\\')[-2..-1] -join '-')"; Wait 1500
-  Press-Fixed 'Select for removal'
-}
+Choose-Folders $folders $r.findings '2-details'
 
 Say '4. Move to Quarantine' 'Nothing is deleted yet. Everything can be restored.' 1200
 Move-Them '3'
