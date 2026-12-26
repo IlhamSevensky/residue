@@ -30,18 +30,33 @@ fn env(n: &str) -> PathBuf {
     PathBuf::from(std::env::var(n).unwrap())
 }
 
+/// Runs a program to its end. One that waits for an answer nobody gives is
+/// ended after two minutes, with what is on the screen in the test's output.
 fn run(program: &str, args: &[&str]) -> (Option<i32>, String) {
-    let o = Command::new(program)
+    let log =
+        std::env::temp_dir().join(format!("residue-run-{:?}.txt", std::thread::current().id()));
+    let out = fs::File::create(&log).unwrap();
+    let mut child = Command::new(program)
         .args(args)
-        .output()
+        .stdout(out.try_clone().unwrap())
+        .stderr(out)
+        .spawn()
         .unwrap_or_else(|e| panic!("{program}: {e}"));
-    let text = format!(
-        "{}{}",
-        String::from_utf8_lossy(&o.stdout),
-        String::from_utf8_lossy(&o.stderr)
-    );
+    let since = Instant::now();
+    let code = loop {
+        if let Some(s) = child.try_wait().unwrap() {
+            break s.code();
+        }
+        if since.elapsed() > Duration::from_secs(120) {
+            println!("still open: {:#?}", windows_now());
+            let _ = child.kill();
+            break None;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    let text = String::from_utf8_lossy(&fs::read(&log).unwrap()).into_owned();
     println!("> {program} {args:?}\n{text}");
-    (o.status.code(), text)
+    (code, text)
 }
 
 fn residue(args: &[&str]) -> (Option<i32>, String) {
@@ -126,56 +141,88 @@ impl Drop for Cleanup {
     }
 }
 
-/// Presses a button in every question whose title holds some words, like the
-/// person at the desk would, until dropped.
+struct Window {
+    handle: HWND,
+    class: String,
+    title: String,
+}
+impl std::fmt::Debug for Window {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "{} ({})", self.title, self.class)
+    }
+}
+
+/// Every window on the screen.
+fn windows_now() -> Vec<Window> {
+    unsafe extern "system" fn each(w: HWND, p: LPARAM) -> BOOL {
+        // SAFETY: called by EnumWindows below, with a live list.
+        unsafe {
+            let out = &mut *(p.0 as *mut Vec<Window>);
+            let (mut class, mut text) = ([0u16; 64], [0u16; 256]);
+            let n = GetClassNameW(w, &mut class) as usize;
+            let m = GetWindowTextW(w, &mut text) as usize;
+            if IsWindowVisible(w).as_bool() {
+                out.push(Window {
+                    handle: w,
+                    class: String::from_utf16_lossy(&class[..n]),
+                    title: String::from_utf16_lossy(&text[..m]),
+                });
+            }
+            true.into()
+        }
+    }
+    let mut out: Vec<Window> = Vec::new();
+    // SAFETY: `out` outlives the call.
+    let _ = unsafe { EnumWindows(Some(each), LPARAM(&raw mut out as isize)) };
+    out
+}
+
+/// Answers questions whose title holds some words, like the person at the desk
+/// would, until dropped: the first with the first button, and so on.
 struct Answer {
     stop: Arc<AtomicBool>,
     pressed: Arc<AtomicBool>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
-fn answer(title: &'static str, button: MESSAGEBOX_RESULT) -> Answer {
-    struct Ask {
-        title: &'static str,
-        button: usize,
-        found: bool,
-    }
-    unsafe extern "system" fn each(w: HWND, p: LPARAM) -> BOOL {
-        // SAFETY: called by EnumWindows below, with a live `Ask`.
-        unsafe {
-            let ask = &mut *(p.0 as *mut Ask);
-            let (mut class, mut text) = ([0u16; 64], [0u16; 256]);
-            let n = GetClassNameW(w, &mut class) as usize;
-            let m = GetWindowTextW(w, &mut text) as usize;
-            let text = String::from_utf16_lossy(&text[..m]);
-            if IsWindowVisible(w).as_bool()
-                && String::from_utf16_lossy(&class[..n]) == "#32770"
-                && text.contains(ask.title)
-            {
-                let _ = PostMessageW(Some(w), WM_COMMAND, WPARAM(ask.button), LPARAM(0));
-                // The newer kind of question has its own message for it.
-                let _ = PostMessageW(Some(w), WM_USER + 102, WPARAM(ask.button), LPARAM(0));
-                ask.found = true;
-            }
-            true.into()
-        }
-    }
+fn answer(title: &'static str, buttons: &'static [MESSAGEBOX_RESULT]) -> Answer {
     let stop = Arc::new(AtomicBool::new(false));
     let pressed = Arc::new(AtomicBool::new(false));
     let (s, p) = (stop.clone(), pressed.clone());
     let thread = std::thread::spawn(move || {
+        let mut seen: Vec<isize> = Vec::new();
         while !s.load(Ordering::Relaxed) {
-            let mut ask = Ask {
-                title,
-                button: button.0 as usize,
-                found: false,
-            };
-            // SAFETY: `ask` outlives the call.
-            let _ = unsafe { EnumWindows(Some(each), LPARAM(&raw mut ask as isize)) };
-            if ask.found {
+            for w in windows_now() {
+                if w.class != "#32770" || !w.title.contains(title) {
+                    continue;
+                }
+                let at = w.handle.0 as isize;
+                let n = seen.iter().position(|x| *x == at).unwrap_or_else(|| {
+                    println!("asked: {w:?}");
+                    seen.push(at);
+                    seen.len() - 1
+                });
+                let Some(button) = buttons.get(n) else {
+                    continue;
+                };
                 p.store(true, Ordering::Relaxed);
+                let id = button.0;
+                // SAFETY: plain messages to a window, which may be gone by now.
+                unsafe {
+                    match GetDlgItem(Some(w.handle), id) {
+                        Ok(b) => {
+                            let _ = PostMessageW(Some(b), BM_CLICK, WPARAM(0), LPARAM(0));
+                        }
+                        // The newer kind of question has its own message for it.
+                        Err(_) => {
+                            let press = WM_USER + 102;
+                            let id = WPARAM(id as usize);
+                            let _ = PostMessageW(Some(w.handle), press, id, LPARAM(0));
+                        }
+                    }
+                }
             }
-            std::thread::sleep(Duration::from_millis(400));
+            std::thread::sleep(Duration::from_millis(500));
         }
     });
     Answer {
@@ -273,7 +320,7 @@ Name: "{{commonprograms}}\Quillbarn"; Filename: "{{app}}\quillbarn.exe"
     write(&data.join("settings.ini"), "theme=dark");
     settings(key);
 
-    let (code, shown) = residue(&["uninstall", "Quillbarn", "--show"]);
+    let (code, shown) = residue(&["uninstall", "Quillbarn version 1.2", "--show"]);
     assert_eq!(code, Some(0));
     assert!(shown.contains("unins000.exe"));
     assert!(listed("Quillbarn_is1"), "--show changes nothing");
@@ -281,11 +328,10 @@ Name: "{{commonprograms}}\Quillbarn"; Filename: "{{app}}\quillbarn.exe"
     let report = dir.join("left.json");
     let report = report.to_str().unwrap();
     // Its uninstaller asks, copies itself elsewhere, and says when it is done.
-    let desk = answer("Quillbarn", IDYES);
-    let ok = answer("Quillbarn", IDOK);
-    let (code, _) = residue(&["uninstall", "Quillbarn", "--out", report]);
+    let desk = answer("Quillbarn", &[IDYES, IDOK]);
+    let (code, _) = residue(&["uninstall", "Quillbarn version 1.2", "--out", report]);
     assert!(desk.was_asked());
-    drop((desk, ok));
+    drop(desk);
     assert_eq!(code, Some(0));
     assert!(!listed("Quillbarn_is1"));
     assert!(!app.join("quillbarn.exe").exists());
@@ -379,7 +425,7 @@ fn a_windows_installer_app_can_be_canceled_and_then_goes() {
     write(&app.join("cache.dat"), "x");
     write(&data.join("notes.txt"), "mine");
 
-    let desk = answer("Windows Installer", IDNO);
+    let desk = answer("Windows Installer", &[IDNO]);
     let (code, text) = residue(&["uninstall", "Larkspool"]);
     assert!(desk.was_asked());
     drop(desk);
@@ -388,7 +434,7 @@ fn a_windows_installer_app_can_be_canceled_and_then_goes() {
     assert!(app.join("larkspool.exe").exists());
 
     let report = dir.join("left.json");
-    let desk = answer("Windows Installer", IDYES);
+    let desk = answer("Windows Installer", &[IDYES]);
     let (code, _) = residue(&["uninstall", "Larkspool", "--out", report.to_str().unwrap()]);
     drop(desk);
     assert_eq!(code, Some(0));

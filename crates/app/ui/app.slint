@@ -4,6 +4,8 @@
 import { AboutSlint, Palette, ScrollView } from "std-widgets.slint";
 import { Ui, P, Pill, GhostButton, PrimaryButton, CheckBox, Bar } from "theme.slint";
 import { Pick, DetailsDialog, ReviewDialog, ConflictDialog, ProgressView, ResultView, QuarantineView, Details, ReviewRow, WorkRow, SkippedRow, QuarantineEntry, Conflict } from "removal.slint";
+import { AppsView, UninstallDialog, UninstallingView, EndingView, AppRow, Ask, Ending } from "apps.slint";
+export { AppRow, Ask, Ending }
 export { Ui, P, Pick, Details, ReviewRow, WorkRow, SkippedRow, QuarantineEntry, Conflict }
 
 export struct Item {
@@ -181,7 +183,7 @@ component Card inherits Rectangle {
         HorizontalLayout {
             spacing: 12px;
             alignment: stretch;
-            Text {
+            if root.data.size != "": Text {
                 text: root.data.size;
                 font-size: 24px;
                 font-weight: 700;
@@ -382,7 +384,8 @@ export component MainWindow inherits Window {
     default-font-family: "Segoe UI Variable Text";
 
     in property <[Section]> sections;
-    // 0 home, 1 scanning, 2 results, 3 removing, 4 removal complete, 5 Quarantine
+    // 0 home, 1 scanning, 2 results, 3 removing, 4 removal complete, 5 Quarantine,
+    // 6 installed apps, 7 uninstalling, 8 how the uninstall ended
     in-out property <int> screen: 0;
     in property <float> progress;
     in property <string> scan-where;
@@ -394,6 +397,44 @@ export component MainWindow inherits Window {
     in property <string> notice;
     in property <string> data-folder;
     in-out property <bool> dialog;
+
+    // Installed apps
+    in property <[AppRow]> app-rows;
+    in property <string> apps-total;
+    in property <string> apps-note;
+    in property <string> apps-notice;
+    in property <string> apps-pending;
+    in property <bool> apps-loading;
+    in property <int> apps-badge;
+    in-out property <string> apps-query;
+    in-out property <int> apps-sort;
+    in-out property <bool> ask-open;
+    in property <Ask> ask;
+    in property <string> uninstall-note;
+    in property <string> uninstall-hint;
+    in property <bool> uninstall-can-stop;
+    in property <bool> uninstall-stopping;
+    in property <Ending> ending;
+    callback show-apps();
+    callback back-to-apps();
+    callback apps-changed();
+    callback ask-uninstall(int);
+    callback ask-check-again();
+    callback ask-open-folder();
+    callback ask-dismiss();
+    callback uninstall();
+    callback stop-waiting();
+    callback retry-uninstall();
+    callback force-uninstall();
+    callback pending-review();
+    callback pending-dismiss();
+    // The results screen shows what one uninstalled app left, not a scan.
+    in property <bool> of-app;
+    in property <string> app-eyebrow;
+    in property <string> total-suffix;
+    // What the uninstaller removed and left, in words and as a share.
+    in property <string> freed-note;
+    in property <float> freed-share;
 
     // Results
     in property <bool> has-results;
@@ -442,6 +483,7 @@ export component MainWindow inherits Window {
     callback retry-removal();
     callback undo-removal();
     callback show-leftovers();
+    callback back-to-results();
     callback show-quarantine();
     callback restore-item(int, int);
     callback restore-removal(int);
@@ -504,9 +546,19 @@ export component MainWindow inherits Window {
             HorizontalLayout {
                 alignment: center;
                 RailButton {
+                    label: "Apps";
+                    glyph: "\u{E71D}";
+                    badge: root.apps-badge;
+                    on: root.screen >= 6 || (root.of-app && root.screen >= 2 && root.screen <= 4);
+                    clicked => { root.show-apps(); }
+                }
+            }
+            HorizontalLayout {
+                alignment: center;
+                RailButton {
                     label: "Leftovers";
                     glyph: "\u{E74D}";
-                    on: root.screen >= 2 && root.screen <= 4;
+                    on: !root.of-app && root.screen >= 2 && root.screen <= 4;
                     clicked => { root.show-leftovers(); }
                 }
             }
@@ -686,14 +738,14 @@ export component MainWindow inherits Window {
                             horizontal-stretch: 1;
                             spacing: 6px;
                             Text {
-                                text: root.app-count == 0 ? "No leftovers found" : root.app-count == 1 ? "Leftovers from 1 app" : "Leftovers from " + root.app-count + " apps";
+                                text: root.of-app ? root.app-eyebrow : root.app-count == 0 ? "No leftovers found" : root.app-count == 1 ? "Leftovers from 1 app" : "Leftovers from " + root.app-count + " apps";
                                 font-size: 13px;
                                 font-weight: 600;
                                 letter-spacing: 1px;
                                 color: P.act;
                             }
                             Text {
-                                text: root.small-total != "" ? root.small-total : root.shown-total >= 1000 ? (Math.round(root.shown-total / 100) / 10) + " GB" : Math.round(root.shown-total) + " MB";
+                                text: (root.small-total != "" ? root.small-total : root.shown-total >= 1000 ? (Math.round(root.shown-total / 100) / 10) + " GB" : Math.round(root.shown-total) + " MB") + (root.of-app ? root.total-suffix : "");
                                 font-family: "Segoe UI Variable Display";
                                 font-size: 60px;
                                 font-weight: 700;
@@ -729,11 +781,33 @@ export component MainWindow inherits Window {
                             }
                             HorizontalLayout {
                                 alignment: center;
-                                GhostButton {
+                                if !root.of-app: GhostButton {
                                     text: "Export report";
                                     clicked => { root.export-report(); }
                                 }
+                                if root.of-app: GhostButton {
+                                    text: "Back to apps";
+                                    clicked => { root.back-to-apps(); }
+                                }
                             }
+                        }
+                    }
+                    if root.of-app && root.freed-note != "": Bar {
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 8px;
+                            Rectangle {
+                                height: 8px;
+                                border-radius: 4px;
+                                clip: true;
+                                background: P.mdt;
+                                Rectangle {
+                                    x: 0;
+                                    width: parent.width * root.freed-share;
+                                    background: P.ac;
+                                }
+                            }
+                            Text { text: root.freed-note; font-size: 13px; color: P.tx; wrap: word-wrap; min-width: 0px; }
                         }
                     }
                     if root.interrupted != "": InterruptedBar {
@@ -834,7 +908,7 @@ export component MainWindow inherits Window {
                 retry => { root.retry-removal(); }
                 undo => { root.undo-removal(); }
                 quarantine => { root.show-quarantine(); }
-                back => { root.show-leftovers(); }
+                back => { root.back-to-results(); }
             }
             if root.screen == 5: QuarantineView {
                 entries: root.quarantine;
@@ -846,9 +920,44 @@ export component MainWindow inherits Window {
                 delete(e) => { root.delete-removal(e); }
                 open-folder(e) => { root.open-quarantined(e); }
             }
+            if root.screen == 6: AppsView {
+                rows: root.app-rows;
+                total: root.apps-total;
+                note: root.apps-note;
+                notice: root.apps-notice;
+                pending: root.apps-pending;
+                loading: root.apps-loading;
+                query <=> root.apps-query;
+                sort <=> root.apps-sort;
+                changed-list => { root.apps-changed(); }
+                uninstall(i) => { root.ask-uninstall(i); }
+                pending-review => { root.pending-review(); }
+                pending-dismiss => { root.pending-dismiss(); }
+            }
+            if root.screen == 7: UninstallingView {
+                data: root.ask;
+                note: root.uninstall-note;
+                hint: root.uninstall-hint;
+                can-stop: root.uninstall-can-stop;
+                stopping: root.uninstall-stopping;
+                stop => { root.stop-waiting(); }
+            }
+            if root.screen == 8: EndingView {
+                data: root.ending;
+                back => { root.back-to-apps(); }
+                retry => { root.retry-uninstall(); }
+                force => { root.force-uninstall(); }
+            }
         }
     }
 
+    if root.ask-open: UninstallDialog {
+        data: root.ask;
+        dismiss => { root.ask-dismiss(); }
+        go => { root.uninstall(); }
+        check-again => { root.ask-check-again(); }
+        open-folder => { root.ask-open-folder(); }
+    }
     if root.details-open: DetailsDialog {
         data: root.details;
         dismiss => { root.details-open = false; }
