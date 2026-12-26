@@ -882,6 +882,7 @@ mod fake {
                 personal,
                 cloud: 0,
                 complete: true,
+                ..Default::default()
             }),
         }
     }

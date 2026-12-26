@@ -3,10 +3,10 @@
 
 import { Palette, ScrollView } from "std-widgets.slint";
 import { Ui, P, Pill, GhostButton, PrimaryButton, CheckBox, Bar } from "theme.slint";
-import { Pick, DetailsDialog, ReviewDialog, ConflictDialog, ProgressView, ResultView, QuarantineView, Details, ReviewRow, WorkRow, SkippedRow, QuarantineEntry, Conflict } from "removal.slint";
+import { Pick, DetailsDialog, ReviewDialog, ConflictDialog, ProgressView, ResultView, QuarantineView, Details, InsideRow, ReviewRow, WorkRow, SkippedRow, QuarantineEntry, Conflict } from "removal.slint";
 import { AppsView, UninstallDialog, UninstallingView, EndingView, AppRow, Ask, Ending } from "apps.slint";
 export { AppRow, Ask, Ending }
-export { Ui, P, Pick, Rec, RecordedApp, RecordedItem, Details, ReviewRow, WorkRow, SkippedRow, QuarantineEntry, Conflict }
+export { Ui, P, Pick, Rec, RecordedApp, RecordedItem, Details, InsideRow, ReviewRow, WorkRow, SkippedRow, QuarantineEntry, Conflict }
 import { About, AboutDialogs, News, NewsPart, Remembered } from "about.slint";
 export { About, News, NewsPart, Remembered }
 import { Rec, RecordView, RecordDialogs, RecordedApp, RecordedItem } from "record.slint";
@@ -494,6 +494,7 @@ export component MainWindow inherits Window {
     in property <Conflict> conflict;
 
     callback review();
+    callback details-only-cache(bool);
     callback details-ignore();
     callback details-open-folder();
     callback start-removal();
@@ -1012,6 +1013,7 @@ export component MainWindow inherits Window {
     }
     if root.details-open: DetailsDialog {
         data: root.details;
+        only-cache(on) => { root.details-only-cache(on); }
         dismiss => { root.details-open = false; }
         add => { Pick.toggle(root.details.id); root.details-open = false; }
         drop => { Pick.toggle(root.details.id); root.details-open = false; }

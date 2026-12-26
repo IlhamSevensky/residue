@@ -20,8 +20,8 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel, Weak};
 use crate::desk::{desk, Desk, Trouble};
 use crate::results::{plural, show_left_items, show_report, tint};
 use crate::{
-    win, Conflict, Details, MainWindow, Pick, QuarantineEntry, QuarantineItem, ReviewRow,
-    SkippedRow, WorkRow,
+    win, Conflict, Details, InsideRow, MainWindow, Pick, QuarantineEntry, QuarantineItem,
+    ReviewRow, SkippedRow, WorkRow,
 };
 
 /// What one app left behind, for the results screen.
@@ -51,6 +51,8 @@ struct State {
     cards: Vec<Vec<usize>>,
     /// Ids of selected findings, and of folders whose details were viewed.
     picked: HashSet<String>,
+    /// Ids of folders of which only the cache goes.
+    only_cache: HashSet<String>,
     seen: HashSet<String>,
     entries: Vec<Entry>,
     details: Option<usize>,
@@ -181,6 +183,7 @@ pub fn update_left(app: &MainWindow, all: &[Left]) {
             ids.map(|f| f.id.clone()).collect()
         };
         s.picked = moved(&s.picked);
+        s.only_cache = moved(&s.only_cache);
         s.seen = moved(&s.seen);
         Some(())
     });
@@ -200,6 +203,7 @@ fn select_safe(s: &mut State) {
         .map(|f| f.id.clone())
         .collect();
     s.seen.clear();
+    s.only_cache.clear();
     s.last_group = None;
 }
 
@@ -260,8 +264,13 @@ fn refresh(app: &MainWindow) {
     let of = left.as_ref().map(|l| &l.record);
     let blocked: Vec<Option<String>> = report
         .findings
-        .iter()
-        .map(|f| desk.blocked(f, of))
+        .iter_mut()
+        .map(|f| {
+            let was = take_out_caches(f, &held);
+            let why =
+                || "Its cache is in Quarantine. Scan again to choose what happens to the rest.";
+            desk.blocked(f, of).or_else(|| was.then(|| why().into()))
+        })
         .collect();
     let cards = match &left {
         None => show_report(app, &report, &blocked),
@@ -275,6 +284,44 @@ fn refresh(app: &MainWindow) {
         s.picked.retain(|id| there.contains(id));
     });
     show_selection(app);
+}
+
+/// Leaves out of a folder's sizes the caches of it that are in Quarantine. Returns
+/// whether there were any.
+fn take_out_caches(f: &mut Finding, held: &[Target]) -> bool {
+    let Some(c) = f.contents.as_mut() else {
+        return false;
+    };
+    let is_held = |p: &str| {
+        held.iter()
+            .any(|t| matches!(t, Target::Folder { path } if path == p))
+    };
+    let (gone, left): (Vec<_>, Vec<_>) = std::mem::take(&mut c.inside.cache_folders)
+        .into_iter()
+        .partition(|p| is_held(&p.path));
+    c.inside.cache_folders = left;
+    let bytes: u64 = gone.iter().map(|p| p.bytes).sum();
+    c.inside.cache = c.inside.cache.saturating_sub(bytes);
+    c.bytes = c.bytes.saturating_sub(bytes);
+    c.files = c
+        .files
+        .saturating_sub(gone.iter().map(|p| p.files).sum::<u64>());
+    f.size_bytes = f.size_bytes.map(|b| b.saturating_sub(bytes));
+    !gone.is_empty()
+}
+
+/// What of a selected finding goes: all of it, or only its caches.
+fn picks_of(s: &State, f: &Finding) -> Vec<Picked> {
+    let caches = if s.only_cache.contains(&f.id) {
+        Picked::caches_of(f)
+    } else {
+        Vec::new()
+    };
+    if caches.is_empty() {
+        vec![Picked::from(f)]
+    } else {
+        caches
+    }
 }
 
 fn interrupted_text(r: &Removal) -> String {
@@ -332,9 +379,10 @@ fn show_selection(app: &MainWindow) {
                 .collect(),
         ));
         let mine = (0..n).filter(|&i| on(i));
-        mine.fold((0usize, 0u64), |(c, b), i| {
-            (c + 1, b + s.shown[i].size_bytes.unwrap_or(0))
-        })
+        mine.flat_map(|i| picks_of(s, &s.shown[i]))
+            .fold((0usize, 0u64), |(c, b), p| {
+                (c + 1, b + p.size_bytes.unwrap_or(0))
+            })
     });
     let items = plural(count, "item", "items");
     app.set_can_review(count > 0);
@@ -405,7 +453,7 @@ fn grouped(n: u64) -> String {
 }
 
 /// Both sides of a finding: why it looks like a leftover, and why not.
-fn details_of(id: usize, f: &Finding, blocked: Option<&String>) -> Details {
+fn details_of(id: usize, f: &Finding, blocked: Option<&String>, only_cache: bool) -> Details {
     let mut yes = Vec::new();
     let mut no = Vec::new();
     for e in &f.evidence {
@@ -427,6 +475,8 @@ fn details_of(id: usize, f: &Finding, blocked: Option<&String>) -> Details {
             )
         ));
     }
+    let whole = f.contents.as_ref().map_or(0, |c| c.bytes);
+    let cache = f.contents.as_ref().map_or(0, |c| c.inside.cache);
     if f.verdict.contains("saved games") {
         no.push("It may contain saved games or settings".into());
     }
@@ -465,7 +515,61 @@ fn details_of(id: usize, f: &Finding, blocked: Option<&String>) -> Details {
         blocked: blocked.cloned().unwrap_or_default().into(),
         folder: matches!(f.target, Target::Folder { .. }),
         cache: f.is_cache(),
+        inside: ModelRc::new(VecModel::from(inside_rows(f))),
+        all_note: format!("{}, the whole folder", format_size(whole)).into(),
+        cache_note: if cache > 0 && cache < whole && blocked.is_none() {
+            format!("{}. Everything else stays.", format_size(cache)).into()
+        } else {
+            SharedString::new()
+        },
+        only_cache,
     }
+}
+
+/// What a folder holds by kind. Empty when nothing in it is recognised: then the
+/// size alone says as much.
+fn inside_rows(f: &Finding) -> Vec<InsideRow> {
+    let Some(c) = f.contents.as_ref().filter(|_| !f.is_cache()) else {
+        return Vec::new();
+    };
+    let i = &c.inside;
+    if i.is_empty() || !c.complete {
+        return Vec::new();
+    }
+    let files = match c.personal {
+        1 => "1 document, photo, video or saved game that may be yours".to_string(),
+        n => format!("{n} documents, photos, videos or saved games that may be yours"),
+    };
+    let other = c.bytes.saturating_sub(i.cache + i.settings + i.personal);
+    [
+        (
+            i.cache,
+            "Cache",
+            "Copies the app could load again".to_string(),
+        ),
+        (
+            i.settings,
+            "Settings and sign-in",
+            "Your options and accounts in the app".to_string(),
+        ),
+        (i.personal, "Personal files", files),
+        (
+            other,
+            "Other data",
+            "Residue doesn't know what these files are".to_string(),
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    .filter(|(_, (bytes, _, _))| *bytes > 0)
+    .map(|(kind, (bytes, name, note))| InsideRow {
+        kind: kind as i32,
+        name: name.into(),
+        note: note.into(),
+        size: format_size(bytes).into(),
+        share: bytes as f32 / c.bytes.max(1) as f32,
+    })
+    .collect()
 }
 
 fn view(app: &MainWindow, i: usize) {
@@ -473,7 +577,8 @@ fn view(app: &MainWindow, i: usize) {
         let f = s.shown.get(i)?.clone();
         s.seen.insert(f.id.clone());
         s.details = Some(i);
-        Some(details_of(i, &f, s.blocked[i].as_ref()))
+        let only_cache = s.only_cache.contains(&f.id);
+        Some(details_of(i, &f, s.blocked[i].as_ref(), only_cache))
     });
     if let Some(d) = details {
         show_selection(app);
@@ -486,12 +591,29 @@ fn viewed() -> Option<Finding> {
     with(|s| s.details.and_then(|i| s.shown.get(i).cloned()))
 }
 
-fn picked_now() -> Vec<Finding> {
+/// Everything, or only the cache, of the folder whose details are open.
+fn choose_only_cache(app: &MainWindow, on: bool) {
+    let i = with(|s| {
+        let i = s.details?;
+        let id = s.shown.get(i)?.id.clone();
+        if on {
+            s.only_cache.insert(id);
+        } else {
+            s.only_cache.remove(&id);
+        }
+        Some(i)
+    });
+    if let Some(i) = i {
+        view(app, i);
+    }
+}
+
+fn picked_now() -> Vec<Picked> {
     with(|s| {
         s.shown
             .iter()
             .filter(|f| s.picked.contains(&f.id))
-            .cloned()
+            .flat_map(|f| picks_of(s, f))
             .collect()
     })
 }
@@ -505,6 +627,14 @@ pub fn kind_of(t: &Target) -> &'static str {
         vec![],
         String::new(),
     ))
+}
+
+/// The kind of an item that goes: a cache that goes alone is called that.
+fn kind_of_pick(p: &Picked) -> &'static str {
+    match p.part_of {
+        Some(_) => "Cache",
+        None => kind_of(&p.target),
+    }
 }
 
 fn space_note(bytes: u64) -> String {
@@ -526,12 +656,12 @@ fn review(app: &MainWindow) {
     }
     let rows: Vec<ReviewRow> = found
         .iter()
-        .map(|f| ReviewRow {
-            app: f.app_guess.clone().into(),
-            kind: kind_label(f).into(),
-            path: f.target.display().into(),
-            size: f.size_bytes.map(format_size).unwrap_or_default().into(),
-            admin: desk.asks_for_admin(&f.target),
+        .map(|p| ReviewRow {
+            app: p.app.clone().into(),
+            kind: kind_of_pick(p).into(),
+            path: p.target.display().into(),
+            size: p.size_bytes.map(format_size).unwrap_or_default().into(),
+            admin: desk.asks_for_admin(&p.target),
         })
         .collect();
     let admin = rows.iter().filter(|r| r.admin).count();
@@ -619,7 +749,7 @@ fn start(app: &MainWindow, picked: Vec<Picked>, stop: &Arc<AtomicBool>) {
         .iter()
         .map(|p| WorkRow {
             app: p.app.clone().into(),
-            kind: kind_of(&p.target).into(),
+            kind: kind_of_pick(p).into(),
             state: 0,
         })
         .collect();
@@ -659,7 +789,7 @@ fn finished(app: &MainWindow, out: Outcome, stopped: bool) {
     let picked = with(|s| {
         s.shown
             .iter()
-            .map(Picked::from)
+            .flat_map(|f| [vec![Picked::from(f)], Picked::caches_of(f)].concat())
             .chain(s.skipped.iter().cloned())
             .collect::<Vec<_>>()
     });
@@ -955,6 +1085,9 @@ pub fn connect(app: &MainWindow) {
     on!(pick, on_toggle_card, |app, i| toggle_card(app, i as usize));
     on!(pick, on_view, |app, i| view(app, i as usize));
     on!(app, on_review, |app| review(app));
+    on!(app, on_details_only_cache, |app, on| choose_only_cache(
+        app, on
+    ));
     on!(app, on_details_ignore, |app| {
         if let (Some(f), Some(mut list)) = (viewed(), ignore_list()) {
             let saved = list
@@ -988,8 +1121,7 @@ pub fn connect(app: &MainWindow) {
     {
         let stop = stop.clone();
         on!(app, on_start_removal, |app| {
-            let found = picked_now();
-            start(app, found.iter().map(Picked::from).collect(), &stop)
+            start(app, picked_now(), &stop)
         });
     }
     {

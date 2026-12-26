@@ -197,9 +197,34 @@
         "bytes": 1181116006,
         "files": 6561,
         "changed_at": "2025-05-14T10:00:00Z",
-        "personal": 0,
+        "personal": 4,
         "cloud": 0,
-        "complete": true
+        "complete": true,
+        "inside": {
+          "cache": 987758592,
+          "settings": 3145728,
+          "personal": 11534336,
+          "cache_folders": [
+            {
+              "path": "C:\\Users\\Ann\\AppData\\Local\\Pixelforge\\Cache",
+              "bytes": 905969664,
+              "files": 4120,
+              "changed_at": "2025-05-14T10:00:00Z"
+            },
+            {
+              "path": "C:\\Users\\Ann\\AppData\\Local\\Pixelforge\\Code Cache",
+              "bytes": 62914560,
+              "files": 611,
+              "changed_at": "2025-05-14T10:00:00Z"
+            },
+            {
+              "path": "C:\\Users\\Ann\\AppData\\Local\\Pixelforge\\GPUCache",
+              "bytes": 18874368,
+              "files": 9,
+              "changed_at": "2025-05-14T10:00:00Z"
+            }
+          ]
+        }
       }
     },
     {
