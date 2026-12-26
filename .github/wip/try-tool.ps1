@@ -19,12 +19,13 @@ if ($Tool -eq 'geek') {
   $p = Start-Process $setup $args1 -PassThru
   if (!$p.WaitForExit(90000)) { 'its setup is still open after 90 s'; See 'setup' -print }
   "$(Get-Date -Format T) setup done"
-  $exe = @(Get-ChildItem "${env:ProgramFiles(x86)}\IObit", "${env:ProgramFiles(x86)}\Wise", "$env:ProgramFiles\HiBit*", "${env:ProgramFiles(x86)}\HiBit*", "$env:ProgramFiles\IObit", "$env:ProgramFiles\Wise" -Recurse -Filter *.exe -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(IObitUninstaler|IObitUninstaller|HiBitUninstaller|WiseProgramUninstaller)\.exe$' })[0].FullName
+  $exe = @("${env:ProgramFiles(x86)}\HiBit Uninstaller\HiBitUninstaller.exe", "$env:ProgramFiles\HiBit Uninstaller\HiBitUninstaller.exe", "${env:ProgramFiles(x86)}\IObit\IObit Uninstaller\IObitUninstaler.exe", "${env:ProgramFiles(x86)}\IObit\IObit Uninstaller\IObitUninstaller.exe", "${env:ProgramFiles(x86)}\Wise\Wise Program Uninstaller\WiseProgramUninstaller.exe" | Where-Object { Test-Path $_ })[0]
+  Get-ChildItem "${env:ProgramFiles(x86)}\IObit", "${env:ProgramFiles(x86)}\Wise" -Recurse -Filter *.exe -ErrorAction SilentlyContinue | ForEach-Object { "file $($_.FullName)" }
 }
 "new in Installed apps: $((@(& $list) | Where-Object { $_ -notin $had }) -join '; ')"
 "program: $exe"
 Get-Process | Where-Object { $_.Path -match 'IObit|Wise|HiBit' } | ForEach-Object { "running: $($_.Path)" }
-if (!$exe) { Get-ChildItem 'C:\Program Files*\*Bit*', 'C:\Program Files*\Wise*' -Recurse -Filter *.exe -ErrorAction SilentlyContinue | ForEach-Object FullName; exit 1 }
+if (!$exe) { 'program not found'; exit 1 }
 if (!(Get-Process | Where-Object Path -eq $exe)) { Start-Process $exe }; Start-Sleep 20
 See 'start' -print
 foreach ($w in [U]::Tops()) { $pn = (Get-Process -Id ([U]::Pid($w))).Name; if ($pn -match 'IObit|Wise|HiBit|geek') { "WINDOW $pn [$([U]::Cls($w))] $([U]::Txt($w))"; [U]::Kids($w) | Where-Object { [U]::IsWindowVisible($_) } | Select-Object -First 40 | ForEach-Object { "  [$([U]::Cls($_))] $([U]::Txt($_))" } } }
