@@ -80,8 +80,22 @@ function Get-Print($t) {
       $k = Open-Key $t
       if ($k -and $k.GetValueNames() -contains $t.name) { "$($k.GetValueKind($t.name)) $($k.GetValue($t.name, $null, 'DoNotExpandEnvironmentNames') -join "`0")" }
     }
-    'task' { $x = schtasks.exe /query /xml /tn $t.path 2>$null; if ($LASTEXITCODE -eq 0) { $x -join "`n" } }
-    'service' { if (Get-Service $t.name -ErrorAction SilentlyContinue) { (reg.exe query "HKLM\SYSTEM\CurrentControlSet\Services\$($t.name)" /s) -join "`n" } }
+    # Windows writes a task's or service's record again when it is made again: the
+    # same settings in another order, the default permissions spelled out, a path as
+    # REG_EXPAND_SZ. So these two are compared by what they say, permissions included.
+    'task' {
+      $s = New-Object -ComObject Schedule.Service; $s.Connect()
+      try { $task = $s.GetFolder('\').GetTask($t.path.TrimStart('\')) } catch { return }
+      $xml = $task.Xml -replace '(?s)\s*<SecurityDescriptor>.*?</SecurityDescriptor>', ''
+      "$xml`nSDDL $($task.GetSecurityDescriptor(7))"
+    }
+    'service' {
+      $k = Get-Item "HKLM:\SYSTEM\CurrentControlSet\Services\$($t.name)" -ErrorAction SilentlyContinue
+      if (!$k -or !(Get-Service $t.name -ErrorAction SilentlyContinue)) { return }
+      $lines = foreach ($n in $k.GetValueNames() | Sort-Object) { "$n = $($k.GetValue($n, $null, 'DoNotExpandEnvironmentNames') -join "`0")" }
+      $subs = $k.GetSubKeyNames() | Where-Object { $_ -ne 'Security' } | Sort-Object
+      @($lines) + "subkeys $($subs -join ',')" + "SDDL $((sc.exe sdshow $t.name) -join '')" -join "`n"
+    }
   }
 }
 function Show-Target($t) {

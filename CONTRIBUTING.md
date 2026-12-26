@@ -74,7 +74,8 @@ nothing.
 `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`
 and `cargo test --workspace` must pass. CI runs them on Linux (the crates that
 need no Windows) and on Windows (everything, including the tests that plant and
-remove made-up leftovers). Describe in the
+remove made-up leftovers). A test with real apps, on video, is started by hand:
+see [`docs/cloud-tests.md`](docs/cloud-tests.md). Describe in the
 pull request what you checked by hand.
 
 ## Changelog

@@ -154,6 +154,15 @@ try {
   $keepData = @("$env:APPDATA\Notepad++", 'C:\Program Files\Notepad++')
   $keepPrints = $keepData | ForEach-Object { (Get-FolderPrint $_) -join "`n" }
 
+  # An app that came back after the scan: the old report must not remove its data.
+  $back = $apps | Where-Object id -eq 'keepassxc'
+  $f = @($folders | Where-Object { Belongs $_ $back })[0]
+  Start-Process msiexec.exe "/i `"$tmp\$(Split-Path $back.url -Leaf)`" /qn /norestart" -Wait
+  $said = & $cli remove "$Out\scan-3-removed.json" $f.id 2>&1
+  Check "$($back.name) was installed again after the scan: its folder is refused" ($LASTEXITCODE -ne 0 -and (Get-Print $f.target) -eq $prints[(Show-Target $f.target)]) ($said -match 'Skipped|refused|removed' -join '; ')
+  Uninstall $back (Entry $back)[0]; Await-Gone $back | Out-Null
+  Copy-Item "$tmp\history.json" "$data\history.json"
+
   # ---- 5. The real app, on video ----------------------------------------------
   Expand-Archive -Path $(Get-Pinned $conf.recorder.url $conf.recorder.sha256 "$tmp\ffmpeg.zip"; "$tmp\ffmpeg.zip") -DestinationPath "$tmp\ff"
   $ffmpeg = (Get-ChildItem "$tmp\ff" -Recurse -Filter ffmpeg.exe)[0].FullName
@@ -162,6 +171,14 @@ try {
   Start-Caption
   Start-App $gui
   . "$here\video-remove.ps1"
+
+  # ---- 6. What is still there afterwards ---------------------------------------
+  $r = Scan 'scan-4-cleaned'
+  $still = @(Offered $r | Where-Object { $f = $_; $gone | Where-Object { Belongs $f $_ } })
+  Check 'After cleaning, only settings keys of the removed apps are still listed' (!@($still | Where-Object { $_.target.kind -ne 'reg_key' -or $_.class -ne 'weak' }).Count) (List $still)
+  foreach ($d in Get-ChildItem "$env:ProgramData\Microsoft\Windows\Start Menu\Programs", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Directory) {
+    if (!(Get-ChildItem $d -Recurse -File -Force) -and ($gone | Where-Object { $d.Name -match $_.match })) { Note "An empty Start menu folder is left: $($d.FullName)" }
+  }
 } catch {
   Check 'The test ran to its end' $false "$_ at $($_.InvocationInfo.PositionMessage -replace '\s+', ' ')"
   try { Shot 'where-it-stopped' } catch {}

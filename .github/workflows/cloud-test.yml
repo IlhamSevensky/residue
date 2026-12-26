@@ -10,8 +10,6 @@ on:
       ci_run:
         description: 'CI run whose build to test (empty: the newest green one on staging)'
         required: false
-  push:
-    branches: ['wip/cloud-test']
 
 permissions:
   contents: read
