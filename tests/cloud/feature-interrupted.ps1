@@ -12,7 +12,7 @@ foreach ($a in $apps) { Use "$($a.dir)\$($a.exe)" 8 | Out-Null }
 $code = "$env:LOCALAPPDATA\Programs\VSCodium\VSCodium.exe"
 if (Installs 'VSCodium.VSCodium') { if (Test-Path $code) { Use $code 15 | Out-Null } }
 Scan 'scan-1-installed' | Out-Null
-Uninstalls 'VSCodium.VSCodium' | Out-Null
+Uninstalls '^VSCodium' | Out-Null
 foreach ($a in $apps) { Delete-By-Hand $a.dir | Out-Null }
 $r = Scan 'scan-2-gone'
 $file = "$Out\scan-2-gone.json"

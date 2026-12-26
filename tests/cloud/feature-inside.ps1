@@ -9,7 +9,7 @@ Set-Content "$dir\User\settings.json" $mine -NoNewline
 $doc = "$env:USERPROFILE\Documents\story.md"; New-Item -ItemType Directory -Force (Split-Path $doc) | Out-Null; Set-Content $doc '# A made-up story'
 foreach ($i in 1..2) { Use $exe 20 "`"$doc`"" | Out-Null }
 Scan 'scan-0-installed' | Out-Null
-Check 'VSCodium was uninstalled' (Uninstalls 'VSCodium.VSCodium')
+Check 'VSCodium was uninstalled' (Uninstalls '^VSCodium')
 Start-Sleep 4
 # A document inside one of its caches: that cache must not be offered.
 $odd = @(Get-ChildItem $dir -Directory | Where-Object Name -match '^(CachedData|CachedProfilesData|Code Cache)$')[0]

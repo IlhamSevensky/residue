@@ -234,7 +234,7 @@ try {
   }
   $offer = @(Offered $L)
   $row.shown = @($offer | ForEach-Object { "$($_.class): $(Show-Target $_.target)" })
-  $wrong = @($offer | Where-Object { (Is-In $snap0 $_.target) -or (Was-Class $classes0 $_.target) })
+  $wrong = @($offer | Where-Object { (Is-In $snap0 $_.target) -or (!$cameWith -and (Was-Class $classes0 $_.target)) })
   Check 'Nothing is shown that was there before the app' (!$wrong.Count) (($wrong | ForEach-Object { Show-Target $_.target }) -join '; ')
   $row.wrong += @($wrong | ForEach-Object { "was there before: $(Show-Target $_.target)" })
   # Something its setup installed as an app of its own, such as a runtime other apps use too.

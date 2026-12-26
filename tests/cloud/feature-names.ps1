@@ -56,9 +56,7 @@ $gone = @(); $kept = @()
 for ($i = 0; $i -lt $there.Count; $i++) {
   $a = $there[$i]
   if ($i % 2 -and $a.entries.Count) {
-    Uninstalls $a.id | Out-Null
-    for ($w = 0; $w -lt 60 -and ($a.entries | Where-Object { Test-Path -LiteralPath $_ }); $w++) { Start-Sleep 1 }
-    if ($a.entries | Where-Object { Test-Path -LiteralPath $_ }) { Note "$($a.id) is still in Installed apps after its uninstaller"; $kept += $a } else { $gone += $a }
+    if (!(Uninstalls $a.id $a.entries)) { Note "$($a.id) is still in Installed apps after its uninstaller"; $kept += $a } else { $gone += $a }
   } else { $kept += $a }
 }
 Start-Sleep 5

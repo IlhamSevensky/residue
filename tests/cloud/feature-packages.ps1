@@ -34,7 +34,7 @@ Check "While both are installed, none of their $($own.Count) folders is offered"
 # Python cleans up after itself, so its folders are put back the way an uninstall that
 # was cut off leaves them: the very same files.
 Copy-Item -LiteralPath $roots[1] "$tmp\cache" -Recurse
-Check 'Python 3.12 was uninstalled' (Uninstalls 'Python.Python.3.12')
+Check 'Python 3.12 was uninstalled' (Uninstalls '^Python 3\.12\.[0-9]+ \(64-bit\)$')
 $kept = @((& $py).Name)
 foreach ($d in Get-ChildItem "$tmp\cache" -Directory -Force) { if ($d.Name -notin $kept) { Copy-Item -LiteralPath $d.FullName "$($roots[1])\$($d.Name)" -Recurse } }
 $dead = @((& $py) | Where-Object { $_.Name -notin $kept })

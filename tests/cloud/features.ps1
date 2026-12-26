@@ -41,10 +41,27 @@ function Installs($id, $more = @()) {
   Write-Host "winget could not install $id`: $(($said | Select-Object -Last 3) -join ' ')"
   $false
 }
-function Uninstalls($id) {
-  $said = winget uninstall --id $id -e --silent --disable-interactivity --accept-source-agreements 2>&1
-  if ($LASTEXITCODE) { Write-Host "winget could not uninstall $id`: $(($said | Select-Object -Last 3) -join ' ')" }
-  !$LASTEXITCODE
+# Runs the app's own uninstaller without questions, after closing the app. Gives up
+# after a while, so one that waits for something never holds up the run.
+function Uninstalls($name, $entries = $null) {
+  if (!$entries) { $entries = @(Get-Entries | Where-Object { $_.DisplayName -match $name } | ForEach-Object PSPath) }
+  foreach ($at in $entries) {
+    $e = Get-ItemProperty -LiteralPath $at -ErrorAction SilentlyContinue
+    if (!$e.UninstallString) { continue }
+    $dirs = @($e.InstallLocation, ($e.UninstallString -match '^"?([^"]+\.exe)' ? (Split-Path $Matches[1]) : $null) | Where-Object { $_ -and $_.Trim('" \').Length -gt 12 -and $_ -notlike '*\Package Cache\*' -and $_ -notlike "$env:windir*" } | ForEach-Object { $_.Trim('" ').TrimEnd('\') })
+    Close-In $dirs
+    try {
+      if ($e.PSChildName -match '^\{[0-9A-F-]{36}\}$' -and $e.UninstallString -match 'msiexec') { Run-Setup msiexec.exe "/x $($e.PSChildName) /qn /norestart" 180 }
+      else {
+        $cmd = $e.QuietUninstallString ? $e.QuietUninstallString : $e.UninstallString
+        $exe, $rest = $cmd -match '^"([^"]+)"\s*(.*)$' ? ($Matches[1], $Matches[2]) : $cmd -match '^(.+?\.exe)\s*(.*)$' ? ($Matches[1], $Matches[2]) : ($cmd, '')
+        if ($exe -match 'unins\d+\.exe$') { $rest = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' } elseif (!$e.QuietUninstallString) { $rest = "$rest /S" }
+        Run-Setup $exe $rest.Trim() 180
+      }
+    } catch { Note "The uninstaller of $($e.DisplayName) was stopped: $_" }
+  }
+  for ($w = 0; $w -lt 60 -and ($entries | Where-Object { Test-Path -LiteralPath $_ }); $w++) { Start-Sleep 1 }
+  $entries.Count -and !@($entries | Where-Object { Test-Path -LiteralPath $_ }).Count
 }
 # Where an app is: for everyone or only for this person, as its setup chose.
 function Find-App($a) {
@@ -63,6 +80,7 @@ function Use($exe, $seconds = 12, $arguments = $null) {
   $mine | ForEach-Object { try { $_.CloseMainWindow() | Out-Null } catch {} }
   Start-Sleep 3
   $mine | Where-Object { !$_.HasExited } | Stop-Process -Force -ErrorAction SilentlyContinue
+  Close-In @(Split-Path $exe)
   $mine.Count
 }
 # Moves these items with the command line, compares, restores and compares again.
