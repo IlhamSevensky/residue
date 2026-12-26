@@ -8,7 +8,8 @@ Phase 1 finds leftovers and explains them. It never changes the system.
   readers and the `residue scan` command.
 - **1b, app.** Slint Scan and Results screens (Option B "Bold" design), with
   Mica on Windows 11, light and dark themes, and reduced motion when Windows
-  turns animations off.
+  turns animations off. Done on staging: Scan, Results and About screens, Export
+  report, scan ring icon (amber "S" badge on staging builds).
 - **1c, calibration.** Run on real PCs and tune the rules until no protected or
   still-used item is ever offered.
 
