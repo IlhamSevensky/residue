@@ -210,7 +210,14 @@ fn clean() {
         }
     }
     for hive in [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER] {
+        if let Ok(run) = RegKey::predef(hive).open_subkey_with_flags(
+            r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run",
+            KEY_SET_VALUE,
+        ) {
+            let _ = run.delete_value("ResidueTestHarbor");
+        }
         for k in [
+            r"Classes\ResidueTest.Harbor",
             "Residue Test Harbor Works",
             r"WOW6432Node\Residue Test Harbor 32",
         ] {

@@ -17,6 +17,14 @@ OutputDir=out
 OutputBaseFilename=harbor-{#HarborVer}
 DefaultGroupName=Residue Test Harbor
 Uninstallable=yes
+#ifdef Quick
+; Installs without a question, for driving the app itself.
+DisableWelcomePage=yes
+DisableDirPage=yes
+DisableProgramGroupPage=yes
+DisableReadyPage=yes
+DisableFinishedPage=yes
+#endif
 [Files]
 Source: "app.exe"; DestDir: "{app}"; DestName: "harbor.exe"
 Source: "notes.txt"; DestDir: "{app}\docs"

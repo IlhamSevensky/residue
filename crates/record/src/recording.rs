@@ -227,11 +227,7 @@ impl Build<'_> {
                         "The installer renamed it from something that may be older".to_string();
                     push(&mut unsure, target, unconfirmed(detail));
                 } else {
-                    push(
-                        &mut items,
-                        target,
-                        made(format!("Created by the installer on {when}")),
-                    );
+                    push(&mut items, target, made(self.made_text(m.by, when)));
                 }
             }
             for k in l.keys().filter(|k| self.crew.ours.contains(&k.by)) {
@@ -246,11 +242,7 @@ impl Build<'_> {
                     view: key.view(),
                     key: key.path.clone(),
                 };
-                push(
-                    &mut items,
-                    target,
-                    made(format!("Created by the installer on {when}")),
-                );
+                push(&mut items, target, made(self.made_text(k.by, when)));
             }
         }
         // The app's own line in Installed apps, and the folder it names. That is
@@ -343,6 +335,24 @@ impl Build<'_> {
         }
         self.records(&mut out, items, unsure);
         out
+    }
+
+    fn made_text(&self, by: usize, when: &str) -> String {
+        let image = self
+            .i
+            .ledger
+            .and_then(|l| l.procs.get(by))
+            .map(|p| &p.image);
+        let new_program = |p: &String| {
+            !p.is_empty()
+                && !self.is_noise(p)
+                && self.i.ledger.is_some_and(|l| l.maker_of(p).is_some())
+        };
+        if image.is_some_and(new_program) {
+            format!("Created when the app was opened on {when}")
+        } else {
+            format!("Created by the installer on {when}")
+        }
     }
 
     /// What is in a new folder that holds many apps, in place of that folder.

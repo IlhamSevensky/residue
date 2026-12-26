@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use anyhow::{bail, Result};
 use residue_core::app::AppRecord;
+use residue_core::names::clean_app_name;
 use residue_record::{recorded, recording::Output, Listen, Recorder, Step};
 
 pub struct Options {
@@ -15,7 +16,12 @@ pub struct Options {
 }
 
 fn show(r: &AppRecord) {
-    println!("{} {}  [{}]", r.app.name, r.app.version, r.app.id);
+    println!(
+        "{} {}  [{}]",
+        clean_app_name(&r.app.name),
+        r.app.version,
+        r.app.id
+    );
     for i in &r.items {
         println!("  {}", i.target.display());
         for e in &i.evidence {
