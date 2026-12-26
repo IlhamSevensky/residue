@@ -296,6 +296,11 @@ fn finding(
             EvidenceClass::Strong,
             format!("Settings of {app}. Keep them if you plan to reinstall the app."),
         ),
+        // Other apps can use these too, so they are never sure.
+        Target::RegKey { hive, key, .. } if protect::class_part(*hive, key).is_some() => (
+            EvidenceClass::Strong,
+            crate::classes::words(*hive, key, app),
+        ),
         // The app's own line goes only when no uninstaller could take it out.
         Target::RegKey { .. } if has(EvidenceKind::UninstallEntry) => {
             if !without_uninstaller {
@@ -356,7 +361,9 @@ fn finding(
     f.size_bytes = contents.as_ref().filter(|c| c.complete).map(|c| c.bytes);
     f.contents = contents;
     // Who uses it now counts, not who did when the record was made.
-    f.protected = protect::check(&f.target, &s.config.roots).or(used);
+    f.protected = protect::check(&f.target, &s.config.roots)
+        .or_else(|| crate::classes::only_recorded(i))
+        .or(used);
     Some(f.settle())
 }
 

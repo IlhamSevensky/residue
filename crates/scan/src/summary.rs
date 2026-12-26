@@ -1,7 +1,7 @@
 //! Groups a report's findings by app for the Results screen, and words for
 //! sizes and item kinds. Pure Rust, so it is tested on any OS.
 
-use residue_core::protect::{is_event_sound, is_firewall_rule};
+use residue_core::protect::{class_part, is_event_sound, is_firewall_rule, ClassPart};
 use residue_core::{EvidenceClass, Finding, Report, Target};
 
 /// One card on the Results screen.
@@ -183,12 +183,16 @@ pub fn kind_label(f: &Finding) -> &'static str {
             hive, key, name, ..
         } if is_event_sound(*hive, key, name) => "Windows sound",
         Target::RegValue { .. } => "Startup entry",
-        Target::RegKey { key, .. } => {
+        Target::RegKey { hive, key, .. } => {
             let k = key.to_lowercase();
             if k.contains(r"\uninstall\") {
                 "Installed apps entry"
             } else if k.contains(r"\app paths\") {
                 "App Paths entry"
+            } else if class_part(*hive, key) == Some(ClassPart::Component) {
+                "Component"
+            } else if class_part(*hive, key) == Some(ClassPart::MenuEntry) {
+                "Explorer menu entry"
             } else if k.contains(r"\classes\applications\") {
                 "\"Open with\" entry"
             } else if k.contains(r"\classes\") {

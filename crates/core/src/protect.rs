@@ -97,6 +97,63 @@ pub fn shared_link(target: &Target) -> Option<String> {
     }
 }
 
+/// What an app adds to Software\Classes so that Windows and other apps can start it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClassPart {
+    /// A component (COM class).
+    Component,
+    /// A file type for all users.
+    FileType,
+    /// An entry in Explorer's right-click menu.
+    MenuEntry,
+}
+
+/// Which of them exactly this key is. Never one of the keys they are kept in, which
+/// belong to Windows.
+pub fn class_part(hive: Hive, key: &str) -> Option<ClassPart> {
+    let k = normalize(key);
+    let parts: Vec<&str> = k
+        .split('\\')
+        .filter(|p| !p.is_empty() && *p != "wow6432node")
+        .collect();
+    let ["software", "classes", rest @ ..] = parts.as_slice() else {
+        return None;
+    };
+    let handlers = ["shellex", "contextmenuhandlers"];
+    match rest {
+        ["clsid", id] if is_guid(id) => Some(ClassPart::Component),
+        ["*" | "allfilesystemobjects" | "directory" | "drive" | "folder", "shell", _]
+        | ["directory", "background", "shell", _] => Some(ClassPart::MenuEntry),
+        ["*" | "allfilesystemobjects" | "directory" | "drive" | "folder", a, b, _]
+        | ["directory", "background", a, b, _]
+            if [*a, *b] == handlers =>
+        {
+            Some(ClassPart::MenuEntry)
+        }
+        [name]
+            if hive == Hive::LocalMachine
+                && !name.starts_with('.')
+                && !CLASSES_NEVER.contains(name)
+                && !SHARED_LINKS.contains(name) =>
+        {
+            Some(ClassPart::FileType)
+        }
+        _ => None,
+    }
+}
+
+/// `{5B0D8C52-6C1E-4E1B-9B5F-3C7A2F1E9D01}`
+fn is_guid(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 38
+        && b.iter().enumerate().all(|(i, c)| match i {
+            0 => *c == b'{',
+            37 => *c == b'}',
+            9 | 14 | 19 | 24 => *c == b'-',
+            _ => c.is_ascii_hexdigit(),
+        })
+}
+
 /// Start menu folders Windows itself keeps, even when empty.
 const START_MENU_KEEP: [&str; 7] = [
     "startup",
@@ -222,7 +279,8 @@ fn check_key(hive: Hive, key: &str, value: Option<&str>) -> Option<String> {
         None if is_uninstall_entry
             || is_app_paths_entry
             || is_open_with_entry
-            || is_user_file_type =>
+            || is_user_file_type
+            || class_part(hive, key).is_some() =>
         {
             None
         }
@@ -256,6 +314,46 @@ mod tests {
                 r"C:\Users\Ann\AppData\Roaming".into(),
             ],
         }
+    }
+
+    #[test]
+    fn parts_of_an_app_in_classes() {
+        let id = "{5B0D8C52-6C1E-4E1B-9B5F-3C7A2F1E9D01}";
+        let part = |k: &str| class_part(Hive::LocalMachine, &format!(r"SOFTWARE\Classes\{k}"));
+        let com = Some(ClassPart::Component);
+        assert_eq!(part(&format!(r"CLSID\{id}")), com);
+        let wow = format!(r"SOFTWARE\WOW6432Node\Classes\CLSID\{id}");
+        assert_eq!(class_part(Hive::LocalMachine, &wow), com);
+        assert_eq!(part("Zephyrnote.Document"), Some(ClassPart::FileType));
+        for k in [
+            r"*\shell\Zephyrnote",
+            r"Directory\Background\shell\Zephyrnote",
+            r"*\shellex\ContextMenuHandlers\Zephyrnote",
+            r"Directory\Background\shellex\ContextMenuHandlers\Zephyrnote",
+        ] {
+            assert_eq!(part(k), Some(ClassPart::MenuEntry), "{k}");
+        }
+        for k in [
+            "",
+            "CLSID",
+            r"CLSID\{x}",
+            &format!(r"CLSID\{id}\InprocServer32"),
+            "*",
+            r"*\shell",
+            r"*\shellex\ContextMenuHandlers",
+            r"Directory\Background",
+            r"Directory\Background\shell",
+            r"Folder\shell",
+            ".zeph",
+            "mailto",
+            "Interface",
+            r"Zephyrnote.Document\shell",
+        ] {
+            assert_eq!(part(k), None, "{k}");
+        }
+        // The user's own file types have a rule of their own.
+        let mine = r"Software\Classes\Zephyrnote.Document";
+        assert_eq!(class_part(Hive::CurrentUser, mine), None);
     }
 
     #[test]

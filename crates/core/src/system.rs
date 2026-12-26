@@ -211,6 +211,18 @@ pub struct ProgIdEntry {
     pub commands: Vec<String>,
 }
 
+/// A component, a file type for all users or an entry in Explorer's right-click menu:
+/// one key under `Software\Classes`, see `protect::class_part`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClassEntry {
+    pub hive: Hive,
+    pub view: RegView,
+    pub key: String,
+    /// Every program or library it starts, as stored: command lines and paths. Empty
+    /// when something in it couldn't be told.
+    pub commands: Vec<String>,
+}
+
 /// One value under `...\Windows NT\CurrentVersion\Fonts`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FontEntry {
@@ -287,6 +299,10 @@ pub trait SystemView {
     fn open_with(&self) -> Result<Read<OpenWithEntry>, SourceError>;
     /// File types the current user's apps registered (`HKCU\Software\Classes`).
     fn user_file_types(&self) -> Result<Read<ProgIdEntry>, SourceError>;
+    /// Components, file types for all users and Explorer's menu entries.
+    fn class_entries(&self) -> Result<Read<ClassEntry>, SourceError> {
+        Ok(Read::default())
+    }
     /// Installed fonts (machine and current user).
     fn fonts(&self) -> Result<Read<FontEntry>, SourceError>;
     /// The current user's sounds for events of Windows and apps.
