@@ -10,23 +10,23 @@ env:
   GH_TOKEN: ${{ github.token }}
   CI_RUN: '51995177411'
 jobs:
-  tool:
+  x:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 14
     strategy:
       fail-fast: false
       matrix:
-        x: ["geek-epic", "wise-epic", "iobit-epic", "hibit-epic", "iobit-b"]
+        x: ["new-a", "new-b", "new-c", "new-d", "new-e", "new-f", "again-a", "again-b", "again-f", "new-obs", "new-vscode", "new-githubdesktop", "new-epic", "old-a", "old-f", "old-obs", "old-vscode", "old-githubdesktop", "old-epic"]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - shell: pwsh
-        run: ./.github/wip/tool.ps1 ${{ matrix.x }}
-        timeout-minutes: 13
+        run: ./.github/wip/residue.ps1 ${{ matrix.x }}
+        timeout-minutes: 12
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: tool-${{ matrix.x }}
+          name: x-${{ matrix.x }}
           path: out
           retention-days: 3

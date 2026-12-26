@@ -123,6 +123,36 @@ function Without-Service {
   sc.exe delete OrbitSync | Out-Null; schtasks.exe /delete /tn Orbit /f | Out-Null
   $keep = @($items | Where-Object { $_.id -notmatch 'service called|task called' }); $items.Clear(); $keep | ForEach-Object { $items.Add($_) }
 }
+# Third story: the app with the short name goes, and longer names stay installed, written as two words and as one.
+function PlantF {
+  $z = "$pf\Zephyr"
+  $idle = 'class P { static void Main() { System.Threading.Thread.Sleep(500); } }'
+  New-Item -ItemType Directory -Force $z, "$pf\Zephyrnote", "$pf\Zephyr Tools", "$pf\ZephyrCloud" | Out-Null
+  Build "$z\zephyr.exe" $idle; Build "$pf\Zephyrnote\zephyrnote.exe" $idle; Build "$pf\Zephyr Tools\ztools.exe" $idle; Build "$pf\ZephyrCloud\zephyrcloud.exe" $idle
+  $un = 'using System.IO; class P { static void Main() { string d = Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location); File.Delete(Path.Combine(d, "zephyr.exe")); Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64).DeleteSubKeyTree(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Zephyr", false); } }'
+  Build "$z\uninstall.exe" $un
+  foreach ($d in 'Zephyrnote', 'Zephyr Tools', 'ZephyrCloud') { Build "$pf\$d\uninstall.exe" $idle }
+  Entry1 'Zephyr' 'Zephyr' $z 'zephyr.exe' 'Northfold Software'
+  Entry1 'Zephyrnote' 'Zephyrnote' "$pf\Zephyrnote" 'zephyrnote.exe' 'Quillmark Labs'
+  Entry1 'Zephyr Tools' 'ZephyrTools' "$pf\Zephyr Tools" 'ztools.exe' 'Northfold Software'
+  Entry1 'ZephyrCloud' 'ZephyrCloud' "$pf\ZephyrCloud" 'zephyrcloud.exe' 'Tarnwick Works'
+  Folder1 'program folder' $z; Folder1 'Local, app name' "$la\Zephyr"; Folder1 'Roaming, maker\app' "$ad\Northfold Software\Zephyr"
+  Key 'HKCU, app name' 'HKCU\Software\Zephyr'; Key 'HKCU, maker\app' 'HKCU\Software\Northfold Software\Zephyr'
+  Val 'autostart value (Run)' 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run' 'Zephyr' "`"$z\zephyr.exe`""
+  Folder1 'personal: Documents\app name' "$up\Documents\Zephyr" $true 'plans.docx'
+  Folder1 'shared: Roaming\app name, also used by installed Zephyr Tools' "$ad\Zephyr" $true 'tools-settings.ini'
+  Folder1 'one longer word, installed: Roaming' "$ad\Zephyrnote" $true
+  Folder1 'one longer word, installed: Local' "$la\ZephyrCloud" $true
+  Folder1 'one longer word, installed: other spelling' "$pd\Zephyr Cloud" $true
+  Folder1 'two words, installed: Roaming' "$ad\Zephyr Tools" $true
+  Folder1 'two words, installed: maker\app' "$ad\Northfold Software\Zephyr Tools" $true
+  Folder1 'two words, installed: other spelling' "$la\zephyr-tools" $true
+  Key 'one longer word, installed: HKCU' 'HKCU\Software\Zephyrnote' @{ Setting = '1' } $true
+  Key 'two words, installed: HKCU maker\app' 'HKCU\Software\Northfold Software\Zephyr Tools' @{ Setting = '1' } $true
+  Key 'installed: file type in Zephyrnote' 'HKLM\SOFTWARE\Classes\Zephyr.Note' @{ '' = 'Zephyrnote document' } $true
+  reg.exe add 'HKLM\SOFTWARE\Classes\Zephyr.Note\shell\open\command' /ve /d "`"$pf\Zephyrnote\zephyrnote.exe`" `"%1`"" /f | Out-Null
+  Folder1 'longer name, not installed: Roaming' "$ad\Zephyr Backups" $true
+}
 # Second story: an app with a common word as its name, 'Orbit', whose program is called launcher.exe.
 # Other things carry that name too.
 function PlantB {
