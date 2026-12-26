@@ -54,6 +54,10 @@ function Shot($name) {
   $b = New-Object System.Drawing.Bitmap ($q.R - $q.L), ($q.B - $q.T)
   [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($q.L, $q.T, 0, 0, $b.Size)
   $b.Save("$PWD\shots\$name.png", [System.Drawing.Imaging.ImageFormat]::Png)
+  $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\shots\$name.png"))
+  Write-Host "SHOT-BEGIN $name"
+  for ($i = 0; $i -lt $b64.Length; $i += 3000) { Write-Host ("SHOT " + $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i))) }
+  Write-Host "SHOT-END $name"
 }
 function Find($name) {
   for ($i = 0; $i -lt 60; $i++) {
@@ -66,8 +70,19 @@ function Find($name) {
   $all = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }
   throw "no '$name' in the window; there is: $($all -join ' | ')"
 }
-function Press($name, $hold = 60) {
-  $b = (Find $name).Current.BoundingRectangle
+function Wheel($n) {
+  [W]::SetCursorPos(700, 600) | Out-Null
+  for ($i = 0; $i -lt [Math]::Abs($n); $i++) { [W]::mouse_event(0x0800, 0, 0, [uint32]([int64](120 * [Math]::Sign($n)) -band 0xffffffffL), [IntPtr]::Zero); Start-Sleep -Milliseconds 80 }
+  Start-Sleep -Milliseconds 700
+}
+function Press($name, $hold = 60, [switch]$last) {
+  $e = Find $name
+  if ($last) {
+    $c = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), $name
+    $all = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $c)
+    $e = $all[$all.Count - 1]
+  }
+  $b = $e.Current.BoundingRectangle
   [W]::SetCursorPos([int]($b.X + $b.Width / 2), [int]($b.Y + $b.Height / 2)) | Out-Null
   Start-Sleep -Milliseconds 200
   [W]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
@@ -86,7 +101,11 @@ try {
   Expect 'True True True True'
   Press 'Show'                    # Other possible leftovers (small folders)
   Shot '2-possible'
-  Press 'View details'
+  Wheel -20
+  Press 'Show details' -last
+  Wheel -20
+  Shot '2b-open'
+  Press 'View details' -last
   Shot '3-details'
   Press 'Select for removal'
   Press 'Review 3 items'
@@ -104,7 +123,6 @@ try {
   Shot '7-restored'
   Expect 'True True True True'
   Press 'Leftovers'
-  Press 'Review 0 items'          # nothing is selected any more: does nothing
   Shot '8-back'
 } finally {
   if (!$p.HasExited) { Stop-Process -Id $p.Id -Force } else { "the app ended with $($p.ExitCode)" }
