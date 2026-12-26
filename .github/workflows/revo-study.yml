@@ -6,23 +6,23 @@ on:
 permissions:
   contents: read
 jobs:
-  revo:
+  tool:
     runs-on: windows-latest
-    timeout-minutes: 13
+    timeout-minutes: 9
     strategy:
       fail-fast: false
       matrix:
-        x: ["Safe", "Moderate", "Advanced"]
+        x: ["geek", "hibit", "wise"]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - shell: pwsh
-        run: ./.github/wip/revo.ps1 ${{ matrix.x }}
-        timeout-minutes: 11
+        run: ./.github/wip/tool.ps1 ${{ matrix.x }}
+        timeout-minutes: 7
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: revo-${{ matrix.x }}
+          name: tool-${{ matrix.x }}
           path: out
           retention-days: 3

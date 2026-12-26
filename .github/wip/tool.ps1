@@ -1,0 +1,49 @@
+param([string]$Tool)
+# The maintainer said yes to these licences for this test (Dec 26, 2026). Nothing else their setups offer is taken.
+. "$PSScriptRoot\ui.ps1"; . "$PSScriptRoot\plant.ps1"
+$x86 = ${env:ProgramFiles(x86)}
+$T = @{
+  geek  = @{ own = '^geek'; src = 'https://geekuninstaller.com/geek.zip', 'EC3AC0EB12AE9D744DE10D3D220EAC83E6F6435D963B6373AE674405AAF85ACA'
+    find = 'type'; rules = @(@('^(Yes)$', 3), @('^Finish', 2), @('^(Close|OK)$', 2)) }
+  hibit = @{ own = '^HiBit'; src = 'https://www.hibitsoft.ir/HiBitUninstaller/HiBitUninstaller-setup-4.0.10.exe', 'EF4F82968D2AB81E574D8CDDD433C66190947BA5D28CA83BEC8034D124A007DC'
+    exe = "$x86\HiBit Uninstaller\HiBitUninstaller.exe"; find = 'type'; rules = @(@('^(Yes)$', 3), @('^Uninstall$', 1), @('^(Next|Scan)', 2), @('^Select All$', 1), @('^Delete', 2), @('^(Close|OK|Finish)$', 2)) }
+  wise  = @{ own = '^WiseProg'; src = 'https://downloads.wisecleaner.com/soft/WPUSetup_3.2.7.271.exe', '38EB4C58EAC53AF4232702B77F4AE0F0D3BA6C2E179560E1F8853DCBCE43F2E1'
+    exe = "$x86\Wise\Wise Program Uninstaller\WiseProgramUninstaller.exe"; find = 'search'; rules = @(@('^Yes$', 2), @('^(Next|Scan)', 2), @('^(Remove|Delete)( All)?$', 2), @('^(OK|Finish|Close)$', 2)) }
+  iobit = @{ own = '^IObit|^Uninst'; src = 'https://cdn.iobit.com/dl/iobituninstaller.exe', 'EFFE8EEA77153B3CF544DFDD6F8C056B3E1FD726E7E067E1735E947963BBFEC7'
+    exe = "$x86\IObit\IObit Uninstaller\IObitUninstaler.exe"; find = 'search'; rules = @(@('^Uninstall$', 2), @('^(Yes|Continue)$', 2), @('^Delete$', 2), @('^(OK|Finish|Close|Done)$', 2)) }
+}[$Tool]
+Clean-Desk; Plant; $s0 = State
+$file = "$tmp\$Tool-setup$([IO.Path]::GetExtension($T.src[0]))"; curl.exe -fsSL --retry 3 --max-time 120 -o $file $T.src[0]
+if ((Get-FileHash $file).Hash -ne $T.src[1]) { throw 'another file than the one looked at' }
+if ($Tool -eq 'geek') { Expand-Archive $file "$tmp\geek"; $exe = "$tmp\geek\geek.exe" } else {
+  $exe = $T.exe; $p = Start-Process $file ($Tool -eq 'iobit' ? '/verysilent /norestart' : '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-') -PassThru
+  for ($i = 0; $i -lt 90 -and !($p.HasExited -and (Test-Path $exe)); $i++) { Start-Sleep 1 }
+  if (!(Test-Path $exe)) { 'program not found'; See 'setup' -print; Get-ChildItem "$x86\IObit", "$x86\Wise" -Recurse -Filter *.exe -ErrorAction SilentlyContinue | ForEach-Object FullName; exit 1 }
+}
+$own = $T.own
+Start-Sleep 3; if (!(Get-Process | Where-Object Path -eq $exe)) { Start-Process $exe }; Start-Sleep 25
+$h = Own-Window; [U]::SetForegroundWindow($h) | Out-Null; Start-Sleep 1; See-Front 'start'; Show-Buttons 'start'
+if ($T.find -eq 'search') {
+  $e = @(Front-Buttons | Where-Object { $_.cls -match 'Edit' -and $_.w -gt 60 })[0]
+  if ($e) { [U]::Click($e.x, $e.y, $false, $false) } else { Click-Text 'Search' }
+  Start-Sleep 1
+} else { $r = New-Object U+RECT; [U]::GetWindowRect($h, [ref]$r) | Out-Null; [U]::Click([int](($r.L + $r.R) / 2), [int](($r.T + $r.B) / 2), $false, $false) }
+Keys 'zephyrnote'; Start-Sleep 3; See-Front 'found'
+$row = @(Find-Text '^.{0,4}Zephyrnote$' | Where-Object { $_.x -gt 100 }); "rows: $(($row | ForEach-Object { "$($_.text)@$($_.x),$($_.y)" }) -join '; ')"
+if (!$row) { exit 1 }
+[U]::Click([int](($row[-1].x + $row[-1].x2) / 2), [int](($row[-1].y + $row[-1].y2) / 2), ($Tool -ne 'wise'), $false)
+if ($Tool -eq 'wise') { Start-Sleep 2; See-Front 'chosen'; [U]::Click([int](($row[-1].x + $row[-1].x2) / 2), [int](($row[-1].y + $row[-1].y2) / 2), $false, $true) }
+$used = @{}; $prev = State; $same = 0
+for ($step = 1; $step -le 14; $step++) {
+  Start-Sleep ($step -lt 3 ? 4 : 8)
+  See-Front "step-$step"; Show-Buttons "step-$step"; if ($step -gt 1 -and $step -lt 7) { Read-Tree "step-$step" }
+  $now = State; $gone = @($now.Keys | Where-Object { $prev[$_] -and !$now[$_] }); if ($gone) { "GONE at step $step`: $($gone -join '; ')" }; $prev = $now
+  $did = $false
+  foreach ($rule in $T.rules) {
+    if (($used[$rule[0]] ?? 0) -ge $rule[1]) { continue }
+    if ((Front-Buttons | Where-Object { $_.text -match $rule[0] -and $_.on }) -or (Find-Text $rule[0])) { Press-It $rule[0]; $used[$rule[0]]++; $did = $true; break }
+  }
+  if (!$did) { $same++; 'nothing to press'; if ($same -ge 3) { break } }
+}
+Show-Gone $s0 (State) "$Tool, in total"
+Get-ChildItem 'C:\$Recycle.Bin' -Recurse -Force -Filter '$I*' -ErrorAction SilentlyContinue | ForEach-Object { $b = [IO.File]::ReadAllBytes($_.FullName); "in the Recycle Bin: $([Text.Encoding]::Unicode.GetString($b, 28, $b.Length - 28).Trim([char]0))" } | Select-Object -First 60
