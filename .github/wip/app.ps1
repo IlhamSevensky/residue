@@ -112,3 +112,21 @@ try {
   Remove-Item $entry -Recurse -ErrorAction SilentlyContinue
   Remove-Item $data, $shared -Recurse -ErrorAction SilentlyContinue
 }
+
+# README pictures of the made-up sample report. Nothing is pressed that moves anything.
+$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+New-Item -Path $key -Force | Out-Null
+foreach ($set in @(@('home-dark', 0, $false), @('results-dark', 0, $true), @('results-light', 1, $true), @('home-light', 1, $false))) {
+  Set-ItemProperty -Path $key -Name AppsUseLightTheme -Value $set[1] -Type DWord
+  if ($set[2]) { $env:RESIDUE_PREVIEW_REPORT = "$PWD\docs\sample-report.json" } else { Remove-Item Env:RESIDUE_PREVIEW_REPORT -ErrorAction SilentlyContinue }
+  $p = Start-Process target\release\residue-app.exe -PassThru
+  Start-Sleep 5
+  $p.Refresh(); $h = $p.MainWindowHandle
+  [W]::SetWindowPos($h, [IntPtr]::Zero, 40, 40, 1120, 760, 0x0040) | Out-Null
+  [W]::SetForegroundWindow($h) | Out-Null
+  [W]::SetCursorPos(1500, 1000) | Out-Null
+  Start-Sleep 3
+  Shot $set[0]
+  Stop-Process -Id $p.Id -Force
+  Start-Sleep 1
+}
