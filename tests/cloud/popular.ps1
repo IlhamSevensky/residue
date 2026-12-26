@@ -14,7 +14,7 @@ $cli = (Resolve-Path "$Dist\residue-cli-staging.exe").Path
 $data = "$env:LOCALAPPDATA\Residue Staging"
 $a = (Get-Content "$here\popular.json" -Raw | ConvertFrom-Json).apps | Where-Object id -eq $App
 if (!$a) { throw "no app '$App' in popular.json" }
-$row = [ordered]@{ id = $a.id; name = $a.name; residue = "$(& $cli --version)"; version = ''; type = ''; recorded = $null; asked = 0; result = 'not run'; left = @(); shown = @(); missed = @(); wrong = @(); restored = $null; notes = @() }
+$row = [ordered]@{ id = $a.id; name = $a.name; residue = "$(& $cli --version)"; version = ''; type = ''; recorded = $null; asked = 0; result = 'not run'; left = @(); shown = @(); missed = @(); held = @(); wrong = @(); restored = $null; notes = @() }
 
 function Mine($text) { $text -match $a.match }
 function Offered($report) { @($report.findings | Where-Object { !$_.protected }) }
@@ -198,11 +198,25 @@ try {
   $left = @($new | Where-Object { Mine $_.path })
   # Only the outermost folder or key counts.
   $left = @($left | Where-Object { $p = $_; !($left | Where-Object { $_.kind -eq $p.kind -and $_.path -ne $p.path -and $p.path.StartsWith("$($_.path)\", 'OrdinalIgnoreCase') }) })
-  $row.left = @($left.path)
+  $row.left = @($left | ForEach-Object { $_.path })
   $other = @($new | Where-Object { !(Mine $_.path) -and $_.path -notmatch 'Microsoft|Windows|Residue' })
   if ($other.Count) { $row.notes += "also new on the machine: $(($other | Select-Object -First 12).path -join '; ')" }
   $L = [pscustomobject]@{ findings = @() }
-  if (Test-Path "$Out\left.json") { $L = Read-Report "$Out\left.json" }
+  $review = "$Out\left.json"
+  if (Test-Path $review) { $L = Read-Report $review }
+  # Its own folders held back as someone else's: does the setup file, still in the
+  # downloads, count as another app?
+  $foreign = { param($report) @($report.findings | Where-Object { $_.protected -eq 'Used by another app' -and (Mine (Show-Target $_.target)) }) }
+  $held = & $foreign $L
+  if ($held.Count) {
+    Remove-Item $setup.file -Force
+    & $cli leftovers $main.identity.id --out "$Out\left-2.json" *> "$Out\leftovers.txt"
+    $again = Test-Path "$Out\left-2.json"
+    $L2 = $again ? (Read-Report "$Out\left-2.json") : $L
+    $row.notes += "held back as used by another app: $(($held | ForEach-Object { Show-Target $_.target }) -join '; '). After deleting the setup file $(Split-Path $setup.file -Leaf): $($again ? (& $foreign $L2).Count : 'not checked') held back"
+    if ($again) { $review = "$Out\left-2.json"; $L = $L2 }
+  }
+  Check 'None of its own folders is held back as used by another app' (!$held.Count) (($held | ForEach-Object { Show-Target $_.target }) -join '; ')
   $offer = @(Offered $L)
   $row.shown = @($offer | ForEach-Object { "$($_.class): $(Show-Target $_.target)" })
   $wrong = @($offer | Where-Object { Is-In $snap0 $_.target })
@@ -212,17 +226,23 @@ try {
   $touch = @($offer | Where-Object { $p = "$($_.target.path)"; $p -and ($mineDirs | Where-Object { "$_\".StartsWith("$p\", 'OrdinalIgnoreCase') }) })
   Check 'No personal folder is shown' (!$touch.Count) (($touch | ForEach-Object { Show-Target $_.target }) -join '; ')
   $row.wrong += @($touch | ForEach-Object { "a personal folder: $(Show-Target $_.target)" })
-  $places = @($offer | ForEach-Object { Place $_.target })
-  $missed = @($left | Where-Object { $p = $_.path; !($places | Where-Object { $_ -eq $p -or $_.StartsWith("$p\", 'OrdinalIgnoreCase') }) })
-  $row.missed = @($missed.path)
-  Check 'Everything it left is shown' (!$missed.Count) ($missed.path -join '; ')
+  # Shown but protected counts as shown: Residue names it and says why it stays.
+  $hit = { param($findings, $p) $findings | Where-Object { $at = Place $_.target; $at -eq $p -or "$at".StartsWith("$p\", 'OrdinalIgnoreCase') } | Select-Object -First 1 }
+  $missed = @(); $row.held = @()
+  foreach ($x in $left) {
+    if (& $hit $offer $x.path) { continue }
+    $f = & $hit $L.findings $x.path
+    if ($f) { $row.held += "$($x.path): $($f.protected)" } else { $missed += $x.path }
+  }
+  $row.missed = $missed
+  Check 'Everything it left is shown' (!$missed.Count) ($missed -join '; ')
 
   # ---- To Quarantine and back ------------------------------------------------------------------
   if ($offer.Count) {
     $prints = @{}; foreach ($f in $offer) { $prints[(Show-Target $f.target)] = Get-Print $f.target }
     $ids = @($offer.id)
     while ($ids.Count) {
-      $said = (& $cli remove "$Out\left.json" @ids --app $main.identity.id 2>&1) -join "`n"
+      $said = (& $cli remove $review @ids --app $main.identity.id 2>&1) -join "`n"
       if ($said -match "(u-\d+) .*can't be removed") { $no = $Matches[1]; $row.notes += "can only be looked at: $(($said -split "`n" | Where-Object { $_ -match $no }) -join ' ')"; $ids = @($ids | Where-Object { $_ -ne $no }) } else { break }
     }
     $said | Set-Content "$Out\remove.txt"

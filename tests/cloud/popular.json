@@ -6,7 +6,7 @@
     { "id": "obs", "name": "OBS Studio", "winget": "OBSProject.OBSStudio", "match": "\\bobs\\b|obs-?studio", "main": "^OBS Studio", "run": ["C:\\Program Files\\obs-studio\\bin\\64bit\\obs64.exe"] },
     { "id": "gimp", "name": "GIMP", "winget": "GIMP.GIMP.3", "match": "\\bgimp", "main": "^GIMP", "run": ["C:\\Program Files\\GIMP*\\bin\\gimp-3*.exe", "%LOCALAPPDATA%\\Programs\\GIMP*\\bin\\gimp-3*.exe"] },
     { "id": "blender", "name": "Blender", "winget": "BlenderFoundation.Blender", "match": "blender", "main": "^Blender", "run": ["C:\\Program Files\\Blender Foundation\\Blender*\\blender.exe"] },
-    { "id": "audacity", "name": "Audacity", "winget": "Audacity.Audacity", "match": "audacity", "main": "^Audacity", "run": ["C:\\Program Files\\Audacity\\Audacity.exe"] },
+    { "id": "audacity", "name": "Audacity", "winget": "Audacity.Audacity", "match": "audacity", "main": "^Audacity", "run": ["C:\\Program Files\\Audacity*\\bin\\Audacity*.exe", "C:\\Program Files\\Audacity*\\Audacity.exe"] },
     { "id": "qbittorrent", "name": "qBittorrent", "winget": "qBittorrent.qBittorrent", "match": "qbittorrent", "main": "^qBittorrent", "run": ["C:\\Program Files\\qBittorrent\\qbittorrent.exe"] },
     { "id": "inkscape", "name": "Inkscape", "winget": "Inkscape.Inkscape", "match": "inkscape", "main": "^Inkscape", "run": ["C:\\Program Files\\Inkscape\\bin\\inkscape.exe"] },
     { "id": "sharex", "name": "ShareX", "winget": "ShareX.ShareX", "match": "sharex", "main": "^ShareX", "run": ["C:\\Program Files\\ShareX\\ShareX.exe"] },
