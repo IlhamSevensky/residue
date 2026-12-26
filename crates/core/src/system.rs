@@ -91,6 +91,32 @@ pub struct UninstallEntry {
     pub system_component: bool,
     /// Set for updates and patches (ParentKeyName or ReleaseType).
     pub is_update: bool,
+    pub version: String,
+    /// The app's own figure, in KB. 0 when it gives none.
+    pub estimated_kb: u32,
+    /// As stored, usually YYYYMMDD.
+    pub install_date: String,
+    /// The app's maker turned off uninstalling.
+    pub no_remove: bool,
+    /// As stored; often a program in the app's folder, with an icon number.
+    pub display_icon: String,
+}
+
+/// A Store app installed for this user.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StorePackage {
+    pub family: String,
+    pub full_name: String,
+    /// Name for people, when the package has a readable one.
+    pub name: String,
+    pub publisher: String,
+    pub version: String,
+    /// `YYYY-MM-DD`.
+    pub installed_on: Option<String>,
+    /// A shared library or language part of other packages.
+    pub is_framework: bool,
+    /// Signed as part of Windows.
+    pub is_system: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -244,6 +270,23 @@ pub trait SystemView {
     }
     /// Package family names of Store apps installed for this user.
     fn store_families(&self) -> Result<Vec<String>, SourceError>;
+    /// Store apps installed for this user, with what a list of apps needs.
+    fn store_packages(&self) -> Result<Vec<StorePackage>, SourceError> {
+        Ok(Vec::new())
+    }
+    /// Names of the keys directly under `HKCU\Software\<vendor>`.
+    fn user_vendor_keys(&self, _vendor: &str) -> Vec<String> {
+        Vec::new()
+    }
+    /// Files Windows Installer placed for a product, as far as it keeps track.
+    /// Slow: only asked for one app at a time.
+    fn msi_product_files(&self, _code: &str) -> Vec<String> {
+        Vec::new()
+    }
+    /// Paths that Windows moves or deletes at the next restart.
+    fn restart_changes(&self) -> Vec<String> {
+        Vec::new()
+    }
     /// Names of the keys directly under HKCU\Software.
     fn user_software_keys(&self) -> Result<Vec<String>, SourceError>;
     /// Names of the files (not folders) directly inside `dir`. Empty when it

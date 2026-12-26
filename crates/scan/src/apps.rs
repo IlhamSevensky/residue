@@ -1,0 +1,792 @@
+//! The installed apps, and the record of what belongs to one of them.
+//!
+//! Unlike the scan for leftovers, which hides a folder at the slightest sign of
+//! an owner, a record has to be sure that something *is* this app's. So names are
+//! matched more strictly here, and everything another app also claims is marked.
+
+use std::collections::HashSet;
+
+use residue_core::app::*;
+use residue_core::cmdline::CmdTarget;
+use residue_core::names::{clean_app_name, clean_publisher, is_generic_name};
+use residue_core::paths::{expand_env, file_name, is_judgeable, is_within, normalize, parent};
+use residue_core::system::*;
+use residue_core::*;
+
+use crate::launchers::{games, still_has, Game, Launcher};
+use crate::unclaimed::{
+    alive, is_system_dir, key, left_alone_by_name, program_names, roots, Claim,
+};
+use crate::{surely_missing, Inventory, Scan, ScanConfig};
+
+/// The apps Residue knows of, and what it could not read.
+#[derive(Debug, Clone, Default)]
+pub struct AppList {
+    pub apps: Vec<InstalledApp>,
+    pub not_read: Vec<String>,
+}
+
+/// Every installed app, by name.
+pub fn installed_apps(view: &dyn SystemView, config: &ScanConfig) -> AppList {
+    // Only what the list needs; reading shortcuts and tasks takes seconds.
+    let inv = Inventory::uninstall_only(view);
+    list(&Scan::looking(view, config, inv))
+}
+
+/// Parts that other apps rely on without saying so anywhere Residue can read.
+fn shared_part(name: &str) -> bool {
+    let n = name.to_lowercase();
+    [
+        "microsoft visual c++",
+        "microsoft .net",
+        "microsoft asp.net",
+        "microsoft windows desktop runtime",
+        "microsoft edge webview2",
+        "microsoft directx",
+        "vulkan run time",
+        "vulkanrt",
+        "steamworks common redistributables",
+        "microsoft gameinput",
+    ]
+    .iter()
+    .any(|p| n.starts_with(p))
+        || (n.starts_with("microsoft") && n.contains("redistributable"))
+}
+
+fn entry_id(e: &UninstallEntry) -> String {
+    let place = match (e.hive, e.view) {
+        (Some(Hive::CurrentUser), _) => "HKCU:64",
+        (_, Some(RegView::Wow32)) => "HKLM:32",
+        _ => "HKLM:64",
+    };
+    format!("{place}:{}", e.key_name)
+}
+
+/// `20261103` as `2026-11-03`.
+fn day(raw: &str) -> Option<String> {
+    let r = raw.trim();
+    (r.len() == 8 && r.chars().all(|c| c.is_ascii_digit()) && !r.starts_with('0'))
+        .then(|| format!("{}-{}-{}", &r[..4], &r[4..6], &r[6..]))
+}
+
+fn local_dir(raw: &str) -> Option<String> {
+    let d = raw.trim().trim_matches('"').trim_end_matches('\\');
+    (is_judgeable(d) && d.len() > 3).then(|| d.to_string())
+}
+
+fn way_of(s: &Scan, e: &UninstallEntry, msi: Option<&HashSet<String>>) -> UninstallWay {
+    let is_code = |c: &str| c.len() == 38 && c.starts_with('{');
+    let by_product = |code: String| match msi {
+        Some(known) if !known.contains(&code) => UninstallWay::Missing,
+        _ => UninstallWay::Msi(code),
+    };
+    if e.windows_installer && is_code(&e.key_name) {
+        return by_product(e.key_name.to_uppercase());
+    }
+    let command = e.uninstall_string.trim();
+    if command.is_empty() {
+        return UninstallWay::Missing;
+    }
+    match s.resolve(command) {
+        CmdTarget::MsiProduct(code) => by_product(code),
+        CmdTarget::Path(p) if surely_missing(s.view, &p) => UninstallWay::Missing,
+        _ => UninstallWay::Command(command.to_string()),
+    }
+}
+
+pub(crate) fn list(s: &Scan) -> AppList {
+    let mut out = AppList::default();
+    let games = games(s.view, &s.inv);
+    let mut seen_games = HashSet::new();
+    for g in &games {
+        if !seen_games.insert(g.id()) {
+            continue;
+        }
+        out.apps.push(game_app(s, g));
+    }
+    let msi = match s.view.msi_product_codes() {
+        Ok(c) => Some(c.into_iter().map(|c| c.to_uppercase()).collect()),
+        Err(e) => {
+            out.not_read
+                .push(format!("Windows Installer: {}", e.reason));
+            None
+        }
+    };
+    match &s.inv.uninstall {
+        Err(e) => out.not_read.push(format!("Installed apps: {}", e.reason)),
+        Ok(r) => {
+            for e in &r.errors {
+                out.not_read.push(format!("Installed apps: {e}"));
+            }
+            let mut seen = HashSet::new();
+            for e in &r.items {
+                let name = e.display_name.trim();
+                if e.is_update || e.system_component || name.is_empty() {
+                    continue;
+                }
+                let steam_id = e.key_name.strip_prefix("Steam App ");
+                let is_listed_game = games.iter().any(|g| match g.launcher {
+                    Launcher::Steam => steam_id == Some(g.key.as_str()),
+                    Launcher::Epic => normalize(&g.dir) == normalize(&e.install_location),
+                });
+                // The same app under two keys, such as in both registry views.
+                let twin = (
+                    name.to_lowercase(),
+                    e.uninstall_string.trim().to_lowercase(),
+                );
+                if is_listed_game || (!twin.1.is_empty() && !seen.insert(twin)) {
+                    continue;
+                }
+                let way = match steam_id {
+                    Some(id) => UninstallWay::Steam(id.to_string()),
+                    None => way_of(s, e, msi.as_ref()),
+                };
+                let source = match (&way, e.windows_installer) {
+                    (UninstallWay::Steam(_), _) => AppSource::Steam,
+                    (UninstallWay::Msi(_), _) | (_, true) => AppSource::WindowsInstaller,
+                    _ => AppSource::Classic,
+                };
+                let refused = if shared_part(name) {
+                    Some("Other apps may need this shared part.".to_string())
+                } else if name.eq_ignore_ascii_case("microsoft edge") {
+                    Some("Part of Windows.".to_string())
+                } else if e.no_remove {
+                    Some("Its maker doesn't allow uninstalling it.".to_string())
+                } else {
+                    None
+                };
+                out.apps.push(InstalledApp {
+                    identity: AppIdentity {
+                        id: match steam_id {
+                            Some(id) => format!("STEAM:{id}"),
+                            None => entry_id(e),
+                        },
+                        name: name.to_string(),
+                        publisher: e.publisher.trim().to_string(),
+                        version: e.version.trim().to_string(),
+                        source,
+                        all_users: e.hive != Some(Hive::CurrentUser),
+                    },
+                    size_bytes: (e.estimated_kb > 0).then(|| u64::from(e.estimated_kb) * 1024),
+                    installed_on: day(&e.install_date),
+                    install_dir: local_dir(&e.install_location),
+                    way,
+                    refused,
+                });
+            }
+        }
+    }
+    match s.view.store_packages() {
+        Err(e) => out.not_read.push(format!("Store apps: {}", e.reason)),
+        Ok(all) => {
+            // Windows' own parts come as packages too, dozens of them, and can't be
+            // uninstalled. Windows doesn't list them either.
+            for p in all.into_iter().filter(|p| !p.is_framework && !p.is_system) {
+                out.apps.push(InstalledApp {
+                    identity: AppIdentity {
+                        id: format!("STORE:{}", p.family),
+                        name: p.name,
+                        publisher: p.publisher,
+                        version: p.version,
+                        source: AppSource::Store,
+                        all_users: false,
+                    },
+                    size_bytes: None,
+                    installed_on: p.installed_on,
+                    install_dir: None,
+                    way: UninstallWay::Package(p.full_name),
+                    refused: None,
+                });
+            }
+        }
+    }
+    out.apps
+        .sort_by_cached_key(|a| (a.identity.name.to_lowercase(), a.identity.id.to_lowercase()));
+    out
+}
+
+fn game_app(s: &Scan, g: &Game) -> InstalledApp {
+    // What the launcher also put in the installed apps, if anything.
+    let entry = s
+        .inv
+        .uninstall
+        .iter()
+        .flat_map(|r| &r.items)
+        .find(|e| match g.launcher {
+            Launcher::Steam => e.key_name.strip_prefix("Steam App ") == Some(g.key.as_str()),
+            Launcher::Epic => normalize(&e.install_location) == normalize(&g.dir),
+        });
+    let command = entry.map(|e| e.uninstall_string.trim()).unwrap_or_default();
+    InstalledApp {
+        identity: AppIdentity {
+            id: g.id(),
+            name: g.name.clone(),
+            publisher: entry.map(|e| e.publisher.clone()).unwrap_or_default(),
+            version: g.version.clone(),
+            source: match g.launcher {
+                Launcher::Steam => AppSource::Steam,
+                Launcher::Epic => AppSource::Epic,
+            },
+            all_users: true,
+        },
+        size_bytes: g.bytes,
+        installed_on: entry.and_then(|e| day(&e.install_date)),
+        install_dir: local_dir(&g.dir),
+        way: match g.launcher {
+            Launcher::Steam => UninstallWay::Steam(g.key.clone()),
+            Launcher::Epic if !command.is_empty() => UninstallWay::Command(command.to_string()),
+            Launcher::Epic => UninstallWay::EpicLauncher,
+        },
+        refused: shared_part(&g.name).then(|| "Other apps may need this shared part.".to_string()),
+    }
+}
+
+/// Whether an app is still installed. `None` when that can't be told, which
+/// must never be taken for "gone".
+pub fn still_installed(
+    view: &dyn SystemView,
+    config: &ScanConfig,
+    app: &AppIdentity,
+) -> Option<bool> {
+    let s = Scan::looking(view, config, Inventory::uninstall_only(view));
+    let list = list(&s);
+    if list.apps.iter().any(|a| a.identity.id == app.id) {
+        return Some(true);
+    }
+    if app.source == AppSource::Store {
+        return view.store_packages().is_ok().then_some(false);
+    }
+    // One other app's unreadable entry says nothing about this app.
+    let key = app.id.splitn(3, ':').nth(2).unwrap_or_default();
+    let other = |e: &str| match e.rsplit_once(": ") {
+        Some((name, _)) => !name.contains(r"\Uninstall") && !name.eq_ignore_ascii_case(key),
+        None => false,
+    };
+    match &s.inv.uninstall {
+        Ok(r) if r.errors.iter().all(|e| other(e)) => {}
+        _ => return None,
+    }
+    still_has(view, &s.inv, &app.id)
+}
+
+impl Inventory {
+    /// Only the installed apps list; everything else reads as empty.
+    fn uninstall_only(view: &dyn SystemView) -> Self {
+        fn none<T>() -> crate::Source<T> {
+            Ok(Read::default())
+        }
+        Inventory {
+            run: none(),
+            uninstall: view.uninstall_entries(),
+            services: none(),
+            shortcuts: none(),
+            tasks: none(),
+            app_paths: none(),
+            shared: none(),
+            open_with: none(),
+            file_types: none(),
+            fonts: none(),
+        }
+    }
+}
+
+/// The parts of an app that point to one of its programs, or are its own entry.
+struct Starters {
+    found: Vec<(Target, Evidence)>,
+}
+
+fn uninstall_target(e: &UninstallEntry) -> Option<Target> {
+    Some(Target::RegKey {
+        hive: e.hive?,
+        view: e.view?,
+        key: e.key.clone(),
+    })
+}
+
+/// Entries that start a program inside `dir`, or belong to Windows Installer
+/// product `msi`.
+fn starters(s: &Scan, dir: Option<&str>, msi: Option<&str>) -> Starters {
+    let mut found = Vec::new();
+    let inside = |p: &str| dir.is_some_and(|d| is_within(p, d));
+    let runs = |cmd: &str| match s.resolve(cmd) {
+        CmdTarget::Path(p) if inside(&p) => Some(p),
+        _ => None,
+    };
+    let mut add = |target: Target, program: &str| {
+        found.push((
+            target,
+            Evidence {
+                kind: EvidenceKind::StartsAppProgram,
+                detail: format!("Starts {program}, which belongs to the app"),
+            },
+        ));
+    };
+    for v in s.inv.run.iter().flat_map(|r| &r.items) {
+        if let Some(p) = runs(&v.command) {
+            let t = Target::RegValue {
+                hive: v.hive,
+                view: v.view,
+                key: v.key.clone(),
+                name: v.name.clone(),
+            };
+            add(t, &p);
+        }
+    }
+    for v in s.inv.services.iter().flat_map(|r| &r.items) {
+        if v.is_driver {
+            continue;
+        }
+        if let Some(p) = runs(&v.image_path).or_else(|| runs(&v.service_dll)) {
+            add(
+                Target::Service {
+                    name: v.name.clone(),
+                },
+                &p,
+            );
+        }
+    }
+    for v in s.inv.tasks.iter().flat_map(|r| &r.items) {
+        let programs: Vec<_> = v
+            .programs
+            .iter()
+            .map(|p| runs(&format!("\"{}\"", p.trim().trim_matches('"'))))
+            .collect();
+        // Every action is the app's, or the task is not only the app's.
+        if v.other_actions == 0 && !programs.is_empty() && programs.iter().all(Option::is_some) {
+            let p = programs[0].clone().unwrap_or_default();
+            add(
+                Target::Task {
+                    path: v.path.clone(),
+                },
+                &p,
+            );
+        }
+    }
+    for v in s.inv.shortcuts.iter().flat_map(|r| &r.items) {
+        let t = expand_env(&v.target, &|n| s.view.env(n));
+        let product = v.msi_product.as_deref().map(str::to_uppercase);
+        if inside(&t) || (product.is_some() && product.as_deref() == msi) {
+            let what = if t.is_empty() { "a program" } else { &t };
+            add(
+                Target::Shortcut {
+                    path: v.path.clone(),
+                },
+                what,
+            );
+        }
+    }
+    for v in s.inv.app_paths.iter().flat_map(|r| &r.items) {
+        let p = expand_env(v.path.trim().trim_matches('"'), &|n| s.view.env(n));
+        if inside(&p) {
+            let t = Target::RegKey {
+                hive: v.hive,
+                view: v.view,
+                key: v.key.clone(),
+            };
+            add(t, &p);
+        }
+    }
+    let all_run = |commands: &[String]| {
+        let own: Vec<_> = commands.iter().map(|c| runs(c)).collect();
+        (!own.is_empty() && own.iter().all(Option::is_some))
+            .then(|| own[0].clone().unwrap_or_default())
+    };
+    for v in s.inv.open_with.iter().flat_map(|r| &r.items) {
+        if let Some(p) = all_run(&v.commands) {
+            let t = Target::RegKey {
+                hive: v.hive,
+                view: v.view,
+                key: v.key.clone(),
+            };
+            add(t, &p);
+        }
+    }
+    for v in s.inv.file_types.iter().flat_map(|r| &r.items) {
+        if let Some(p) = all_run(&v.commands) {
+            let t = Target::RegKey {
+                hive: Hive::CurrentUser,
+                view: RegView::Native64,
+                key: v.key.clone(),
+            };
+            add(t, &p);
+        }
+    }
+    Starters { found }
+}
+
+/// The folder the app is installed in, when that is sure enough to call its own.
+fn own_folder(
+    s: &Scan,
+    app: &InstalledApp,
+    entry: Option<&UninstallEntry>,
+) -> Option<(String, String)> {
+    let name = &app.identity.name;
+    let usable = |d: &str| {
+        let t = Target::Folder { path: d.into() };
+        is_judgeable(d)
+            && protect::check(&t, &s.config.roots).is_none()
+            && !is_system_dir(file_name(d))
+            && s.view.path_state(d) == PathState::Exists
+    };
+    if let Some(d) = app.install_dir.as_deref().filter(|d| usable(d)) {
+        return Some((d.to_string(), format!("{name} is installed in it")));
+    }
+    if let UninstallWay::Msi(code) = &app.way {
+        if let Some(d) = common_folder(s, &s.view.msi_product_files(code)).filter(|d| usable(d)) {
+            return Some((d, format!("Windows Installer put {name} in it")));
+        }
+    }
+    // Its uninstaller's or icon's folder, but only when that has the app's name:
+    // some apps keep the uninstaller in a place they share with others.
+    let e = entry?;
+    let icon = e.display_icon.trim();
+    [e.uninstall_string.as_str(), icon].iter().find_map(|cmd| {
+        let CmdTarget::Path(p) = s.resolve(cmd) else {
+            return None;
+        };
+        let mut dir = parent(&p)?;
+        for _ in 0..2 {
+            if usable(&dir) && named_after(file_name(&dir), &[key(&clean_app_name(name))]) {
+                return Some((dir, format!("The uninstaller of {name} is in it")));
+            }
+            dir = parent(&dir)?;
+        }
+        None
+    })
+}
+
+/// The deepest folder that holds all of a product's files, apart from what it
+/// put in Windows and in shared folders.
+fn common_folder(s: &Scan, files: &[String]) -> Option<String> {
+    let shared = |f: &str| {
+        s.in_windows_dir(f)
+            || [
+                "CommonProgramFiles",
+                "CommonProgramFiles(x86)",
+                "CommonProgramW6432",
+            ]
+            .iter()
+            .filter_map(|n| s.view.env(n))
+            .any(|c| is_within(f, &c))
+    };
+    let mut dirs = files
+        .iter()
+        .filter(|f| !shared(f))
+        .filter_map(|f| parent(f));
+    let mut common = dirs.next()?;
+    for d in dirs {
+        while !is_within(&d, &common) {
+            common = parent(&common)?;
+        }
+    }
+    Some(common)
+}
+
+/// Whether a folder or key has one of the app's own names. Whole names, or one
+/// beginning with the other when both are long enough to mean something.
+fn named_after(name: &str, own: &[String]) -> bool {
+    let k = key(name);
+    k.len() >= 3
+        && own.iter().any(|o| {
+            *o == k
+                || (k.len() >= 6
+                    && o.len() >= 6
+                    && (o.starts_with(&k) || k.starts_with(o.as_str())))
+        })
+}
+
+/// Writes down everything that belongs to one app, while it is installed.
+pub fn record_app(view: &dyn SystemView, config: &ScanConfig, app: &InstalledApp) -> AppRecord {
+    let inv = Inventory::read(view, &|_, _| {});
+    let now = residue_core::time::rfc3339(std::time::SystemTime::now());
+    let mut rec = AppRecord::new(app.identity.clone(), RecordOrigin::BeforeUninstall, now);
+    let mut s = Scan::looking(view, config, inv);
+    rec.not_read = s.inv.unreadable();
+    let is_game = matches!(app.identity.source, AppSource::Steam | AppSource::Epic);
+
+    let entry = s
+        .inv
+        .uninstall
+        .iter()
+        .flat_map(|r| &r.items)
+        .find(|e| match app.identity.id.strip_prefix("STEAM:") {
+            Some(id) => e.key_name.strip_prefix("Steam App ") == Some(id),
+            None => entry_id(e) == app.identity.id,
+        })
+        .cloned();
+    if let Some(t) = entry.as_ref().and_then(uninstall_target) {
+        rec.add(RecordItem {
+            target: t,
+            evidence: vec![Evidence {
+                kind: EvidenceKind::UninstallEntry,
+                detail: "The app's line in Installed apps".into(),
+            }],
+            used_by: vec![],
+            contents: None,
+        });
+    }
+
+    // Its folder, and what starts programs in it. A launcher looks after its
+    // games' folders itself, so those only serve to find the rest.
+    let own = if is_game {
+        app.install_dir.clone().map(|d| (d, String::new()))
+    } else {
+        own_folder(&s, app, entry.as_ref())
+    };
+    if let (Some((dir, why)), false) = (&own, is_game) {
+        rec.add(RecordItem {
+            target: Target::Folder { path: dir.clone() },
+            evidence: vec![Evidence {
+                kind: EvidenceKind::InstallFolder,
+                detail: why.clone(),
+            }],
+            used_by: vec![],
+            contents: view.folder_facts(dir),
+        });
+    }
+    let msi = match &app.way {
+        UninstallWay::Msi(code) => Some(code.as_str()),
+        _ => None,
+    };
+    for (target, e) in starters(&s, own.as_ref().map(|(d, _)| d.as_str()), msi).found {
+        rec.add(RecordItem {
+            target,
+            evidence: vec![e],
+            used_by: vec![],
+            contents: None,
+        });
+    }
+
+    // Data folders and settings with its name.
+    if app.identity.source == AppSource::Store {
+        store_data(&s, &mut rec);
+    } else {
+        let mut names = vec![key(&clean_app_name(&app.identity.name))];
+        if let Some((dir, _)) = &own {
+            if !is_generic_name(file_name(dir)) {
+                names.push(key(file_name(dir)));
+            }
+            names.extend(program_names(&s, dir).iter().map(|p| key(p)));
+        }
+        names.retain(|n| n.len() >= 3);
+        names.sort();
+        names.dedup();
+        let vendor = key(&clean_publisher(&app.identity.publisher));
+        data_folders(&s, &mut rec, &names, &vendor);
+        settings_keys(&s, &mut rec, &names, &vendor);
+    }
+
+    // Who else uses any of it: everyone but this app.
+    let look_past = rec.clone();
+    s.inv.forget(&look_past);
+    s.without = Some(&look_past);
+    let others = alive(&s);
+    for i in &mut rec.items {
+        i.used_by = users_of(&others, i);
+    }
+    rec
+}
+
+/// Other apps that use something on a record, by name.
+pub(crate) fn users_of(others: &crate::unclaimed::Alive, i: &RecordItem) -> Vec<String> {
+    let claim = match &i.target {
+        // Windows gives each Store app a data folder that is only its own.
+        Target::Folder { path }
+            if parent(path).is_some_and(|p| file_name(&p).eq_ignore_ascii_case("packages")) =>
+        {
+            None
+        }
+        Target::Folder { path } => others.claim(Some(path), file_name(path)),
+        // Settings: software\vendor\app or software\app.
+        Target::RegKey { key, .. } if is_settings(key) => others.claim(None, file_name(key)),
+        // These point to exactly one program, which is the app's.
+        _ => None,
+    };
+    match claim {
+        Some(Claim::App(a)) => vec![a],
+        // A folder with a very short name can't be told apart; the app's own
+        // entry named the install folder, so that one is fine.
+        Some(Claim::Other) if short_name(i) => vec![],
+        Some(Claim::Other) => vec!["another app".into()],
+        None => vec![],
+    }
+}
+
+fn short_name(i: &RecordItem) -> bool {
+    matches!(&i.target, Target::Folder { path } if key(file_name(path)).len() < 3)
+        && i.evidence
+            .iter()
+            .any(|e| e.kind == EvidenceKind::InstallFolder)
+}
+
+/// Whether a key is an app's own settings, directly in HKCU\Software or one
+/// level deeper.
+pub(crate) fn is_settings(k: &str) -> bool {
+    let k = normalize(k);
+    let parts: Vec<&str> = k.split('\\').collect();
+    matches!(parts.as_slice(), ["software", top] | ["software", top, _] if *top != "classes" && *top != "microsoft")
+}
+
+fn named_evidence() -> Vec<Evidence> {
+    vec![Evidence {
+        kind: EvidenceKind::NamedAfterApp,
+        detail: "Has the name of the app or one of its programs".into(),
+    }]
+}
+
+fn data_folders(s: &Scan, rec: &mut AppRecord, names: &[String], vendor: &str) {
+    let add = |rec: &mut AppRecord, path: &str| {
+        let target = Target::Folder { path: path.into() };
+        let nested = rec.items.iter().any(
+            |i| matches!(&i.target, Target::Folder { path: p } if is_within(path, p) && normalize(path) != normalize(p)),
+        );
+        if nested || protect::check(&target, &s.config.roots).is_some() {
+            return;
+        }
+        rec.add(RecordItem {
+            target,
+            evidence: named_evidence(),
+            used_by: vec![],
+            contents: s.view.folder_facts(path),
+        });
+    };
+    let mut places = roots(s);
+    // Where apps installed for one user usually are.
+    if let Some(l) = s.view.env("LOCALAPPDATA") {
+        places.push(format!(r"{l}\Programs"));
+    }
+    for root in places {
+        for d in s.view.list_dirs(&root).unwrap_or_default() {
+            if d.is_link || is_system_dir(&d.name) || left_alone_by_name(&d.name).is_some() {
+                continue;
+            }
+            if named_after(&d.name, names) {
+                add(rec, &d.path);
+            } else if vendor.len() >= 3 && key(&d.name) == vendor {
+                // The maker's folder: only the part with the app's name.
+                for sub in s.view.list_dirs(&d.path).unwrap_or_default() {
+                    if !sub.is_link && named_after(&sub.name, names) {
+                        add(rec, &sub.path);
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn settings_keys(s: &Scan, rec: &mut AppRecord, names: &[String], vendor: &str) {
+    let mut add = |path: String| {
+        let target = Target::RegKey {
+            hive: Hive::CurrentUser,
+            view: RegView::Native64,
+            key: path,
+        };
+        if protect::check(&target, &s.config.roots).is_none() {
+            rec.add(RecordItem {
+                target,
+                evidence: named_evidence(),
+                used_by: vec![],
+                contents: None,
+            });
+        }
+    };
+    for k in s.view.user_software_keys().unwrap_or_default() {
+        if is_system_dir(&k) || left_alone_by_name(&k).is_some() {
+            continue;
+        }
+        if named_after(&k, names) {
+            add(format!(r"Software\{k}"));
+        } else if vendor.len() >= 3 && key(&k) == vendor {
+            for sub in s.view.user_vendor_keys(&k) {
+                if named_after(&sub, names) {
+                    add(format!(r"Software\{k}\{sub}"));
+                }
+            }
+        }
+    }
+}
+
+fn store_data(s: &Scan, rec: &mut AppRecord) {
+    let family = rec.app.id.strip_prefix("STORE:").map(str::to_string);
+    let (Some(family), Some(local)) = (family, s.view.env("LOCALAPPDATA")) else {
+        return;
+    };
+    let path = format!(r"{local}\Packages\{family}");
+    rec.add(RecordItem {
+        contents: s.view.folder_facts(&path),
+        target: Target::Folder { path },
+        evidence: vec![Evidence {
+            kind: EvidenceKind::NamedAfterApp,
+            detail: "Windows keeps the app's data in it".into(),
+        }],
+        used_by: vec![],
+    });
+}
+
+impl Inventory {
+    fn unreadable(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        fn note<T>(out: &mut Vec<String>, what: &str, r: &crate::Source<T>) {
+            if let Err(e) = r {
+                out.push(format!("{what}: {}", e.reason));
+            }
+        }
+        note(&mut out, "Installed apps", &self.uninstall);
+        note(&mut out, "Startup entries", &self.run);
+        note(&mut out, "Services", &self.services);
+        note(&mut out, "Shortcuts", &self.shortcuts);
+        note(&mut out, "Scheduled tasks", &self.tasks);
+        note(&mut out, "App Paths", &self.app_paths);
+        out
+    }
+
+    /// Takes out what is on a record, so that an app's own entries don't count
+    /// as someone else using its folder.
+    pub(crate) fn forget(&mut self, rec: &AppRecord) {
+        let has = |t: Target| rec.has(&t);
+        if let Ok(r) = &mut self.uninstall {
+            r.items
+                .retain(|e| uninstall_target(e).is_none_or(|t| !rec.has(&t)));
+        }
+        if let Ok(r) = &mut self.run {
+            r.items.retain(|v| {
+                !has(Target::RegValue {
+                    hive: v.hive,
+                    view: v.view,
+                    key: v.key.clone(),
+                    name: v.name.clone(),
+                })
+            });
+        }
+        if let Ok(r) = &mut self.services {
+            r.items.retain(|v| {
+                !has(Target::Service {
+                    name: v.name.clone(),
+                })
+            });
+        }
+        if let Ok(r) = &mut self.shortcuts {
+            r.items.retain(|v| {
+                !has(Target::Shortcut {
+                    path: v.path.clone(),
+                })
+            });
+        }
+        if let Ok(r) = &mut self.tasks {
+            r.items.retain(|v| {
+                !has(Target::Task {
+                    path: v.path.clone(),
+                })
+            });
+        }
+        if let Ok(r) = &mut self.app_paths {
+            r.items.retain(|v| {
+                !has(Target::RegKey {
+                    hive: v.hive,
+                    view: v.view,
+                    key: v.key.clone(),
+                })
+            });
+        }
+    }
+}

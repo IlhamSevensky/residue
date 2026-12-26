@@ -1,0 +1,272 @@
+//! What an app left behind: the things on its record that are still there.
+//!
+//! Nothing is guessed here. Something that is not on the record is not shown,
+//! and something another installed app uses is shown as protected.
+
+use residue_core::app::*;
+use residue_core::system::*;
+use residue_core::*;
+
+use crate::apps::{is_settings, still_installed, users_of};
+use crate::unclaimed::{alive, in_appdata};
+use crate::{Inventory, Scan, ScanConfig};
+
+/// Findings for an app that is gone, or that is removed without its uninstaller.
+/// Empty while the app is still installed.
+pub fn leftovers(view: &dyn SystemView, config: &ScanConfig, rec: &AppRecord) -> Vec<Finding> {
+    let RecordState::Gone {
+        without_uninstaller,
+    } = rec.state
+    else {
+        return Vec::new();
+    };
+    if !without_uninstaller && still_installed(view, config, &rec.app) != Some(false) {
+        return Vec::new();
+    }
+    let full = Inventory::read(view, &|_, _| {});
+    let mut s = Scan::looking(view, config, full);
+    let there: Vec<&RecordItem> = rec.items.iter().filter(|i| present(&s, i)).collect();
+    s.inv.forget(rec);
+    s.without = Some(rec);
+    let others = alive(&s);
+    let mut out: Vec<Finding> = there
+        .into_iter()
+        .filter_map(|i| finding(&s, rec, i, &others, without_uninstaller))
+        .collect();
+    out.sort_by(|a, b| {
+        a.protected
+            .is_some()
+            .cmp(&b.protected.is_some())
+            .then(a.class.cmp(&b.class))
+            .then(b.size_bytes.cmp(&a.size_bytes))
+    });
+    for (n, f) in out.iter_mut().enumerate() {
+        f.id = format!("u-{:04}", n + 1);
+    }
+    out
+}
+
+/// [`leftovers`] as a report, for the check right before a removal.
+pub fn report(view: &dyn SystemView, config: &ScanConfig, rec: &AppRecord) -> Report {
+    Report {
+        schema_version: SCHEMA_VERSION,
+        tool_version: residue_core::channel::version(),
+        channel: residue_core::channel::Channel::current(),
+        scanned_at: residue_core::time::rfc3339(std::time::SystemTime::now()),
+        machine: MachineInfo {
+            os: view.os_description(),
+            elevated: view.is_elevated(),
+        },
+        coverage: Vec::new(),
+        findings: leftovers(view, config, rec),
+    }
+}
+
+/// How much of an app's own folders is gone since the record: (then, now).
+pub fn freed(view: &dyn SystemView, rec: &AppRecord) -> (u64, u64) {
+    rec.items.iter().fold((0, 0), |(then, now), i| {
+        let Target::Folder { path } = &i.target else {
+            return (then, now);
+        };
+        let was = i.contents.as_ref().map_or(0, |c| c.bytes);
+        let is = match view.path_state(path) {
+            PathState::Exists => view.folder_facts(path).map_or(0, |c| c.bytes),
+            _ => 0,
+        };
+        (then + was, now + is)
+    })
+}
+
+fn present(s: &Scan, i: &RecordItem) -> bool {
+    let key_there = |hive: Hive, view: RegView, key: &str| {
+        let t = Target::RegKey {
+            hive,
+            view,
+            key: key.into(),
+        };
+        let same = |h: Hive, v: RegView, k: &str| {
+            same_target(
+                &t,
+                &Target::RegKey {
+                    hive: h,
+                    view: v,
+                    key: k.into(),
+                },
+            )
+        };
+        if hive == Hive::CurrentUser && is_settings(key) {
+            let parts: Vec<&str> = key.split('\\').collect();
+            let there = match parts.as_slice() {
+                [_, k] => s
+                    .view
+                    .user_software_keys()
+                    .is_ok_and(|l| l.iter().any(|x| x.eq_ignore_ascii_case(k))),
+                [_, v, k] => s
+                    .view
+                    .user_vendor_keys(v)
+                    .iter()
+                    .any(|x| x.eq_ignore_ascii_case(k)),
+                _ => false,
+            };
+            return there;
+        }
+        s.inv
+            .uninstall
+            .iter()
+            .flat_map(|r| &r.items)
+            .any(|e| e.hive.zip(e.view).is_some_and(|(h, v)| same(h, v, &e.key)))
+            || s.inv
+                .app_paths
+                .iter()
+                .flat_map(|r| &r.items)
+                .any(|e| same(e.hive, e.view, &e.key))
+            || s.inv
+                .open_with
+                .iter()
+                .flat_map(|r| &r.items)
+                .any(|e| same(e.hive, e.view, &e.key))
+            || s.inv
+                .file_types
+                .iter()
+                .flat_map(|r| &r.items)
+                .any(|e| same(Hive::CurrentUser, RegView::Native64, &e.key))
+    };
+    match &i.target {
+        Target::Folder { path } | Target::File { path } | Target::Shortcut { path } => {
+            s.view.path_state(path) == PathState::Exists
+        }
+        Target::RegKey { hive, view, key } => key_there(*hive, *view, key),
+        t @ Target::RegValue { .. } => s.inv.run.iter().flat_map(|r| &r.items).any(|v| {
+            same_target(
+                t,
+                &Target::RegValue {
+                    hive: v.hive,
+                    view: v.view,
+                    key: v.key.clone(),
+                    name: v.name.clone(),
+                },
+            )
+        }),
+        Target::Service { name } => s
+            .inv
+            .services
+            .iter()
+            .flat_map(|r| &r.items)
+            .any(|v| v.name.eq_ignore_ascii_case(name)),
+        Target::Task { path } => s
+            .inv
+            .tasks
+            .iter()
+            .flat_map(|r| &r.items)
+            .any(|v| v.path.eq_ignore_ascii_case(path)),
+    }
+}
+
+fn finding(
+    s: &Scan,
+    rec: &AppRecord,
+    i: &RecordItem,
+    others: &crate::unclaimed::Alive,
+    without_uninstaller: bool,
+) -> Option<Finding> {
+    let app = &rec.app.name;
+    let has = |k: EvidenceKind| i.evidence.iter().any(|e| e.kind == k);
+    let contents = match &i.target {
+        Target::Folder { path } => s.facts(path).or_else(|| i.contents.clone()),
+        _ => None,
+    };
+    let personal = contents.as_ref().map_or(0, |c| c.personal);
+    let (class, verdict) = match &i.target {
+        Target::Folder { path } => {
+            // What a person made with the app is in AppData, whoever made the folder.
+            let sure = personal == 0
+                && (has(EvidenceKind::InstallFolder)
+                    || (has(EvidenceKind::CreatedDuringInstall) && !in_appdata(s, path)));
+            let text = match (has(EvidenceKind::InstallFolder), personal) {
+                (true, 0) => format!("{app} was installed in this folder."),
+                (true, _) => format!(
+                    "{app} was installed in this folder. It holds files that may be your own."
+                ),
+                (false, 0) => {
+                    format!("Settings and data of {app}. Keep it if you plan to reinstall the app.")
+                }
+                (false, _) => {
+                    format!("Settings and data of {app}. It holds files that may be your own.")
+                }
+            };
+            (
+                if sure {
+                    EvidenceClass::Proof
+                } else {
+                    EvidenceClass::Strong
+                },
+                text,
+            )
+        }
+        Target::RegKey { key, .. } if is_settings(key) => (
+            EvidenceClass::Strong,
+            format!("Settings of {app}. Keep them if you plan to reinstall the app."),
+        ),
+        // The app's own line goes only when no uninstaller could take it out.
+        Target::RegKey { .. } if has(EvidenceKind::UninstallEntry) => {
+            if !without_uninstaller {
+                return None;
+            }
+            (
+                EvidenceClass::Proof,
+                "The app's line in Installed apps.".into(),
+            )
+        }
+        Target::File { .. } => (EvidenceClass::Strong, format!("Installed with {app}.")),
+        _ => (
+            EvidenceClass::Proof,
+            format!("Starts a program of {app}, which was uninstalled."),
+        ),
+    };
+    let verdict = if without_uninstaller {
+        verdict.replace(", which was uninstalled.", ".")
+    } else {
+        verdict
+    };
+    let mut evidence = i.evidence.clone();
+    if !without_uninstaller {
+        evidence.insert(
+            0,
+            Evidence {
+                kind: EvidenceKind::LeftByUninstall,
+                detail: format!("Still here after {app} was uninstalled"),
+            },
+        );
+    }
+    let score = if class == EvidenceClass::Proof {
+        95
+    } else {
+        75
+    };
+    let mut f = Finding::new(
+        i.target.clone(),
+        app.clone(),
+        class,
+        score,
+        evidence,
+        verdict,
+    );
+    f.size_bytes = contents.as_ref().filter(|c| c.complete).map(|c| c.bytes);
+    f.contents = contents;
+    // Who uses it now counts, not who did when the record was made.
+    let users = users_of(others, i);
+    let why = (!users.is_empty()).then(|| format!("Used by {}", users.join(", ")));
+    f.protected = protect::check(&f.target, &s.config.roots).or(why);
+    Some(f.settle())
+}
+
+/// The folders of a record, for a check that measures nothing else.
+pub fn folders(rec: &AppRecord) -> Vec<String> {
+    rec.items
+        .iter()
+        .filter_map(|i| match &i.target {
+            Target::Folder { path } => Some(path.clone()),
+            _ => None,
+        })
+        .collect()
+}

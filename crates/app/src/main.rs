@@ -11,6 +11,7 @@ use residue_core::channel::Channel;
 use residue_core::Report;
 use slint::ComponentHandle;
 
+mod apps;
 mod desk;
 mod removal;
 mod results;
@@ -142,6 +143,11 @@ fn main() -> Result<(), slint::PlatformError> {
             if app.get_screen() == 1 || removal::is_busy() {
                 return;
             }
+            // Half an app looks like leftovers: first that, then a scan.
+            if apps::is_uninstalling() {
+                app.set_screen(7);
+                return;
+            }
             app.set_screen(1);
             app.set_progress(0.0);
             app.set_scan_where("Starting…".into());
@@ -222,6 +228,7 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     removal::connect(&app);
+    apps::connect(&app);
 
     // For screenshots and UI work: show a saved report instead of scanning.
     if let Some(path) = std::env::var_os("RESIDUE_PREVIEW_REPORT") {

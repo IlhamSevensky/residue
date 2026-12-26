@@ -8,6 +8,8 @@ use residue_core::protect::ProtectedRoots;
 #[cfg(windows)]
 mod programs;
 #[cfg(windows)]
+mod store;
+#[cfg(windows)]
 mod windows_view;
 #[cfg(windows)]
 pub use programs::running as running_programs;

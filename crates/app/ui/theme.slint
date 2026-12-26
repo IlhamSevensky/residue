@@ -68,10 +68,12 @@ export component Pill inherits Rectangle {
 
 export component GhostButton inherits Rectangle {
     in property <string> text;
+    // What a screen reader says, when the text alone doesn't say enough.
+    in property <string> label: root.text;
     in property <bool> enabled: true;
     callback clicked();
     accessible-role: button;
-    accessible-label: root.text;
+    accessible-label: root.label;
     accessible-enabled: root.enabled;
     accessible-action-default => { if root.enabled { root.clicked(); } }
     opacity: root.enabled ? 1 : 0.5;
@@ -89,6 +91,7 @@ export component GhostButton inherits Rectangle {
             font-size: 13px;
             color: P.tx;
             vertical-alignment: center;
+            horizontal-alignment: center;
         }
     }
     ta := TouchArea {

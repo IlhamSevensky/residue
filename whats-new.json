@@ -7,7 +7,8 @@
       "date": null,
       "added": [
         "Scan your PC for what old apps left behind: startup entries, uninstall entries and services that point to programs that are gone.",
-        "Move leftovers to Quarantine and restore them whenever you like. Nothing is deleted until you delete it from Quarantine yourself."
+        "Move leftovers to Quarantine and restore them whenever you like. Nothing is deleted until you delete it from Quarantine yourself.",
+        "Uninstall an app from the new Apps screen and review what it left behind."
       ]
     }
   ]

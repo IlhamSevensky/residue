@@ -1,0 +1,372 @@
+// The Apps screens: the installed apps, uninstalling one of them, and how that
+// ended. What it left is shown by the Results screen. Follows the phase 3 mockup.
+
+import { LineEdit, ComboBox, ListView } from "std-widgets.slint";
+import { Ui, P, Pill, GhostButton, PrimaryButton, Bar } from "theme.slint";
+import { Dialog, Badge, Title, Body, PathText, Middle, Eyebrow, Shield } from "removal.slint";
+
+export struct AppRow {
+    // Its place in the whole list, whatever is searched for.
+    id: int,
+    app: string,
+    ini: string,
+    tint: color,
+    sub: string,
+    size: string,
+    missing: bool,
+    // Why it can't be uninstalled here; empty when it can.
+    refused: string,
+}
+
+// What someone should know before uninstalling.
+export struct Ask {
+    app: string,
+    ini: string,
+    tint: color,
+    sub: string,
+    // False while what belongs to the app is still being read.
+    ready: bool,
+    missing: bool,
+    warn-title: string,
+    warn: string,
+    dir: string,
+    who: string,
+    admin: bool,
+    personal: string,
+    can-open: bool,
+    // "X is running"; empty when it isn't.
+    running: string,
+    launcher: string,
+}
+
+// How an uninstall ended when there is nothing to review.
+export struct Ending {
+    eyebrow: string,
+    heading: string,
+    text: string,
+    note: string,
+    can-retry: bool,
+    can-force: bool,
+}
+
+component Row inherits Rectangle {
+    in property <AppRow> data;
+    callback go();
+    height: 80px;
+    Rectangle {
+        y: 0;
+        height: 72px;
+        border-radius: 14px;
+        background: ta.has-hover ? P.sf-hover : P.sf;
+        border-width: 1px;
+        border-color: ta.has-hover ? P.ln-hover : P.ln;
+        animate background, border-color { duration: 150ms; enabled: Ui.motion; }
+        ta := TouchArea { }
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            spacing: 14px;
+            VerticalLayout {
+                alignment: center;
+                Badge { ini: root.data.ini; tint: root.data.tint; }
+            }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                spacing: 2px;
+                Text {
+                    text: root.data.app;
+                    font-size: 16px;
+                    font-weight: 600;
+                    color: P.tx;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.data.refused == "" ? root.data.sub : root.data.refused;
+                    font-size: 12px;
+                    color: P.tx2;
+                    overflow: elide;
+                }
+            }
+            if root.data.missing || root.data.refused != "": VerticalLayout {
+                alignment: center;
+                Pill {
+                    level: root.data.refused == "" ? 1 : 3;
+                    text: root.data.refused == "" ? "Uninstaller missing" : "Protected";
+                }
+            }
+            Text {
+                width: 74px;
+                text: root.data.size;
+                font-size: 14px;
+                color: P.tx;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+            VerticalLayout {
+                width: 96px;
+                alignment: center;
+                if root.data.refused == "": GhostButton {
+                    text: root.data.missing ? "Remove" : "Uninstall";
+                    label: self.text + " " + root.data.app;
+                    clicked => { root.go(); }
+                }
+            }
+        }
+    }
+}
+
+export component AppsView inherits VerticalLayout {
+    in property <[AppRow]> rows;
+    in property <string> total;
+    in property <string> note;
+    in property <string> notice;
+    // Set while an uninstalled app still has something to review.
+    in property <string> pending;
+    in property <bool> loading;
+    in-out property <string> query;
+    in-out property <int> sort;
+    callback changed-list();
+    callback uninstall(int);
+    callback pending-review();
+    callback pending-dismiss();
+    padding-top: 20px;
+    padding-left: 16px;
+    padding-right: 24px;
+    spacing: 16px;
+    VerticalLayout {
+        spacing: 4px;
+        Eyebrow { text: "Installed apps"; }
+        Text {
+            text: root.total;
+            font-family: "Segoe UI Variable Display";
+            font-size: 44px;
+            font-weight: 700;
+            color: P.tx;
+        }
+        Body { text: "Uninstall an app and review what it leaves behind."; }
+        if root.notice != "": Text { text: root.notice; font-size: 13px; color: P.act; wrap: word-wrap; min-width: 0px; }
+        if root.note != "": Text { text: root.note; font-size: 13px; color: P.mdt; wrap: word-wrap; min-width: 0px; }
+    }
+    if root.pending != "": HorizontalLayout {
+        padding-right: 16px;
+        Bar {
+            Body { horizontal-stretch: 1; text: root.pending; color: P.tx; vertical-alignment: center; }
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 10px;
+                    GhostButton { text: "Review"; clicked => { root.pending-review(); } }
+                    GhostButton { text: "Dismiss"; clicked => { root.pending-dismiss(); } }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-right: 16px;
+        spacing: 12px;
+        LineEdit {
+            horizontal-stretch: 1;
+            placeholder-text: "Search apps";
+            accessible-label: "Search apps";
+            text <=> root.query;
+            edited => { root.changed-list(); }
+        }
+        ComboBox {
+            width: 170px;
+            accessible-label: "Sort by";
+            model: ["Name", "Largest first", "Newest first"];
+            current-index <=> root.sort;
+            selected => { root.changed-list(); }
+        }
+    }
+    if root.rows.length == 0: VerticalLayout {
+        vertical-stretch: 1;
+        alignment: start;
+        Body { text: root.loading ? "Reading the installed apps…" : root.query == "" ? "No apps found." : "No app matches your search."; }
+    }
+    if root.rows.length > 0: ListView {
+        vertical-stretch: 1;
+        for r in root.rows: Rectangle {
+            height: 80px;
+            Row {
+                x: 0;
+                width: parent.width - 16px;
+                data: r;
+                go => { root.uninstall(r.id); }
+            }
+        }
+    }
+}
+
+component Fact inherits HorizontalLayout {
+    in property <string> name;
+    spacing: 12px;
+    Text {
+        width: 110px;
+        text: root.name;
+        font-size: 13px;
+        color: P.tx2;
+    }
+    @children
+}
+
+export component UninstallDialog inherits Dialog {
+    in property <Ask> data;
+    callback go();
+    callback check-again();
+    callback open-folder();
+    label: root.data.app;
+    HorizontalLayout {
+        spacing: 14px;
+        VerticalLayout {
+            alignment: start;
+            Badge { ini: root.data.ini; tint: root.data.tint; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Title { text: root.data.missing ? "Remove " + root.data.app + " without its uninstaller?" : "Uninstall " + root.data.app + "?"; }
+            Body { text: root.data.sub; }
+        }
+    }
+    Bar {
+        warn: true;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text { text: root.data.warn-title; font-size: 14px; font-weight: 600; color: P.tx; wrap: word-wrap; min-width: 0px; }
+            Body { text: root.data.warn; color: P.tx; }
+        }
+    }
+    VerticalLayout {
+        spacing: 8px;
+        if root.data.dir != "": Fact {
+            name: "Installed in";
+            PathText { horizontal-stretch: 1; text: root.data.dir; color: P.tx; }
+        }
+        Fact {
+            name: "Installed for";
+            Body { horizontal-stretch: 1; text: root.data.who; color: P.tx; font-size: 13px; }
+            if root.data.admin: Shield { }
+        }
+        Fact {
+            name: "Personal files";
+            Body { horizontal-stretch: 1; text: root.data.ready ? root.data.personal : "Checking the app's folders…"; color: P.tx; font-size: 13px; }
+        }
+    }
+    if root.data.running != "": Bar {
+        Body { horizontal-stretch: 1; text: root.data.running + " Close it first so its files can be removed."; color: P.tx; vertical-alignment: center; }
+        VerticalLayout {
+            alignment: center;
+            GhostButton { text: "Check again"; clicked => { root.check-again(); } }
+        }
+    }
+    if root.data.launcher != "": Body { text: root.data.launcher; font-size: 13px; }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        if root.data.can-open: GhostButton { text: "Open folder"; clicked => { root.open-folder(); } }
+        GhostButton { text: "Cancel"; clicked => { root.dismiss(); } }
+        PrimaryButton {
+            text: root.data.missing ? "Review items" : "Uninstall";
+            enabled: root.data.ready;
+            clicked => { root.go(); }
+        }
+    }
+}
+
+export component UninstallingView inherits Rectangle {
+    in property <Ask> data;
+    in property <string> note;
+    in property <string> hint;
+    in property <bool> can-stop;
+    in property <bool> stopping;
+    callback stop();
+    property <int> step;
+    Timer {
+        interval: 450ms;
+        running: Ui.motion;
+        triggered => { root.step = Math.mod(root.step + 1, 3); }
+    }
+    Middle {
+        width: root.width;
+        height: root.height;
+        HorizontalLayout {
+            spacing: 14px;
+            VerticalLayout {
+                alignment: center;
+                Badge { ini: root.data.ini; tint: root.data.tint; }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+                Eyebrow { text: "Uninstalling"; }
+                Title { text: root.data.app; font-size: 28px; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 14px;
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 6px;
+                    for i in 3: Rectangle {
+                        width: 9px;
+                        height: 9px;
+                        border-radius: 4.5px;
+                        background: P.ac;
+                        opacity: !Ui.motion || root.step == i ? 1 : 0.35;
+                        animate opacity { duration: 300ms; enabled: Ui.motion; }
+                    }
+                }
+            }
+            Body { horizontal-stretch: 1; text: root.note; color: P.tx; font-size: 15px; vertical-alignment: center; }
+        }
+        if root.hint != "": Body { text: root.hint; }
+        if root.can-stop: HorizontalLayout {
+            alignment: start;
+            GhostButton {
+                text: "Stop waiting";
+                enabled: !root.stopping;
+                clicked => { root.stop(); }
+            }
+        }
+    }
+}
+
+export component EndingView inherits Rectangle {
+    in property <Ending> data;
+    callback back();
+    callback retry();
+    callback force();
+    Middle {
+        width: root.width;
+        height: root.height;
+        VerticalLayout {
+            spacing: 6px;
+            Eyebrow { text: root.data.eyebrow; }
+            Text {
+                text: root.data.heading;
+                font-family: "Segoe UI Variable Display";
+                font-size: 40px;
+                font-weight: 700;
+                color: P.tx;
+                wrap: word-wrap;
+                min-width: 0px;
+            }
+            Body { text: root.data.text; font-size: 15px; }
+        }
+        if root.data.note != "": Bar {
+            Body { horizontal-stretch: 1; text: root.data.note; color: P.tx; }
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 10px;
+            if root.data.can-retry: PrimaryButton { text: "Try again"; clicked => { root.retry(); } }
+            if !root.data.can-retry: PrimaryButton { text: "Back to apps"; clicked => { root.back(); } }
+            if root.data.can-retry: GhostButton { text: "Back to apps"; clicked => { root.back(); } }
+            if root.data.can-force: GhostButton { text: "Remove without uninstaller"; clicked => { root.force(); } }
+        }
+    }
+}

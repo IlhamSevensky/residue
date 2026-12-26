@@ -3,6 +3,7 @@
 //! anything not on it is refused. Both are asked, before a removal and again
 //! before a restore.
 
+use residue_core::app::same_target;
 use residue_core::paths::{is_judgeable, is_within, normalize, parent};
 use residue_core::protect::{self, ProtectedRoots, CLASSES_NEVER};
 use residue_core::{Hive, Target};
@@ -18,6 +19,21 @@ pub struct AllowList {
     pub folder_parents: Vec<String>,
     /// Folders that hold shortcuts: Start menu, desktop, Startup.
     pub shortcut_roots: Vec<String>,
+    /// How far this one job may reach.
+    pub reach: Reach,
+}
+
+/// What the allow-list adds for one job.
+#[derive(Debug, Clone, Default)]
+pub enum Reach {
+    /// The leftovers a normal scan finds.
+    #[default]
+    Scan,
+    /// What the record of one uninstalled app names: also its folder inside a
+    /// maker's folder, and its settings.
+    App(Vec<Target>),
+    /// Putting back whatever may have been removed in either way.
+    Restore,
 }
 
 impl AllowList {
@@ -26,14 +42,21 @@ impl AllowList {
         if let Some(why) = protect::check(target, &self.protected) {
             return Err(OpError::Refused(format!("Protected: {why}.")));
         }
+        let named = match &self.reach {
+            Reach::Scan => false,
+            Reach::App(own) => own.iter().any(|t| same_target(t, target)),
+            Reach::Restore => true,
+        };
         match target {
             Target::Folder { path } => {
-                let direct = is_judgeable(path)
-                    && parent(path).is_some_and(|p| {
-                        let p = normalize(&p);
-                        self.folder_parents.iter().any(|r| normalize(r) == p)
-                    });
-                if direct {
+                let is_root = |p: &str| {
+                    let p = normalize(p);
+                    self.folder_parents.iter().any(|r| normalize(r) == p)
+                };
+                let up = parent(path).filter(|_| is_judgeable(path));
+                let direct = up.as_deref().is_some_and(is_root);
+                let deeper = up.and_then(|p| parent(&p)).as_deref().is_some_and(is_root);
+                if direct || (named && deeper) {
                     Ok(())
                 } else {
                     no("Not in a folder where apps keep their data.")
@@ -52,7 +75,7 @@ impl AllowList {
             }
             Target::File { .. } => no("Single files are not removed."),
             Target::RegKey { hive, key, .. } => {
-                if key_allowed(*hive, key) {
+                if key_allowed(*hive, key) || (named && is_settings(*hive, key)) {
                     Ok(())
                 } else {
                     no("Settings keys can only be viewed in this version.")
@@ -92,6 +115,15 @@ impl AllowList {
             }
         }
     }
+}
+
+/// An app's own settings: directly in HKCU\Software, or in its maker's key.
+fn is_settings(hive: Hive, key: &str) -> bool {
+    let k = normalize(key);
+    let parts: Vec<&str> = k.split('\\').collect();
+    hive == Hive::CurrentUser
+        && matches!(parts.as_slice(), ["software", top] | ["software", top, _]
+            if !["classes", "microsoft", "policies", "wow6432node"].contains(top))
 }
 
 /// Installed apps entries, App Paths, "Open with" and a user's file types.

@@ -3,12 +3,14 @@
 //! Everything goes through the documented owner of a thing: the file system by an
 //! opened handle, the service control manager for services, Task Scheduler for
 //! tasks. Nothing here decides *whether* to remove something; `residue-quarantine`
-//! asks its allow-list and the caller's recheck first.
+//! asks its allow-list and the caller's recheck first. An app's own uninstaller is
+//! started here too (`launch`); what that changes is its own doing.
 #![cfg(windows)]
 
 pub mod account;
 pub mod fsops;
 pub mod inuse;
+pub mod launch;
 pub mod machine;
 pub mod pipe;
 pub mod regops;
