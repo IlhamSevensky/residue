@@ -152,21 +152,28 @@ fn register(svc: &ITaskService, path: &str, xml: &str, sddl: Option<&str>) -> Re
                 .and_then(|r| r.CreateFolder(&BSTR::from(up.trim_start_matches('\\')), &none))
                 .map_err(from_win)?,
         };
+        let text = sddl;
         let sddl = sddl.map_or_else(VARIANT::default, VARIANT::from);
-        folder
+        let task = folder
             .RegisterTask(
                 &BSTR::from(name),
                 &BSTR::from(xml),
-                TASK_CREATE.0,
+                TASK_CREATE.0 | TASK_DONT_ADD_PRINCIPAL_ACE.0,
                 &none,
                 &none,
                 logon,
                 &sddl,
             )
-            .map(|_| ())
             .map_err(|e| match code(&e) {
                 c if c == ERROR_ALREADY_EXISTS.0 || c == ERROR_FILE_EXISTS.0 => OpError::Exists,
                 _ => from_win(e),
-            })
+            })?;
+        // Task Scheduler prefers the permissions inside the XML, which can be
+        // older than the task's real ones. A user who may not set them keeps
+        // those from the XML.
+        if let Some(text) = text {
+            let _ = task.SetSecurityDescriptor(&BSTR::from(text), TASK_DONT_ADD_PRINCIPAL_ACE.0);
+        }
+        Ok(())
     }
 }

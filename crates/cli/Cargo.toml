@@ -1,6 +1,6 @@
 [package]
 name = "residue-cli"
-description = "Command line for the Residue scanner."
+description = "Command line for Residue."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -19,6 +19,7 @@ clap.workspace = true
 [target.'cfg(windows)'.dependencies]
 residue-scan.workspace = true
 residue-winsys.workspace = true
+residue-removal.workspace = true
 
 [target.'cfg(windows)'.dev-dependencies]
 winreg.workspace = true

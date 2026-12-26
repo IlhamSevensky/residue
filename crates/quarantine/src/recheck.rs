@@ -13,14 +13,14 @@ fn no(why: &str) -> Result<(), OpError> {
 /// Whether a fresh scan still says the same about an item, or something stronger.
 pub fn still_found(fresh: &Report, p: &Picked) -> Result<(), OpError> {
     let Some(f) = fresh.findings.iter().find(|f| f.target == p.target) else {
-        return no("Skipped, because an app may use it again. Scan again to see what changed.");
+        return no("The new scan no longer lists it, so an app may use it again.");
     };
     if let Some(why) = &f.protected {
         return Err(OpError::Refused(format!("Protected: {why}.")));
     }
     // Ordered from strongest to weakest.
     if f.class > p.class {
-        return no("Skipped, because the evidence is weaker than before. Scan again.");
+        return no("The evidence is weaker than before. Scan again.");
     }
     Ok(())
 }
@@ -34,14 +34,14 @@ pub fn same_folder(p: &Picked, now: Option<&FolderFacts>) -> Result<(), OpError>
         return Err(OpError::Missing);
     };
     if now.cloud > 0 {
-        return no("Skipped, because some files in it are only in the cloud.");
+        return no("Some files in it are only in the cloud.");
     }
     if !now.complete {
-        return no("Skipped, because some files in it can't be read.");
+        return no("Some files in it can't be read.");
     }
     match &p.contents {
         Some(then) if then == now => Ok(()),
-        _ => no("Skipped, because it changed since the scan. Scan again."),
+        _ => no("It changed since the scan. Scan again."),
     }
 }
 

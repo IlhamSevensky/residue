@@ -173,6 +173,11 @@ fn move_item(from: &Path, to: &Path, folder: bool) -> Result<(), OpError> {
             copy_small(from, to)
         };
     }
+    // Windows lets a folder move while a program in it runs, so this is asked.
+    let running = inuse::running_inside(text(from)?);
+    if !running.is_empty() {
+        return Err(OpError::InUse(inuse::names(&running)));
+    }
     let up = |p: &Path| p.parent().map(Path::to_path_buf).ok_or(OpError::Missing);
     let _from_parent = hold_folder(&up(from)?)?;
     let _to_parent = hold_folder(&up(to)?)?;

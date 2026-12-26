@@ -411,7 +411,17 @@ fn registry_permissions_and_half_removed_keys_come_back() {
         "$p='HKCU:\\{}\\Sub'; $a=Get-Acl $p; $s=New-Object System.Security.Principal.SecurityIdentifier 'S-1-5-32-546'; $a.AddAccessRule((New-Object System.Security.AccessControl.RegistryAccessRule($s,'ReadKey','Allow'))); Set-Acl $p $a",
         k.2
     );
-    run("powershell", &["-NoProfile", "-Command", &script]);
+    let out = Command::new("powershell")
+        .args(["-NoProfile", "-Command", &script])
+        // Set by PowerShell 7, whose modules Windows PowerShell can't load.
+        .env_remove("PSModulePath")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let saved = ops.capture(&t).unwrap();
     ops.take(&t, &saved, slot).unwrap();
     ops.put_back(&t, &saved, slot, false).unwrap();
@@ -527,8 +537,22 @@ fn a_task_comes_back_exactly() {
         println!("{name}: {saved:#?}\nafter {again:#?}");
         assert_eq!(ops.put_back(&t, &saved, slot, false), Err(OpError::Exists));
         run("schtasks", &["/delete", "/f", "/tn", &path]);
-        assert_eq!(again, saved);
+        assert_eq!(comparable(&again), comparable(&saved));
     }
+}
+
+/// A task's XML without the copy of its permissions that some tools leave in it
+/// (Windows drops it when the task is registered), and its real permissions.
+fn comparable(s: &Saved) -> (String, String) {
+    let Saved::Task { xml, sddl } = s else {
+        panic!()
+    };
+    let xml = xml
+        .lines()
+        .filter(|l| !l.trim_start().starts_with("<SecurityDescriptor>"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    (xml, sddl.clone().unwrap())
 }
 
 // Services

@@ -3793,6 +3793,7 @@ dependencies = [
  "anyhow",
  "clap",
  "residue-core",
+ "residue-removal",
  "residue-scan",
  "residue-winsys",
  "serde_json",
@@ -3815,6 +3816,19 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "residue-removal"
+version = "0.0.0"
+dependencies = [
+ "residue-core",
+ "residue-quarantine",
+ "residue-scan",
+ "residue-winops",
+ "residue-winsys",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

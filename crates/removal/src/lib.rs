@@ -1,0 +1,24 @@
+//! Removing, restoring and deleting, for the app and the command line.
+//!
+//! What the user owns is handled right here. Everything else goes to a helper: a
+//! second copy of the same program that Windows starts as administrator after
+//! asking the user. It does one job, scans for itself, and ends.
+
+mod ignore;
+mod message;
+mod view;
+
+pub use ignore::*;
+pub use message::*;
+pub use view::*;
+
+#[cfg(windows)]
+mod engine;
+#[cfg(windows)]
+mod helper;
+#[cfg(windows)]
+pub use engine::{fresh_scan, Engine, Problem};
+#[cfg(windows)]
+pub use helper::{run_if_helper, HELPER_ARG};
+
+pub use residue_quarantine::{Item, Manifest, OpError, Picked, Scope, State};

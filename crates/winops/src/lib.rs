@@ -6,9 +6,11 @@
 //! asks its allow-list and the caller's recheck first.
 #![cfg(windows)]
 
+pub mod account;
 pub mod fsops;
 pub mod inuse;
 pub mod machine;
+pub mod pipe;
 pub mod regops;
 pub mod svcops;
 pub mod taskops;

@@ -16,6 +16,6 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test --locked --no-fail-fast -p residue-core -p residue-scan -p residue-winsys -p residue-quarantine -p residue-winops -- --nocapture
+      - run: cargo test --locked --no-fail-fast -p residue-core -p residue-scan -p residue-winsys -p residue-quarantine -p residue-winops -p residue-removal -p residue-cli -- --nocapture
       - if: always()
-        run: cargo clippy --locked -p residue-winsys -p residue-quarantine -p residue-winops -p residue-cli --all-targets -- -D warnings
+        run: cargo clippy --locked -p residue-winsys -p residue-quarantine -p residue-winops -p residue-removal -p residue-cli --all-targets -- -D warnings

@@ -28,8 +28,8 @@ export struct Column {
     cards: [AppCard],
 }
 
-// One label's worth of app cards: Safe to remove, Check first, Your call or
-// Left alone. `cols2` to `cols4` are the same cards dealt into 2, 3 or 4
+// One label's worth of app cards: Safe to remove, Likely leftovers, Possible
+// leftovers or Protected. `cols2` to `cols4` are the same cards dealt into 2, 3 or 4
 // columns, left to right, so a wider window shows more side by side.
 export struct Section {
     title: string,
@@ -239,7 +239,7 @@ component Card inherits Rectangle {
             VerticalLayout {
                 alignment: center;
                 GhostButton {
-                    text: root.open ? "Hide items" : root.data.items.length == 1 ? "Show 1 item" : "Show " + root.data.items.length + " items";
+                    text: root.open ? "Hide details" : "Show details";
                     clicked => { root.open = !root.open; }
                 }
             }
@@ -465,7 +465,7 @@ export component MainWindow inherits Window {
                 VerticalLayout {
                     spacing: 10px;
                     Text {
-                        text: "LEFTOVER SCAN";
+                        text: "Leftover scan";
                         font-size: 13px;
                         font-weight: 600;
                         letter-spacing: 1px;
@@ -473,7 +473,7 @@ export component MainWindow inherits Window {
                         horizontal-alignment: center;
                     }
                     Text {
-                        text: "Find what old apps\nleft behind";
+                        text: "Find leftovers from\nremoved apps";
                         font-family: "Segoe UI Variable Display";
                         font-size: 44px;
                         font-weight: 700;
@@ -481,7 +481,7 @@ export component MainWindow inherits Window {
                         horizontal-alignment: center;
                     }
                     Text {
-                        text: "Residue only looks. Nothing on this PC is changed.";
+                        text: "Scanning doesn't change anything on this PC.";
                         font-size: 16px;
                         color: P.tx2;
                         horizontal-alignment: center;
@@ -515,7 +515,7 @@ export component MainWindow inherits Window {
                     alignment: center;
                     spacing: 12px;
                     Text {
-                        text: "Some places can only be read as administrator.";
+                        text: "Some locations can only be scanned with administrator rights.";
                         font-size: 13px;
                         color: P.tx2;
                         vertical-alignment: center;
@@ -558,7 +558,7 @@ export component MainWindow inherits Window {
                 VerticalLayout {
                     spacing: 8px;
                     Text {
-                        text: "Looking around…";
+                        text: "Scanning…";
                         font-family: "Segoe UI Variable Display";
                         font-size: 28px;
                         font-weight: 700;
@@ -596,7 +596,7 @@ export component MainWindow inherits Window {
                             horizontal-stretch: 1;
                             spacing: 6px;
                             Text {
-                                text: root.app-count == 0 ? "NO LEFTOVERS FOUND" : root.app-count == 1 ? "LEFTOVERS FROM 1 APP" : "LEFTOVERS FROM " + root.app-count + " APPS";
+                                text: root.app-count == 0 ? "No leftovers found" : root.app-count == 1 ? "Leftovers from 1 app" : "Leftovers from " + root.app-count + " apps";
                                 font-size: 13px;
                                 font-weight: 600;
                                 letter-spacing: 1px;
@@ -660,7 +660,7 @@ export component MainWindow inherits Window {
                             }
                             Text {
                                 horizontal-stretch: 1;
-                                text: "This version only finds and explains. Removing, with a way to undo it, comes in the next version.";
+                                text: "This alpha version only scans. Removing items will be available in a later version.";
                                 font-size: 13px;
                                 color: P.tx;
                                 wrap: word-wrap;
@@ -751,19 +751,19 @@ export component MainWindow inherits Window {
                     }
                 }
                 Text {
-                    text: "Finds what old apps left behind. This version only looks and changes nothing.";
+                    text: "Finds files and settings left behind by removed apps. This alpha version doesn't change anything.";
                     font-size: 14px;
                     color: P.tx2;
                     wrap: word-wrap;
                 }
                 if Ui.staging: Text {
-                    text: "Staging build: for testing. It keeps its own data apart from Residue.";
+                    text: "Test build. It uses a separate data folder from Residue.";
                     font-size: 13px;
                     color: P.mdt;
                     wrap: word-wrap;
                 }
                 Text {
-                    text: "Reports and history: " + root.data-folder;
+                    text: "Data folder: " + root.data-folder;
                     font-size: 12px;
                     color: P.tx2;
                     wrap: word-wrap;

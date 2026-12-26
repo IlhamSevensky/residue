@@ -27,6 +27,9 @@ pub struct ScanConfig {
     pub windows_dir: Option<String>,
     /// Owner history from earlier scans on this PC.
     pub history: residue_core::history::OwnerHistory,
+    /// Look inside these folders only; `None` means all. For the check right
+    /// before a removal, which needs no sizes of anything else.
+    pub measure: Option<Vec<String>>,
 }
 
 /// Runs every detector and returns the report.
@@ -51,9 +54,9 @@ pub fn scan_with_progress(
     progress: &dyn Fn(f32, &str),
 ) -> (Report, residue_core::history::OwnerHistory) {
     // Every source is read once; the detectors and the alive inventory share it.
-    progress(0.02, "Reading startup entries…");
+    progress(0.02, "Checking startup apps…");
     let run = view.run_values();
-    progress(0.06, "Reading installed apps…");
+    progress(0.06, "Checking installed apps…");
     let uninstall = view.uninstall_entries();
     progress(0.12, "Checking services…");
     let services = view.services();
@@ -61,7 +64,7 @@ pub fn scan_with_progress(
     let shortcuts = view.shortcuts();
     progress(0.30, "Checking scheduled tasks…");
     let tasks = view.tasks();
-    progress(0.40, "Reading the registry…");
+    progress(0.40, "Checking registry entries…");
     let inv = Inventory {
         run,
         uninstall,
@@ -102,9 +105,9 @@ pub fn scan_with_progress(
     s.open_with();
     s.file_types();
     s.fonts();
-    progress(0.55, "Looking for leftover folders…");
+    progress(0.55, "Checking folders…");
     unclaimed::detect(&mut s);
-    progress(0.97, "Grouping by app…");
+    progress(0.97, "Preparing results…");
 
     let history = s.history;
     let mut findings = s.findings;
@@ -194,6 +197,16 @@ impl Scan<'_> {
         resolve(cmd, &env, &exists)
     }
 
+    /// What is inside a folder, unless this scan leaves it out.
+    pub(crate) fn facts(&self, path: &str) -> Option<FolderFacts> {
+        let wanted = self
+            .config
+            .measure
+            .as_ref()
+            .is_none_or(|m| m.iter().any(|p| p.eq_ignore_ascii_case(path)));
+        wanted.then(|| self.view.folder_facts(path)).flatten()
+    }
+
     fn in_windows_dir(&self, path: &str) -> bool {
         self.config
             .windows_dir
@@ -270,12 +283,20 @@ impl Scan<'_> {
                 clean_app_name(&v.name)
             };
             let f = Finding::new(
-                Target::RegValue { hive: v.hive, view: v.view, key: v.key.clone(), name: v.name.clone() },
+                Target::RegValue {
+                    hive: v.hive,
+                    view: v.view,
+                    key: v.key.clone(),
+                    name: v.name.clone(),
+                },
                 app,
                 EvidenceClass::Proof,
                 100,
-                vec![Evidence { kind: EvidenceKind::TargetMissing, detail: format!("Starts {exe}, which no longer exists") }],
-                "Startup entry for a program that no longer exists. Removing it only stops a failed start when you sign in.".into(),
+                vec![Evidence {
+                    kind: EvidenceKind::TargetMissing,
+                    detail: format!("Starts {exe}, which no longer exists"),
+                }],
+                "Starts a program that no longer exists when you sign in.".into(),
             );
             let extra = self
                 .in_windows_dir(&exe)
@@ -304,7 +325,7 @@ impl Scan<'_> {
                 CmdTarget::Path(p) if gone(self.view, &e.uninstall_string, &p) => {
                     evidence.push(Evidence {
                         kind: EvidenceKind::UninstallerMissing,
-                        detail: format!("Its uninstaller {p} no longer exists"),
+                        detail: format!("The uninstaller {p} no longer exists"),
                     });
                     true
                 }
@@ -312,7 +333,9 @@ impl Scan<'_> {
                     Some(set) if !set.contains(&code) => {
                         evidence.push(Evidence {
                             kind: EvidenceKind::MsiProductNotRegistered,
-                            detail: format!("Windows Installer no longer knows product {code}"),
+                            detail: format!(
+                                "Windows Installer product {code} is no longer registered"
+                            ),
                         });
                         true
                     }
@@ -324,7 +347,9 @@ impl Scan<'_> {
                         Some(set) if code.len() == 38 && !set.contains(&code) => {
                             evidence.push(Evidence {
                                 kind: EvidenceKind::MsiProductNotRegistered,
-                                detail: format!("Windows Installer no longer knows product {code}"),
+                                detail: format!(
+                                    "Windows Installer product {code} is no longer registered"
+                                ),
                             });
                             true
                         }
@@ -342,7 +367,7 @@ impl Scan<'_> {
             } else if surely_missing(self.view, loc) {
                 evidence.push(Evidence {
                     kind: EvidenceKind::InstallLocationMissing,
-                    detail: format!("Its install folder {loc} no longer exists"),
+                    detail: format!("The install folder {loc} no longer exists"),
                 });
                 true
             } else {
@@ -360,12 +385,16 @@ impl Scan<'_> {
                 continue;
             };
             let f = Finding::new(
-                Target::RegKey { hive, view, key: e.key.clone() },
+                Target::RegKey {
+                    hive,
+                    view,
+                    key: e.key.clone(),
+                },
                 app,
                 EvidenceClass::Proof,
                 95,
                 evidence,
-                "Entry in Installed apps for a program that is already gone. Removing it only removes the dead entry from the list.".into(),
+                "Listed in Installed apps, but the app is no longer on this PC.".into(),
             );
             self.add_with(f, None);
         }
@@ -407,8 +436,8 @@ impl Scan<'_> {
                 app,
                 EvidenceClass::Proof,
                 95,
-                vec![Evidence { kind: EvidenceKind::ServiceBinaryMissing, detail: format!("Its program {binary} no longer exists") }],
-                "Service whose program file is gone, so it fails every time it starts. Removing it stops the failed starts.".into(),
+                vec![Evidence { kind: EvidenceKind::ServiceBinaryMissing, detail: format!("The program {binary} no longer exists") }],
+                "Service for a program that no longer exists. It fails each time it tries to start.".into(),
             );
             let extra = self
                 .in_windows_dir(&binary)
@@ -431,7 +460,9 @@ impl Scan<'_> {
                     Some(set) if code.len() == 38 && !set.contains(&code) => (
                         Evidence {
                             kind: EvidenceKind::MsiProductNotRegistered,
-                            detail: format!("Windows Installer no longer knows product {code}"),
+                            detail: format!(
+                                "Windows Installer product {code} is no longer registered"
+                            ),
                         },
                         None,
                     ),
@@ -453,9 +484,11 @@ impl Scan<'_> {
                 )
             };
             let verdict = match sc.place {
-                ShortcutPlace::Startup => "Startup shortcut to a program that no longer exists. Removing it only stops a failed start when you sign in.",
-                ShortcutPlace::Desktop => "Desktop shortcut to a program that no longer exists. Removing it only removes the dead shortcut.",
-                ShortcutPlace::StartMenu => "Start menu shortcut to a program that no longer exists. Removing it only removes the dead shortcut.",
+                ShortcutPlace::Startup => "Startup shortcut to a program that no longer exists.",
+                ShortcutPlace::Desktop => "Desktop shortcut to a program that no longer exists.",
+                ShortcutPlace::StartMenu => {
+                    "Start menu shortcut to a program that no longer exists."
+                }
             };
             let f = Finding::new(
                 Target::Shortcut {
@@ -503,12 +536,15 @@ impl Scan<'_> {
                 })
                 .collect();
             let f = Finding::new(
-                Target::Task { path: t.path.clone() },
+                Target::Task {
+                    path: t.path.clone(),
+                },
                 clean_app_name(&name),
                 EvidenceClass::Proof,
                 95,
                 evidence,
-                "Scheduled task for a program that no longer exists, so it fails every time it runs. Removing it stops the failed runs.".into(),
+                "Scheduled task for a program that no longer exists. It fails each time it runs."
+                    .into(),
             );
             let extra = gone_programs
                 .iter()
@@ -535,12 +571,19 @@ impl Scan<'_> {
                 continue;
             }
             let f = Finding::new(
-                Target::RegKey { hive: e.hive, view: e.view, key: e.key.clone() },
+                Target::RegKey {
+                    hive: e.hive,
+                    view: e.view,
+                    key: e.key.clone(),
+                },
                 name_from_entry(&e.exe_name, &e.path),
                 EvidenceClass::Proof,
                 90,
-                vec![Evidence { kind: EvidenceKind::TargetMissing, detail: format!("Points to {exe}, which no longer exists") }],
-                "Tells Windows where a program is, but the program is gone. Removing it only stops Windows from looking for it.".into(),
+                vec![Evidence {
+                    kind: EvidenceKind::TargetMissing,
+                    detail: format!("Points to {exe}, which no longer exists"),
+                }],
+                "Tells Windows where to find a program that no longer exists.".into(),
             );
             let extra = self
                 .in_windows_dir(&exe)
@@ -574,8 +617,7 @@ impl Scan<'_> {
                     kind: EvidenceKind::TargetMissing,
                     detail: format!("Counts uses of {path}, which no longer exists"),
                 }],
-                "Shared-file counter for a file that is gone. Removing it only tidies the counter."
-                    .into(),
+                "Shared DLL entry for a file that no longer exists.".into(),
             );
             let extra = self
                 .in_windows_dir(&path)
@@ -613,12 +655,16 @@ impl Scan<'_> {
                 })
                 .collect();
             let f = Finding::new(
-                Target::RegKey { hive: e.hive, view: e.view, key: e.key.clone() },
+                Target::RegKey {
+                    hive: e.hive,
+                    view: e.view,
+                    key: e.key.clone(),
+                },
                 name_from_path(&e.exe_name),
                 EvidenceClass::Proof,
                 90,
                 evidence,
-                "Entry in the \"Open with\" list for a program that is gone. Removing it only takes the dead choice off the list.".into(),
+                "\"Open with\" option for a program that no longer exists.".into(),
             );
             let extra = gone_programs
                 .iter()
@@ -629,7 +675,7 @@ impl Scan<'_> {
     }
 
     /// The current user's file types whose every command starts a program that
-    /// is gone. File types can be shared between apps, so these are "Check first".
+    /// is gone. File types can be shared between apps, so these are likely leftovers.
     fn file_types(&mut self) {
         let read = self.inv.file_types.clone();
         self.cover("user_file_types", read.as_ref());
@@ -667,7 +713,7 @@ impl Scan<'_> {
                 EvidenceClass::Strong,
                 60,
                 evidence,
-                format!("File type \"{}\" that opens with a program that is gone. Another app may still name this type, so check first.", e.name),
+                format!("File type \"{}\" that opens with a program that no longer exists. Another app might still use this file type.", e.name),
             );
             self.add_with(f, None);
         }
@@ -685,12 +731,20 @@ impl Scan<'_> {
                 continue;
             }
             let f = Finding::new(
-                Target::RegValue { hive: e.hive, view: e.view, key: e.key.clone(), name: e.name.clone() },
+                Target::RegValue {
+                    hive: e.hive,
+                    view: e.view,
+                    key: e.key.clone(),
+                    name: e.name.clone(),
+                },
                 e.name.clone(),
                 EvidenceClass::Proof,
                 90,
-                vec![Evidence { kind: EvidenceKind::TargetMissing, detail: format!("Its font file {raw} no longer exists") }],
-                "Font entry for a font file that is gone. Removing it only takes the dead entry off the font list.".into(),
+                vec![Evidence {
+                    kind: EvidenceKind::TargetMissing,
+                    detail: format!("The font file {raw} no longer exists"),
+                }],
+                "Font entry for a font file that no longer exists.".into(),
             );
             let extra = self
                 .in_windows_dir(raw)

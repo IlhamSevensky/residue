@@ -4,11 +4,12 @@ use std::fmt;
 use std::path::Path;
 
 use residue_core::Target;
+use serde::{Deserialize, Serialize};
 
 use crate::manifest::Saved;
 
 /// Why something could not be done. The item then stays exactly where it is.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum OpError {
     /// A program has it open; names of the programs, when Windows can tell.
     InUse(Vec<String>),

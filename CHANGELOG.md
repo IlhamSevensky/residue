@@ -48,6 +48,8 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   Installer and drive types.
 - `residue scan` command with a summary and a JSON report. Protected findings are
   labelled Protected with the reason, and not counted as safe to remove.
+- Plainer wording throughout the app and the command line, closer to how
+  Windows words things: "Show details", "0 bytes", short item explanations.
 - Calibration from a first real PC: App Paths is read once (it is shared between
   the 64-bit and 32-bit registry, so it was counted twice); Steam's and the Epic
   Games Launcher's installed games and the program names in installed apps'

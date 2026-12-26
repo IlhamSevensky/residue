@@ -20,20 +20,28 @@ pub fn running_inside(folder: &str) -> Vec<String> {
         .collect()
 }
 
-/// Names of the programs that have `path`, or a file inside it, open. Empty when
-/// Windows can't tell.
-pub fn who_uses(path: &Path) -> Vec<String> {
-    let mut names: Vec<String> = running_inside(&path.to_string_lossy())
+/// File names of programs, each once.
+pub fn names(programs: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = programs
         .iter()
         .map(|p| residue_core::paths::file_name(p).to_string())
         .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// Names of the programs that have `path`, or a file inside it, open. Empty when
+/// Windows can't tell.
+pub fn who_uses(path: &Path) -> Vec<String> {
+    let mut names = names(&running_inside(&path.to_string_lossy()));
     if names.is_empty() {
         let mut files = Vec::new();
         collect(path, &mut files);
         names = restart_manager(&files);
+        names.sort();
+        names.dedup();
     }
-    names.sort();
-    names.dedup();
     names
 }
 
