@@ -127,6 +127,19 @@ pub enum EvidenceKind {
     OwnerUninstalled,
     /// Something in it changed recently, so an app may still use it.
     RecentlyChanged,
+    // From here on: why something belongs to one app (see `app::AppRecord`).
+    /// The app's own line in Installed apps.
+    UninstallEntry,
+    /// The folder the app is installed in.
+    InstallFolder,
+    /// It starts a program in the app's folder.
+    StartsAppProgram,
+    /// It has the name of the app or one of its programs.
+    NamedAfterApp,
+    /// Seen while the app's installer ran.
+    CreatedDuringInstall,
+    /// The app was uninstalled and left it behind.
+    LeftByUninstall,
 }
 
 /// What is inside a folder, at any depth. Links are counted, never followed.

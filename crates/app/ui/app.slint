@@ -387,6 +387,8 @@ export component MainWindow inherits Window {
     in property <float> progress;
     in property <string> scan-where;
     in property <float> total-mb;
+    // The total in words when it is under 1 MB, which would read "0 MB".
+    in property <string> small-total;
     in property <string> counts;
     in property <int> app-count;
     in property <string> notice;
@@ -691,7 +693,7 @@ export component MainWindow inherits Window {
                                 color: P.act;
                             }
                             Text {
-                                text: root.shown-total >= 1000 ? (Math.round(root.shown-total / 100) / 10) + " GB" : Math.round(root.shown-total) + " MB";
+                                text: root.small-total != "" ? root.small-total : root.shown-total >= 1000 ? (Math.round(root.shown-total / 100) / 10) + " GB" : Math.round(root.shown-total) + " MB";
                                 font-family: "Segoe UI Variable Display";
                                 font-size: 60px;
                                 font-weight: 700;
@@ -757,13 +759,39 @@ export component MainWindow inherits Window {
                 }
               }
               // A strip under the list, not over it, saying the list goes on.
-              // Its words fade once the list has been scrolled.
+              // Its words fade once the list has been scrolled. When the Review
+              // button has scrolled away, the strip holds it instead.
               Rectangle {
-                  // Fixed height: a height that followed the list would feed
-                  // back into the list's own size.
+                  // The scroll position depends on this strip's height, so the height
+                  // must not be bound to it: that crashes. The handler below runs
+                  // afterwards and sets it instead.
                   property <bool> on: sv.content-height > sv.visible-height + 40px && sv.content-y > -40px;
-                  height: 36px;
-                  Rectangle { y: 0; height: 1px; background: P.ln; opacity: parent.on ? 1 : 0; }
+                  property <bool> scrolled-past: sv.content-y < -120px;
+                  property <bool> past;
+                  changed scrolled-past => { self.past = self.scrolled-past; }
+                  height: self.past ? 68px : 36px;
+                  Rectangle { y: 0; height: 1px; background: P.ln; opacity: parent.on || parent.past ? 1 : 0; }
+                  if self.past: HorizontalLayout {
+                      padding-left: 16px;
+                      padding-right: 40px;
+                      padding-top: 12px;
+                      padding-bottom: 12px;
+                      spacing: 24px;
+                      Text {
+                          horizontal-stretch: 1;
+                          text: root.selected;
+                          font-size: 15px;
+                          font-weight: 600;
+                          color: P.tx;
+                          vertical-alignment: center;
+                          overflow: elide;
+                      }
+                      PrimaryButton {
+                          text: root.review-button;
+                          enabled: root.can-review;
+                          clicked => { root.review(); }
+                      }
+                  }
                   HorizontalLayout {
                       opacity: parent.on ? 1 : 0;
                       animate opacity { duration: 200ms; enabled: Ui.motion; }

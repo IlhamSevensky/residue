@@ -5,6 +5,7 @@
 //! [`system::SystemView`] trait, so the same logic runs against a real machine
 //! or a recorded snapshot in tests.
 
+pub mod app;
 pub mod channel;
 pub mod cmdline;
 pub mod history;
