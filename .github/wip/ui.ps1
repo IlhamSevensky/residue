@@ -79,3 +79,22 @@ function Click-Text($re, [switch]$double, [switch]$right, [switch]$last, $dx = 0
 }
 function Until-Text($re, $seconds, $name) { $end = (Get-Date).AddSeconds($seconds); do { Start-Sleep 3; See $name; if (Find-Text $re) { return $true } } while ((Get-Date) -lt $end); $false }
 function Clean-Desk { try { Set-DisplayResolution -Width 1600 -Height 1000 -Force | Out-Null } catch { "resolution: $_" }; Get-Process SystemPropertiesPerformance -ErrorAction SilentlyContinue | Stop-Process -Force; (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1 }
+Add-Type 'using System; using System.Runtime.InteropServices; public static class F { [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); }'
+# Only what is in the front window, to keep the log short.
+function See-Front($name) {
+  $h = [F]::GetForegroundWindow(); $r = New-Object U+RECT; [U]::GetWindowRect($h, [ref]$r) | Out-Null
+  See $name
+  "SCREEN $name, front: [$([U]::Cls($h))] '$([U]::Txt($h))' $($r.L),$($r.T)-$($r.R),$($r.B)"
+  $script:seen | Where-Object { $_.x -ge $r.L - 2 -and $_.x2 -le $r.R + 8 -and $_.y -ge $r.T - 2 -and $_.y2 -le $r.B + 8 } | Sort-Object y, x | ForEach-Object { "  $($_.x),$($_.y) $($_.text)" }
+}
+function Keys($k) { [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -Milliseconds 700 }
+# Items of a real tree or list, with their ticks, when the program lets others read them.
+function Read-Tree($name) {
+  $h = [F]::GetForegroundWindow()
+  try {
+    foreach ($e in $AE::FromHandle($h).FindAll($TS::Descendants, $any)) {
+      $c = $e.Current; $ty = $c.ControlType.ProgrammaticName -replace 'ControlType.', ''
+      if ($ty -in 'TreeItem', 'ListItem', 'DataItem', 'CheckBox', 'RadioButton', 'Button') { $t = $null; $s = $e.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$t) ? " [$($t.Current.ToggleState)]" : ''; "  TREE $name $ty$s $($c.Name)" }
+    }
+  } catch { "  TREE failed: $_" }
+}
