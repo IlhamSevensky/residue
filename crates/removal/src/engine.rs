@@ -89,10 +89,7 @@ pub fn full_scan(progress: &dyn Fn(f32, &str)) -> Result<Report, NoScan> {
 }
 
 fn scan_all(progress: &dyn Fn(f32, &str)) -> Result<Report, NoScan> {
-    // Something may hold the history file just now. Without it a scan still works, but
-    // what it learns must not take the place of what is in there.
-    let may_save = history_path()
-        .is_none_or(|p| !matches!(keep::read(&p, OwnerHistory::parse), Kept::Busy(_)));
+    let may_save = history_is_free();
     let config = scan_config(None);
     let view = residue_winsys::WindowsView::new();
     let (mut report, history) = residue_scan::scan_with_progress(&view, &config, progress);
@@ -110,6 +107,21 @@ fn scan_all(progress: &dyn Fn(f32, &str)) -> Result<Report, NoScan> {
 
 fn history_path() -> Option<PathBuf> {
     data_dir().map(|d| d.join("history.json"))
+}
+
+/// Something may hold the history file just now. A scan works without it, but what is
+/// learned then must not take the place of what is in there.
+fn history_is_free() -> bool {
+    history_path().is_none_or(|p| !matches!(keep::read(&p, OwnerHistory::parse), Kept::Busy(_)))
+}
+
+/// Adds to the history, outside of a scan.
+pub(crate) fn add_to_history(add: impl FnOnce(&mut OwnerHistory)) {
+    if history_is_free() {
+        let mut history = owner_history();
+        add(&mut history);
+        save_history(&history);
+    }
 }
 
 fn save_history(history: &OwnerHistory) {

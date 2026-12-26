@@ -558,7 +558,7 @@ fn without_the_installed_apps_the_scan_stops() {
     dirs(&mut fake, ROAMING, &[("Moor", 60)]);
     fake.no_list = true;
     let mut c = config();
-    c.history.record(r"C:\X", "Tern", "2026-01-01");
+    c.history.record(r"C:\X", "Tern", "2026-01-01", false);
     let (r, history) = scan_with_history(&fake, &c);
     assert_eq!(r.stopped(), Some("denied"));
     assert!(r.findings.is_empty());

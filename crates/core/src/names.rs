@@ -105,6 +105,15 @@ impl Name {
             Likeness::Letters
         }
     }
+
+    /// Whether this is `short` with more after it that can name something else:
+    /// "Orbit Networks" for "Orbit". "orbit-updater" still says no more than "Orbit".
+    pub fn says_more_than(&self, short: &Name) -> bool {
+        match self.key.strip_prefix(&short.key) {
+            Some(rest) => !rest.is_empty() && !GENERIC.contains(&rest),
+            None => false,
+        }
+    }
 }
 
 /// Removes trailing versions, architecture tags, `(...)`/`[...]` parts and `(R)`/`(TM)`.
@@ -316,6 +325,16 @@ mod tests {
         }
         assert_eq!(like("Orbit", "Tarnwick"), Likeness::Different);
         assert_eq!(like("", "Tarnwick"), Likeness::Different);
+        for (long, short, more) in [
+            ("Orbit Networks", "Orbit", true),
+            ("OrbitDB", "Orbit", true),
+            ("orbit-updater", "Orbit", false),
+            ("Orbit", "Orbit", false),
+            ("Orbit", "Orbit Networks", false),
+        ] {
+            let (long, short) = (Name::of(long), Name::of(short));
+            assert_eq!(long.says_more_than(&short), more);
+        }
         assert!(Name::of("zephyrnote").is_plain());
         assert!(!Name::of("Zephyrnote").is_plain());
     }

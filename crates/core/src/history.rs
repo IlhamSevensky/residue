@@ -24,6 +24,9 @@ pub struct Owned {
     pub app: String,
     /// Date (YYYY-MM-DD) the app was last seen installed while using the folder.
     pub last_seen: String,
+    /// Only the beginning of the folder's name is the app's, so it can be another's.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub by_longer_name: bool,
 }
 
 impl Default for OwnerHistory {
@@ -61,7 +64,7 @@ impl OwnerHistory {
     }
 
     /// Records that `app` uses `path` today, replacing any older record.
-    pub fn record(&mut self, path: &str, app: &str, today: &str) {
+    pub fn record(&mut self, path: &str, app: &str, today: &str, by_longer_name: bool) {
         let p = crate::paths::normalize(path);
         self.owners
             .retain(|o| crate::paths::normalize(&o.path) != p);
@@ -69,6 +72,7 @@ impl OwnerHistory {
             path: path.to_string(),
             app: app.to_string(),
             last_seen: today.to_string(),
+            by_longer_name,
         });
     }
 }
@@ -80,13 +84,14 @@ mod tests {
     #[test]
     fn round_trip_and_version() {
         let mut h = OwnerHistory::new();
-        h.record(r"C:\Program Files\Tool", "Tool", "2026-12-01");
-        h.record(r"c:\program files\tool\", "Tool Pro", "2026-12-26");
+        h.record(r"C:\Program Files\Tool", "Tool", "2026-12-01", true);
+        h.record(r"c:\program files\tool\", "Tool Pro", "2026-12-26", false);
         assert_eq!(h.owners.len(), 1);
         assert_eq!(
             h.owner_of(r"C:\PROGRAM FILES\TOOL").unwrap().app,
             "Tool Pro"
         );
+        assert!(!h.owners[0].by_longer_name);
         let back = OwnerHistory::from_json(&serde_json::to_string(&h).unwrap());
         assert_eq!(back, h);
         assert!(OwnerHistory::from_json(r#"{"version":99,"owners":[]}"#)

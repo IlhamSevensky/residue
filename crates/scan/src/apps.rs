@@ -1111,7 +1111,10 @@ fn claim_on(others: &crate::unclaimed::Alive, i: &RecordItem) -> Option<Claim> {
         {
             None
         }
-        Target::Folder { path } => others.claim(Some(path), file_name(path)),
+        // The app's entry says that this folder is its own: a name alone doesn't hold it.
+        Target::Folder { path } if elsewhere(others, i).is_none() => {
+            others.claim(Some(path), file_name(path))
+        }
         // Settings: software\vendor\app or software\app.
         Target::RegKey { key, .. } if is_settings(key) => others.claim(None, file_name(key)),
         // These point to exactly one program, which is the app's.
@@ -1120,6 +1123,18 @@ fn claim_on(others: &crate::unclaimed::Alive, i: &RecordItem) -> Option<Claim> {
     // A folder with a very short name can't be told apart; the app's own entry
     // named the install folder, so that one is fine.
     claim.filter(|c| !matches!(c, Claim::Short) || !short_name(i))
+}
+
+/// What else has a name like that of the folder the app was installed in, when all of it
+/// is known to be somewhere else.
+fn elsewhere(others: &crate::unclaimed::Alive, i: &RecordItem) -> Option<Evidence> {
+    let own = |e: &Evidence| e.kind == EvidenceKind::InstallFolder;
+    match &i.target {
+        Target::Folder { path } if i.evidence.iter().any(own) => {
+            others.named_elsewhere(path, file_name(path))
+        }
+        _ => None,
+    }
 }
 
 /// Who else uses something on a record, by name.
@@ -1155,7 +1170,27 @@ pub(crate) fn similar_to(others: &crate::unclaimed::Alive, i: &RecordItem) -> Op
         Target::RegKey { key, .. } if is_settings(key) => file_name(key),
         _ => return None,
     };
-    others.similar(&[name])
+    elsewhere(others, i).or_else(|| others.similar(&[name]))
+}
+
+/// Whether something was found by its name alone, which only begins with that of the app
+/// or of one of its programs: "Orbit Networks" after Orbit was uninstalled.
+pub fn only_begins_like(rec: &AppRecord, i: &RecordItem) -> bool {
+    let name = match &i.target {
+        Target::Folder { path } => file_name(path),
+        Target::RegKey { key, .. } => file_name(key),
+        _ => return false,
+    };
+    let by_name = |e: &Evidence| e.kind == EvidenceKind::NamedAfterApp;
+    if i.evidence.is_empty() || !i.evidence.iter().all(by_name) {
+        return false;
+    }
+    let me = Name::of(name);
+    let own: Vec<Name> = names_of(rec).iter().map(|n| Name::of(n)).collect();
+    own.iter().any(|n| me.says_more_than(n))
+        && !own
+            .iter()
+            .any(|n| !me.says_more_than(n) && n.likeness(&me) != Likeness::Different)
 }
 
 fn short_name(i: &RecordItem) -> bool {

@@ -1,12 +1,9 @@
 //! Uninstalling one app: record it, run its own uninstaller, see whether it is
 //! gone, and find what it left behind.
 
-use std::cell::Cell;
-use std::fs;
 use std::time::{Duration, Instant, SystemTime};
 
 use residue_core::app::*;
-use residue_core::history::OwnerHistory;
 use residue_core::paths::is_within;
 use residue_core::system::SystemView;
 use residue_core::{EvidenceKind, Finding, Target};
@@ -17,7 +14,7 @@ use residue_winops::inuse;
 use residue_winops::launch::{self, Ended, Follow};
 use residue_winsys::WindowsView;
 
-use crate::engine::{data_dir, scan_config};
+use crate::engine::{add_to_history, data_dir, scan_config};
 use crate::uninstall::*;
 
 /// How long the installed apps may take to notice that an app is gone.
@@ -307,25 +304,22 @@ impl Uninstaller {
             .map_err(|e| OpError::Io(format!("The app's record could not be saved: {e}")))?;
         // So that a normal scan months from now still knows whose folder it was.
         // Only a help: without it that scan just says less.
-        let done = Cell::new(false);
-        let _ = data_dir().map(|d| d.join("history.json")).map(|p| {
-            let mut h = fs::read_to_string(&p)
-                .map(|t| OwnerHistory::from_json(&t))
-                .unwrap_or_default();
-            let today: String = record.recorded_at.chars().take(10).collect();
-            for i in record.items.iter().filter(|i| i.used_by.is_empty()) {
-                if let Target::Folder { path } = &i.target {
-                    let name = residue_core::names::clean_app_name(&record.app.name);
-                    h.record(path, &name, &today);
-                    done.set(true);
+        let mine = record.items.iter().filter(|i| i.used_by.is_empty());
+        let mut folders = mine
+            .filter_map(|i| match &i.target {
+                Target::Folder { path } => Some((path, apps::only_begins_like(record, i))),
+                _ => None,
+            })
+            .peekable();
+        if folders.peek().is_some() {
+            let name = residue_core::names::clean_app_name(&record.app.name);
+            let day: String = record.recorded_at.chars().take(10).collect();
+            add_to_history(|h| {
+                for (path, by_longer_name) in folders {
+                    h.record(path, &name, &day, by_longer_name);
                 }
-            }
-            if done.get() {
-                if let Ok(t) = serde_json::to_string_pretty(&h) {
-                    let _ = fs::write(&p, t);
-                }
-            }
-        });
+            });
+        }
         Ok(())
     }
 }

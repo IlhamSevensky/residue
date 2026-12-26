@@ -321,6 +321,58 @@ impl Alive {
         })
     }
 
+    /// Whether the name begins with that of something alive, in the middle of a word:
+    /// "Zephyrdata" next to "Zephyr". It can be a folder of that app as well as another
+    /// app's, "Zephyrnote", and the name alone doesn't tell.
+    fn glued(&self, name: &str) -> bool {
+        let me = Name::of(name);
+        self.names.iter().any(|(n, _)| {
+            let len = n.key().len();
+            len >= 4 && len < me.key().len() && n.likeness(&me) == Likeness::Letters
+        })
+    }
+
+    /// Whether an installed app holds this folder only because the folder's name begins
+    /// with the app's, such as "Orbit Networks" for "Orbit".
+    fn by_longer_name(&self, path: &str, name: &str) -> bool {
+        let is_app = |by: &Holder| matches!(by, Holder::App(_));
+        let (path, k, me) = (normalize(path), key(name), Name::of(name));
+        let mut inside = self.paths.iter();
+        let mut named = self.names.iter();
+        !(inside.any(|(a, by)| is_app(by) && is_within(a, &path))
+            || self.recorded.iter().any(|(n, _)| *n == k)
+            || named.any(|(n, by)| is_app(by) && holds(n, &me) && !me.says_more_than(n)))
+    }
+
+    /// For the folder that an app's own entry says it was installed in: what else has
+    /// such a name, when all of it is known to be somewhere else. Then the name alone
+    /// doesn't hold the folder.
+    pub(crate) fn named_elsewhere(&self, path: &str, name: &str) -> Option<Evidence> {
+        let path = normalize(path);
+        let near = |a: &str| is_within(a, &path) || is_within(&path, a);
+        let (k, me) = (key(name), Name::of(name));
+        if k.len() < 3
+            || self.exact.contains_key(&k)
+            || self.recorded.iter().any(|(n, _)| *n == k)
+            || self.paths.iter().any(|(a, _)| near(a))
+        {
+            return None;
+        }
+        // An app's maker is where the app is.
+        let who = |by: &Holder| match by {
+            Holder::Maker(app) => Holder::App(app.clone()),
+            by => by.clone(),
+        };
+        let has_place = |by: &Holder| self.paths.iter().any(|(_, b)| who(b) == who(by));
+        let named = self.names.iter().filter(|(n, _)| holds(n, &me));
+        let all: Vec<&Holder> = named.map(|(_, by)| by).collect();
+        let first = all.first().filter(|_| all.iter().all(|by| has_place(by)))?;
+        Some(similar_name(&match first {
+            Holder::App(a) | Holder::Maker(a) => format!("{a} is installed"),
+            Holder::Thing(what) => format!("There is {what}"),
+        }))
+    }
+
     /// Whether this folder is itself an app's own. A program that lies loose in the
     /// folder above it, such as AppData\Local, says nothing about this one.
     fn is_own(&self, path: &str) -> bool {
@@ -365,6 +417,14 @@ fn similar_name(what: &str) -> Evidence {
         EvidenceKind::SimilarName,
         format!("{what}, which has a similar name"),
     )
+}
+
+/// Whether something that nothing claims may still be a part of an app that is here, by
+/// its name. A name that a removed app had is that app's.
+fn may_be_in_use(s: &Scan, alive: &Alive, name: &str) -> bool {
+    let k = key(name);
+    let mut before = s.config.history.owners.iter();
+    alive.glued(name) && !before.any(|o| !alive.apps.contains(&o.app) && key(&o.app) == k)
 }
 
 /// Whether a file is in a folder called Downloads.
@@ -773,6 +833,7 @@ fn steam_folders(s: &mut Scan, alive: &Alive) {
                 || is_system_dir(&d.name)
                 || STEAM_KEEPS.iter().any(|n| k.starts_with(n))
                 || named.iter().any(|n| n.eq_ignore_ascii_case(&d.name))
+                || may_be_in_use(s, alive, &d.name)
             {
                 continue;
             }
@@ -855,6 +916,7 @@ fn empty_start_menu_folders(s: &mut Scan, alive: &Alive) {
                 || residue_core::protect::is_windows_menu_folder(&d.name)
                 || is_system_dir(&d.name)
                 || used.is_some_and(|c| !matches!(c, Claim::Download(_)))
+                || may_be_in_use(s, alive, &d.name)
             {
                 continue;
             }
@@ -933,7 +995,8 @@ fn folders(s: &mut Scan, alive: &Alive, progress: &dyn Fn(f32, &str)) {
             }
             match alive.claim(Some(&d.path), &d.name) {
                 Some(Claim::App(app)) => {
-                    s.history.record(&d.path, &app, &today);
+                    let loose = alive.by_longer_name(&d.path, &d.name);
+                    s.history.record(&d.path, &app, &today, loose);
                     of_a_used_maker(s, alive, place, &d);
                 }
                 Some(_) => of_a_used_maker(s, alive, place, &d),
@@ -1055,8 +1118,24 @@ fn unclaimed_folder(
     let told = told(s, alive, place, &d.name, &d.path);
     if let Told::Used(by) = told {
         if let Some(app) = by {
-            s.history.record(&d.path, &app, today);
+            s.history.record(&d.path, &app, today, false);
         }
+        return;
+    }
+    let owner = s
+        .config
+        .history
+        .owner_of(&d.path)
+        .filter(|o| !alive.apps.contains(&o.app));
+    let (owner, begins_like) = match owner {
+        Some(o) if o.by_longer_name => (None, Some(o)),
+        o => (o, None),
+    };
+    if owner.is_none()
+        && matches!(told, Told::Nothing)
+        && !s.config.known.is_maker(place, &d.name)
+        && may_be_in_use(s, alive, &d.name)
+    {
         return;
     }
     let mut evidence = vec![Evidence::new(
@@ -1076,12 +1155,7 @@ fn unclaimed_folder(
         names.push(&app.name);
     }
     let similar = alive.similar(&names);
-    if let Some(o) = s
-        .config
-        .history
-        .owner_of(&d.path)
-        .filter(|o| !alive.apps.contains(&o.app))
-    {
+    if let Some(o) = owner {
         class = EvidenceClass::Strong;
         score = 70;
         app_guess = o.app.clone();
@@ -1131,6 +1205,15 @@ fn unclaimed_folder(
                 };
             }
         }
+    }
+    if let Some(o) = begins_like {
+        evidence.push(Evidence::new(
+            EvidenceKind::SimilarName,
+            format!(
+                "Its name begins with {}, which is no longer installed, but is longer",
+                o.app
+            ),
+        ));
     }
     if let Some(program) = alive.ran_before(&d.path, &d.name) {
         if class == EvidenceClass::Weak {
@@ -1360,6 +1443,7 @@ fn user_keys(s: &mut Scan, alive: &Alive) {
         };
         // Windows' own keys (Classes, Policies...) are not shown at all.
         if alive.claims(None, &k)
+            || may_be_in_use(s, alive, &k)
             || key(&k).starts_with("microsoft")
             || residue_core::protect::check(&target, &s.config.roots).is_some()
         {

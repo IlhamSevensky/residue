@@ -55,7 +55,10 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   removed ("Likely leftovers", coverage source `components_and_menus`).
 - Names are compared by whole words, so an installed "Zephyr" no longer hides what
   "Zephyrnote" left. A leftover with a name like that of an installed app says so, is never
-  selected and never "Safe to remove" (evidence kind `similar_name`).
+  selected and never "Safe to remove" (evidence kind `similar_name`). A folder whose name
+  is an installed app's with more small letters after it ("Zephyrdata") is left out, and one
+  with a longer name than the removed app's ("Orbit Networks") is at most a "Possible
+  leftover".
 - About lists the folders Residue remembers for each app, and can forget them.
 - Workspace with `residue-core`, `residue-scan`, `residue-winsys` and `residue-cli`.
 - Report model (schema version 1) with three evidence classes: proof, strong, weak.

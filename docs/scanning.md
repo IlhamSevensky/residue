@@ -83,6 +83,18 @@ When a leftover only looks like an installed app, because one name starts with t
 the details say so under **Reasons to keep it** ("Zephyr is installed, which has a similar
 name"). Such a leftover is never selected at first and never **Safe to remove**.
 
+A name with more small letters after it, such as "Zephyrdata", can be a folder of the
+installed "Zephyr" as well as of another app. The scan leaves it out, unless its app is
+known to be removed: Residue saw that app installed, or the list of known apps names it.
+
+The other way around, a folder with a longer name than the removed app's ("Orbit
+Networks" after Orbit was uninstalled) is at most a **Possible leftover**. Only
+"orbit-updater" and the like say no more than "Orbit".
+
+The folder that the app's own entry says it was installed in doesn't stay because of a
+name alone, when everything else with such a name is known to be somewhere else. It is
+not selected at first.
+
 ## Known apps
 
 [`data/known-apps`](../data/known-apps/README.md) says which folder belongs to which app,

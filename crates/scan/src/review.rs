@@ -8,8 +8,8 @@ use residue_core::system::*;
 use residue_core::*;
 
 use crate::apps::{
-    any_installed, empty_menu_folders, empty_parents, guests, is_settings, list, programs_of,
-    shared_by_name, similar_to, why_used,
+    any_installed, empty_menu_folders, empty_parents, guests, is_settings, list, only_begins_like,
+    programs_of, shared_by_name, similar_to, why_used,
 };
 use crate::unclaimed::alive;
 use crate::{Inventory, Scan, ScanConfig};
@@ -345,10 +345,21 @@ fn finding(
         _ => class,
     };
     evidence.extend(similar);
-    let score = if class == EvidenceClass::Proof {
-        95
+    let (class, verdict) = if only_begins_like(rec, i) {
+        for e in &mut evidence {
+            if e.kind == EvidenceKind::NamedAfterApp {
+                e.detail = "Its name begins with that of the app or one of its programs".into();
+            }
+        }
+        let verdict = format!("It has a longer name than {app}, so it may belong to another app.");
+        (EvidenceClass::Weak, verdict)
     } else {
-        75
+        (class, verdict)
+    };
+    let score = match class {
+        EvidenceClass::Proof => 95,
+        EvidenceClass::Strong => 75,
+        EvidenceClass::Weak => 45,
     };
     let mut f = Finding::new(
         i.target.clone(),
