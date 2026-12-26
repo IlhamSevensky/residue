@@ -1590,6 +1590,9 @@ pub fn connect(app: &MainWindow) {
         if let Some(r) = interrupted() {
             // A restore goes on with what it was asked for, and nothing else.
             let left = r.to_restore();
+            // There it shows how far it is; the other screens don't.
+            app.set_screen(5);
+            app.set_interrupted(SharedString::new());
             restore(app, r, (!left.is_empty()).then_some(left));
         }
     });

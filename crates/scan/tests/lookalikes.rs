@@ -128,13 +128,12 @@ fn has(list: &[(String, bool, EvidenceClass)], what: &str) -> bool {
     list.iter().any(|(t, ..)| t == what)
 }
 
+/// What a review offers, short and in full.
+type Offered = (Vec<(String, bool, EvidenceClass)>, Vec<Finding>);
+
 /// Uninstalls `app` with Residue, and outside of it, and checks both reviews. Returns
 /// what is offered: right after the uninstall, and in a later scan.
-fn after(
-    pc: &mut Pc,
-    app: &str,
-    exe: &str,
-) -> [(Vec<(String, bool, EvidenceClass)>, Vec<Finding>); 2] {
+fn after(pc: &mut Pc, app: &str, exe: &str) -> [Offered; 2] {
     let mut config = config();
     let all = apps::installed_apps(&pc.f, &config);
     let me = all

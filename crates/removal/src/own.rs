@@ -93,6 +93,8 @@ pub(crate) fn install_here(
     if sha256.is_some_and(|s| s != release::hex(&release::sha256(&setup))) {
         return refuse("The setup file was changed. Download it again.");
     }
+    // The helper may run as another account, so [`install`] has looked already.
+    knows_quarantine(&Engine::new().list())?;
     let program = own::program_of(&setup)?;
     let there = installed().filter(Installed::is_there);
     if let Some(i) = &there {

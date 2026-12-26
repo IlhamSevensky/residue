@@ -56,6 +56,7 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type -Name W -Namespace R -MemberDefinition '
 [DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr h, uint m, System.IntPtr w, System.IntPtr l);
 [DllImport("user32.dll")] public static extern System.IntPtr SendMessage(System.IntPtr h, uint m, System.IntPtr w, System.IntPtr l);
+[DllImport("user32.dll")] public static extern bool SetWindowPos(System.IntPtr h, System.IntPtr after, int x, int y, int w, int t, uint f);
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, System.IntPtr e);
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h);'
@@ -65,6 +66,9 @@ $win = [System.Windows.Automation.AutomationElement]::FromHandle($h)
 function Found {{ $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $all) }}
 function Click($name) {{
   [R.W]::SetForegroundWindow($h) | Out-Null
+  # The screen of a test machine is hardly wider than the window.
+  [R.W]::SetWindowPos($h, 0, 0, 0, 0, 0, 5) | Out-Null
+  Start-Sleep -Milliseconds 300
   $e = Found | Where-Object {{ $_.Current.Name -eq $name }} | Select-Object -First 1
   if (!$e) {{ "no $name here"; return }}
   $b = $e.Current.BoundingRectangle
