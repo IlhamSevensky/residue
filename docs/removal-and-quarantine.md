@@ -1,4 +1,4 @@
-# Phase 2: removal, Quarantine and restore
+# Removal and Quarantine
 
 Removing in Residue means moving to Quarantine. Nothing is deleted until the user
 holds **Hold to delete permanently** in Quarantine. This page says how that works
@@ -74,7 +74,7 @@ the administrators' store, the SHA-256 of the manifest itself is kept in
 `HKLM\SOFTWARE\Residue\Seals`, so a record that was changed or planted by another
 program is shown but never restored.
 
-After 30 days in Quarantine the app reminds the user. It never deletes by itself.
+After 30 days in Quarantine the app shows a reminder. It never deletes by itself.
 
 ## Administrator permission
 

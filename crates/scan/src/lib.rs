@@ -495,7 +495,7 @@ impl Scan<'_> {
         self.cover("shortcuts", read.as_ref());
         let Ok(read) = read else { return };
         for sc in read.items {
-            let app = name_from_path(&sc.path);
+            let app = shortcut_app(&sc);
             let (evidence, pointed) = if let Some(code) = &sc.msi_product {
                 let code = code.to_uppercase();
                 match msi {
@@ -794,4 +794,23 @@ impl Scan<'_> {
             self.add_with(f, extra);
         }
     }
+}
+
+/// The app a shortcut belongs to: a Start menu shortcut is named after its
+/// folder there (WinMerge's "User's Guide" belongs to WinMerge); otherwise
+/// after the shortcut, or after its program's folder when that name says
+/// nothing (setup, uninstall).
+fn shortcut_app(sc: &residue_core::system::ShortcutEntry) -> String {
+    if sc.place == ShortcutPlace::StartMenu {
+        if let Some(dir) = residue_core::paths::parent(&sc.path) {
+            let folder = residue_core::paths::file_name(&dir);
+            if !matches!(
+                folder.to_lowercase().as_str(),
+                "programs" | "start menu" | "startup"
+            ) {
+                return folder.to_string();
+            }
+        }
+    }
+    name_from_entry(&sc.path, sc.target.trim().trim_matches('"'))
 }

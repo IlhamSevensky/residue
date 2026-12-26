@@ -1,7 +1,7 @@
-# Phase 3: uninstalling one app
+# Uninstalling an app
 
 Residue starts the app's own uninstaller, waits for it, and then shows what it left.
-What is left goes to Quarantine like any other removal ([phase 2](phase-2.md)).
+What is left goes to Quarantine like any other removal ([Removal and Quarantine](removal-and-quarantine.md)).
 One app at a time; there is no bulk uninstall.
 
 ## The steps

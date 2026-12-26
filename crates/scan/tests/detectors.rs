@@ -32,6 +32,8 @@ struct Fake {
     facts: HashMap<String, FolderFacts>,
     running: Vec<String>,
     remembered: Vec<String>,
+    /// Environment variables beyond the fixed ones in `env`.
+    env_list: Vec<(String, String)>,
 }
 
 impl Fake {
@@ -165,6 +167,9 @@ impl SystemView for Fake {
     }
     fn read_text(&self, path: &str) -> Option<String> {
         self.texts.get(&path.to_lowercase()).cloned()
+    }
+    fn env_vars(&self) -> Vec<(String, String)> {
+        self.env_list.clone()
     }
 }
 
@@ -966,4 +971,93 @@ fn the_last_change_counts_at_any_depth() {
     // Read only in part: no size is claimed.
     f.facts.insert(path, facts(false));
     assert_eq!(scan(&f, &config()).findings[0].size_bytes, None);
+}
+
+#[test]
+fn cloud_test_findings_with_real_apps() {
+    let roaming = r"C:\Users\Ann\AppData\Roaming";
+    let local = r"C:\Users\Ann\AppData\Local";
+    let programs = format!(r"{roaming}\Microsoft\Windows\Start Menu\Programs");
+    let mut f = Fake::new()
+        .exists(r"C:\Tools\kind")
+        .exists(r"C:\Program Files (x86)\pipx_bin");
+    // WinMerge's folder was deleted by hand: its Installed apps entry is dead.
+    let mut dead = entry(
+        "WinMerge",
+        r"C:\Program Files\WinMerge\unins000.exe",
+        r"C:\Program Files\WinMerge",
+    );
+    dead.publisher = "Thingamahoochie Software".into();
+    f.uninstall = vec![dead];
+    f.user_keys = vec!["Thingamahoochie".into()];
+    // Its Start menu folder still has a shortcut to the gone help file.
+    f.shortcuts = vec![lnk(
+        &format!(r"{programs}\WinMerge\User's Guide.lnk"),
+        ShortcutPlace::StartMenu,
+        r"C:\Program Files\WinMerge\Docs\WinMerge.chm",
+        None,
+    )];
+    // Start menu: an empty app folder, Windows' Startup, and one in use.
+    f.dirs.insert(
+        programs.to_lowercase(),
+        vec![
+            dir(&programs, "Old Viewer", None, false),
+            dir(&programs, "Startup", None, false),
+            dir(&programs, "Kept", None, false),
+        ],
+    );
+    f.file_names.insert(
+        format!(r"{programs}\Kept").to_lowercase(),
+        vec!["Kept.lnk".into()],
+    );
+    // Developer tools on PATH.
+    f.env_list = vec![(
+        "Path".into(),
+        r"C:\Windows\System32;C:\Tools\kind;C:\Program Files (x86)\pipx_bin".into(),
+    )];
+    f.file_names
+        .insert(r"c:\tools\kind".into(), vec!["kind.exe".into()]);
+    f.file_names.insert(
+        r"c:\program files (x86)\pipx_bin".into(),
+        vec!["pipx.exe".into()],
+    );
+    f.dirs.insert(
+        local.to_lowercase(),
+        vec![
+            dir(local, "kind", None, false),
+            dir(local, "pipx", None, false),
+            dir(local, "Kindle Notes", None, false),
+            dir(local, "NuGet", None, false),
+        ],
+    );
+    let r = scan(&f, &config());
+    let find = |name: &str| r.findings.iter().find(|x| x.app_guess == name);
+    let shown: Vec<&str> = r.findings.iter().map(|x| x.app_guess.as_str()).collect();
+    // 1. The shortcut belongs to WinMerge, not to "User's Guide".
+    let sc = r
+        .findings
+        .iter()
+        .find(|x| matches!(x.target, Target::Shortcut { .. }))
+        .expect("dead shortcut");
+    assert_eq!(sc.app_guess, "WinMerge");
+    // 2. The dead entry doesn't hide WinMerge's settings in the same scan.
+    assert!(find("Thingamahoochie").is_some(), "{shown:?}");
+    // 3. The empty Start menu folder is found; Startup and Kept are not.
+    let empty = find("Old Viewer").expect("empty Start menu folder");
+    assert_eq!(empty.class, EvidenceClass::Proof);
+    assert!(empty.protected.is_none(), "{:?}", empty.protected);
+    assert!(
+        find("Startup").is_none() && find("Kept").is_none(),
+        "{shown:?}"
+    );
+    // 4. Tools on PATH claim their folders by exact name only.
+    assert!(
+        find("kind").is_none() && find("pipx").is_none(),
+        "{shown:?}"
+    );
+    assert!(find("Kindle Notes").is_some(), "{shown:?}");
+    assert!(
+        find("NuGet").is_some(),
+        "no dotnet or nuget on PATH: {shown:?}"
+    );
 }

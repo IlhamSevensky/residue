@@ -565,7 +565,7 @@ fn only_listed_places_are_allowed() {
     assert!(lnk(r"C:\Users\ann\Desktop\Old.lnk").is_ok());
     assert!(lnk(r"C:\Users\ann\Desktop\notes.txt").is_err());
     let task = |p: &str| a.check(&Target::Task { path: p.into() });
-    assert!(task(r"\ASUS\Agent").is_ok());
+    assert!(task(r"\Contoso\Agent").is_ok());
     assert!(task(r"\Microsoft\Windows\Defrag\ScheduledDefrag").is_err());
 }
 

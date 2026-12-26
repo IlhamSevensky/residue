@@ -31,7 +31,7 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   SharedDLLs counters for files in the Windows folder are shown but protected.
 - App record format, version 1 (see `docs/app-record.md`): what belongs to one app,
   shared by uninstalling an app and recording an installation.
-- Uninstalling one app (see `docs/phase-3.md`): the Apps screen lists classic, Windows
+- Uninstalling one app (see `docs/uninstalling.md`): the Apps screen lists classic, Windows
   Installer, Store, Steam and Epic apps with search and sorting. Residue records what
   belongs to an app, runs its own uninstaller, follows the processes it hands over to,
   and shows what is left for Quarantine. The installed apps list decides whether the app
@@ -40,7 +40,7 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
 - In that review only, an app's settings key under `HKCU\Software` and folders one level
   deeper (`AppData\<maker>\<app>`) can be moved to Quarantine. Neither is preselected.
 - `residue apps`, `uninstall` and `leftovers` commands, and `remove --app`.
-- Removal with undo (see `docs/phase-2.md`): selected items move to Quarantine and
+- Removal with undo (see `docs/removal-and-quarantine.md`): selected items move to Quarantine and
   can be restored one by one or all at once. The undo record is written before an
   item is touched, every item is checked again right before it moves, and an
   interrupted removal is reported and can be undone. Record format version 1.
@@ -74,9 +74,16 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   Installer and drive types.
 - `residue scan` command with a summary and a JSON report. Protected findings are
   labelled Protected with the reason, and not counted as safe to remove.
+- From the first test with real apps on cloud Windows: a Start menu shortcut is
+  named after its Start menu folder (WinMerge's "User's Guide" belongs to
+  WinMerge); an Installed apps entry that is itself a leftover no longer hides
+  that app's other leftovers in the same scan; empty Start menu folders are
+  found (new evidence kind `empty_folder`); folders that environment variables
+  such as PATH point to, and data folders of developer tools on PATH (Android
+  SDK, Azure Functions tools, Chocolatey, NuGet, pipx, kind), count as in use.
 - Plainer wording throughout the app and the command line, closer to how
   Windows words things: "Show details", "0 bytes", short item explanations.
-- Calibration from a first real PC: App Paths is read once (it is shared between
+- Tuned against real scans: App Paths is read once (it is shared between
   the 64-bit and 32-bit registry, so it was counted twice); Steam's and the Epic
   Games Launcher's installed games and the program names in installed apps'
   folders now count as owners of data folders; shared components (CEF, Unity,
@@ -87,7 +94,7 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
 - Program names that say nothing (`setup.exe`, `unins000.exe`, `update.exe`)
   are named after their folder, and a dotted name such as
   `OneDrive.Sync.Service` joins its app's card when that app has one.
-- The Residue app (Slint, Option B "Bold"): a Scan screen with the big scan
+- The Residue app (Slint): a Scan screen with the big scan
   button and "Run as administrator", a progress ring with what is being read, and
   a Results screen grouped by label (Safe to remove, Likely leftovers, Possible
   leftovers, Protected; the last two start folded), one card per app and label with the items

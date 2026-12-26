@@ -1,0 +1,44 @@
+name: Bug
+description: Something doesn't work, looks wrong or stops.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. An exported report or a screenshot shows apps and folders on your PC, so please remove what you don't want to share.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to repeat it
+      placeholder: |
+        1. Open Residue and press Scan
+        2. ...
+  - type: dropdown
+    id: quarantine
+    attributes:
+      label: Is anything missing or stuck in Quarantine because of this?
+      options:
+        - "No"
+        - "Yes"
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Residue version
+      description: Shown under About, for example 0.0.0-staging+abc1234.
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 25H2
+    validations:
+      required: true

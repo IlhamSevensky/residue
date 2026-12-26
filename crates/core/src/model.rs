@@ -127,6 +127,8 @@ pub enum EvidenceKind {
     OwnerUninstalled,
     /// Something in it changed recently, so an app may still use it.
     RecentlyChanged,
+    /// A folder that holds no files at all.
+    EmptyFolder,
     // From here on: why something belongs to one app (see `app::AppRecord`).
     /// The app's own line in Installed apps.
     UninstallEntry,

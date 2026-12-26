@@ -84,7 +84,7 @@ mod tests {
     fn roots_from_env() {
         let env = |n: &str| match n {
             "SystemRoot" => Some(r"C:\Windows".to_string()),
-            "USERPROFILE" => Some(r"C:\Users\ilham".to_string()),
+            "USERPROFILE" => Some(r"C:\Users\Ann".to_string()),
             "ProgramFiles" => Some(r"C:\Program Files".to_string()),
             _ => None,
         };
@@ -93,6 +93,6 @@ mod tests {
         assert!(r.never_exact.contains(&r"C:\Users".to_string()));
         assert!(r
             .never_exact
-            .contains(&r"C:\Users\ilham\AppData\LocalLow".to_string()));
+            .contains(&r"C:\Users\Ann\AppData\LocalLow".to_string()));
     }
 }

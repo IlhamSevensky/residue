@@ -110,6 +110,18 @@ const SHARED_COMPONENTS: &[&str] = &[
 /// "Microsoft" or "Windows".
 const WINDOWS_PARTS: &[&str] = &["crossdevice", "edge"];
 
+/// Data and cache folders of developer tools that are named after something
+/// other than the tool's program, with the programs that own them. Claimed
+/// while one of those programs is on PATH.
+const TOOL_DATA: &[(&str, &[&str])] = &[
+    ("android", &["adb", "sdkmanager", "emulator"]),
+    ("azurefunctionstools", &["func"]),
+    ("chocolateyhttpcache", &["choco"]),
+    ("shimgen", &["choco"]),
+    ("nuget", &["nuget", "dotnet"]),
+    ("pipx", &["pipx"]),
+];
+
 /// Why a folder or key is shown but never offered, by name.
 pub(crate) fn left_alone_by_name(name: &str) -> Option<String> {
     let k = key(name);
@@ -138,6 +150,9 @@ pub(crate) struct Alive {
     names: Vec<(String, Option<String>)>,
     /// Names of the apps installed now, for owner history.
     apps: HashSet<String>,
+    /// Names that claim only a folder or key of exactly that name: programs
+    /// found on PATH and the tools in [`TOOL_DATA`].
+    exact: HashSet<String>,
 }
 
 /// Why a folder counts as in use.
@@ -184,6 +199,9 @@ impl Alive {
         let k = key(name);
         if k.len() < 3 {
             return Some(Claim::Other); // too short to judge
+        }
+        if self.exact.contains(&k) {
+            other = true;
         }
         for (n, app) in &self.names {
             let hit = n == &k
@@ -245,8 +263,25 @@ pub(crate) fn alive(s: &Scan) -> Alive {
             a.file(&p, app);
         }
     };
+    // Installed apps entries that are themselves leftovers (uninstaller and
+    // folder gone) don't make anything alive: their settings and folders are
+    // found in the same scan.
+    let dead: HashSet<String> = s
+        .findings
+        .iter()
+        .filter_map(|f| match &f.target {
+            Target::RegKey { key, .. } if key.to_lowercase().contains(r"\uninstall\") => {
+                Some(key.to_lowercase())
+            }
+            _ => None,
+        })
+        .collect();
     if let Ok(r) = &s.inv.uninstall {
-        for e in &r.items {
+        for e in r
+            .items
+            .iter()
+            .filter(|e| !dead.contains(&e.key.to_lowercase()))
+        {
             let app = clean_app_name(&e.display_name);
             let owner = (!app.is_empty() && !e.is_update).then_some(app.as_str());
             if let Some(o) = owner {
@@ -305,6 +340,39 @@ pub(crate) fn alive(s: &Scan) -> Alive {
             a.file(&expand_env(&e.path, &|n| s.view.env(n)), None);
         }
     }
+    // Folders that environment variables point to (PATH, ANDROID_HOME,
+    // PIPX_HOME...) are in use while they exist.
+    let windows_dir = s.view.env("SystemRoot");
+    let mut on_path: HashSet<String> = HashSet::new();
+    for (name, value) in s.view.env_vars() {
+        for part in value.split(';').map(str::trim).filter(|p| p.len() > 3) {
+            if !residue_core::paths::is_drive_absolute(part)
+                || s.view.path_state(part) != residue_core::system::PathState::Exists
+            {
+                continue;
+            }
+            a.path(part, None);
+            // Programs on PATH, outside Windows' own folder, by exact name.
+            let in_windows = windows_dir.as_deref().is_some_and(|w| is_within(part, w));
+            if name.eq_ignore_ascii_case("path") && !in_windows {
+                for f in s.view.list_files(part) {
+                    let lower = f.to_lowercase();
+                    if let Some(stem) = lower
+                        .strip_suffix(".exe")
+                        .or_else(|| lower.strip_suffix(".cmd"))
+                    {
+                        on_path.insert(key(stem));
+                    }
+                }
+            }
+        }
+    }
+    for (folder, programs) in TOOL_DATA {
+        if programs.iter().any(|p| on_path.contains(*p)) {
+            a.exact.insert((*folder).to_string());
+        }
+    }
+    a.exact.extend(on_path.into_iter().filter(|k| k.len() >= 3));
     for g in crate::launchers::games(s.view, &s.inv) {
         if s.without.is_some_and(|r| r.app.id == g.id()) {
             continue;
@@ -383,6 +451,79 @@ pub(crate) fn detect(s: &mut Scan) {
         .retain(|o| view.path_state(&o.path) != residue_core::system::PathState::Missing);
     store_packages(s);
     user_keys(s, &alive);
+    empty_start_menu_folders(s);
+}
+
+/// Start menu folders Windows itself keeps, even when empty.
+const START_MENU_KEEP: &[&str] = &[
+    "startup",
+    "accessibility",
+    "accessories",
+    "administrativetools",
+    "maintenance",
+    "systemtools",
+];
+
+/// Whether a folder holds no files at any depth (up to a few levels).
+fn holds_no_files(s: &Scan, dir: &str, depth: u8) -> bool {
+    if !s.view.list_files(dir).is_empty() {
+        return false;
+    }
+    match s.view.list_dirs(dir) {
+        Ok(subs) => {
+            depth > 0
+                && subs
+                    .iter()
+                    .all(|d| !d.is_link && holds_no_files(s, &d.path, depth - 1))
+        }
+        Err(_) => false,
+    }
+}
+
+/// Folders in the Start menu that hold no shortcuts or files at all, such as
+/// the one an app's shortcuts were in after they were removed.
+fn empty_start_menu_folders(s: &mut Scan) {
+    let roots: Vec<String> = ["APPDATA", "ProgramData"]
+        .iter()
+        .filter_map(|v| s.view.env(v))
+        .map(|base| format!(r"{base}\Microsoft\Windows\Start Menu\Programs"))
+        .collect();
+    let mut items = 0;
+    for root in roots {
+        let Ok(dirs) = s.view.list_dirs(&root) else {
+            continue;
+        };
+        items += dirs.len();
+        for d in dirs {
+            let k = key(&d.name);
+            if d.is_link || START_MENU_KEEP.contains(&k.as_str()) || is_system_dir(&d.name) {
+                continue;
+            }
+            if !holds_no_files(s, &d.path, 3) {
+                continue;
+            }
+            let f = Finding::new(
+                Target::Folder {
+                    path: d.path.clone(),
+                },
+                d.name.clone(),
+                EvidenceClass::Proof,
+                90,
+                vec![Evidence {
+                    kind: EvidenceKind::EmptyFolder,
+                    detail: "It holds no shortcuts or files".into(),
+                }],
+                "Empty Start menu folder.".into(),
+            );
+            s.add_with(f, None);
+        }
+    }
+    s.coverage.push(Coverage {
+        source: "start_menu_folders".into(),
+        status: CoverageStatus::Read,
+        items,
+        reason: None,
+    });
 }
 
 /// Folders of Windows and common runtimes, which are never an app's own.

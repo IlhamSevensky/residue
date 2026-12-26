@@ -1,0 +1,14 @@
+# Residue docs
+
+For using Residue, the [README](../README.md) is enough. These pages explain how it
+works and why it is careful.
+
+| Page | What it answers |
+|---|---|
+| [How scanning works](scanning.md) | What is looked at, what each label means, what is never offered, the report format |
+| [Removal and Quarantine](removal-and-quarantine.md) | What is checked before an item moves, how it comes back, what happens after a crash |
+| [Uninstalling an app](uninstalling.md) | How Residue runs an app's own uninstaller and what it shows afterwards |
+| [App records](app-record.md) | The file format for what belongs to one app (for developers) |
+
+Working on the code? See [CONTRIBUTING.md](../CONTRIBUTING.md). Security problem? See
+[SECURITY.md](../SECURITY.md).

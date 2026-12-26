@@ -186,7 +186,7 @@ mod tests {
             never_inside: vec![r"C:\Windows".into()],
             never_exact: vec![
                 r"C:\Program Files".into(),
-                r"C:\Users\ilham\AppData\Roaming".into(),
+                r"C:\Users\Ann\AppData\Roaming".into(),
             ],
         }
     }
@@ -202,7 +202,7 @@ mod tests {
             "above a protected folder"
         );
         assert!(
-            check_path(r"C:\Users\ilham\AppData\Roaming\Microsoft", &r).is_some(),
+            check_path(r"C:\Users\Ann\AppData\Roaming\Microsoft", &r).is_some(),
             "name rule"
         );
         assert!(check_path(r"C:\Program Files\OldTool", &r).is_none());
