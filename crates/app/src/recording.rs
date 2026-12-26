@@ -195,9 +195,10 @@ fn run(weak: &Weak<MainWindow>, setup: Option<PathBuf>, listen: bool, orders: &R
         let _ = weak.upgrade_in_event_loop(move |app| show_status(&app, &now));
         match orders.recv_timeout(TICK) {
             Ok(Say::Finish) => break true,
+            Ok(Say::Discard) => break false,
             // The window is gone: nothing more to show, and what was written down
             // can be finished the next time.
-            Ok(Say::Discard) | Err(RecvTimeoutError::Disconnected) => break false,
+            Err(RecvTimeoutError::Disconnected) => return,
             Err(RecvTimeoutError::Timeout) => {}
         }
     };

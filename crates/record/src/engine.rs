@@ -256,6 +256,11 @@ impl Recorder {
                     .into(),
             ));
         }
+        if files.active().is_some() {
+            return Err(OpError::Refused(
+                "An earlier recording wasn't finished. Finish or discard it first.".into(),
+            ));
+        }
         if listen != Listen::No {
             step(Step::AskingForAdmin);
         }

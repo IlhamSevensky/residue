@@ -121,6 +121,8 @@ residue-cli scan              # summary; report saved to %LOCALAPPDATA%\Residue\
 residue-cli scan --json       # print the full report as JSON
 residue-cli scan --out x.json # choose where the report goes
 residue-cli remove x.json f-0001 f-0002  # move items from that report to Quarantine
+residue-cli record setup.exe  # record what an installation adds
+residue-cli recordings        # list the recorded apps
 residue-cli quarantine        # list what is in Quarantine
 residue-cli restore <removal> # put a removal back
 residue-cli delete <removal>  # delete it permanently
