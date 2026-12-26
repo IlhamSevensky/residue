@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        x: ["hibit-a"]
+        x: ["hibit-a", "iobit-a", "geek-b"]
     steps:
       - uses: actions/checkout@v4
         with:

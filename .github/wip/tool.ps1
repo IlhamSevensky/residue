@@ -31,7 +31,7 @@ if ($Tool -eq 'geek') { Expand-Archive $file "$tmp\geek"; $exe = "$tmp\geek\geek
       if ((Look-At ($e.x - 34) ($y - 10) 34).colour) { throw "$re is still ticked" }
     }
     See 'setup-off'; Click-Text '^Install$'
-    for ($i = 0; $i -lt 16; $i++) { Start-Sleep 5; See 'installing' -print:($i % 4 -eq 3); if (Find-Text '^(Finish|Done|Start|Launch|Run)|No, thanks|^Skip') { See 'installed' -print; break } }
+    for ($i = 0; $i -lt 16; $i++) { Start-Sleep 5; See 'installing' -print:($i % 4 -eq 3); if (Find-Text '^(Finish|Done|Start|Launch|Run)|No, thanks|^Skip') { See 'installed' -print; if (Find-Text '^Skip This') { Click-Text '^Skip This'; Start-Sleep 3; See 'skipped' -print }; break } }
     $p = [pscustomobject]@{ HasExited = $true }
   } else { $p = Start-Process $file '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-' -PassThru }
   for ($i = 0; $i -lt 90 -and !($p.HasExited -and (Test-Path $exe)); $i++) { Start-Sleep 1 }
@@ -48,7 +48,7 @@ if ($T.find -eq 'search') {
   Start-Sleep 1
 } else { $r = New-Object U+RECT; [U]::GetWindowRect($h, [ref]$r) | Out-Null; [U]::Click([int](($r.L + $r.R) / 2), [int](($r.T + $r.B) / 2), $false, $false) }
 Keys $app.ToLower(); Start-Sleep 3; See-Front 'found'
-$row = @($script:seen | Where-Object { $_.text -cmatch "^(.{1,3} )?$app$" -and $_.x -gt 60 -and $_.y -gt 150 } | Sort-Object y); "rows: $(($row | ForEach-Object { "$($_.text)@$($_.x),$($_.y)" }) -join '; ')"
+$row = @($script:seen | Where-Object { $_.text -cmatch "^(.{1,3} )?$app( \(x64\).*)?$" -and $_.x -gt 10 -and $_.y -gt 150 } | Sort-Object y); "rows: $(($row | ForEach-Object { "$($_.text)@$($_.x),$($_.y)" }) -join '; ')"
 if (!$row) { exit 1 }
 [U]::Click([int](($row[0].x + $row[0].x2) / 2), [int](($row[0].y + $row[0].y2) / 2), ($Tool -ne 'wise'), $false)
 if ($Tool -eq 'geek') { Start-Sleep 3; See-Front 'opened' }
