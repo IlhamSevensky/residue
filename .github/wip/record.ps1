@@ -28,7 +28,7 @@ Copy-Item "$env:SystemRoot\System32\cmd.exe" "$dir\app.exe"
 $setup = "$dir\out\harbor-1.0.exe"
 if (!(Test-Path $setup)) { throw 'no setup' }
 
-$p = Start-Process target\release\residue-app.exe -PassThru
+$p = Start-Process target\debug\residue-app.exe -PassThru
 Start-Sleep 6
 $p.Refresh(); $h = $p.MainWindowHandle
 [W]::SetWindowPos($h, [IntPtr]::Zero, 40, 40, 1120, 800, 0x0040) | Out-Null
