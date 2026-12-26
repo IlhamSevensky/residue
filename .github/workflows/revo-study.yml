@@ -6,24 +6,7 @@ on:
 permissions:
   contents: read
 jobs:
-  licence:
-    if: false
-    runs-on: windows-latest
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - shell: pwsh
-        run: ./.github/wip/licence.ps1
-        timeout-minutes: 8
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: licence-pictures
-          path: out
-          retention-days: 3
-  look:
+  licences:
     runs-on: windows-latest
     timeout-minutes: 14
     steps:
@@ -31,11 +14,11 @@ jobs:
         with:
           persist-credentials: false
       - shell: pwsh
-        run: ./.github/wip/look.ps1
-        timeout-minutes: 10
+        run: ./.github/wip/licences.ps1
+        timeout-minutes: 12
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: look
+          name: licences
           path: out
           retention-days: 3
