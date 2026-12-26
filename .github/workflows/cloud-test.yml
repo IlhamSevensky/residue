@@ -40,6 +40,7 @@ jobs:
           gh run download $run --name residue-staging-windows --dir dist
       - name: Test
         shell: pwsh
+        timeout-minutes: 12
         run: ./tests/cloud/run.ps1 -Dist dist -Out cloud-out
       - if: always()
         uses: actions/upload-artifact@v4

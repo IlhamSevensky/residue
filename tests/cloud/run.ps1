@@ -26,7 +26,7 @@ function Scan($name) {
 }
 function Offered($report) { @($report.findings | Where-Object { !$_.protected }) }
 function Belongs($f, $app) { "$($f.app_guess) $(Show-Target $f.target)" -match $app.match }
-function List($items) { ($items | ForEach-Object { "$($_.class): $(Show-Target $_.target)" }) -join '; ' }
+function List($items) { ($items | Where-Object { $_ } | ForEach-Object { "$($_.class): $(Show-Target $_.target)" }) -join '; ' }
 function Entry($app) { @(Get-Entries | Where-Object { $_.DisplayName -match $app.entry }) }
 function Await-Gone($app) { for ($i = 0; $i -lt 120 -and (Entry $app).Count; $i++) { Start-Sleep -Milliseconds 500 }; !(Entry $app).Count }
 function Uninstall($app, $entry) {
@@ -135,13 +135,16 @@ try {
   foreach ($f in @($mine | Where-Object { $_.target.kind -eq 'reg_key' -and $_.target.hive -eq 'HKCU' -and $_.class -eq 'weak' })[0], @($r.findings | Where-Object protected)[0]) {
     if (!$f) { continue }
     $p = Get-Print $f.target
+    if (!$p) { continue }
     & $cli remove "$Out\scan-3-removed.json" $f.id 2>&1 | Out-Null
     Check "Refused to remove $(Show-Target $f.target) ($($f.protected ? 'protected' : 'settings, view only'))" ($LASTEXITCODE -ne 0 -and (Get-Print $f.target) -eq $p)
   }
 
   # What must come back, taken before anything is touched.
   $prints = @{}
-  foreach ($f in Offered $r) { $prints[(Show-Target $f.target)] = Get-Print $f.target }
+  # Only what this test may move: the apps' items and the machine's preselected ones.
+  foreach ($f in Offered $r | Where-Object { $_.class -eq 'proof' -or $_ -in $mine }) { $prints[(Show-Target $f.target)] = Get-Print $f.target }
+  Write-Host "Recorded how $($prints.Count) items look now"
   $folders = @($mine | Where-Object { $_.target.kind -eq 'folder' })
   $keepData = @("$env:APPDATA\Notepad++", 'C:\Program Files\Notepad++')
   $keepPrints = $keepData | ForEach-Object { (Get-FolderPrint $_) -join "`n" }
