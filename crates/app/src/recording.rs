@@ -383,6 +383,23 @@ fn order(what: Say) {
     });
 }
 
+/// Whether the window has to stay: a recording would end with it, so that is asked
+/// first.
+pub fn keeps_open(app: &MainWindow) -> bool {
+    if is_on() {
+        rec(app).set_leaving_open(true);
+    }
+    is_on()
+}
+
+/// Shows the Record screen when something is being recorded.
+pub fn show_if_on(app: &MainWindow) -> bool {
+    if is_on() {
+        app.set_screen(SCREEN);
+    }
+    is_on()
+}
+
 /// Connects the buttons of the Record screen.
 pub fn connect(app: &MainWindow) {
     macro_rules! on {
@@ -483,16 +500,6 @@ pub fn connect(app: &MainWindow) {
         }
         app.set_screen(SCREEN);
         order(if finish { Say::Finish } else { Say::Discard })
-    });
-    let weak = app.as_weak();
-    app.window().on_close_requested(move || {
-        if !is_on() {
-            return slint::CloseRequestResponse::HideWindow;
-        }
-        if let Some(app) = weak.upgrade() {
-            rec(&app).set_leaving_open(true);
-        }
-        slint::CloseRequestResponse::KeepWindowShown
     });
     // An interrupted recording is worth a word at once, not only on this screen.
     show_unfinished(app);

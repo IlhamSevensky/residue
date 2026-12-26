@@ -1038,18 +1038,15 @@ pub fn connect(app: &MainWindow) {
             );
         }
     });
-    // Closing the window in the middle would leave the rest undone: stop after
-    // the item at hand and keep the window until then.
-    {
-        let weak = app.as_weak();
-        app.window()
-            .on_close_requested(move || match weak.upgrade() {
-                Some(app) if is_busy() && app.get_screen() == 3 => {
-                    app.invoke_stop_removal();
-                    slint::CloseRequestResponse::KeepWindowShown
-                }
-                _ => slint::CloseRequestResponse::HideWindow,
-            });
-    }
     refresh(app);
+}
+
+/// Whether the window has to stay for now. Closing it in the middle would leave
+/// the rest undone, so the removal stops after the item at hand.
+pub fn keeps_open(app: &MainWindow) -> bool {
+    let busy = is_busy() && app.get_screen() == 3;
+    if busy {
+        app.invoke_stop_removal();
+    }
+    busy
 }

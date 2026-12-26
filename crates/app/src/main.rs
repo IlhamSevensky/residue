@@ -155,6 +155,9 @@ fn main() -> Result<(), slint::PlatformError> {
                 app.set_screen(7);
                 return;
             }
+            if recording::show_if_on(&app) {
+                return;
+            }
             app.set_screen(1);
             app.set_progress(0.0);
             app.set_scan_where("Starting…".into());
@@ -238,6 +241,16 @@ fn main() -> Result<(), slint::PlatformError> {
     removal::connect(&app);
     apps::connect(&app);
     recording::connect(&app);
+    {
+        let weak = app.as_weak();
+        app.window()
+            .on_close_requested(move || match weak.upgrade() {
+                Some(app) if removal::keeps_open(&app) || recording::keeps_open(&app) => {
+                    slint::CloseRequestResponse::KeepWindowShown
+                }
+                _ => slint::CloseRequestResponse::HideWindow,
+            });
+    }
 
     // For screenshots and UI work: show a saved report instead of scanning.
     if let Some(path) = std::env::var_os("RESIDUE_PREVIEW_REPORT") {
