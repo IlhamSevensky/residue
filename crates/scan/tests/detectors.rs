@@ -19,6 +19,8 @@ struct Fake {
     app_paths: Vec<AppPathEntry>,
     shared: Vec<SharedDllEntry>,
     open_with: Vec<OpenWithEntry>,
+    file_types: Vec<ProgIdEntry>,
+    fonts: Vec<FontEntry>,
     dirs: HashMap<String, Vec<DirEntry>>,
     families: Vec<String>,
     user_keys: Vec<String>,
@@ -98,6 +100,12 @@ impl SystemView for Fake {
     }
     fn open_with(&self) -> Result<Read<OpenWithEntry>, SourceError> {
         Ok(Read::ok(self.open_with.clone()))
+    }
+    fn user_file_types(&self) -> Result<Read<ProgIdEntry>, SourceError> {
+        Ok(Read::ok(self.file_types.clone()))
+    }
+    fn fonts(&self) -> Result<Read<FontEntry>, SourceError> {
+        Ok(Read::ok(self.fonts.clone()))
     }
     fn list_dirs(&self, root: &str) -> Result<Vec<DirEntry>, SourceError> {
         Ok(self
@@ -711,5 +719,60 @@ fn open_with_entries() {
         x.would_preselect && x.protected.is_none(),
         "{:?}",
         x.protected
+    );
+}
+
+#[test]
+fn file_types_and_fonts() {
+    let mut f = Fake::new().exists(r"C:\Program Files\Kept\kept.exe");
+    let ft = |name: &str, cmd: &str| ProgIdEntry {
+        key: format!(r"Software\Classes\{name}"),
+        name: name.into(),
+        commands: vec![cmd.into()],
+    };
+    f.file_types = vec![
+        ft("OldView.Image", r#""D:\Apps\OldView\oldview.exe" "%1""#),
+        ft("Kept.Doc", r#""C:\Program Files\Kept\kept.exe" "%1""#),
+        ft("CLSID", r#""D:\gone.exe""#), // Windows' own key: protected
+    ];
+    let font = |name: &str, file: &str| FontEntry {
+        hive: Hive::CurrentUser,
+        view: RegView::Native64,
+        key: r"Software\Microsoft\Windows NT\CurrentVersion\Fonts".into(),
+        name: name.into(),
+        file: file.into(),
+    };
+    f.fonts = vec![
+        font(
+            "Gone Sans (TrueType)",
+            r"C:\Users\Ann\AppData\Local\Microsoft\Windows\Fonts\GoneSans.ttf",
+        ),
+        font("Arial (TrueType)", "arial.ttf"),
+    ];
+    let r = scan(&f, &config());
+    let shown: Vec<String> = r.findings.iter().map(|x| x.target.display()).collect();
+    assert_eq!(r.findings.len(), 3, "{shown:?}");
+    let ft = r
+        .findings
+        .iter()
+        .find(|x| x.target.display().ends_with("OldView.Image"))
+        .unwrap();
+    assert_eq!(ft.class, EvidenceClass::Strong);
+    assert!(ft.protected.is_none() && !ft.would_preselect);
+    let clsid = r
+        .findings
+        .iter()
+        .find(|x| x.target.display().ends_with("CLSID"))
+        .unwrap();
+    assert!(clsid.protected.is_some());
+    let font = r
+        .findings
+        .iter()
+        .find(|x| x.app_guess.starts_with("Gone Sans"))
+        .unwrap();
+    assert!(
+        font.would_preselect && font.protected.is_none(),
+        "{:?}",
+        font.protected
     );
 }

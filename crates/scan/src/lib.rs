@@ -71,6 +71,8 @@ pub fn scan_with_progress(
         app_paths: view.app_paths(),
         shared: view.shared_dlls(),
         open_with: view.open_with(),
+        file_types: view.user_file_types(),
+        fonts: view.fonts(),
     };
     let mut history = config.history.clone();
     history.version = residue_core::history::HISTORY_VERSION;
@@ -98,6 +100,8 @@ pub fn scan_with_progress(
     s.app_paths();
     s.shared_dlls();
     s.open_with();
+    s.file_types();
+    s.fonts();
     progress(0.55, "Looking for leftover folders…");
     unclaimed::detect(&mut s);
     progress(0.97, "Grouping by app…");
@@ -170,6 +174,8 @@ pub(crate) struct Inventory {
     pub app_paths: Source<residue_core::system::AppPathEntry>,
     pub shared: Source<residue_core::system::SharedDllEntry>,
     pub open_with: Source<residue_core::system::OpenWithEntry>,
+    pub file_types: Source<residue_core::system::ProgIdEntry>,
+    pub fonts: Source<residue_core::system::FontEntry>,
 }
 
 pub(crate) struct Scan<'a> {
@@ -618,6 +624,77 @@ impl Scan<'_> {
                 .iter()
                 .any(|e| self.in_windows_dir(e))
                 .then(|| "Points into the Windows folder; may be a Windows feature".to_string());
+            self.add_with(f, extra);
+        }
+    }
+
+    /// The current user's file types whose every command starts a program that
+    /// is gone. File types can be shared between apps, so these are "Check first".
+    fn file_types(&mut self) {
+        let read = self.inv.file_types.clone();
+        self.cover("user_file_types", read.as_ref());
+        let Ok(read) = read else { return };
+        'entry: for e in read.items {
+            if e.commands.is_empty() {
+                continue;
+            }
+            let mut gone_programs = Vec::new();
+            for cmd in &e.commands {
+                let CmdTarget::Path(exe) = self.resolve(cmd) else {
+                    continue 'entry;
+                };
+                if !gone(self.view, cmd, &exe) {
+                    continue 'entry;
+                }
+                if !gone_programs.contains(&exe) {
+                    gone_programs.push(exe);
+                }
+            }
+            let app = gone_programs
+                .first()
+                .map(|p| name_from_path(p))
+                .unwrap_or_else(|| e.name.clone());
+            let evidence = gone_programs
+                .iter()
+                .map(|exe| Evidence {
+                    kind: EvidenceKind::TargetMissing,
+                    detail: format!("Opens files with {exe}, which no longer exists"),
+                })
+                .collect();
+            let f = Finding::new(
+                Target::RegKey { hive: Hive::CurrentUser, view: RegView::Native64, key: e.key.clone() },
+                app,
+                EvidenceClass::Strong,
+                60,
+                evidence,
+                format!("File type \"{}\" that opens with a program that is gone. Another app may still name this type, so check first.", e.name),
+            );
+            self.add_with(f, None);
+        }
+    }
+
+    /// Font entries whose font file (given as a full path) is gone.
+    fn fonts(&mut self) {
+        let read = self.inv.fonts.clone();
+        self.cover("fonts", read.as_ref());
+        let Ok(read) = read else { return };
+        for e in read.items {
+            let raw = e.file.trim().trim_matches('"');
+            // A bare file name lives in the Windows Fonts folder: Windows' business.
+            if !is_judgeable(raw) || !gone(self.view, raw, raw) {
+                continue;
+            }
+            let f = Finding::new(
+                Target::RegValue { hive: e.hive, view: e.view, key: e.key.clone(), name: e.name.clone() },
+                e.name.clone(),
+                EvidenceClass::Proof,
+                90,
+                vec![Evidence { kind: EvidenceKind::TargetMissing, detail: format!("Its font file {raw} no longer exists") }],
+                "Font entry for a font file that is gone. Removing it only takes the dead entry off the font list.".into(),
+            );
+            let extra = self
+                .in_windows_dir(raw)
+                .then(|| "A font in the Windows folder; left to Windows".to_string());
             self.add_with(f, extra);
         }
     }

@@ -109,6 +109,9 @@ pub fn kind_label(f: &Finding) -> &'static str {
         Target::RegValue { key, .. } if key.to_lowercase().ends_with("shareddlls") => {
             "Shared file count"
         }
+        Target::RegValue { key, .. } if key.to_lowercase().ends_with(r"currentversion\fonts") => {
+            "Font entry"
+        }
         Target::RegValue { .. } => "Startup entry",
         Target::RegKey { key, .. } => {
             let k = key.to_lowercase();
@@ -118,6 +121,8 @@ pub fn kind_label(f: &Finding) -> &'static str {
                 "App path"
             } else if k.contains(r"\classes\applications\") {
                 "Open with entry"
+            } else if k.contains(r"\classes\") {
+                "File type"
             } else {
                 "Settings"
             }

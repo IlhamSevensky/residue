@@ -33,10 +33,10 @@ unreadable path or a removable or network drive never counts as proof.
 - Services (drivers are skipped)
 - Shortcuts in the Start menu, on the desktop and in Startup folders
 - Scheduled tasks
-- App Paths entries, SharedDLLs counters and "Open with" entries
+- App Paths entries, SharedDLLs counters, "Open with" entries, file types and fonts
 - Leftover folders, Store app data and settings keys that nothing claims (weak)
 
-More sources (file types, fonts) are planned; see [docs/phase-1.md](docs/phase-1.md).
+More sources are planned; see [docs/phase-1.md](docs/phase-1.md).
 
 ## Usage
 

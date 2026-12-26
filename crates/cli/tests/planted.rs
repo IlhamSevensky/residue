@@ -17,6 +17,7 @@ const ENTRY: &str = "ResidueTestApp";
 const KEPT_ENTRY: &str = "ResidueTestKept";
 const TASK: &str = "ResidueTestTask";
 const OPEN_WITH: &str = r"Software\Classes\Applications\residuetestviewer.exe";
+const FILE_TYPE: &str = r"Software\Classes\ResidueTest.Document";
 const VENDOR_KEY: &str = r"Software\ResidueTestVendorZq";
 
 fn leftover_dir() -> std::path::PathBuf {
@@ -39,6 +40,7 @@ impl Drop for Cleanup {
         }
         let _ = hkcu.delete_subkey_all(APP_PATH);
         let _ = hkcu.delete_subkey_all(OPEN_WITH);
+        let _ = hkcu.delete_subkey_all(FILE_TYPE);
         let _ = hkcu.delete_subkey_all(VENDOR_KEY);
         let _ = std::fs::remove_dir_all(leftover_dir());
         let _ = std::fs::remove_file(start_menu_link());
@@ -129,6 +131,13 @@ fn planted_leftovers_are_found() {
     open.set_value("", &format!(r#""{missing_dir}\viewer.exe" "%1""#))
         .unwrap();
 
+    // A file type that opens with a program that is gone.
+    let (ft, _) = hkcu
+        .create_subkey(format!(r"{FILE_TYPE}\shell\open\command"))
+        .unwrap();
+    ft.set_value("", &format!(r#""{missing_dir}\editor.exe" "%1""#))
+        .unwrap();
+
     // A scheduled task that starts a program that is gone.
     let made = Command::new("schtasks")
         .args([
@@ -175,6 +184,10 @@ fn planted_leftovers_are_found() {
         assert_eq!(f["target"]["kind"], kind, "{needle}: {f}");
         assert_eq!(f["would_preselect"], true, "{needle}: {f}");
     }
+
+    let ft_f = find("ResidueTest.Document").expect("planted file type not found");
+    assert_eq!(ft_f["class"], "strong", "{ft_f}");
+    assert!(ft_f["protected"].is_null(), "{ft_f}");
 
     let dir_f = find("ResidueTestLeftoverZq").expect("planted leftover folder not found");
     assert_eq!(dir_f["class"], "weak");

@@ -50,6 +50,26 @@ const NEVER_KEYS: [&str; 6] = [
     "wow6432node",
 ];
 
+/// Keys directly under Software\Classes that are Windows' own, not file types.
+pub const CLASSES_NEVER: [&str; 16] = [
+    "*",
+    "allfilesystemobjects",
+    "appid",
+    "applications",
+    "clsid",
+    "directory",
+    "drive",
+    "folder",
+    "interface",
+    "local settings",
+    "mime",
+    "protocols",
+    "systemfileassociations",
+    "typelib",
+    "wow6432node",
+    "unknown",
+];
+
 /// More keys under HKCU\Software that Windows itself keeps.
 const HKCU_NEVER_KEYS: [&str; 1] = ["appdatalow"];
 
@@ -117,14 +137,28 @@ fn check_key(hive: Hive, key: &str, value: Option<&str>) -> Option<String> {
     let is_uninstall_entry = rest.len() == 5 && k.contains(r"\currentversion\uninstall\");
     let is_app_paths_entry = rest.len() == 5 && k.contains(r"\currentversion\app paths\");
     let is_shared_dlls = k.ends_with(r"\currentversion\shareddlls");
+    let is_fonts = k.ends_with(r"\windows nt\currentversion\fonts");
+    // HKCU Software\Classes\<ProgID>: a file type a user's app registered. Keys
+    // Windows itself keeps there are refused by name.
+    let is_user_file_type = hive == Hive::CurrentUser
+        && rest.len() == 2
+        && rest[0] == "classes"
+        && !rest[1].starts_with('.')
+        && !CLASSES_NEVER.contains(&rest[1]);
     // Software\Classes\Applications\<program>: the "Open with" entry of one program.
     let is_open_with_entry = rest.len() == 3 && rest[0] == "classes" && rest[1] == "applications";
     match value {
-        Some(_) if is_run || is_shared_dlls => None,
+        Some(_) if is_run || is_shared_dlls || is_fonts => None,
         Some(_) => {
             Some("Only startup values and shared-file counters may be removed one by one".into())
         }
-        None if is_uninstall_entry || is_app_paths_entry || is_open_with_entry => None,
+        None if is_uninstall_entry
+            || is_app_paths_entry
+            || is_open_with_entry
+            || is_user_file_type =>
+        {
+            None
+        }
         None if NEVER_KEYS.contains(top) || HKCU_NEVER_KEYS.contains(top) => {
             Some(format!("Shared key ({top})"))
         }

@@ -24,6 +24,7 @@ Phase 1 finds leftovers and explains them. It never changes the system.
 | App Paths entries | The program the entry points to is missing |
 | SharedDLLs counters | The counted file is missing |
 | "Open with" entries | Every command starts a program that is missing |
+| Font entries | The font file (given as a full path) is missing |
 | Shortcuts (Start menu, desktop, Startup folders) | The target is missing, or an advertised shortcut's Windows Installer product is no longer registered |
 
 Weak findings ("Your call", never preselected):
@@ -39,13 +40,14 @@ Check first (`strong`, never preselected):
 | Source | Shown when |
 |---|---|
 | Owner history | A folder an installed app used in an earlier scan stays after that app is uninstalled |
+| File types in `HKCU\Software\Classes` | Every command starts a program that is missing |
 
 The owner history is kept in `%LOCALAPPDATA%\Residue\history.json`
 (`Residue Staging` for staging builds) and never leaves the PC.
 
 ## Still to do in 1a
 
-- File types (ProgIDs), fonts, sounds
+- Sounds
 - Known-folder roots read from Windows instead of environment variables
 
 ## Report format

@@ -36,6 +36,9 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   cloud placeholders are skipped. Folder findings carry their size.
 - "Open with" entries (`Software\Classes\Applications`) whose every command
   starts a program that is gone.
+- File types the current user's apps registered (`HKCU\Software\Classes`) whose
+  every command starts a program that is gone ("Check first", since a file type
+  can be shared), and font entries whose font file is gone.
 - Owner history: each scan remembers which installed app used which folder, in
   `history.json` in Residue's own data folder (format version 1, stays on the
   PC). When that app is later uninstalled and the folder stays, the folder is

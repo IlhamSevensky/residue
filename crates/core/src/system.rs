@@ -172,6 +172,27 @@ pub struct OpenWithEntry {
     pub commands: Vec<String>,
 }
 
+/// A file type (ProgID) under the current user's `Software\Classes`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProgIdEntry {
+    pub key: String,
+    pub name: String,
+    /// The command of each `shell\<verb>\command`.
+    pub commands: Vec<String>,
+}
+
+/// One value under `...\Windows NT\CurrentVersion\Fonts`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FontEntry {
+    pub hive: Hive,
+    pub view: RegView,
+    pub key: String,
+    /// The font's name, the value name.
+    pub name: String,
+    /// The font file, as stored: a bare file name means the Windows Fonts folder.
+    pub file: String,
+}
+
 /// One folder directly inside a folder the scan looks at for leftovers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DirEntry {
@@ -203,6 +224,10 @@ pub trait SystemView {
     fn shared_dlls(&self) -> Result<Read<SharedDllEntry>, SourceError>;
     /// Programs listed in "Open with" (`Software\Classes\Applications`).
     fn open_with(&self) -> Result<Read<OpenWithEntry>, SourceError>;
+    /// File types the current user's apps registered (`HKCU\Software\Classes`).
+    fn user_file_types(&self) -> Result<Read<ProgIdEntry>, SourceError>;
+    /// Installed fonts (machine and current user).
+    fn fonts(&self) -> Result<Read<FontEntry>, SourceError>;
     /// Folders directly inside `root` (not followed through links).
     fn list_dirs(&self, root: &str) -> Result<Vec<DirEntry>, SourceError>;
     /// Total size of a folder, without following links. `None` when it could not

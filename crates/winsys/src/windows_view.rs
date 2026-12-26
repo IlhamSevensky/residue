@@ -358,6 +358,77 @@ impl SystemView for WindowsView {
         Ok(out)
     }
 
+    fn user_file_types(&self) -> Result<Read<ProgIdEntry>, SourceError> {
+        const KEY: &str = r"Software\Classes";
+        let classes = RegKey::predef(HKEY_CURRENT_USER)
+            .open_subkey_with_flags(KEY, KEY_READ)
+            .map_err(|e| SourceError::new(format!(r"HKCU\{KEY}: {}", describe(&e))))?;
+        let mut out = Read::default();
+        for name in classes.enum_keys().flatten() {
+            let lower = name.to_lowercase();
+            if name.starts_with('.')
+                || residue_core::protect::CLASSES_NEVER.contains(&lower.as_str())
+            {
+                continue;
+            }
+            let Ok(shell) = classes.open_subkey_with_flags(format!(r"{name}\shell"), KEY_READ)
+            else {
+                continue;
+            };
+            let mut commands = Vec::new();
+            for verb in shell.enum_keys().flatten() {
+                if let Ok(c) = shell.open_subkey_with_flags(format!(r"{verb}\command"), KEY_READ) {
+                    let cmd = get_string(&c, "");
+                    if !cmd.trim().is_empty() {
+                        commands.push(cmd);
+                    }
+                }
+            }
+            if commands.is_empty() {
+                continue;
+            }
+            out.items.push(ProgIdEntry {
+                key: format!(r"{KEY}\{name}"),
+                name,
+                commands,
+            });
+        }
+        Ok(out)
+    }
+
+    fn fonts(&self) -> Result<Read<FontEntry>, SourceError> {
+        const KEY: &str = r"Software\Microsoft\Windows NT\CurrentVersion\Fonts";
+        let mut out = Read::default();
+        for (hive, view) in [
+            (Hive::LocalMachine, RegView::Native64),
+            (Hive::CurrentUser, RegView::Native64),
+        ] {
+            let k = match root(hive).open_subkey_with_flags(KEY, KEY_READ | KEY_WOW64_64KEY) {
+                Ok(k) => k,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+                Err(e) => {
+                    out.errors
+                        .push(format!("{}\\{KEY}: {}", hive.short(), describe(&e)));
+                    continue;
+                }
+            };
+            for (name, value) in k.enum_values().flatten() {
+                let Ok(file) = <String as winreg::types::FromRegValue>::from_reg_value(&value)
+                else {
+                    continue;
+                };
+                out.items.push(FontEntry {
+                    hive,
+                    view,
+                    key: shown_path(view, hive, KEY),
+                    name,
+                    file,
+                });
+            }
+        }
+        Ok(out)
+    }
+
     fn list_dirs(&self, root: &str) -> Result<Vec<DirEntry>, SourceError> {
         folders::list(root)
     }
