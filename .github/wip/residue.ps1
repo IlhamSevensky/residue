@@ -1,8 +1,8 @@
 param([string]$Story = 'a')
 . "$PSScriptRoot\ui.ps1"; . "$PSScriptRoot\plant.ps1"
 gh run download $env:CI_RUN --name residue-staging-windows --dir "$tmp\dist"; $cli = (Get-ChildItem "$tmp\dist" -Recurse -Filter residue-cli-staging.exe)[0].FullName; & $cli --version
-$app = $Story -eq 'b' ? 'Orbit' : 'Zephyrnote'
-if ($Story -eq 'b') { PlantB } else { Plant }; $s0 = State
+$app = $Story -in 'b', 'd' ? 'Orbit' : 'Zephyrnote'
+if ($Story -in 'b', 'd') { PlantB } else { Plant }; if ($Story -eq 'c') { Without-Zephyr }; if ($Story -eq 'd') { Without-Service }; "STORY $Story"; $s0 = State
 $id = (& $cli apps --json | ConvertFrom-Json -Depth 20 | Where-Object { $_.identity.name -eq $app }).identity.id; "app: $id"
 $t = Get-Date; & $cli uninstall $id --out "$out\left.json" 2>&1 | Select-Object -Last 12; "review after $([int]((Get-Date) - $t).TotalSeconds) s"
 $r = Get-Content "$out\left.json" -Raw | ConvertFrom-Json -Depth 30

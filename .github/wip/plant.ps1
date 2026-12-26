@@ -109,6 +109,15 @@ function Plant {
   Folder1 'folder used by both apps of the maker' "$pd\Quillmark Labs\Shared" $true
   Val 'value of an installed app that names it' 'HKCU\Software\Quillmark Labs\Sync' 'LastOpened' "$home1\sample.zeph" $true
 }
+# The first story without the neighbour with the shorter name, and the second without the service and task called like the app.
+function Without-Zephyr {
+  Remove-Item "$pf\Zephyr", "$ad\Zephyr" -Recurse -Force; reg.exe delete 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Zephyr' /f | Out-Null; reg.exe delete 'HKCU\Software\Zephyr' /f | Out-Null
+  $keep = @($items | Where-Object { $_.id -notlike 'shorter name*' }); $items.Clear(); $keep | ForEach-Object { $items.Add($_) }
+}
+function Without-Service {
+  sc.exe delete OrbitSync | Out-Null; schtasks.exe /delete /tn Orbit /f | Out-Null
+  $keep = @($items | Where-Object { $_.id -notmatch 'service called|task called' }); $items.Clear(); $keep | ForEach-Object { $items.Add($_) }
+}
 # Second story: an app with a common word as its name, 'Orbit', whose program is called launcher.exe.
 # Other things carry that name too.
 function PlantB {
