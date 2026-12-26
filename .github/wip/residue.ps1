@@ -16,9 +16,14 @@ if ($Story -in 'obs', 'vscode', 'githubdesktop', 'epic') {
   $mid = Snap; if ($all) { & $cli remove "$out\left.json" @($all.id) --app $id 2>&1 | Select-Object -Last 6 }
   Say-Real $mid (Snap) "Residue $Build, everything it offers"; exit 0
 }
+if ($Story -eq 'h') {
+  PlantH; & $cli scan --out "$out\before.json" | Out-Null
+  $f = (Get-Content "$out\before.json" -Raw | ConvertFrom-Json -Depth 30).findings | Where-Object { "$($_.target.path)$($_.target.key)$($_.target.name)" -match $names }
+  $f | ForEach-Object { Say 'INSTALLED' $_ }; "RESULT Residue $Build, story h: $(@($f | Where-Object { !$_.protected -and !$_.view_only }).Count) of $($items.Count) can be removed, $(@($f | Where-Object { $_.would_preselect }).Count) ticked"; exit 0
+}
 $app = $Story -in 'b', 'd' ? 'Orbit' : $Story -eq 'f' ? 'Zephyr' : 'Zephyrnote'
 if ($Story -eq 'f') { PlantF } elseif ($Story -in 'b', 'd') { PlantB } else { Plant }
-if ($Story -eq 'c') { Without-Zephyr }; if ($Story -eq 'e') { Without-Zephyr; Without-Reader }; if ($Story -eq 'd') { Without-Service }
+if ($Story -eq 'c') { Without-Zephyr }; if ($Story -eq 'g') { Without-Reader }; if ($Story -eq 'e') { Without-Zephyr; Without-Reader }; if ($Story -eq 'd') { Without-Service }
 "STORY $Story"; $s0 = State
 $id = @(& $cli apps --json | ConvertFrom-Json -Depth 20 | Where-Object { $_.identity.name -eq $app })[0].identity.id; "app: $id"
 # A normal scan while the app is still installed: nothing of any of them may be offered.

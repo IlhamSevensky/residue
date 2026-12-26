@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        x: ["new-a", "new-b", "new-c", "new-d", "new-e", "new-f", "again-a", "again-b", "again-f", "new-obs", "new-vscode", "new-githubdesktop", "new-epic", "old-a", "old-f", "old-obs", "old-vscode", "old-githubdesktop", "old-epic"]
+        x: ["new-g", "old-g", "new-h", "old-h", "old-d"]
     steps:
       - uses: actions/checkout@v4
         with:

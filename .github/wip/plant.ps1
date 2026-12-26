@@ -153,6 +153,16 @@ function PlantF {
   reg.exe add 'HKLM\SOFTWARE\Classes\Zephyr.Note\shell\open\command' /ve /d "`"$pf\Zephyrnote\zephyrnote.exe`" `"%1`"" /f | Out-Null
   Folder1 'longer name, not installed: Roaming' "$ad\Zephyr Backups" $true
 }
+# Fourth story: nothing is uninstalled. One installed app writes its folders and keys in several spellings.
+function PlantH {
+  $z = "$pf\Zephyr"; New-Item -ItemType Directory -Force $z | Out-Null
+  $idle = 'class P { static void Main() { System.Threading.Thread.Sleep(500); } }'
+  Build "$z\zephyr.exe" $idle; Build "$z\uninstall.exe" $idle
+  Entry1 'Zephyr' 'Zephyr' $z 'zephyr.exe' 'Northfold Software'
+  foreach ($n in 'Zephyr', 'ZephyrCache', 'Zephyrdata', 'zephyr-updater', 'Zephyr User Data', 'zephyr2', 'Zephyrs') { Folder1 "installed: Local\$n" "$la\$n" $true }
+  foreach ($n in 'ZephyrLogs', 'Zephyrconfig') { Folder1 "installed: Roaming\$n" "$ad\$n" $true; Folder1 "installed: ProgramData\$n" "$pd\$n" $true }
+  foreach ($n in 'ZephyrSettings', 'Zephyrprefs') { Key "installed: HKCU $n" "HKCU\Software\$n" @{ Setting = '1' } $true }
+}
 # Second story: an app with a common word as its name, 'Orbit', whose program is called launcher.exe.
 # Other things carry that name too.
 function PlantB {
