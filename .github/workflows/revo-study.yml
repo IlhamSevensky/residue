@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   licence:
+    if: false
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
@@ -20,5 +21,21 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: licence-pictures
+          path: out
+          retention-days: 3
+  look:
+    runs-on: windows-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: ./.github/wip/look.ps1
+        timeout-minutes: 10
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: look
           path: out
           retention-days: 3
