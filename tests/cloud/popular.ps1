@@ -39,6 +39,7 @@ function Snap {
   }
   foreach ($k in 'HKCU:\Software', 'HKLM:\SOFTWARE', 'HKLM:\SOFTWARE\WOW6432Node') {
     foreach ($d in Get-ChildItem $k -ErrorAction SilentlyContinue) {
+      if ($d.Name -like '*\WOW6432Node\Clients') { continue }   # the same key as the 64-bit one
       $s.reg_key[$d.Name] = 1
       if ($d.PSChildName -notin 'Microsoft', 'Classes', 'WOW6432Node') { Get-ChildItem $d.PSPath -ErrorAction SilentlyContinue | ForEach-Object { $s.reg_key[$_.Name] = 1 } }
     }
@@ -238,6 +239,10 @@ try {
     Check 'None of its own folders is held back as used by another app' (!$held.Count) (($held | ForEach-Object { "$(Show-Target $_.target): $($_.protected)" }) -join '; ')
   }
   if ($held.Count) {
+    # What could be that other app: programs running now or started before.
+    $could = @(Get-Process | ForEach-Object Path | Where-Object { $_ }) + @(foreach ($k in 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache', 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store') { (Get-Item $k -ErrorAction SilentlyContinue)?.GetValueNames() -replace '\.(FriendlyAppName|ApplicationCompany)$', '' })
+    $word = ($a.name -split '\W+' | Where-Object { $_.Length -ge 4 })[0]
+    $row.notes += "programs with '$word' in their path, running or started before: $(($could | Where-Object { $_ -match $word } | Select-Object -Unique | ForEach-Object { "$_ $((Test-Path -LiteralPath $_) ? '' : '(gone)')" }) -join '; ')"
     Remove-Item $setup.file -Force
     & $cli leftovers $main.identity.id --out "$Out\left-2.json" *> "$Out\leftovers.txt"
     $again = Test-Path "$Out\left-2.json"
