@@ -15,14 +15,15 @@ gh workflow run cloud-test.yml --ref staging
 GitHub shows the button only for workflows on the default branch, `main`, which gets this
 one with the first release. Until then, use the command. It tests the newest green `staging` build from CI, so nothing
 is compiled. Add `-f ci_run=<id>` to test the build of another CI run, and
-`-f part=remove`, `-f part=uninstall` or `-f part=record` to run one part.
+`-f part=remove`, `-f part=uninstall` or `-f part=record` to run one part, or
+`-f part=popular` for the [popular apps](#popular-apps).
 
-Each part takes about 5 minutes on a Windows machine. In a private repository those count
-against the account's monthly allowance for GitHub Actions, so run it when it answers a
-question, not on every change.
+Each part takes about 5 minutes on a Windows machine. That is free for a public
+repository, but run it when it answers a question, not on every change.
 
-Logs, videos and reports show only the throwaway machine and the apps named below. Keep
-it that way: no real names, paths or app lists.
+Anyone can see the logs, videos and reports. They show only the throwaway machine and the
+apps named here. Keep it that way: no real names, paths or app lists, and never an app's
+setup file.
 
 ## What it does
 
@@ -56,10 +57,33 @@ same. For scheduled tasks and services, which Windows writes down again itself, 
 permission rule is compared, but not the order in which Windows lists them (unless a
 rule denies something, because then the order matters).
 
+## Popular apps
+
+`-f part=popular` tests each app in `tests/cloud/popular.json` on a machine of its own, all
+at the same time. `-f apps=firefox,obs` picks a few. There is no video, only pictures and a
+table. For each app it:
+
+1. Downloads the setup with winget, which checks it against the SHA-256 in its reviewed
+   manifest. This is the newest version, so results can change without a change here.
+2. Records the silent installation with Residue and starts the app once. It never signs in.
+3. Scans as someone who never used Residue before: nothing new may be offered.
+4. Uninstalls the app with Residue, answering its uninstaller's questions.
+5. Compares Residue's review with what is new on the machine since before the
+   installation: folders, registry keys, services, tasks and shortcuts.
+6. Moves everything offered to Quarantine, restores it, and compares.
+
+The table counts what is really left, what Residue offers, what it shows but protects, and
+what it doesn't mention. **Wrong claims** matter most: something offered that belongs to
+another app or person or was there before, or an app called gone that is still there.
+
+Apps with `"licence": true` are not open source. The test accepts their licence, so only
+the maintainer adds one.
+
 ## Results
 
 The run's summary lists every check. The branch `cloud-test-results` holds the video,
-pictures, scan reports and `results.json` of the latest run only: each run replaces it.
+pictures, scan reports and `results.json` of the latest run only: each run replaces it. `cloud-test-popular` does the same for the popular apps, with
+the table in `table.md`.
 
 ## What it can't show
 
@@ -67,5 +91,5 @@ pictures, scan reports and `results.json` of the latest run only: each run repla
   background.
 - **The administrator prompt**: everything on the machine runs as administrator
   already. `crates/cli/tests/removal.rs` tests the helper behind that prompt.
-- **Games, launchers and vendor software** such as ASUS tools.
+- **Games and vendor software** such as ASUS tools.
 - **Years of real use**: the apps were used for a few seconds, so they leave little data.
