@@ -5,7 +5,7 @@
 <h1 align="center">Residue</h1>
 
 <p align="center">
-  Finds what old apps left behind on Windows.<br>
+  Finds files and settings left behind by removed Windows apps.<br>
   <b>Phase 1 is read-only:</b> Residue looks and explains. It never changes, moves or deletes anything.
 </p>
 
@@ -86,7 +86,7 @@ say it protected your PC. Click **More info**, then **Run anyway**.
 2. To see places a normal user can't read, press **Run as administrator** under
    the Scan button first. Windows asks before it starts. The button is hidden
    when Residue already runs as administrator, as in the pictures above.
-3. On the Results screen, press **Show items** on a card to see each item, where
+3. On the Results screen, press **Show details** on a card to see each item, where
    it is and why it was flagged.
 4. Press **Export report** to save everything as a JSON file. Windows asks where
    to save it (the reports folder at first), then File Explorer opens with the
