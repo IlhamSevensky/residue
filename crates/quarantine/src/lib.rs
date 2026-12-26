@@ -14,11 +14,13 @@
 mod allow;
 mod manifest;
 mod ops;
+mod recheck;
 mod regfile;
 mod store;
 
 pub use allow::*;
 pub use manifest::*;
 pub use ops::*;
+pub use recheck::*;
 pub use regfile::reg_file;
 pub use store::*;

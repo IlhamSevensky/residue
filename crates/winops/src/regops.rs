@@ -193,6 +193,13 @@ fn values(k: &Key, left: &mut usize) -> Result<(Vec<ValueSnapshot>, Option<Strin
             return Err(OpError::Refused("It changed while it was read.".into()));
         }
         check(e)?;
+        // Windows writes strings in whole characters, so this could not come back.
+        let is_text = [REG_SZ.0, REG_EXPAND_SZ.0, REG_MULTI_SZ.0].contains(&vtype);
+        if is_text && size % 2 != 0 {
+            return Err(OpError::Refused(
+                "It has a value that can't be saved exactly.".into(),
+            ));
+        }
         *left = left
             .checked_sub(size as usize + n as usize * 2 + 16)
             .ok_or_else(|| OpError::Refused("The key is too big to save.".into()))?;
@@ -259,7 +266,12 @@ pub fn restore_key(
         Err(OpError::Missing) => {}
         Err(e) => return Err(e),
     }
-    write(root(hive), path, view_flag(view), saved)
+    write(root(hive), path, view_flag(view), saved)?;
+    if snapshot(hive, view, path)?.same_content(saved) {
+        Ok(())
+    } else {
+        Err(OpError::Io("The restored key is not the same.".into()))
+    }
 }
 
 /// Creates `path` under `base` with the saved content; keeps what is there.
@@ -372,6 +384,10 @@ fn get(k: &Key, name: &str) -> Result<Option<ValueSnapshot>, OpError> {
 
 fn set(k: &Key, v: &ValueSnapshot) -> Result<(), OpError> {
     let w = wide(&v.name);
+    // For text without a final zero Windows looks one character further and may
+    // take it along, so there is one, and it is not zero.
+    let mut data = v.data.clone();
+    data.extend([1, 0]);
     // SAFETY: the name is zero-terminated; the data has its own length.
     check(unsafe {
         RegSetValueExW(
@@ -379,7 +395,7 @@ fn set(k: &Key, v: &ValueSnapshot) -> Result<(), OpError> {
             PCWSTR(w.as_ptr()),
             None,
             REG_VALUE_TYPE(v.vtype),
-            Some(&v.data),
+            Some(&data[..v.data.len()]),
         )
     })
 }

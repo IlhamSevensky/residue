@@ -1,7 +1,7 @@
 //! The record of one removal, `manifest.json`, and what is saved per item.
 
 use residue_core::channel::Channel;
-use residue_core::{EvidenceClass, Finding, Target};
+use residue_core::{EvidenceClass, Finding, FolderFacts, Target};
 use serde::{Deserialize, Serialize};
 
 /// Bump when the meaning of a field changes (see CONTRIBUTING.md, Format versions).
@@ -66,6 +66,9 @@ pub struct Item {
 pub struct Manifest {
     pub manifest_version: u32,
     pub batch: String,
+    /// The same for both halves of one removal: what this user owns and what
+    /// needed an administrator are recorded in different places.
+    pub group: String,
     pub tool_version: String,
     pub channel: Channel,
     pub scope: Scope,
@@ -213,6 +216,9 @@ pub struct Picked {
     pub class: EvidenceClass,
     #[serde(default)]
     pub size_bytes: Option<u64>,
+    /// What a folder held when it was scanned.
+    #[serde(default)]
+    pub contents: Option<FolderFacts>,
 }
 
 impl From<&Finding> for Picked {
@@ -222,6 +228,7 @@ impl From<&Finding> for Picked {
             app: f.app_guess.clone(),
             class: f.class,
             size_bytes: f.size_bytes,
+            contents: f.contents.clone(),
         }
     }
 }

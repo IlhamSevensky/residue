@@ -250,6 +250,7 @@ fn allow() -> AllowList {
 
 fn picked() -> Vec<Picked> {
     let p = |target, class| Picked {
+        contents: None,
         target,
         app: "Pixelforge".into(),
         class,
@@ -305,7 +306,7 @@ fn round_trip_leaves_the_machine_as_it_was() {
     let guard = |x: &Target| allow.check(x);
     let store = store!(t, &ops, &seals, &guard);
     let before = ops.state();
-    let m = store.remove(&picked(), &hooks()).unwrap();
+    let m = store.remove("g", &picked(), &hooks()).unwrap();
     assert!(m.items.iter().all(|i| i.state == State::Moved), "{m:?}");
     assert!(ops.keys.borrow().is_empty() && !ops.real(APP).exists());
     assert_eq!(store.list(), vec![Listed::Batch(m.clone())]);
@@ -348,6 +349,7 @@ fn a_crash_at_any_point_is_told_apart_and_undone() {
         };
         let crashed = catch_unwind(AssertUnwindSafe(|| {
             store.remove(
+                "g",
                 &picked(),
                 &Hooks {
                     step: &step,
@@ -387,7 +389,7 @@ fn a_half_removed_key_is_completed() {
     let before = ops.state();
     ops.half_key.set(true);
     let only_key = &picked()[1..2];
-    assert!(catch_unwind(AssertUnwindSafe(|| store.remove(only_key, &hooks()))).is_err());
+    assert!(catch_unwind(AssertUnwindSafe(|| store.remove("g", only_key, &hooks()))).is_err());
     let list = store.list();
     let [Listed::Batch(m)] = list.as_slice() else {
         panic!("{list:?}")
@@ -409,7 +411,7 @@ fn what_cannot_be_moved_stays_and_says_why() {
     let store = store!(t, &ops, &seals, &guard);
     ops.in_use.set(true);
     let before = ops.state();
-    let m = store.remove(&picked()[2..], &hooks()).unwrap();
+    let m = store.remove("g", &picked()[2..], &hooks()).unwrap();
     assert_eq!(m.items[0].state, State::Skipped);
     assert_eq!(
         m.items[0].note.as_deref(),
@@ -430,6 +432,7 @@ fn what_cannot_be_moved_stays_and_says_why() {
     };
     let m = store
         .remove(
+            "g",
             &picked(),
             &Hooks {
                 verify: &verify,
@@ -449,7 +452,7 @@ fn restore_never_overwrites() {
     let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
     let guard = |x: &Target| allow.check(x);
     let store = store!(t, &ops, &seals, &guard);
-    let m = store.remove(&picked()[2..], &hooks()).unwrap();
+    let m = store.remove("g", &picked()[2..], &hooks()).unwrap();
     fs::create_dir_all(ops.real(APP)).unwrap();
     fs::write(ops.real(APP).join("new.txt"), b"new").unwrap();
     let (after, bad) = store.restore(&m.batch, None).unwrap();
@@ -465,7 +468,7 @@ fn a_planted_or_edited_record_is_refused() {
     let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
     let guard = |x: &Target| allow.check(x);
     let store = store!(t, &ops, &seals, &guard);
-    let m = store.remove(&picked(), &hooks()).unwrap();
+    let m = store.remove("g", &picked(), &hooks()).unwrap();
     let dir = store.root.join(&m.batch);
 
     // An edited saved copy.
@@ -504,7 +507,7 @@ fn deleting_is_final_and_finishes_after_a_crash() {
     let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
     let guard = |x: &Target| allow.check(x);
     let store = store!(t, &ops, &seals, &guard);
-    let m = store.remove(&picked(), &hooks()).unwrap();
+    let m = store.remove("g", &picked(), &hooks()).unwrap();
     store.delete(&m.batch).unwrap();
     assert!(store.list().is_empty());
     assert!(!store.root.join(&m.batch).exists());

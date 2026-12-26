@@ -29,9 +29,19 @@ impl Drop for Com {
     }
 }
 
-fn service() -> Result<ITaskService, OpError> {
+/// Runs `f` with a connection to Task Scheduler. Everything `f` holds is gone
+/// before COM is closed again.
+fn with_service<T>(f: impl FnOnce(&ITaskService) -> Result<T, OpError>) -> Result<T, OpError> {
+    let _com = Com::init();
+    let svc = connect()?;
+    let result = f(&svc);
+    drop(svc);
+    result
+}
+
+fn connect() -> Result<ITaskService, OpError> {
     let none = VARIANT::default();
-    // SAFETY: COM is initialized by every caller.
+    // SAFETY: COM is initialized by the only caller.
     unsafe {
         let svc: ITaskService =
             CoCreateInstance(&TaskScheduler, None, CLSCTX_INPROC_SERVER).map_err(from_win)?;
@@ -68,17 +78,19 @@ fn logon_type(def: &ITaskDefinition) -> Result<TASK_LOGON_TYPE, OpError> {
 }
 
 pub fn exists(path: &str) -> Result<bool, OpError> {
-    let _com = Com::init();
-    match find(&service()?, path) {
+    with_service(|svc| match find(svc, path) {
         Ok(_) => Ok(true),
         Err(OpError::Missing) => Ok(false),
         Err(e) => Err(e),
-    }
+    })
 }
 
 pub fn capture(path: &str) -> Result<Saved, OpError> {
-    let _com = Com::init();
-    let (_, task) = find(&service()?, path)?;
+    with_service(|svc| read(svc, path))
+}
+
+fn read(svc: &ITaskService, path: &str) -> Result<Saved, OpError> {
+    let (_, task) = find(svc, path)?;
     // SAFETY: plain COM calls.
     unsafe {
         let def = task.Definition().map_err(from_win)?;
@@ -101,8 +113,11 @@ pub fn capture(path: &str) -> Result<Saved, OpError> {
 }
 
 pub fn remove(path: &str, xml: &str) -> Result<(), OpError> {
-    let _com = Com::init();
-    let (folder, task) = find(&service()?, path)?;
+    with_service(|svc| delete(svc, path, xml))
+}
+
+fn delete(svc: &ITaskService, path: &str, xml: &str) -> Result<(), OpError> {
+    let (folder, task) = find(svc, path)?;
     let (_, name) = split(path)?;
     // SAFETY: plain COM calls.
     unsafe {
@@ -114,9 +129,11 @@ pub fn remove(path: &str, xml: &str) -> Result<(), OpError> {
 }
 
 pub fn restore(path: &str, xml: &str, sddl: Option<&str>) -> Result<(), OpError> {
-    let _com = Com::init();
-    let svc = service()?;
-    match find(&svc, path) {
+    with_service(|svc| register(svc, path, xml, sddl))
+}
+
+fn register(svc: &ITaskService, path: &str, xml: &str, sddl: Option<&str>) -> Result<(), OpError> {
+    match find(svc, path) {
         Ok(_) => return Err(OpError::Exists),
         Err(OpError::Missing) => {}
         Err(e) => return Err(e),

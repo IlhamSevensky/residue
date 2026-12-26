@@ -342,7 +342,6 @@ fn odd_key() -> KeySnapshot {
         values: vec![
             v("", 1, &[0x41, 0, 0, 0]),
             v("no end", 1, &[0x41, 0]),
-            v("odd length", 1, &[0x41, 0, 0x42]),
             v("none", 0, &[]),
             v("own type", 0x2_0001, &[1, 2, 3]),
             v(r"back\slash", 4, &[1, 0, 0, 0]),
@@ -653,6 +652,7 @@ fn a_running_service_is_refused() {
 
 fn picked(target: Target) -> Picked {
     Picked {
+        contents: None,
         target,
         app: "Old App".into(),
         class: EvidenceClass::Weak,
@@ -684,7 +684,11 @@ fn the_users_store_removes_and_restores() {
         guard: &|_| Ok(()),
     };
     let m = store
-        .remove(&[picked(folder_target(&f)), picked(k.target())], &HOOKS)
+        .remove(
+            "g",
+            &[picked(folder_target(&f)), picked(k.target())],
+            &HOOKS,
+        )
         .unwrap();
     assert!(m.items.iter().all(|i| i.state == State::Moved), "{m:#?}");
     assert!(!f.exists());
@@ -728,7 +732,7 @@ fn the_machine_store_is_locked_and_sealed() {
     };
     let k = TestKey::new(Hive::LocalMachine, RegView::Native64, "sealed");
     reg(&["add", &k.full(), "/v", "DisplayName", "/d", "Old App", "/f"]);
-    let m = store.remove(&[picked(k.target())], &HOOKS).unwrap();
+    let m = store.remove("g", &[picked(k.target())], &HOOKS).unwrap();
     assert_eq!(m.items[0].state, State::Moved, "{m:#?}");
     let record = store.root.join(&m.batch).join("manifest.json");
     println!("{}", machine::path_sddl(&record).unwrap());

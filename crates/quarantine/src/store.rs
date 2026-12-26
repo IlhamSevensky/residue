@@ -75,12 +75,18 @@ impl Store<'_> {
     /// Removes the picked items, one after another. An item that can't be removed
     /// is skipped with a reason; an error means the record itself could not be
     /// written, and then nothing more is touched.
-    pub fn remove(&self, picked: &[Picked], hooks: &Hooks) -> Result<Manifest, OpError> {
+    pub fn remove(
+        &self,
+        group: &str,
+        picked: &[Picked],
+        hooks: &Hooks,
+    ) -> Result<Manifest, OpError> {
         let now = SystemTime::now();
         let batch = self.new_batch(now)?;
         let mut m = Manifest {
             manifest_version: MANIFEST_VERSION,
             batch: batch.clone(),
+            group: group.to_string(),
             tool_version: channel::version(),
             channel: Channel::current(),
             scope: self.scope,
@@ -184,8 +190,15 @@ impl Store<'_> {
                 let entry = match self.load(&batch) {
                     // Everything restored or deleted: only the folder is left over.
                     Ok(m) if m.held().next().is_none() && !m.interrupted() => {
-                        let _ = self.drop_batch(&batch);
-                        return None;
+                        if self.drop_batch(&batch).is_ok() || !self.has_items(&batch) {
+                            return None;
+                        }
+                        // Marked deleted, but some of it would not go.
+                        Listed::Damaged {
+                            folder: self.dir(&batch),
+                            batch: batch.clone(),
+                            why: "Some files could not be deleted.".into(),
+                        }
                     }
                     Ok(m) => Listed::Batch(m),
                     Err(e) => Listed::Damaged {
@@ -329,6 +342,15 @@ impl Store<'_> {
             }
         }
         self.save(&m)?;
+        self.drop_batch(batch)
+    }
+
+    fn has_items(&self, batch: &str) -> bool {
+        fs::read_dir(self.dir(batch).join("items")).is_ok_and(|mut d| d.next().is_some())
+    }
+
+    /// Deletes a removal whose record can't be used any more, with all it holds.
+    pub fn discard(&self, batch: &str) -> Result<(), OpError> {
         self.drop_batch(batch)
     }
 
