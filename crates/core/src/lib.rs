@@ -7,6 +7,7 @@
 
 pub mod channel;
 pub mod cmdline;
+pub mod history;
 pub mod model;
 pub mod names;
 pub mod paths;

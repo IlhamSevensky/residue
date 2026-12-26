@@ -54,8 +54,8 @@ plan, so these rules are kept by convention.
 ## Format versions
 
 There is no database. In its place, every file format Residue writes has a
-version number: the scan report (`schema_version` in `residue-core`) and, from
-phase 2, the quarantine manifest. Any change that alters what an existing field
+version number: the scan report (`schema_version` in `residue-core`), the owner
+history (`HISTORY_VERSION`) and, from phase 2, the quarantine manifest. Any change that alters what an existing field
 means, or removes a field, bumps that number in the same commit and is listed in
 `CHANGELOG.md`. Adding a new optional field does not.
 

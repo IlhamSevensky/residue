@@ -123,6 +123,8 @@ pub enum EvidenceKind {
     Untouched,
     /// Data of a Store app that is no longer installed for this user.
     PackageNotInstalled,
+    /// Owner history: an app that used it is no longer installed.
+    OwnerUninstalled,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

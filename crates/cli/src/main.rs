@@ -42,15 +42,24 @@ fn main() -> Result<()> {
 
 #[cfg(windows)]
 fn run_scan() -> Result<Report> {
+    use residue_core::history::OwnerHistory;
     let env = |n: &str| std::env::var(n).ok();
+    // Owner history lives in Residue's own data folder; nothing else is written.
+    let history_path = data_dir()?.join("history.json");
+    let history = std::fs::read_to_string(&history_path)
+        .map(|t| OwnerHistory::from_json(&t))
+        .unwrap_or_else(|_| OwnerHistory::new());
     let config = residue_scan::ScanConfig {
         roots: residue_winsys::protected_roots(&env),
         windows_dir: env("SystemRoot"),
+        history,
     };
-    Ok(residue_scan::scan(
-        &residue_winsys::WindowsView::new(),
-        &config,
-    ))
+    let (report, history) =
+        residue_scan::scan_with_history(&residue_winsys::WindowsView::new(), &config);
+    std::fs::create_dir_all(data_dir()?)?;
+    std::fs::write(&history_path, serde_json::to_string_pretty(&history)?)
+        .with_context(|| format!("writing {}", history_path.display()))?;
+    Ok(report)
 }
 
 #[cfg(not(windows))]
@@ -58,11 +67,15 @@ fn run_scan() -> Result<Report> {
     anyhow::bail!("Residue scans Windows only")
 }
 
-fn default_out() -> Result<PathBuf> {
+/// %LOCALAPPDATA%\Residue (or Residue Staging): reports and owner history.
+fn data_dir() -> Result<PathBuf> {
     let base = std::env::var_os("LOCALAPPDATA").context("LOCALAPPDATA is not set")?;
+    Ok(PathBuf::from(base).join(Channel::current().data_dir_name()))
+}
+
+fn default_out() -> Result<PathBuf> {
     let stamp = residue_core::time::file_stamp(std::time::SystemTime::now());
-    Ok(PathBuf::from(base)
-        .join(Channel::current().data_dir_name())
+    Ok(data_dir()?
         .join("reports")
         .join(format!("scan-{stamp}.json")))
 }

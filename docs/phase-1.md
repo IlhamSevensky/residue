@@ -32,10 +32,18 @@ Weak findings ("Your call", never preselected):
 | `%LOCALAPPDATA%\Packages` | The Store app is no longer installed for this user |
 | Keys under `HKCU\Software` | The name matches no app or publisher |
 
+Check first (`strong`, never preselected):
+
+| Source | Shown when |
+|---|---|
+| Owner history | A folder an installed app used in an earlier scan stays after that app is uninstalled |
+
+The owner history is kept in `%LOCALAPPDATA%\Residue\history.json`
+(`Residue Staging` for staging builds) and never leaves the PC.
+
 ## Still to do in 1a
 
 - File types and "Open with" entries, fonts, sounds
-- Owner history: remember which app owned a path while it was installed
 - Known-folder roots read from Windows instead of environment variables
 
 ## Report format

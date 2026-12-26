@@ -77,107 +77,144 @@ fn key(name: &str) -> String {
 
 #[derive(Default)]
 struct Alive {
-    /// Normalized folders that hold something alive.
-    paths: Vec<String>,
-    /// Normalized app and publisher names.
-    names: HashSet<String>,
+    /// Normalized folders that hold something alive, with the installed app's
+    /// name when the path came from one.
+    paths: Vec<(String, Option<String>)>,
+    /// Normalized app and publisher names, with the installed app's name.
+    names: Vec<(String, Option<String>)>,
+    /// Names of the apps installed now, for owner history.
+    apps: HashSet<String>,
+}
+
+/// Why a folder counts as in use.
+enum Claim {
+    /// An installed app uses it: remembered in the owner history.
+    App(String),
+    Other,
 }
 
 impl Alive {
-    fn path(&mut self, p: &str) {
+    fn path(&mut self, p: &str, app: Option<&str>) {
         let p = normalize(p.trim().trim_matches('"'));
         if p.len() > 3 {
-            self.paths.push(p);
+            self.paths.push((p, app.map(Into::into)));
         }
     }
-    fn file(&mut self, p: &str) {
+    fn file(&mut self, p: &str, app: Option<&str>) {
         if let Some(dir) = parent(p.trim().trim_matches('"')) {
-            self.path(&dir);
+            self.path(&dir, app);
         }
     }
-    fn name(&mut self, n: &str) {
+    fn name(&mut self, n: &str, app: Option<&str>) {
         let k = key(n);
         if k.len() >= 3 {
-            self.names.insert(k);
+            self.names.push((k, app.map(Into::into)));
         }
     }
 
-    /// Whether a folder or key called `name` (at `path`, for folders) is claimed.
-    fn claims(&self, path: Option<&str>, name: &str) -> bool {
+    /// Whether a folder or key called `name` (at `path`, for folders) is in use,
+    /// and by which installed app when that is known.
+    fn claim(&self, path: Option<&str>, name: &str) -> Option<Claim> {
+        let mut other = false;
         if let Some(p) = path {
             let p = normalize(p);
-            if self.paths.iter().any(|a| is_within(a, &p)) {
-                return true;
+            for (a, app) in &self.paths {
+                if is_within(a, &p) {
+                    match app {
+                        Some(app) => return Some(Claim::App(app.clone())),
+                        None => other = true,
+                    }
+                }
             }
         }
         let k = key(name);
         if k.len() < 3 {
-            return true; // too short to judge
+            return Some(Claim::Other); // too short to judge
         }
-        self.names.iter().any(|n| {
-            n == &k
+        for (n, app) in &self.names {
+            let hit = n == &k
                 || (k.len() >= 4 && n.starts_with(&k))
-                || (n.len() >= 4 && k.starts_with(n.as_str()))
-        })
+                || (n.len() >= 4 && k.starts_with(n.as_str()));
+            if hit {
+                match app {
+                    Some(app) => return Some(Claim::App(app.clone())),
+                    None => other = true,
+                }
+            }
+        }
+        other.then_some(Claim::Other)
+    }
+
+    fn claims(&self, path: Option<&str>, name: &str) -> bool {
+        self.claim(path, name).is_some()
     }
 }
 
 fn alive(s: &Scan) -> Alive {
     let mut a = Alive::default();
-    let file_of = |a: &mut Alive, cmd: &str| {
+    let file_of = |a: &mut Alive, cmd: &str, app: Option<&str>| {
         if let CmdTarget::Path(p) = s.resolve(cmd) {
-            a.file(&p);
+            a.file(&p, app);
         }
     };
     if let Ok(r) = &s.inv.uninstall {
         for e in &r.items {
-            a.name(&clean_app_name(&e.display_name));
-            a.name(&clean_publisher(&e.publisher));
-            a.path(&e.install_location);
-            file_of(&mut a, &e.uninstall_string);
-            file_of(&mut a, &e.quiet_uninstall_string);
+            let app = clean_app_name(&e.display_name);
+            let owner = (!app.is_empty() && !e.is_update).then_some(app.as_str());
+            if let Some(o) = owner {
+                a.apps.insert(o.to_string());
+            }
+            a.name(&app, owner);
+            // A publisher name says the vendor is still here, not which app.
+            a.name(&clean_publisher(&e.publisher), None);
+            a.path(&e.install_location, owner);
+            file_of(&mut a, &e.uninstall_string, owner);
+            file_of(&mut a, &e.quiet_uninstall_string, owner);
         }
     }
     if let Ok(r) = &s.inv.run {
         for v in &r.items {
-            a.name(&v.name);
-            file_of(&mut a, &v.command);
+            a.name(&v.name, None);
+            file_of(&mut a, &v.command, None);
         }
     }
     if let Ok(r) = &s.inv.services {
         for v in &r.items {
-            a.name(&clean_app_name(&v.display_name));
-            file_of(&mut a, &v.image_path);
-            file_of(&mut a, &v.service_dll);
+            a.name(&clean_app_name(&v.display_name), None);
+            file_of(&mut a, &v.image_path, None);
+            file_of(&mut a, &v.service_dll, None);
         }
     }
     if let Ok(r) = &s.inv.shortcuts {
         for v in &r.items {
-            a.name(&clean_app_name(&name_from_path(&v.path)));
+            a.name(&clean_app_name(&name_from_path(&v.path)), None);
             if v.place != ShortcutPlace::Desktop {
                 // Start menu folders are often named after the vendor.
                 if let Some(dir) = parent(&v.path) {
-                    a.name(&name_from_path(&dir));
+                    a.name(&name_from_path(&dir), None);
                 }
             }
             let t = expand_env(&v.target, &|n| s.view.env(n));
             if !t.is_empty() {
-                a.file(&t);
+                a.file(&t, None);
             }
         }
     }
     if let Ok(r) = &s.inv.tasks {
         for t in &r.items {
-            a.name(&clean_app_name(t.path.rsplit('\\').next().unwrap_or("")));
+            a.name(
+                &clean_app_name(t.path.rsplit('\\').next().unwrap_or("")),
+                None,
+            );
             for p in &t.programs {
-                file_of(&mut a, &format!("\"{}\"", p.trim().trim_matches('"')));
+                file_of(&mut a, &format!("\"{}\"", p.trim().trim_matches('"')), None);
             }
         }
     }
     if let Ok(r) = &s.inv.app_paths {
         for e in &r.items {
-            a.name(&name_from_path(&e.exe_name));
-            a.file(&expand_env(&e.path, &|n| s.view.env(n)));
+            a.name(&name_from_path(&e.exe_name), None);
+            a.file(&expand_env(&e.path, &|n| s.view.env(n)), None);
         }
     }
     a
@@ -210,11 +247,20 @@ fn roots(s: &Scan) -> Vec<String> {
 pub(crate) fn detect(s: &mut Scan) {
     let alive = alive(s);
     folders(s, &alive);
+    // Forget folders that are gone; keep the rest, also for uninstalled apps.
+    let view = s.view;
+    s.history
+        .owners
+        .retain(|o| view.path_state(&o.path) != residue_core::system::PathState::Missing);
     store_packages(s);
     user_keys(s, &alive);
 }
 
 fn folders(s: &mut Scan, alive: &Alive) {
+    let today: String = residue_core::time::rfc3339(std::time::SystemTime::now())
+        .chars()
+        .take(10)
+        .collect();
     let mut items = 0;
     let mut errors = Vec::new();
     let mut any = false;
@@ -236,9 +282,16 @@ fn folders(s: &mut Scan, alive: &Alive) {
                 || k.starts_with("windows")
                 // Software identification tags (regid.YYYY-MM.domain), kept by installers.
                 || k.starts_with("regid")
-                || alive.claims(Some(&d.path), &d.name)
             {
                 continue;
+            }
+            match alive.claim(Some(&d.path), &d.name) {
+                Some(Claim::App(app)) => {
+                    s.history.record(&d.path, &app, &today);
+                    continue;
+                }
+                Some(Claim::Other) => continue,
+                None => {}
             }
             let mut evidence = vec![Evidence {
                 kind: EvidenceKind::Unclaimed,
@@ -247,6 +300,30 @@ fn folders(s: &mut Scan, alive: &Alive) {
                         .into(),
             }];
             let mut score = 30;
+            let mut class = EvidenceClass::Weak;
+            let mut app_guess = d.name.clone();
+            let mut verdict = "Folder that no installed app seems to use. It may belong to an app you removed, or to a portable app you still use, so check before removing it.".to_string();
+            if let Some(o) = s
+                .config
+                .history
+                .owner_of(&d.path)
+                .filter(|o| !alive.apps.contains(&o.app))
+            {
+                class = EvidenceClass::Strong;
+                score = 70;
+                app_guess = o.app.clone();
+                evidence.push(Evidence {
+                    kind: EvidenceKind::OwnerUninstalled,
+                    detail: format!(
+                        "{} used it (last seen installed on {}) and is no longer installed",
+                        o.app, o.last_seen
+                    ),
+                });
+                verdict = format!(
+                    "Folder that {} used. That app is no longer installed, so this is most likely what it left behind.",
+                    o.app
+                );
+            }
             if let Some(days) = d.idle_days.filter(|d| *d >= IDLE_DAYS) {
                 score += 20;
                 evidence.push(Evidence {
@@ -255,12 +332,14 @@ fn folders(s: &mut Scan, alive: &Alive) {
                 });
             }
             let mut f = Finding::new(
-                Target::Folder { path: d.path.clone() },
-                d.name.clone(),
-                EvidenceClass::Weak,
+                Target::Folder {
+                    path: d.path.clone(),
+                },
+                app_guess,
+                class,
                 score,
                 evidence,
-                "Folder that no installed app seems to use. It may belong to an app you removed, or to a portable app you still use, so check before removing it.".into(),
+                verdict,
             );
             f.size_bytes = s.view.dir_size(&d.path);
             s.add_with(f, None);

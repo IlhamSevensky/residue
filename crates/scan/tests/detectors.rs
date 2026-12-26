@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use residue_core::protect::ProtectedRoots;
 use residue_core::system::*;
 use residue_core::*;
-use residue_scan::{scan, ScanConfig};
+use residue_scan::{scan, scan_with_history, ScanConfig};
 
 #[derive(Default)]
 struct Fake {
@@ -131,6 +131,7 @@ fn config() -> ScanConfig {
             never_exact: vec![r"C:\Program Files".into()],
         },
         windows_dir: Some(r"C:\Windows".into()),
+        ..Default::default()
     }
 }
 
@@ -621,4 +622,52 @@ fn unclaimed_folders_store_data_and_user_keys() {
                 .score
     );
     assert_eq!(old.size_bytes, Some(1024));
+}
+
+#[test]
+fn owner_history_turns_a_folder_of_an_uninstalled_app_into_check_first() {
+    let roaming = r"C:\Users\Ann\AppData\Roaming";
+    let folder = format!(r"{roaming}\Pixelforge");
+    let app = UninstallEntry {
+        hive: Some(Hive::CurrentUser),
+        view: Some(RegView::Native64),
+        key: r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Pixelforge".into(),
+        key_name: "Pixelforge".into(),
+        display_name: "Pixelforge 3.0".into(),
+        publisher: "Nimbus Labs".into(),
+        ..Default::default()
+    };
+    let mut f = Fake::new().exists(&folder);
+    f.dirs.insert(
+        roaming.to_lowercase(),
+        vec![dir(roaming, "Pixelforge", None, false)],
+    );
+
+    // First scan: the app is installed and its name claims the folder.
+    f.uninstall = vec![app];
+    let (r1, h1) = scan_with_history(&f, &config());
+    assert!(r1.findings.iter().all(|x| x.app_guess != "Pixelforge"));
+    assert_eq!(h1.owner_of(&folder).unwrap().app, "Pixelforge");
+
+    // Second scan: the app was uninstalled, the folder stayed.
+    f.uninstall.clear();
+    let cfg = ScanConfig {
+        history: h1,
+        ..config()
+    };
+    let (r2, h2) = scan_with_history(&f, &cfg);
+    let x = r2
+        .findings
+        .iter()
+        .find(|x| x.target.display() == folder)
+        .unwrap();
+    assert_eq!(x.class, EvidenceClass::Strong);
+    assert_eq!(x.app_guess, "Pixelforge");
+    assert!(!x.would_preselect);
+    assert!(x
+        .evidence
+        .iter()
+        .any(|e| e.kind == EvidenceKind::OwnerUninstalled));
+    // Still remembered for later scans.
+    assert!(h2.owner_of(&folder).is_some());
 }

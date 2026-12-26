@@ -24,10 +24,21 @@ pub struct ScanConfig {
     pub roots: ProtectedRoots,
     /// The Windows folder; targets inside it are shown but protected.
     pub windows_dir: Option<String>,
+    /// Owner history from earlier scans on this PC.
+    pub history: residue_core::history::OwnerHistory,
 }
 
 /// Runs every detector and returns the report.
 pub fn scan(view: &dyn SystemView, config: &ScanConfig) -> Report {
+    scan_with_history(view, config).0
+}
+
+/// Runs every detector and returns the report and the updated owner history,
+/// for the caller to keep for the next scan.
+pub fn scan_with_history(
+    view: &dyn SystemView,
+    config: &ScanConfig,
+) -> (Report, residue_core::history::OwnerHistory) {
     // Every source is read once; the detectors and the alive inventory share it.
     let inv = Inventory {
         run: view.run_values(),
@@ -38,13 +49,22 @@ pub fn scan(view: &dyn SystemView, config: &ScanConfig) -> Report {
         app_paths: view.app_paths(),
         shared: view.shared_dlls(),
     };
+    let mut history = config.history.clone();
+    history.version = residue_core::history::HISTORY_VERSION;
     let mut s = Scan {
         view,
         config,
         inv,
+        history,
         findings: Vec::new(),
         coverage: Vec::new(),
     };
+    s.coverage.push(Coverage {
+        source: "owner_history".into(),
+        status: CoverageStatus::Read,
+        items: config.history.owners.len(),
+        reason: None,
+    });
     let msi = s.msi_products();
     s.run_values();
     s.uninstall_entries(msi.as_ref());
@@ -55,6 +75,7 @@ pub fn scan(view: &dyn SystemView, config: &ScanConfig) -> Report {
     s.shared_dlls();
     unclaimed::detect(&mut s);
 
+    let history = s.history;
     let mut findings = s.findings;
     findings.sort_by(|a, b| {
         a.class
@@ -65,7 +86,7 @@ pub fn scan(view: &dyn SystemView, config: &ScanConfig) -> Report {
     for (i, f) in findings.iter_mut().enumerate() {
         f.id = format!("f-{:04}", i + 1);
     }
-    Report {
+    let report = Report {
         schema_version: SCHEMA_VERSION,
         tool_version: residue_core::channel::version(),
         channel: residue_core::channel::Channel::current(),
@@ -76,7 +97,8 @@ pub fn scan(view: &dyn SystemView, config: &ScanConfig) -> Report {
         },
         coverage: s.coverage,
         findings,
-    }
+    };
+    (report, history)
 }
 
 /// Whether a file is surely gone: a full local path on a present fixed drive
@@ -126,6 +148,7 @@ pub(crate) struct Scan<'a> {
     view: &'a dyn SystemView,
     config: &'a ScanConfig,
     inv: Inventory,
+    history: residue_core::history::OwnerHistory,
     findings: Vec<Finding>,
     coverage: Vec<Coverage>,
 }
