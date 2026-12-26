@@ -7,6 +7,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use residue_core::app::*;
@@ -16,6 +17,9 @@ use winreg::RegKey;
 
 const UNINSTALL: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
 const RW64: u32 = KEY_ALL_ACCESS | KEY_WOW64_64KEY;
+
+/// Residue lets one removal work at a time, and so do these tests.
+static REMOVING: Mutex<()> = Mutex::new(());
 
 fn planted() -> bool {
     std::env::var("RESIDUE_PLANT_TESTS").is_ok_and(|v| v == "1")
@@ -315,6 +319,7 @@ Name: "{{commonprograms}}\Quillbarn"; Filename: "{{app}}\quillbarn.exe"
     let id = "HKLM:64:Quillbarn_is1";
     let mut args = vec!["remove", report];
     args.extend(&ids);
+    let _alone = REMOVING.lock().unwrap_or_else(|e| e.into_inner());
     // Without the app's record these are not for Residue to remove.
     assert_ne!(residue(&args).0, Some(0));
     args.extend(["--app", id]);
@@ -540,7 +545,7 @@ fn an_app_without_its_uninstaller_is_removed_and_comes_back() {
         &format!(r#""{}\uninstall.exe""#, app.display()),
     );
     let (_, text) = residue(&["uninstall", "Fernwick"]);
-    assert!(text.contains("Uninstaller is missing"), "{text}");
+    assert!(text.contains("uninstaller is missing"), "{text}");
     assert!(listed("Fernwick"));
     let report = dir.join("left.json");
     let report = report.to_str().unwrap();
@@ -555,6 +560,7 @@ fn an_app_without_its_uninstaller_is_removed_and_comes_back() {
     assert!(listed("Fernwick"), "nothing is removed before it is picked");
     let left = findings(Path::new(report));
     assert_eq!(left.len(), 3, "{left:?}");
+    let alone = REMOVING.lock().unwrap_or_else(|e| e.into_inner());
     for by_helper in [false, true] {
         let mut args = vec!["remove", report, "--app", "HKLM:64:Fernwick"];
         args.extend(left.iter().map(|(id, _, _)| id.as_str()));
@@ -571,6 +577,8 @@ fn an_app_without_its_uninstaller_is_removed_and_comes_back() {
         assert_eq!(residue(&back).0, Some(0));
         assert!(app.join("fernwick.exe").exists() && listed("Fernwick") && has_settings(key));
     }
+
+    drop(alone);
 
     // Two editions in one folder: when one goes, the folder stays the other's.
     fs::create_dir_all(&twin).unwrap();

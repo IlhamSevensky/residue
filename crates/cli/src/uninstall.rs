@@ -85,6 +85,9 @@ pub fn uninstall(
     if let Some(why) = &a.refused {
         bail!("{} can't be uninstalled here: {why}", a.identity.name);
     }
+    if a.way == UninstallWay::Missing && !without_uninstaller {
+        bail!("Its uninstaller is missing. Use --without-uninstaller to review what it has.");
+    }
     if without_uninstaller {
         u.without_uninstaller(&mut record)?;
     } else {

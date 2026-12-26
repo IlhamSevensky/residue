@@ -81,7 +81,7 @@ impl Uninstaller {
             .apps
             .iter()
             .find(|a| a.identity.id == seen.identity.id)
-            .ok_or(OpError::Missing)?;
+            .ok_or_else(|| OpError::Refused("It is no longer among the installed apps.".into()))?;
         if now.way != seen.way {
             return Err(OpError::Refused(
                 "Its uninstall command changed since you opened it. Open it again.".into(),
@@ -170,7 +170,9 @@ impl Uninstaller {
                 Ok(self.watch_list(&record.app, stop))
             }
             (UninstallWay::Command(c), _) => launch::command(c, &follow).map(ended),
-            (UninstallWay::Missing, _) => Err(OpError::Missing),
+            (UninstallWay::Missing, _) => {
+                Err(OpError::Refused("Its uninstaller is missing.".into()))
+            }
         }
     }
 
