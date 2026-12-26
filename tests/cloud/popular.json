@@ -1,7 +1,7 @@
 {
   "about": "Popular apps for the per-app cloud test. winget fetches each from its publisher and checks it against the SHA-256 in its reviewed manifest. The version is the newest one and is written in the results, because several publishers only offer that. 'licence' marks apps that are not open source: installing one accepts its licence, so only the maintainer may add one here. No app is ever signed in to.",
   "apps": [
-    { "id": "firefox", "name": "Firefox", "winget": "Mozilla.Firefox", "match": "firefox|mozilla", "main": "^Mozilla Firefox", "run": ["C:\\Program Files\\Mozilla Firefox\\firefox.exe"] },
+    { "id": "firefox", "name": "Firefox", "winget": "Mozilla.Firefox", "match": "firefox|mozilla", "main": "^Mozilla Firefox", "clean": "^(mozilla|firefox)", "run": ["C:\\Program Files\\Mozilla Firefox\\firefox.exe"] },
     { "id": "libreoffice", "name": "LibreOffice", "winget": "TheDocumentFoundation.LibreOffice", "match": "libreoffice|document ?foundation", "main": "^LibreOffice", "run": ["C:\\Program Files\\LibreOffice\\program\\soffice.exe"] },
     { "id": "obs", "name": "OBS Studio", "winget": "OBSProject.OBSStudio", "match": "\\bobs\\b|obs-?studio", "main": "^OBS Studio", "run": ["C:\\Program Files\\obs-studio\\bin\\64bit\\obs64.exe"] },
     { "id": "gimp", "name": "GIMP", "winget": "GIMP.GIMP.3", "match": "\\bgimp", "main": "^GIMP", "run": ["C:\\Program Files\\GIMP*\\bin\\gimp-3*.exe", "%LOCALAPPDATA%\\Programs\\GIMP*\\bin\\gimp-3*.exe"] },

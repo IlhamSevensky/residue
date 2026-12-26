@@ -120,6 +120,12 @@ try {
   foreach ($r in $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramData, $env:APPDATA, $env:LOCALAPPDATA) {
     Get-ChildItem -LiteralPath $r -Directory -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $a.main -or $_.Name -match "^$([regex]::Escape($a.name))" } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
   }
+  # What the app that came with the machine left, by the names in 'clean'.
+  if ($a.clean) {
+    foreach ($r in $env:ProgramData, $env:APPDATA, $env:LOCALAPPDATA) { Get-ChildItem -LiteralPath $r -Directory -Force -ErrorAction SilentlyContinue | Where-Object Name -match $a.clean | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue }
+    foreach ($r in "$env:ProgramData\Microsoft\Windows\Start Menu", "$env:PUBLIC\Desktop") { Get-ChildItem -LiteralPath $r -Recurse -Filter *.lnk -ErrorAction SilentlyContinue | Where-Object Name -match $a.clean | Remove-Item -Force -ErrorAction SilentlyContinue }
+    Get-ChildItem HKCU:\Software, HKLM:\SOFTWARE, HKLM:\SOFTWARE\WOW6432Node -ErrorAction SilentlyContinue | Where-Object PSChildName -match $a.clean | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+  }
   $setup = Get-Setup
   $row.version = $setup.version; $row.type = $setup.type
   Write-Host "Setup: $(Split-Path $setup.file -Leaf), $($setup.type), $($setup.version), arguments '$($setup.args)'"
@@ -254,6 +260,10 @@ try {
       $said = (& $cli restore $group 2>&1) -join ' '
       $diff = @($moved | Where-Object { (Get-Print $_.target) -cne $prints[(Show-Target $_.target)] })
       $row.restored = $moved.Count -and !$diff.Count
+      foreach ($f in $diff) {
+        $two = @(Compare-Object ("$($prints[(Show-Target $f.target)])" -split "`n") ("$(Get-Print $f.target)" -split "`n") | Select-Object -First 4 | ForEach-Object { "$($_.SideIndicator -eq '<=' ? 'was' : 'now') $("$($_.InputObject)".Trim())" })
+        $row.notes += "not the same after the restore: $(Show-Target $f.target): $(($two -join ' / ') -replace '(?<=.{600}).+')"
+      }
       Check "Restored the same ($($moved.Count) items)" $row.restored "$(($diff | ForEach-Object { Show-Target $_.target }) -join '; ') $($diff.Count ? $said : '')"
     }
   }
