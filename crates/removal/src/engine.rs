@@ -85,8 +85,8 @@ pub fn recordings() -> Vec<AppRecord> {
 pub fn fresh_scan(picked: &[Picked], app: Option<&AppRecord>) -> Report {
     let measure = picked
         .iter()
-        .filter_map(|p| match &p.target {
-            Target::Folder { path } => Some(path.clone()),
+        .filter_map(|p| match p.listed() {
+            Target::Folder { path } => Some(path),
             _ => None,
         })
         .collect();

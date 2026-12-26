@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use residue_core::app::same_target;
+use residue_core::inside::holders;
 use residue_core::paths::{file_name, is_judgeable, is_within, normalize, parent, path_fits};
 use residue_core::protect::{self, ProtectedRoots, CLASSES_NEVER};
 use residue_core::{Hive, Target};
@@ -96,7 +97,14 @@ impl AllowList {
                 let known = || deeper && self.known_nested.iter().any(|p| path_fits(p, path));
                 let cache = || self.caches.iter().any(|c| normalize(c) == normalize(path));
                 let app = matches!(self.reach, Reach::App(_));
-                if direct || (named && deeper) || (!app && (game || cache() || known())) {
+                // A cache in a folder that may be removed whole. That it is one is
+                // checked right before.
+                let part = || {
+                    let mut up = holders(path).into_iter().take(6);
+                    is_judgeable(path)
+                        && up.any(|p| self.check(&Target::Folder { path: p }).is_ok())
+                };
+                if direct || (named && deeper) || (!app && (game || cache() || known())) || part() {
                     Ok(())
                 } else {
                     no("Folders in this place can only be viewed.")

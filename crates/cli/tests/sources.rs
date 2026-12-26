@@ -21,6 +21,9 @@ const MAKER: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Residu
 const RULES: [&str; 2] = ["ZqPlume in", "ZqPlume block"];
 const PACKAGE: &str = "{0D15EA5E-1111-4222-8333-ABCDEF987654}v1.2.3";
 
+/// Both tests move things, and only one Residue at a time may.
+static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn env(n: &str) -> PathBuf {
     PathBuf::from(std::env::var(n).unwrap())
 }
@@ -151,6 +154,106 @@ impl Drop for Planted {
     }
 }
 
+/// Every file below a folder, with its bytes.
+fn tree(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut out = Vec::new();
+    for e in std::fs::read_dir(dir).unwrap().flatten() {
+        if e.path().is_dir() {
+            out.extend(tree(&e.path()));
+        } else {
+            out.push((e.path(), std::fs::read(e.path()).unwrap()));
+        }
+    }
+    out.sort();
+    out
+}
+
+#[test]
+fn only_the_cache_of_an_app_can_be_moved() {
+    if std::env::var("RESIDUE_PLANT_TESTS").as_deref() != Ok("1") {
+        eprintln!("skipped: set RESIDUE_PLANT_TESTS=1 to run");
+        return;
+    }
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let machine = env("ProgramData").join("ZqPlume Radio");
+    let user = env("APPDATA").join("ZqPlume Chat");
+    let files = [
+        (r"Cache\Cache_Data", "f_000001", 400_000),
+        ("Code Cache", "index", 300_000),
+        (r"Profile\GPUCache", "data_0", 500_000),
+        ("Local Storage", "000003.log", 100_000),
+        ("CacheStorage", "offline.bin", 100_000),
+        (".", "Preferences", 200),
+        (".", "messages.db", 200_000),
+        (".", "letter.docx", 50_000),
+        // Something of the person's own is in it, so this isn't taken for a cache.
+        (r"Profile\ShaderCache", "photo.jpg", 60_000),
+    ];
+    for root in [&user, &machine] {
+        for (dir, file, bytes) in files {
+            old_folder(&root.join(dir), file, bytes);
+        }
+    }
+    let age = r"$t = (Get-Date).AddDays(-60); $args | ForEach-Object { $r = Get-Item -LiteralPath $_; Get-ChildItem -LiteralPath $_ -Recurse | ForEach-Object { $_.LastWriteTime = $t }; $r.LastWriteTime = $t }";
+    let script = std::env::temp_dir().join("residue-age.ps1");
+    std::fs::write(&script, age).unwrap();
+    let ps = sh(
+        "powershell",
+        &[
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            script.to_str().unwrap(),
+            user.to_str().unwrap(),
+            machine.to_str().unwrap(),
+        ],
+    );
+    assert!(ps.status.success(), "{ps:?}");
+
+    for (root, extra) in [(&user, ""), (&machine, "--use-helper")] {
+        let before = tree(root);
+        let out = std::env::temp_dir().join("residue-inside.json");
+        let out = out.to_str().unwrap();
+        assert_eq!(residue(&["scan", "--out", out]).0, Some(0));
+        let r: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(out).unwrap()).unwrap();
+        let all = r["findings"].as_array().unwrap();
+        let f = all
+            .iter()
+            .find(|f| f["target"]["path"].as_str().map(Path::new) == Some(root))
+            .expect("the folder is found");
+        let inside = &f["contents"]["inside"];
+        println!("{inside:#}");
+        assert_eq!(inside["cache"], 1_200_000);
+        assert_eq!(inside["settings"], 100_200);
+        assert_eq!(inside["personal"], 110_000);
+        assert_eq!(inside["cache_folders"].as_array().unwrap().len(), 3);
+
+        let mut args = vec!["remove", out, f["id"].as_str().unwrap(), "--only-cache"];
+        args.extend((!extra.is_empty()).then_some(extra));
+        let (code, text) = residue(&args);
+        println!("{text}");
+        assert_eq!(code, Some(0), "{text}");
+        let left = tree(root);
+        assert_eq!(left.len(), files.len() - 3);
+        assert!(left.iter().all(|f| before.contains(f)));
+
+        let group = text
+            .lines()
+            .find_map(|l| l.strip_prefix("In quarantine as "))
+            .unwrap()
+            .trim();
+        let mut args = vec!["restore", group];
+        args.extend((!extra.is_empty()).then_some(extra));
+        let (code, text) = residue(&args);
+        assert_eq!(code, Some(0), "{text}");
+        assert_eq!(tree(root), before);
+    }
+    let _ = std::fs::remove_dir_all(user);
+    let _ = std::fs::remove_dir_all(machine);
+}
+
 /// The planted firewall rules as Windows keeps them.
 fn rules() -> Vec<(String, RegValue<'static>)> {
     let k = RegKey::predef(HKEY_LOCAL_MACHINE)
@@ -205,6 +308,7 @@ fn the_newer_finds_are_moved_and_come_back() {
         eprintln!("skipped: set RESIDUE_PLANT_TESTS=1 to run");
         return;
     }
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let p = plant();
     let before = rules();
     assert_eq!(before.len(), 2);

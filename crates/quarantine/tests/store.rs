@@ -255,6 +255,7 @@ fn allow() -> AllowList {
 fn picked() -> Vec<Picked> {
     let p = |target, class| Picked {
         contents: None,
+        part_of: None,
         target,
         app: "Pixelforge".into(),
         class,

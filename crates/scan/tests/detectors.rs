@@ -781,6 +781,7 @@ fn the_last_change_counts_at_any_depth() {
         personal: 2,
         cloud: 0,
         complete,
+        inside: Default::default(),
     };
     let path = format!(r"{local}\Deep Game").to_lowercase();
     f.facts.insert(path.clone(), facts(true));

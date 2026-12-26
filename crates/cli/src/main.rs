@@ -79,6 +79,9 @@ enum Command {
         /// `residue uninstall` or `residue leftovers` wrote.
         #[arg(long)]
         app: Option<String>,
+        /// Move only the caches inside these folders; the rest stays.
+        #[arg(long)]
+        only_cache: bool,
         #[arg(long, hide = true)]
         use_helper: bool,
     },
@@ -182,8 +185,9 @@ fn main() -> Result<()> {
             report,
             ids,
             app,
+            only_cache,
             use_helper,
-        } => remove::remove(&report, &ids, app.as_deref(), use_helper),
+        } => remove::remove(&report, &ids, app.as_deref(), only_cache, use_helper),
         #[cfg(windows)]
         Command::Apps { json } => uninstall::list(json),
         #[cfg(windows)]

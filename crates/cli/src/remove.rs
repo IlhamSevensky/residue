@@ -31,7 +31,13 @@ fn engine(use_helper: bool) -> Engine {
     }
 }
 
-pub fn remove(report: &Path, ids: &[String], app: Option<&str>, use_helper: bool) -> Result<()> {
+pub fn remove(
+    report: &Path,
+    ids: &[String],
+    app: Option<&str>,
+    only_cache: bool,
+    use_helper: bool,
+) -> Result<()> {
     let text = std::fs::read(report).with_context(|| format!("reading {}", report.display()))?;
     let report: Report = serde_json::from_slice(&text).context("not a Residue scan report")?;
     let engine = engine(use_helper);
@@ -53,7 +59,16 @@ pub fn remove(report: &Path, ids: &[String], app: Option<&str>, use_helper: bool
             skipped += 1;
             continue;
         }
-        picked.push(Picked::from(f));
+        if !only_cache {
+            picked.push(Picked::from(f));
+            continue;
+        }
+        let caches = Picked::caches_of(f);
+        if caches.is_empty() {
+            println!("Skipped  {}: no cache was found in it", f.target.display());
+            skipped += 1;
+        }
+        picked.extend(caches);
     }
     if picked.is_empty() {
         bail!("nothing to move; {skipped} skipped");

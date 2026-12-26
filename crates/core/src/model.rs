@@ -1,5 +1,6 @@
 //! The report and finding model. This is what `residue scan --json` writes.
 
+use crate::inside::Inside;
 use serde::{Deserialize, Serialize};
 
 pub const SCHEMA_VERSION: u32 = 1;
@@ -173,6 +174,9 @@ pub struct FolderFacts {
     pub cloud: u64,
     /// Whether all of it could be read.
     pub complete: bool,
+    /// How the size divides into cache, settings and personal files.
+    #[serde(default, skip_serializing_if = "Inside::is_empty")]
+    pub inside: Inside,
 }
 
 /// Findings that are shown apart from the leftovers.

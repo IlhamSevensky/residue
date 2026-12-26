@@ -813,6 +813,7 @@ fn a_running_service_is_refused() {
 fn picked(target: Target) -> Picked {
     Picked {
         contents: None,
+        part_of: None,
         target,
         app: "Old App".into(),
         class: EvidenceClass::Weak,

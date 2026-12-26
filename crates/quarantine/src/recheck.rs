@@ -1,6 +1,8 @@
 //! The last look before a removal. A scan can be minutes or hours old, so what
 //! it said is checked again against a scan made now, and against the item itself.
 
+use residue_core::inside::is_part;
+use residue_core::paths::normalize;
 use residue_core::{FolderFacts, Report, Target};
 
 use crate::manifest::Picked;
@@ -12,7 +14,7 @@ fn no(why: &str) -> Result<(), OpError> {
 
 /// Whether a fresh scan still says the same about an item, or something stronger.
 pub fn still_found(fresh: &Report, p: &Picked) -> Result<(), OpError> {
-    let Some(f) = fresh.findings.iter().find(|f| f.target == p.target) else {
+    let Some(f) = fresh.findings.iter().find(|f| f.target == p.listed()) else {
         return no("The new scan no longer lists it, so an app may use it again.");
     };
     if let Some(why) = &f.protected {
@@ -21,6 +23,14 @@ pub fn still_found(fresh: &Report, p: &Picked) -> Result<(), OpError> {
     // Ordered from strongest to weakest.
     if f.class > p.class {
         return no("The evidence is weaker than before. Scan again.");
+    }
+    // Only a cache folder goes without the rest, and it has to be one still.
+    if let (Some(whole), Target::Folder { path }) = (&p.part_of, &p.target) {
+        let caches = f.contents.iter().flat_map(|c| &c.inside.cache_folders);
+        let same = |a: &str, b: &str| normalize(a) == normalize(b);
+        if !is_part(path, whole) || !caches.into_iter().any(|c| same(&c.path, path)) {
+            return no("It no longer looks like a cache. Scan again.");
+        }
     }
     Ok(())
 }
@@ -39,8 +49,17 @@ pub fn same_folder(p: &Picked, now: Option<&FolderFacts>) -> Result<(), OpError>
     if !now.complete {
         return no("Some files in it can't be read.");
     }
+    let same = |then: &FolderFacts| match p.part_of {
+        // What a scan notes of a cache folder is less than of a whole one.
+        Some(_) => {
+            now.personal == 0
+                && (then.bytes, then.files, &then.changed_at)
+                    == (now.bytes, now.files, &now.changed_at)
+        }
+        None => then == now,
+    };
     match &p.contents {
-        Some(then) if then == now => Ok(()),
+        Some(then) if same(then) => Ok(()),
         _ => no("It changed since the scan. Scan again."),
     }
 }
@@ -90,6 +109,46 @@ mod tests {
         let mut f = finding(r"C:\P\Old", Proof);
         f.protected = Some("no".into());
         assert!(!check(vec![f]));
+    }
+
+    #[test]
+    fn a_cache_goes_alone_only_while_the_scan_lists_it_as_one() {
+        let mut f = finding(r"C:\P\Old", Weak);
+        let cache = |name: &str| inside::CacheFolder {
+            path: format!(r"C:\P\Old\{name}"),
+            bytes: 3,
+            files: 1,
+            changed_at: Some("2025-01-01T00:00:00Z".into()),
+        };
+        let folders = |f: &mut Finding, all: Vec<inside::CacheFolder>| {
+            f.contents.as_mut().unwrap().inside.cache_folders = all;
+        };
+        folders(&mut f, vec![cache("GPUCache"), cache("Code Cache")]);
+        let picked = Picked::caches_of(&f);
+        assert_eq!(picked.len(), 2);
+        let p = &picked[0];
+        assert!(still_found(&report(vec![f.clone()]), p).is_ok());
+        // Its folder is protected now, or it isn't seen as a cache any more.
+        let mut now = f.clone();
+        now.protected = Some("no".into());
+        assert!(still_found(&report(vec![now]), p).is_err());
+        folders(&mut f, vec![cache("Code Cache")]);
+        assert!(still_found(&report(vec![f.clone()]), p).is_err());
+        assert!(still_found(&report(vec![]), p).is_err());
+        // Another folder can't be passed off as a part.
+        let mut other = picked[1].clone();
+        other.target = Target::Folder {
+            path: r"C:\P\Old".into(),
+        };
+        assert!(still_found(&report(vec![f]), &other).is_err());
+
+        let mut there = p.contents.clone().unwrap();
+        assert!(same_folder(p, Some(&there)).is_ok());
+        there.personal = 1;
+        assert!(same_folder(p, Some(&there)).is_err());
+        there.personal = 0;
+        there.bytes += 1;
+        assert!(same_folder(p, Some(&there)).is_err());
     }
 
     #[test]

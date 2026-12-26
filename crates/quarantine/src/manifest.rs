@@ -1,6 +1,7 @@
 //! The record of one removal, `manifest.json`, and what is saved per item.
 
 use residue_core::channel::Channel;
+use residue_core::inside::CacheFolder;
 use residue_core::{EvidenceClass, Finding, FolderFacts, Target};
 use serde::{Deserialize, Serialize};
 
@@ -219,6 +220,43 @@ pub struct Picked {
     /// What a folder held when it was scanned.
     #[serde(default)]
     pub contents: Option<FolderFacts>,
+    /// For a cache folder that goes without the rest: the folder that the scan lists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part_of: Option<String>,
+}
+
+impl Picked {
+    /// Only the cache folders of what a finding found; empty when it has none.
+    pub fn caches_of(f: &Finding) -> Vec<Picked> {
+        let (Target::Folder { path: whole }, Some(c)) = (&f.target, &f.contents) else {
+            return Vec::new();
+        };
+        let part = |p: &CacheFolder| Picked {
+            target: Target::Folder {
+                path: p.path.clone(),
+            },
+            app: f.app_guess.clone(),
+            class: f.class,
+            size_bytes: Some(p.bytes),
+            contents: Some(FolderFacts {
+                bytes: p.bytes,
+                files: p.files,
+                changed_at: p.changed_at.clone(),
+                complete: true,
+                ..Default::default()
+            }),
+            part_of: Some(whole.clone()),
+        };
+        c.inside.cache_folders.iter().map(part).collect()
+    }
+
+    /// The path of the folder that a scan lists for this.
+    pub fn listed(&self) -> Target {
+        match &self.part_of {
+            Some(path) => Target::Folder { path: path.clone() },
+            None => self.target.clone(),
+        }
+    }
 }
 
 impl From<&Finding> for Picked {
@@ -229,6 +267,7 @@ impl From<&Finding> for Picked {
             class: f.class,
             size_bytes: f.size_bytes,
             contents: f.contents.clone(),
+            part_of: None,
         }
     }
 }
