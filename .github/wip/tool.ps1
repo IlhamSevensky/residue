@@ -1,5 +1,5 @@
 param([string]$Tool)
-$Tool, $Story = $Tool -split '-'; $app = $Story -eq 'b' ? 'Orbit' : 'Zephyrnote'
+$Tool, $Story = $Tool -split '-'; $isReal = $Story -notin 'a', 'b'; $app = $Story -eq 'b' ? 'Orbit' : 'Zephyrnote'
 # The maintainer said yes to these licences for this test (Dec 26, 2026). Nothing else their setups offer is taken.
 . "$PSScriptRoot\ui.ps1"; . "$PSScriptRoot\plant.ps1"
 $x86 = ${env:ProgramFiles(x86)}
@@ -13,11 +13,12 @@ $T = @{
   iobit = @{ own = '^IObit|^Uninst'; src = 'https://cdn.iobit.com/dl/iobituninstaller.exe', 'EFFE8EEA77153B3CF544DFDD6F8C056B3E1FD726E7E067E1735E947963BBFEC7'
     exe = "$x86\IObit\IObit Uninstaller\IObitUninstaler.exe"; find = 'search'; rules = @(@('^Uninstall$', 2), @('^(Yes|Continue)$', 2), @('^Delete$', 2), @('^(OK|Finish|Close|Done)$', 2)) }
 }[$Tool]
-Clean-Desk; if ($Story -eq 'b') { PlantB } else { Plant }; if ($Tool -eq 'hibit') {
+Clean-Desk; $own = $T.own
+if ($isReal) { . "$PSScriptRoot\real.ps1"; Install-Real $Story; $app = @{ obs = 'OBS Studio'; vscode = 'Visual Studio Code'; githubdesktop = 'GitHub Desktop'; epic = 'Epic Games Launcher'; firefox = 'Firefox'; libreoffice = 'LibreOffice' }[$Story] } elseif ($Story -eq 'b') { PlantB } else { Plant }; if ($Tool -eq 'hibit') {
   # It measures every app before it can be used, and Visual Studio on this machine takes it many minutes.
   foreach ($k in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') { Get-ChildItem $k | Where-Object { (Get-ItemProperty $_.PSPath).DisplayName -match '^Visual Studio|Cosmos|LLVM|Service Fabric' } | Remove-Item -Recurse -Force }
 }
-$s0 = State
+$s0 = $isReal ? @{} : (State)
 $file = "$tmp\$Tool-setup$([IO.Path]::GetExtension($T.src[0]))"; curl.exe -fsSL --ssl-revoke-best-effort --retry 3 --max-time 120 -o $file $T.src[0]
 if ((Get-FileHash $file).Hash -ne $T.src[1]) { throw 'another file than the one looked at' }
 if ($Tool -eq 'geek') { Expand-Archive $file "$tmp\geek"; $exe = "$tmp\geek\geek.exe" } else {
@@ -48,22 +49,27 @@ if ($T.find -eq 'search') {
   Start-Sleep 1
 } else { $r = New-Object U+RECT; [U]::GetWindowRect($h, [ref]$r) | Out-Null; [U]::Click([int](($r.L + $r.R) / 2), [int](($r.T + $r.B) / 2), $false, $false) }
 Keys $app.ToLower(); Start-Sleep 3; See-Front 'found'
-$row = @($script:seen | Where-Object { $_.text -cmatch "^(.{1,3} )?$app( \(x64\).*)?$" -and $_.x -gt 10 -and $_.y -gt 150 } | Sort-Object y); "rows: $(($row | ForEach-Object { "$($_.text)@$($_.x),$($_.y)" }) -join '; ')"
+$row = $isReal ? @($script:seen | Where-Object { $_.text -replace '\W' -match ($app -replace '\W') -and $_.y -gt 150 -and $_.x -lt 620 -and $_.y -lt 600 } | Sort-Object y) : @($script:seen | Where-Object { $_.text -cmatch "^(.{1,3} )?$app( \(x64\).*)?$" -and $_.x -gt 10 -and $_.y -gt 150 } | Sort-Object y); "rows: $(($row | ForEach-Object { "$($_.text)@$($_.x),$($_.y)" }) -join '; ')"
 if (!$row) { exit 1 }
 [U]::Click([int](($row[0].x + $row[0].x2) / 2), [int](($row[0].y + $row[0].y2) / 2), ($Tool -ne 'wise'), $false)
 if ($Tool -eq 'geek') { Start-Sleep 3; See-Front 'opened' }
-$used = @{}; $prev = State; $same = 0
+$used = @{}; $prev = $isReal ? @{} : (State); $same = 0; $mid = $null
 for ($step = 1; $step -le 14; $step++) {
   Start-Sleep ($step -lt 3 ? 4 : 8)
   See-Front "step-$step"; Show-Buttons "step-$step"; if ($step -gt 0 -and $step -lt 9) { Read-Tree "step-$step" }
-  $now = State; $gone = @($now.Keys | Where-Object { $prev[$_] -and !$now[$_] }); if ($gone) { "GONE at step $step`: $($gone -join '; ')" }; $prev = $now
+  $now = $isReal ? @{} : (State); $gone = @($now.Keys | Where-Object { $prev[$_] -and !$now[$_] }); if ($gone) { "GONE at step $step`: $($gone -join '; ')" }; $prev = $now
   $did = $false
+  if ($isReal -and (Answer-One)) { $same = 0; continue }
   foreach ($rule in $T.rules) {
     if (($used[$rule[0]] ?? 0) -ge $rule[1]) { continue }
-    if ((Front-Buttons | Where-Object { $_.text -match $rule[0] -and $_.on }) -or (Find-Text $rule[0])) { Press-It $rule[0]; $used[$rule[0]]++; $did = $true; break }
+    if ((Front-Buttons | Where-Object { $_.text -match $rule[0] -and $_.on }) -or (Find-Text $rule[0])) {
+      if ($isReal -and $rule[0] -match 'Scan|Finish|Remove|Delete' -and $rule[0] -notmatch '^\^\(OK|^\^\(Close') { if (Entries-Of $a) { Wait-Gone }; if ($rule[0] -match 'Finish|Remove|Delete') { Start-Sleep 5; See-Front 'before-delete'; $mid = Snap } }
+      Press-It $rule[0]; $used[$rule[0]]++; $did = $true; break
+    }
   }
   if (!$did) { $same++; 'nothing to press'; if ($same -ge 3) { break } }
 }
+if ($isReal) { if (!$mid) { 'nothing was offered for deleting'; $mid = Snap }; Say-Real $mid (Snap) $Tool; exit 0 }
 Show-Gone $s0 (State) "$Tool, $app, in total"
 Get-ChildItem 'C:\$Recycle.Bin' -Recurse -Force -Filter '$I*' -ErrorAction SilentlyContinue | ForEach-Object { $b = [IO.File]::ReadAllBytes($_.FullName); "in the Recycle Bin: $([Text.Encoding]::Unicode.GetString($b, 28, $b.Length - 28).Trim([char]0))" } | Select-Object -First 60
 

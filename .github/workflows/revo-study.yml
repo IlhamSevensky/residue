@@ -5,48 +5,44 @@ on:
     branches: ['wip/revo-study']
 permissions:
   contents: read
-  actions: read
-env:
-  GH_TOKEN: ${{ github.token }}
-  CI_RUN: '51995177411'
 jobs:
   tool:
     runs-on: windows-latest
-    timeout-minutes: 9
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        x: ["geek-b", "geek-a", "wise-a"]
+        x: ["hibit-b", "iobit-b", "geek-obs", "wise-obs", "geek-githubdesktop", "wise-githubdesktop", "iobit-githubdesktop"]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - shell: pwsh
         run: ./.github/wip/tool.ps1 ${{ matrix.x }}
-        timeout-minutes: 7
+        timeout-minutes: 10
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: tool-${{ matrix.x }}
           path: out
           retention-days: 3
-  residue:
+  revo:
     runs-on: windows-latest
-    timeout-minutes: 8
+    timeout-minutes: 14
     strategy:
       fail-fast: false
       matrix:
-        x: ["a", "b"]
+        x: ["Moderate-githubdesktop", "Moderate-obs"]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - shell: pwsh
-        run: ./.github/wip/residue.ps1 ${{ matrix.x }}
-        timeout-minutes: 6
+        run: ./.github/wip/revo.ps1 ${{ matrix.x }}
+        timeout-minutes: 12
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: residue-${{ matrix.x }}
+          name: revo-${{ matrix.x }}
           path: out
           retention-days: 3
