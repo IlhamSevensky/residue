@@ -1,0 +1,1869 @@
+# Which folders belong to which app. Made by make.py from Winapp2.ini; see README.md.
+# License: CC BY-SA 4.0. Adapted from https://github.com/MoscaDotTo/Winapp2
+# app<TAB>folders<TAB>signs that it is installed
+.NET Reflector	LOCAL\Red Gate\.NET Reflector 6	
+//N.P.P.D. RUSH// - The Milk of Ultra Violet	LOCAL\NPPDRUSH	
+1954 Alcatraz	LOCALLOW\Daedalic Entertainment\1954 Alcatraz	HKCU\Software\Valve\Steam\Apps\255280
+1Browser	LOCAL\1browser;PROGRAMFILES\1browser	
+3 Stars of Destiny	ROAMING\3Stars	
+32bit Web Browser	PROGRAMFILES\32BITWEB	%ProgramFiles%\32BITWEB
+360 Internet Security	PROGRAMFILES\360\360 Internet Security	HKCU\Software\360Safe
+3SwitcheD	LOCAL\3SwitcheD	
+4K Video Downloader	LOCAL\4kdownload.com\4K Video Downloader;PROGRAMFILES\4KDownload\4KVideoDownloader	HKCU\Software\4kdownload.com\4K Video Downloader
+4K YouTube to MP3	LOCAL\4kdownload.com\4K YouTube to MP3	HKCU\Software\4kdownload.com\4K YouTube to MP3
+4shared Desktop	ROAMING\4shared desktop	
+4Sync	ROAMING\4Sync	HKCU\Software\4Sync
+4t Tray Minimizer	ROAMING\4t Niagara Software\4t Tray Minimizer	
+4Team MOM	ROAMING\4Team\MOM	
+4Team OST2	ROAMING\4Team\Ost2	
+4Team Plug2Sync	ROAMING\4Team\Plug2Sync	
+4Team PSTMerger	ROAMING\4Team\PSTMerger	
+4Team PSTMover	ROAMING\4Team\PSTMover	
+4Team PSTSplitter	ROAMING\4Team\PSTSplitter	
+4Team SafePSTBackup	ROAMING\4Team\SafePSTBackup	
+4Team Sync2	LOCAL\4Team\Sync2Cloud;ROAMING\4Team\Sync2	
+4Team SyncWiz	ROAMING\4Team\SyncWiz	
+4Team vCardWizard	ROAMING\4Team\vCardWizard	
+4Team WorkgroupCalendar	ROAMING\4Team\WorkgroupCalendar	
+A Space Adventure - Remastered Edition	LOCAL\Simon Says Play\ASA Remastered	
+ABBYY FineReader	LOCAL\ABBYY\FineReader;PROGRAMDATA\ABBYY\FineReader;PROGRAMFILES\ABBYY FineReader*	HKCU\Software\ABBYY\FineReader;HKCU\Software\ABBYY\FineReaderSprint;HKCU\Software\ABBYY\Sprint\5.00
+ABBYY Lingvo	PROGRAMDATA\ABBYY\Lingvo;PROGRAMFILES\ABBYY Lingvo x5	%ProgramFiles%\ABBYY Lingvo x5;HKCU\Software\ABBYY\Lingvo\15.0
+ABBYY PDFTransformer	LOCAL\ABBYY\PDFTransformer;PROGRAMDATA\ABBYY\PDFTransformer	HKCU\Software\ABBYY\PDFTransformer
+ABBYY ScreenshotReader	PROGRAMFILES\ABBYY Screenshot Reader	%ProgramFiles%\ABBYY Screenshot Reader;HKCU\Software\ABBYY\Bonus.ScreenshotReader;HKCU\Software\ABBYY\Retail.ScreenshotReader;HKCU\Software\ABBYY\ScreenshotReader
+Abelssoft AntiBrowserSpy	LOCAL\Abelssoft\AntiBrowserSpy	
+Abelssoft AntiLogger	LOCAL\Abelssoft\AntiLogger	
+Abelssoft AntiRansomware	LOCAL\Abelssoft\AntiRansomware	
+Abelssoft CheckDrive	LOCAL\Abelssoft\CheckDrive	
+Abelssoft CleverPrint	LOCAL\Abelssoft\CleverPrint	
+Abelssoft Converter4Video	LOCAL\Abelssoft\Converter4Video	
+Abelssoft CryptBox	LOCAL\Abelssoft\CryptBox	
+Abelssoft Data2Pocket	LOCAL\Abelssoft\Data2Pocket	
+Abelssoft Easy PDF	LOCAL\Abelssoft\Abelssoft Easy PDF	
+Abelssoft EasyBackup	LOCAL\Abelssoft\EasyBackup	
+Abelssoft EasyFirewall	LOCAL\Abelssoft\EasyFirewall	
+Abelssoft EverDoc	LOCAL\Abelssoft\EverDoc	
+Abelssoft FileCryptor	LOCAL\Abelssoft\FileCryptor	
+Abelssoft FileFusion	LOCAL\Abelssoft\FileFusion	
+Abelssoft FileWing Shredder	ROAMING\Abelssoft\FileWingShredder	
+Abelssoft FindMyFiles	LOCAL\Abelssoft\FindMyFiles	
+Abelssoft FolderVisualizer	ROAMING\Abelssoft\FolderVisualizer	
+Abelssoft GClean	LOCAL\Abelssoft\GClean;LOCAL\Abelssoft\GoogleClean	
+Abelssoft HackCheck	LOCAL\Abelssoft\HackCheck	
+Abelssoft HappyCard	LOCAL\Abelssoft\HappyCard	
+Abelssoft JetDrive	LOCAL\Abelssoft\JetDrive;PROGRAMFILES\JetDrive	%ProgramFiles%\JetDrive
+Abelssoft KeyDepot	LOCAL\Abelssoft\KeyDepot	
+Abelssoft MalwareTerminator	ROAMING\Abelssoft\MalwareTerminator	
+Abelssoft MovieCut	ROAMING\Abelssoft\MovieCut	
+Abelssoft mp3schneiden	ROAMING\Abelssoft\mp3schneiden	
+Abelssoft MyKeyFinder	LOCAL\Abelssoft\MyKeyFinder	
+Abelssoft PCFresh	LOCAL\Abelssoft\PCFresh	
+Abelssoft Photastic	LOCAL\Abelssoft\Photastic;PROGRAMDATA\Abelssoft\Photastic	
+Abelssoft PhotoBoost	LOCAL\Abelssoft\PhotoBoost;PROGRAMDATA\Abelssoft\PhotoBoost	
+Abelssoft PhotoSort	LOCAL\Abelssoft\PhotoSort	
+Abelssoft Recordify	LOCAL\Abelssoft\Recordify	
+Abelssoft Registry Cleaner	ROAMING\Abelssoft\RegistryCleaner	
+Abelssoft RouterGuard	LOCAL\Abelssoft\RouterGuard	
+Abelssoft Schirmfoto	ROAMING\Abelssoft\Schirmfoto	
+Abelssoft ScreenVideo	LOCAL\Abelssoft\ScreenVideo	
+Abelssoft SendMe	LOCAL\Abelssoft\SendMe;ROAMING\SendMe	
+Abelssoft SSD Fresh	LOCAL\Abelssoft\SSD Fresh	
+Abelssoft StartupStar	LOCAL\Abelssoft\StartupStar;ROAMING\AbelsSoft\StartupStar	
+Abelssoft SyncManager	LOCAL\Abelssoft\SyncManager	
+Abelssoft Tagman	ROAMING\Abelssoft\Tagman	
+Abelssoft Undeleter	LOCAL\Abelssoft\Abelssoft Undeleter	
+Abelssoft WashAndGo	LOCAL\Abelssoft\WashAndGo;ROAMING\Abelssoft\WashAndGo	
+Abelssoft Win10PrivacyFix	LOCAL\Abelssoft\Win10PrivacyFix	
+Abelssoft Win11PrivacyFix	LOCAL\Abelssoft\Win11PrivacyFix	
+Abelssoft YouTube Song Downloader	LOCAL\Abelssoft\YouTube Song Downloader;ROAMING\YouTubeSongDownloader	
+Ableton Live	LOCAL\Ableton;PROGRAMDATA\Ableton;PROGRAMFILES\Ableton;ROAMING\Ableton	HKLM\Software\Propellerhead Software\ReWire\Ableton Live Engine
+Abvent Artlantis	ROAMING\Abvent;ROAMING\Abvent_Artlantis*	
+AccurateRip	ROAMING\AccurateRip	
+Ace Stream	LOCALLOW\.ACEStream;ROAMING\.ACEStream;ROAMING\ACEStream	
+Ace Utilities	LOCAL\Acelogix\Ace Utilities	HKCU\Software\Acelogix\Ace Utilities
+Acer Care Center	PROGRAMDATA\Acer\CareCenter;PROGRAMFILES\Acer\Care Center	HKLM\Software\OEM\AcerCareCenter;HKLM\Software\OEM\CareCenter
+Acer Clear.fi	LOCAL\Acer\Clear.fi	
+Acesoft Tracks Eraser Pro	PROGRAMFILES\Acesoft	%ProgramFiles%\Acesoft\Tracks Eraser Pro
+Acoustica CD Label Maker	PROGRAMFILES\Acoustica CD Label Maker;ROAMING\Acoustica	
+Acrok Video Converter Ultimate	ROAMING\Acrok	
+Active@ Disk Image	PROGRAMFILES\LSoft Technologies\Active@ Disk Image	%ProgramFiles%\LSoft Technologies\Active@ Disk Image
+Active@ File Recovery	PROGRAMFILES\LSoft Technologies\Active@ File Recovery*	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\{C34F36E0-4D8B-42E8-90AD-50C76E1AE282}_is1
+Active@ KillDisk	PROGRAMFILES\LSoft Technologies\Active@ KillDisk*	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\{0F62EFB8-3C1C-4EE6-B6EF-9593007F9B03}_is1
+Actual Tools Actual Multiple Monitors	ROAMING\Actual Tools\Actual Multiple Monitors	
+Actual Tools Actual Tabbed Explorer	ROAMING\Actual Tools\Actual Tabbed Explorer	
+Actual Tools Actual Title Buttons	ROAMING\Actual Tools\Actual Title Buttons	
+Actual Tools Actual Transparent Window	ROAMING\Actual Tools\Actual Transparent Window	
+Actual Tools Actual Virtual Desktops	ROAMING\Actual Tools\Actual Virtual Desktops	
+Actual Tools Actual Window Guard	ROAMING\Actual Tools\Actual Window Guard	HKCU\Software\Actual Tools\Actual Window Guard
+Actual Tools Actual Window Manager	ROAMING\Actual Tools\Actual Window Manager	
+Actual Tools Actual Window Menu	ROAMING\Actual Tools\Actual Window Menu	
+Actual Tools Actual Window Rollup	ROAMING\Actual Tools\Actual Window Rollup	
+Acustica Aquarius	ROAMING\Acustica	
+Ad Fundum	LOCALLOW\Oldbut Gold\Ad Fundum	
+Ad-Aware Antivirus	PROGRAMDATA\Ad-Aware Antivirus;PROGRAMDATA\Lavasoft\AntiMalware;ROAMING\Ad-Aware Antivirus	
+Adaware Privacy	PROGRAMDATA\Adaware;ROAMING\Adaware	
+Adaware Web Companion	ROAMING\Lavasoft\Web Companion	
+Add-in Express	ROAMING\Add-in Express	
+AdFender	LOCAL\AdFender	
+Adobe Acrobat Reader	LOCAL\Packages\AdobeSystemsIncorporated.AdobeReader_ynb6jyjzte8ga	HKCU\Software\Adobe\Acrobat Reader;HKCU\Software\Adobe\Backup\Preferences\brr1\Software\Adobe\Acrobat Reader;HKCU\Software\Adobe\Backup\Preferences\brr2\Software\Adobe\Acrobat Reader;HKLM\Software\Adobe\Acrobat Reader
+Adobe After Effects	ROAMING\Adobe\After Effects	
+Adobe Air	LOCAL\Adobe\Air	
+Adobe Audition	ROAMING\Adobe\Audition	
+Adobe Bridge	ROAMING\Adobe\Bridge*	
+Adobe Camera Raw	LOCAL\Adobe\CameraRaw;ROAMING\Adobe\CameraRaw	
+Adobe Character Animator	ROAMING\Adobe\Character Animator	
+Adobe Creative Cloud	PROGRAMFILES\Adobe\Adobe Creative Cloud Experience;ROAMING\com.adobe.dunamis	%ProgramFiles%\Adobe\Adobe Creative Cloud Experience
+Adobe Elements Organizer	PROGRAMDATA\Adobe\Elements Organizer;ROAMING\Adobe\Elements Organizer	HKCU\Software\Adobe\Elements Organizer
+Adobe Express Photos	LOCAL\Packages\AdobeSystemsIncorporated.AdobePhotoshopExpress_ynb6jyjzte8ga	
+Adobe Flash Player	ROAMING\Adobe\Flash Player	
+Adobe Fresco	LOCAL\Packages\Adobe.Fresco_pc75e8sa7ep4e	
+Adobe Illustrator	ROAMING\Adobe\Adobe Illustrator *	
+Adobe InCopy	LOCAL\Adobe\InCopy	
+Adobe InDesign	ROAMING\Adobe\InDesign;ROAMING\Adobe\InDesign*	
+Adobe Lightroom	ROAMING\Adobe\Lightroom	
+Adobe Media Encoder	ROAMING\Adobe\Media Encoder	
+Adobe Photoshop	ROAMING\Adobe\Adobe Photoshop*	
+Adobe Photoshop Elements	PROGRAMDATA\Adobe\Photoshop Elements;ROAMING\Adobe\Photoshop Elements	HKCU\Software\Adobe\Photoshop Elements
+Adobe Premiere Elements	ROAMING\Adobe\Premiere Elements	HKCU\Software\Adobe\Premiere Elements
+Adobe Premiere Pro	ROAMING\Adobe\Premiere Pro	
+Adobe Premiere Rush	ROAMING\Adobe\Premiere Rush	
+Adobe XD	LOCAL\Packages\Adobe.XD_pc75e8sa7ep4e	
+Advanced Registry Doctor	PROGRAMFILES\Advanced Registry Doctor	%ProgramFiles%\Advanced Registry Doctor
+Advanced Uninstaller	LOCAL\Innovative Solutions\Advanced Uninstaller PRO;PROGRAMDATA\Innovative Solutions\Advanced Uninstaller PRO	HKCU\Software\Innovative Solutions\Advanced Uninstaller PRO
+Adware-Removal-Tool	PROGRAMFILES\Adware-Removal-Tool	%ProgramFiles%\Adware-Removal-Tool
+Aegisub	LOCAL\Aegisub;PROGRAMFILES\Aegisub;ROAMING\Aegisub	
+Affinity Designer	ROAMING\Affinity	
+Age of Conan	PROGRAMFILES\Funcom\Age of Conan	%ProgramFiles%\Funcom\Age of Conan
+Age of Oracles: Tara's Journey	PROGRAMDATA\JollyBear\Age of Oracles Taras Journey	
+Age of Wonders II	PROGRAMFILES\Age of Wonders II;PROGRAMFILES\Age of Wonders*	%ProgramFiles%\Age of Wonders II
+AHA Dialer	PROGRAMDATA\DatacardService	
+AhnLab V3 Lite	LOCALLOW\AhnLab	
+Aignes Website-Watcher	ROAMING\aignes\WebSite-Watcher	
+Aimersoft DRM Media Converter	PROGRAMFILES\Aimersoft\DRM Media Converter	%ProgramFiles%\Aimersoft\DRM Media Converter
+Aimersoft Video Converter	PROGRAMDATA\Aimersoft Video Converter Ultimate;PROGRAMFILES\Aimersoft\Video Converter Ultimate;PROGRAMFILES\Aimersoft\Video Converter*;ROAMING\Aimersoft Video Converter Ultimate	HKLM\Software\Aimersoft\Aimersoft Video Converter;HKLM\Software\Aimersoft\Aimersoft Video Converter Ultimate
+Aimersoft Video Editor	PROGRAMFILES\Aimersoft\Video Editor	%ProgramFiles%\Aimersoft\Video Editor
+AIMP	PROGRAMFILES\AIMP;ROAMING\AIMP	
+AirDC++	LOCAL\AirDC++;PROGRAMFILES\AirDC++;ROAMING\AirDC++	%ProgramFiles%\AirDC++\Settings
+AirStrike 3D	PROGRAMFILES\Blimb Entertainment\AIRSTRIKE3D	%ProgramFiles%\Blimb Entertainment\AIRSTRIKE3D
+Aiseesoft Burnova	PROGRAMDATA\Aiseesoft Studio\Burnova	
+Aiseesoft Media Converter Ultimate	LOCAL\Aiseesoft Studio\Aiseesoft Media Converter Ultimate	HKCU\Software\Aiseesoft Studio\Aiseesoft Media Converter Ultimate
+Aiseesoft Screen Recorder	PROGRAMFILES\Aiseesoft Studio\Aiseesoft Screen Recorder	%ProgramFiles%\Aiseesoft Studio\Aiseesoft Screen Recorder
+Aiseesoft Video Converter Ultimate	LOCAL\Aiseesoft Studio\Aiseesoft Video Converter Ultimate	
+Aiseesoft Video Editor	LOCAL\Aiseesoft Studio\Video Editor	
+Akamai	LOCAL\Akamai	
+Alchemy Mindworks GIF Construction Set	ROAMING\Alchemy Mindworks	
+Alcohol 120%	PROGRAMFILES\Alcohol Soft\Alcohol 120	HKCU\Software\Alcohol Soft\Alcohol 120%
+Algorius Net Viewer	LOCAL\Algorius;ROAMING\Algorius Software\Algorius Net Viewer*	
+Alibaba	LOCAL\Alibaba	
+Alibaba Trade Manager	PROGRAMFILES\Trademanager	%ProgramFiles%\Trademanager
+All Office Converter	PROGRAMFILES\All Office Converter Platinum	%ProgramFiles%\All Office Converter Platinum
+All Zombies Must Die!	PROGRAMFILES\Doublesix Games\All Zombies Must Die!	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\All Zombies Must Die!_is1
+AllDup	ROAMING\AllDup	
+Alternate File Shredder	ROAMING\Alternate	
+ALZip	ROAMING\ESTsoft\ALZip	
+AM-DeadLink	ROAMING\aignes\AM-DeadLink	
+Amazon Cloud Player	LOCAL\Amazon Cloud Player;LOCAL\Program Files\Amazon	HKCR\Amazon.AmazonMP3DownloaderPlugin;HKCR\Software\Amazon\MP3 Downloader
+Amazon Games	LOCAL\Amazon Games;ROAMING\electron-platform\Amazon Games UI	HKCU\SOFTWARE\Amazon\Amazon Games
+Amazon Kindle for PC	LOCAL\Amazon	HKCU\Software\Amazon\Kindle
+Amazon Music	LOCAL\Amazon Music;LOCAL\Packages\AmazonMobileLLC.AmazonMusic_kc6t79cpj4tp0	HKCU\Software\Amazon\Amazon Music
+Amazon Prime Video	LOCAL\Packages\AmazonVideo.PrimeVideo_pwbj9vvecjh7j	
+AMD	PROGRAMFILES\RAIDXpert2	%ProgramFiles%\AMD;%ProgramFiles%\ATI Technologies;%ProgramFiles%\RAIDXpert2;HKLM\Software\AMD;HKLM\Software\ATI;HKLM\Software\ATI Technologies
+America's Army 2	PROGRAMFILES\USArmy\America's Army 2	%ProgramFiles%\USArmy\America's Army 2
+AMID EVIL	LOCAL\AmidEvil	
+AmoyShare AnyEraser	LOCAL\AnyEraser	
+AmoyShare AnyMusic	LOCAL\AnyMusic	
+AmoyShare BeeConverter	LOCAL\BeeConverter	
+AmoyShare DiReec	LOCAL\DiReec	
+AmoyShare Pixeraser	LOCAL\Pixeraser	
+AmoyShare TuneBer	LOCAL\TuneBer;LOCAL\TuneBer*	
+AnalogX PortMapper	PROGRAMFILES\AnalogX	%ProgramFiles%\AnalogX\PortMapper
+And Yet It Moves	ROAMING\Broken Rules\And Yet It Moves Steam	
+Anfibia Deskman	PROGRAMDATA\DNET*	
+Ankama Dofus	LOCAL\Ankama\Dofus*	
+Ankama Wakfu	LOCAL\Ankama\Wakfu	
+Anki	ROAMING\.anki	
+Annie's Millions	ROAMING\PoBros\Annies Millions	
+Anno 1404	PROGRAMFILES\Anno1404	%ProgramFiles%\Anno1404
+ANNO 2070	ROAMING\Ubisoft\ANNO 2070	
+Anonymizer Universal	ROAMING\Anonymizer	
+Anthropic Claude	LOCAL\Packages\Claude_pzs8sxrjxfjjc	
+AnvSoft Any Audio Converter	ROAMING\AnvSoft\Any Audio Converter	
+AnvSoft Any DVD Converter	ROAMING\AnvSoft\Any DVD Converter Professional	HKCU\Software\AnvSoft\Any DVD Converter Professional
+AnvSoft Any Video Converter	ROAMING\AnvSoft\Any Video Converter	HKCU\Software\AnvSoft\Any Video Converter
+AnvSoft AVCLabs Photo Enhancer AI	ROAMING\AVCLabs Photo Enhancer AI	
+AnvSoft AVCLabs PhotoPro AI	ROAMING\AVCLabs PhotoPro AI	
+AnvSoft AVCLabs Video Blur AI	ROAMING\AVCLabs Video Blur AI	
+AnvSoft AVCLabs Video Enhancer AI	ROAMING\AVCLabs Video Enhancer AI	
+AnvSoft PDFMate	ROAMING\AnvsoftPdfTools	
+AnvSoft Syncios D-Savior	PROGRAMFILES\Syncios D-Savior	%ProgramFiles%\Syncios D-Savior
+AnvSoft Syncios Data Recovery	ROAMING\Syncios Data Recovery	
+AnvSoft Syncios iOS Eraser Pro	ROAMING\Syncios iOS Eraser Pro	
+AnvSoft Syncios Location Changer	ROAMING\Syncios Location Changer	
+AnvSoft Syncios Mobile Manager	ROAMING\Syncios Mobile Manager	
+AnvSoft Syncios Passcode Unlocker	ROAMING\Syncios Passcode Unlocker	
+AnvSoft Syncios Toolkit	ROAMING\Syncios Toolkit	
+AnvSoft Syncios WhatsApp Transfer	ROAMING\Syncios WhatsApp Transfer	
+AnvSoft Syncios YouTube Video Downloader	ROAMING\Syncios YouTube Video Downloader	
+Any.do	LOCAL\@anydoelectron-app-updater;ROAMING\@anydo	
+AnyBurn	ROAMING\AnyBurn	
+AnyDesk	ROAMING\AnyDesk	
+AnyMP4 DVD Ripper	LOCAL\AnyMP4 Studio\AnyMP4 DVD Ripper	
+AnywaySoft Any VPN	LOCAL\Packages\AnywaySoftInc.AnyVPN_0qkrc2qacwvfm	
+AOL Shield	LOCAL\AOL\AOL Shield;PROGRAMFILES\AOL\AOL Shield	
+AOMEI Backupper	LOCAL\AOMEI Backupper;PROGRAMFILES\AOMEI Backupper	%ProgramFiles%\AOMEI Backupper
+AOMEI Cloner	PROGRAMFILES\AOMEI Cloner	%ProgramFiles%\AOMEI Cloner
+AOMEI FastRecovery	PROGRAMFILES\AOMEI FastRecovery	%ProgramFiles%\AOMEI FastRecovery
+AOMEI Partition Assistant	PROGRAMFILES\AOMEI Partition Assistant	%ProgramFiles%\AOMEI Partition Assistant
+APC PowerChute Personal Edition	PROGRAMFILES\APC\PowerChute Personal Edition	%ProgramFiles%\APC\PowerChute Personal Edition
+ApexDC++	LOCAL\ApexDC++;PROGRAMFILES\ApexDC++;ROAMING\ApexDC++	%ProgramFiles%\ApexDC++\Settings
+Apowersoft ApowerCompress	ROAMING\Apowersoft\ApowerCompress	
+Apowersoft ApowerManager	PROGRAMFILES\Apowersoft\ApowerManager;ROAMING\Apowersoft\ApowerManager	
+Apowersoft ApowerMirror	ROAMING\Apowersoft\ApowerMirror	
+Apowersoft ApowerREC	ROAMING\Apowersoft\ApowerREC	
+Apowersoft ApowerRecover	PROGRAMFILES\Apowersoft\ApowerRecover;ROAMING\Apowersoft\ApowerRecover	
+Apowersoft ApowerRescue	ROAMING\Apowersoft\ApowerRescue	
+Apowersoft ApowerShow	ROAMING\Apowersoft\ApowerShow	
+Apowersoft Background Easer	ROAMING\Apowersoft\Apowersoft background eraser	
+Apowersoft CAD Viewer	ROAMING\Apowersoft\Apowersoft CAD Viewer	
+Apowersoft Casttingo	ROAMING\Apowersoft\Casttingo	
+Apowersoft GIF	ROAMING\Apowersoft\Apowersoft GIF	
+Apowersoft GitMind	ROAMING\Apowersoft\GitMind	
+Apowersoft HEIC Converter	ROAMING\Apowersoft\Apowersoft Heic Converter	
+Apowersoft Photo Viewer	ROAMING\Apowersoft\Apowersoft Photo Viewer	
+Apowersoft RecCloud	ROAMING\Apowersoft\RecCloud	
+Apowersoft Screen Capture Pro	ROAMING\Apowersoft\Apowersoft Screen Capture Pro	
+Apowersoft Streaming Audio Recorder	ROAMING\Apowersoft\Streaming Audio Recorder	
+Apowersoft Video Download Capture	ROAMING\Apowersoft\Video Download Capture*	
+Apowersoft Video Editor	ROAMING\Apowersoft\Apowersoft Video Editor	
+Apple Devices	LOCAL\Packages\AppleInc.AppleDevices_nzyj5cx40ttqa	
+Apple iCloud	LOCAL\Packages\AppleInc.iCloud_nzyj5cx40ttqa	
+Apple iTunes	LOCAL\Packages\AppleInc.iTunes_nzyj5cx40ttqa	
+Apple Music	LOCAL\Packages\AppleInc.AppleMusicWin_nzyj5cx40ttqa	
+Apple Software	LOCAL\Apple Software Update	
+Apple TV	LOCAL\Packages\AppleInc.AppleTVWin_nzyj5cx40ttqa	
+Arc	LOCAL\Packages\TheBrowserCompany.Arc_ttt1ap7aakyb4	
+Arcane Worlds	ROAMING\ArcaneWorlds	
+Arduino LLC Arduino IDE	LOCAL\Packages\ArduinoLLC.ArduinoIDE_mdqgnx93n4wtt;ROAMING\Arduino IDE;ROAMING\arduino-ide	
+Ares	LOCAL\Ares	HKCU\Software\Ares
+Artipic	LOCAL\Artipic AB	
+ArtisBrowser	LOCAL\ArtistScope\ArtisBrowser;ROAMING\ArtistScope\ArtisBrowser	
+ASCOMP Cleaning Suite	ROAMING\ASCOMP Software\Cleaning Suite	HKCU\Software\ASCOMP\Cleaning Suite
+Ashampoo	LOCAL\Ashampoo Backup PB*	
+Ashampoo Action Click	LOCAL\Action Click	
+Ashampoo ActionCam	ROAMING\Ashampoo\Ashampoo ActionCam	
+Ashampoo App	LOCAL\Ashampoo\Ashampoo App	
+Ashampoo Cinemagraph	ROAMING\Ashampoo\Ashampoo Cinemagraph	
+Ashampoo Money	LOCAL\com.ashampoo.money	
+Ashampoo Movie Studio	LOCAL\Ashampoo Movie Studio *	
+Ashampoo PDF	LOCAL\Ashampoo PDF	HKCU\Software\Ashampoo\Ashampoo PDF;HKCU\Software\Ashampoo\Ashampoo PDF Pro 2
+Ashampoo Photo Organizer	LOCAL\Ashampoo Photo Organizer	
+Ashampoo PhotoCommander	ROAMING\Ashampoo\Ashampoo Photo Commander *	
+Ashampoo Registry Cleaner	PROGRAMFILES\Ashampoo\Ashampoo Registry Cleaner*	%ProgramFiles%\Ashampoo\Ashampoo Registry Cleaner*
+Ashampoo Snap	PROGRAMFILES\Ashampoo\Ashampoo Snap*	%ProgramFiles%\Ashampoo\Ashampoo Snap*
+Ashampoo Snap AutoSaves	PROGRAMFILES\Ashampoo Snap*	%ProgramFiles%\Ashampoo Snap*
+Ashampoo SoundStage	ROAMING\Ashampoo Soundstage	
+Ashampoo Video Converter	LOCAL\Ashampoo Video Converter	
+Ashampoo Video Deflicker	ROAMING\Ashampoo\Ashampoo Video Deflicker	
+Ashampoo Video Filters and Exposure	ROAMING\Ashampoo\Ashampoo Video Filters and Exposure	
+Ashampoo Video Fisheye Removal	ROAMING\Ashampoo\Ashampoo Video Fisheye Removal	
+Ashampoo Video Optimizer Pro	ROAMING\Ashampoo\Ashampoo Video Optimizer Pro	
+Ashampoo Video Stabilization	ROAMING\Ashampoo\Ashampoo Video Stabilization	
+Ashampoo Video Tilt-Shift	ROAMING\Ashampoo\Ashampoo Video Tilt-Shift	
+Ashampoo WinOptimizer	PROGRAMFILES\Ashampoo\Ashampoo WinOptimizer*	%ProgramFiles%\Ashampoo\Ashampoo WinOptimizer*
+Ashes of the Singularity	LOCAL\Ashes of the Singularity	
+Ashley Jones and the Heart of Egypt	PROGRAMDATA\Fenomen Games\Ashley Jones - The Heart Of Egypt	
+Asmwsoft PC Optimizer	PROGRAMFILES\Asmwsoft PC Optimizer	%ProgramFiles%\Asmwsoft PC Optimizer
+Astase PowerBatch	PROGRAMFILES\Astase	%ProgramFiles%\Astase\PowerBatch
+AstroGrep	ROAMING\AstroGrep	
+ASUS	LOCAL\AcSdkInsLog;ROAMING\ASUS WebStorage	%ProgramFiles%\ASUS\AI Suite;HKLM\Software\ASUS\SmartCore
+ASUS Dial & Control Panel	LOCAL\Packages\B9ECED6F.ASUSDialASUSControlPanel_qmba6cd70vzyy;PROGRAMDATA\ASUS\ASUS Dial Control Panel Toolkit	
+ASUS Expert Site Manager	LOCAL\Packages\B9ECED6F.ASUSMulti-SiteManager_qmba6cd70vzyy	
+ASUS ExpertWidget	LOCAL\Packages\B9ECED6F.ASUSExpertWidget_qmba6cd70vzyy	
+ASUS GlideX	LOCAL\Packages\B9ECED6F.Glidex_qmba6cd70vzyy;PROGRAMDATA\ASUS\GlideX	
+ASUS Keyboard Hotkeys	LOCAL\Packages\B9ECED6F.ASUSKeyboardHotkeys_qmba6cd70vzyy	
+ASUS ProArt Creator Hub	LOCAL\Packages\B9ECED6F.ProArtCreatorCenter_qmba6cd70vzyy;PROGRAMDATA\ASUS\ProArt Creator Hub	
+ASUS Quick Launch	LOCAL\Packages\B9ECED6F.ASUSQuickLaunch_qmba6cd70vzyy	
+ASUS ROG GameVisual	LOCAL\Packages\B9ECED6F.GameVisual_qmba6cd70vzyy	
+ASUS TUF Aura Core	LOCAL\Packages\B9ECED6F.TUFAuraCore_qmba6cd70vzyy	
+ASUS USB Charger Plus	LOCAL\Packages\B9ECED6F.USBChargerPlus_qmba6cd70vzyy;PROGRAMDATA\ASUS\USBChargerPlus;PROGRAMDATA\USBChargerPlus	
+ASUS Windows Mixed Reality Headset	LOCAL\Packages\B9ECED6F.ASUSWindowsMixedRealityHMDDCA_qmba6cd70vzyy	
+Atlantis Quest	PROGRAMFILES\GameTop.com\Atlantis Quest	%ProgramFiles%\GameTop.com\Atlantis Quest
+Atlantis Word Processor	PROGRAMDATA\Atlantis;ROAMING\Atlantis	HKCU\Software\Atlantis Word Processor
+Attila	ROAMING\The Creative Assembly\Attila	
+aTube Catcher	PROGRAMFILES\dsnet Corp\aTube Catcher*;ROAMING\aTubeCatcher_10	%ProgramFiles%\dsnet Corp\aTube Catcher*
+Audacity	LOCAL\Audacity;ROAMING\Audacity	
+Audials	LOCAL\RapidSolution\Audials_*;LOCAL\RapidSolution\Audials_Software;PROGRAMDATA\RapidSolution\Audials_*	
+Auslogics BitReplica	PROGRAMDATA\Auslogics\BitReplica	
+Auslogics BoostSpeed	PROGRAMDATA\Auslogics\BoostSpeed;PROGRAMFILES\Auslogics\Auslogics BoostSpeed	HKCU\Software\Auslogics\BoostSpeed
+Auslogics ChillMate	PROGRAMDATA\Auslogics\ChillMate	
+Auslogics Disk Defrag	PROGRAMDATA\Auslogics\Disk Defrag*;PROGRAMFILES\Auslogics\Disk Defrag*;ROAMING\Auslogics\Disk Defrag*	HKLM\Software\Auslogics\Disk Defrag;HKLM\Software\Auslogics\Disk Defrag Portable;HKLM\Software\Auslogics\Disk Defrag Professional
+Auslogics Duplicate File Finder	PROGRAMDATA\Auslogics\Duplicate File Finder	
+Auslogics Registry Cleaner	PROGRAMDATA\Auslogics\Registry Cleaner	
+Auslogics Registry Defrag	PROGRAMDATA\Auslogics\Registry Defrag;ROAMING\Auslogics\Registry Defrag	
+Auslogics SSD Optimizer	PROGRAMDATA\Auslogics\SSD Optimizer	
+Auslogics Video Grabber	LOCAL\VideoGrabber	
+Auslogics Windows Slimmer	PROGRAMDATA\Auslogics\Windows Slimmer	
+Autodesk	ROAMING\Autodesk Installer	
+Autodesk AutoCAD	LOCAL\Autodesk\AutoCAD*;ROAMING\Autodesk\AutoCAD*	HKCU\Software\Autodesk\AutoCAD\R17.0;HKCU\Software\Autodesk\AutoCAD\R18.0;HKCU\Software\Autodesk\AutoCAD\R18.1;HKCU\Software\Autodesk\AutoCAD\R19.0;HKCU\Software\Autodesk\AutoCAD\R20.0;HKCU\Software\Autodesk\AutoCAD\R23.0;HKCU\Software\Autodesk\R19.0;HKCU\Software\Autodesk\R22.0
+Autodesk Revit	ROAMING\Autodesk\Revit	
+AV Stumpfl Wings Platinum	PROGRAMFILES\AV Stumpfl	%ProgramFiles%\AV Stumpfl\Wings Platinum
+Avast	PROGRAMDATA\Alwil Software\Avast*;PROGRAMDATA\AVAST Software\Avast;PROGRAMFILES\Alwil Software\Avast*;PROGRAMFILES\AVAST Software\Avast;ROAMING\AVAST Software\Avast	%ProgramFiles%\Alwil Software\Avast*;HKCU\Software\AVAST Software\Avast
+Avast Cleanup	PROGRAMDATA\Avast Software\Cleanup	HKCU\Software\AVAST Software\Tuneup;HKLM\Software\AVAST Software\Tuneup
+AVG AntiVirus	PROGRAMDATA\AVG\Antivirus;PROGRAMFILES\AVG\Antivirus;ROAMING\AVG\Antivirus	HKLM\Software\AVG
+AVG PC TuneUp	ROAMING\AVG TuneUp	HKCU\Software\AVG\AWL\RegistryCleaner;HKCU\Software\TuneUp
+Avi-Mux GUI	PROGRAMFILES\AVIMuxGUI	%ProgramFiles%\AVIMuxGUI
+Avid	LOCAL\Avid;ROAMING\Digidesign	
+Avidemux	ROAMING\avidemux	
+Avira Launcher	PROGRAMDATA\Avira\Launcher;PROGRAMFILES\Avira\Launcher	
+Avira Phantom VPN	PROGRAMDATA\Avira\VPN	
+Avira System Speedup	PROGRAMDATA\Avira\SystemSpeedup	
+AVS Audio Converter	ROAMING\AVS4YOU\AVSAudioConverter*	
+AVS Audio Editor	ROAMING\AVS4YOU\AVSAudioEditor	
+AVS Registry Cleaner	ROAMING\AVS4YOU\AVSRegistryCleaner	
+AxCrypt	LOCAL\AxCrypt	
+Axigen Mail Server	PROGRAMFILES\Axigen Mail Server	%ProgramFiles%\Axigen Mail Server
+Azahar	ROAMING\Azahar	
+AzureWave	PROGRAMDATA\AzureWave	
+Babylon	ROAMING\Babylon	HKCU\Software\Babylon\Babylon Translator
+Backyard Basketball 2004	PROGRAMFILES\Atari\Backyard Basketball 2004	%ProgramFiles%\Atari\Backyard Basketball 2004
+Bad Piggies	PROGRAMFILES\Rovio\Bad Piggies	%ProgramFiles%\Rovio\Bad Piggies
+Badlion Client	ROAMING\Badlion Client	
+Basilisk	LOCAL\Basilisk-Dev;ROAMING\Basilisk-Dev	
+Battle.net	LOCAL\Blizzard Entertainment\Battle.net;PROGRAMDATA\Battle.net_components;PROGRAMDATA\Blizzard Entertainment\Battle.net	HKCU\Software\Blizzard Entertainment\Battle.net
+BDtoAVCHD	PROGRAMFILES\BDtoAVCHD	%ProgramFiles%\BDtoAVCHD
+Be My Eyes	LOCAL\Packages\BeMyEyes.BeMyEyes_7yeb8xxw19svt	
+Behringer SYNTHTRIBE	LOCAL\Behringer	
+Belarc Advisor	PROGRAMFILES\Belarc	HKCU\Software\Belarc
+Big City Adventure	PROGRAMDATA\JollyBear\Big City Adventure *	
+Big Fish Games	PROGRAMDATA\Big Fish;PROGRAMDATA\Big Fish Games;PROGRAMDATA\BigFishGamesCache	HKCU\Software\Big Fish Games
+BiglyBT	PROGRAMFILES\BiglyBT;ROAMING\BiglyBT	HKCU\Software\BiglyBT
+Bit Dungeon III	LOCALLOW\KintoGames\bd3	
+BIT.TRIP	LOCAL\BIT.TRIP *	
+Bitcoin	ROAMING\Bitcoin	
+Bitdefender	PROGRAMDATA\Bitdefender;PROGRAMFILES\Softwin\Bitdefender*;ROAMING\Bitdefender	HKLM\Software\Bitdefender\Bitdefender Internet Security;HKLM\Software\Bitdefender\Bitdefender Total Security;HKLM\Software\Bitdefender\Bitdefender Total Security 2015;HKLM\Software\Softwin\Bitdefender Antivirus
+BitTorrent Incomplete	ROAMING\BitTorrent\incomplete	HKCU\Software\BitTorrent
+Bitwarden	LOCAL\Bitwarden-Updater;ROAMING\Bitwarden	
+bkspot BatteryCare	ROAMING\BatteryCare	
+BlackBeltPrivacy DarkNet	LOCAL\BlackBeltPrivacy	
+BlackBerry Desktop	ROAMING\Research In Motion\BlackBerry;ROAMING\Research In Motion\BlackBerry Desktop	HKCU\Software\Research In Motion\BlackBerry
+Blackmagic Design DaVinci Resolve	PROGRAMDATA\Blackmagic Design;ROAMING\Blackmagic Design	HKCU\SOFTWARE\Blackmagic Design\DaVinci Resolve
+Blades of Time	LOCAL\BladesOfTime	
+BleachBit	PROGRAMFILES\BleachBit	HKCU\Software\BleachBit
+Blender	ROAMING\Blender Foundation	HKLM\Software\BlenderFoundation
+Bloodstained: Ritual of the Night	LOCAL\BloodstainedRotN	
+Blue Prince	LOCALLOW\Dogubomb\BLUE PRINCE	
+Blueberry Software Camigo	PROGRAMDATA\Blueberry Software\Camigo;PROGRAMFILES\Blueberry Software\Camigo;ROAMING\Blueberry Software\Camigo	
+Blueberry Software FlashBack Express	PROGRAMDATA\Blueberry Software\FlashbackExpress*;PROGRAMFILES\Blueberry Software\Flashback Express *;ROAMING\Blueberry Software\FlashbackExpress*	
+Blueberry Software FlashbackSDK	PROGRAMFILES\Blueberry Software\FlashBack SDK 5	%ProgramFiles%\Blueberry Software\FlashBack SDK 5
+Blueberry Software FlashbackVideoConverter	PROGRAMDATA\Blueberry Software\FlashbackVideoConverter;PROGRAMFILES\Blueberry Software\Flashback Video Converter;ROAMING\Blueberry Software\FlashbackVideoConverter	
+BlueStacks	LOCAL\BlueStacks;LOCAL\bluestacks-services-updater;LOCAL\BlueStacksSetup;PROGRAMDATA\BlueStacks;PROGRAMDATA\BlueStacks_nxt;PROGRAMDATA\BlueStacksSetup;ROAMING\bluestacks-services	
+Bluetack Blocklist Manager	PROGRAMFILES\Bluetack	HKCU\Software\Bluetack\Blocklist Manager
+Boilsoft Video Joiner	LOCAL\boilsoft-video-joiner-updater;ROAMING\Boilsoft Video Joiner	
+Boilsoft Video Splitter	LOCAL\boilsoft-video-splitter-updater;ROAMING\Boilsoft Video Splitter	
+BOINC Manager	LOCAL\BOINC Manager;PROGRAMDATA\BOINC;PROGRAMFILES\BOINC	
+Box Drive	LOCAL\Box\Box	
+Box For Office	LOCAL\Box\BoxforOffice*;LOCAL\Box\BoxforOfficeLogs	
+Brave	LOCAL\BraveSoftware\Brave-Browser*;PROGRAMFILES\BraveSoftware\Brave-Browser*	
+Brave Origin	LOCAL\BraveSoftware\Brave-Origin;PROGRAMFILES\BraveSoftware\Brave-Origin	
+Bree AI	LOCAL\Packages\BREEAITECHPTE.LTD.BreeAI_z5nd0wyapdvva	
+Breevy	ROAMING\aBreevy8;ROAMING\Breevy	
+BreeZip	LOCAL\Packages\3138AweZip.AweZip_ffd303wmbhcjt	
+BriskBard	LOCAL\BriskBard;PROGRAMFILES\BriskBard	
+Broforce	LOCALLOW\Free Lives\Broforce	
+Brother P-touch	LOCAL\Brother	
+BrowserOS	LOCAL\BrowserOS;PROGRAMFILES\BrowserOS	
+BSPlayer	PROGRAMFILES\BSPlayer;PROGRAMFILES\Webteh\BSPlayer;PROGRAMFILES\Webteh\BSplayerPro;ROAMING\BSplayer	%ProgramFiles%\BSPlayer;%ProgramFiles%\Webteh\BSPlayer;HKCU\Software\BST\bsplayer;HKCU\Software\BST\bsplayerv1
+Bulk Image Downloader	LOCAL\Bulk Image Downloader	
+Bullzip PDF Printer	ROAMING\PDF Writer\Bullzip PDF Printer	
+Burger Shop	PROGRAMDATA\GoBit Games\BurgerShop2;PROGRAMFILES\Burger Shop;PROGRAMFILES\GoBit Games\Burger Shop 2	HKCU\Software\GoBit\BurgerShop;HKCU\Software\GoBit\BurgerShop2
+Burn Zombie Burn!	PROGRAMFILES\P2 Games\Burn Zombie Burn	HKLM\Software\Burn Zombie Burn
+Bus-Simulator 2009	PROGRAMFILES\Bus-Simulator 2009	%ProgramFiles%\Bus-Simulator 2009
+Business Objects Enterprise 11	PROGRAMFILES\Business Objects	%ProgramFiles%\Business Objects\Business Objects Enterprise 11
+ByteFence Anti-Malware	PROGRAMDATA\ByteFence;PROGRAMFILES\ByteFence	HKCU\Software\ByteFence\RTOP
+Caesium Image Compressor	LOCAL\SaeraSoft\Caesium Image Compressor;ROAMING\SaeraSoft\Caesium Image Compressor	
+Calendar Magic	PROGRAMFILES\EuroSoft\Calendar Magic	%ProgramFiles%\EuroSoft\Calendar Magic
+Calibre	LOCAL\calibre-cache;LOCAL\calibre-ebook.com	
+Calico	LOCALLOW\Peachy Keen Games\Calico	
+Call of Atlantis	PROGRAMDATA\Playrix Entertainment\Call of Atlantis*	HKLM\Software\Playrix\Call of Atlantis
+Camtasia	LOCAL\TechSmith\Camtasia Studio;PROGRAMDATA\TechSmith\Camtasia Studio *;ROAMING\TechSmith\CamtasiaStudio	HKCU\Software\TechSmith\Camtasia Studio
+Canon	PROGRAMDATA\CanonBJ	
+Canon Digital Photo Professional 4	PROGRAMFILES\Canon	%ProgramFiles%\Canon\Digital Photo Professional 4;HKLM\Software\Canon_Inc_IC\DPP4
+Canon PRINT	LOCAL\Packages\34791E63.CanonInkjetSmartConnect_6e5tt8cgb93ep	
+Canon Print Assistant	LOCAL\Packages\34791E63.CanonPrintAssistant_6e5tt8cgb93ep	
+Canon Zoom Browser	ROAMING\ZoomBrowser EX	HKCU\Software\Canon\ZoomBrowser Ex
+Caphyon	PROGRAMDATA\Caphyon	
+Caprine	LOCAL\caprine-updater;ROAMING\Caprine	
+Captcha Brotherhood	LOCAL\Captcha_Brotherhood	
+CareUEyes	ROAMING\careueyes	
+Casper	PROGRAMDATA\Future Systems Solutions\Casper	
+Castle of Illusion	PROGRAMFILES\Castle of Illusion	%ProgramFiles%\Castle of Illusion
+Casual Arts	PROGRAMDATA\casualArts	
+CCleaner	PROGRAMDATA\Piriform\CCleaner 7;PROGRAMFILES\CCleaner Network;PROGRAMFILES\Piriform\CCleaner 7	%ProgramFiles%\CCleaner Network\Management Server;HKCU\Software\Piriform\CCleaner
+CCleaner Browser	LOCAL\CCleaner Browser;PROGRAMFILES\CCleaner Browser	
+CCTV Security	PROGRAMFILES\CCTV Security	%ProgramFiles%\CCTV Security
+CD-R Diagnostic	PROGRAMFILES\CDRDiagnostic	HKCU\Software\CDROM_Productions\CDRDIAG
+CDBurnerXP	ROAMING\Canneverbe Limited\CDBurnerXP	HKCU\Software\Canneverbe Limited\CDBurnerXP
+CefSharp	LOCAL\CefSharp	
+Cent Browser	LOCAL\CentBrowser;PROGRAMFILES\CentBrowser	
+CFE Exam Prep Course	PROGRAMFILES\CFE Exam Prep Course	%ProgramFiles%\CFE Exam Prep Course
+cFosSpeed	PROGRAMDATA\cFos	
+Chameleon Clock	PROGRAMFILES\Chameleon Clock	%ProgramFiles%\Chameleon Clock
+Cheat Engine	PROGRAMFILES\Cheat Engine*	HKCU\Software\Cheat Engine
+CheatBook	PROGRAMFILES\Cheatbook Database *	HKLM\Software\CheatBook
+Chicken Hunter	PROGRAMFILES\Chicken Hunter	HKLM\Software\Chicken Hunter
+Chicken Invaders	PROGRAMDATA\InterAction studios\CI2rmdemo;ROAMING\InterAction studios\CI3demo	%ProgramFiles%\Chicken*Invaders*
+Chocolatey	PROGRAMDATA\chocolatey;PROGRAMDATA\chocoportable;ROAMING\ChocolateyGUI	
+ChomikBox	LOCAL\ChomikBox	
+Christmas Adventure: Candy Storm	PROGRAMFILES\Christmas Adventure - Candy Storm;PROGRAMFILES\Foxy Games\Christmas Adventure - Candy Storm	%ProgramFiles%\Christmas Adventure - Candy Storm;HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Christmas Adventure - Candy Storm1.1;HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Christmas Adventure - Candy Stormv1.3
+Christmas Griddlers 2014	PROGRAMFILES\Christmas Griddlers*	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Christmas Griddlers 20141.1
+Christmas Wonderland	PROGRAMFILES\Christmas Wonderland *;PROGRAMFILES\Foxy Games\Christmas Wonderland *	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Christmas Wonderland 2;HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Christmas Wonderland 21.0;HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Christmas Wonderland 3 1.0;HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Christmas Wonderland 31.0;HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Christmas Wonderland 4 1.0.4;HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Christmas Wonderland 41.1
+Chroma Squad	LOCALLOW\Behold Studios\Chroma Squad	
+Chuzzle Deluxe	PROGRAMFILES\HP Games\Chuzzle Deluxe	%ProgramFiles%\HP Games\Chuzzle Deluxe
+Cinema Tycoon	PROGRAMFILES\Cinema Tycoon*	%ProgramFiles%\Cinema Tycoon*
+Cisco Connect	PROGRAMDATA\Cisco Systems\Cisco Connect	
+Cisco HostScan	LOCAL\Cisco	
+Cisco WebEx	LOCAL\WebEx	
+Citrix Online Plug-in Web Setup	PROGRAMDATA\Citrix\Citrix Online Plug-in - Web	HKLM\Software\Citrix\ICA Client
+Citrix Receiver	LOCAL\Citrix\Receiver	HKLM\Software\Citrix\ICA Client
+Civilization	ROAMING\My Games\Civilizaton 4	HKCU\Software\Firaxis\Civilization5;HKLM\Software\Firaxis Games
+Clam Sentinel	PROGRAMFILES\ClamSentinel;ROAMING\ClamSentinel	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\{060FE577-1BDF-4330-ACCA-B6760AB07191}_is1
+ClamWin	PROGRAMDATA\.clamwin;PROGRAMFILES\ClamWin;ROAMING\.clamwin	HKCU\Software\ClamWin;HKLM\Software\ClamWin
+Clean Genius 3	PROGRAMFILES\CleanGenius 3	%ProgramFiles%\CleanGenius 3\Update
+Clean Master	PROGRAMFILES\Clean Master;PROGRAMFILES\cmcm\Clean Master	%ProgramFiles%\cmcm\Clean Master;HKCU\Software\cmcm\cleanMaster
+CleanMyPC Registry Cleaner	ROAMING\CleanMyPC Software\CleanMyPC Registry Cleaner	HKCU\Software\CleanMyPC\CleanMyPC - Registry Cleaner
+ClearProg	ROAMING\ClearProg	
+Click.to	LOCAL\click.to	
+ClickFree Full Imaging	PROGRAMDATA\ClickFree	
+ClipGrab	LOCAL\ClipGrab	
+ClipX	LOCAL\ClipX	
+Clockify	ROAMING\Clockify	
+CloneSpy	PROGRAMFILES\CloneSpy	%ProgramFiles%\CloneSpy
+Cloudflare Warp VPN	LOCAL\Cloudflare;PROGRAMFILES\Cloudflare	%ProgramFiles%\Cloudflare\Cloudflare WARP
+Clover	LOCAL\Clover	HKCU\Software\Clover
+Cobian	PROGRAMFILES\Cobian Backup*	%ProgramFiles%\Cobian Backup*
+CobraTek PC Info	LOCAL\CobraTek	HKCU\Software\CobraTek\PC Info
+Coc Coc	LOCAL\CocCoc;PROGRAMDATA\CocCoc;PROGRAMFILES\CocCoc	
+Cocosenor System Tuner	PROGRAMFILES\Cocosenor System Tuner	%ProgramFiles%\Cocosenor System Tuner
+CodeMeter	PROGRAMDATA\CodeMeter	
+Cogs	LOCAL\Lazy 8 Studio\Cogs	HKCU\Software\Valve\Steam\Apps\26500
+CoinManage	PROGRAMFILES\CoinManage*	HKCU\Software\Liberty Street Software\CoinManage;HKCU\Software\Liberty Street Software\CoinManage Canada
+Colors for Command Palette	LOCAL\Packages\JiriPolasek.ColorsforCommandPalette_15b1mzc2p8w76	
+ColorSchemer	ROAMING\ColorSchemer	HKCU\Software\ColorSchemer
+Comet	LOCAL\Perplexity\Comet;PROGRAMFILES\Perplexity\Comet	
+Comfort Keys Pro	ROAMING\ComfortSoftware	
+ComicRack	LOCAL\cYo\ComicRack	
+Comodo	PROGRAMDATA\Comodo Downloader;ROAMING\ComodoGroup	HKCU\Software\ComodoGroup
+Comodo CertSentry	LOCAL\COMODO\CertSentry	HKLM\Software\COMODO\CertSentry
+Comodo Dragon	LOCAL\Comodo\Dragon;PROGRAMFILES\Comodo\Dragon	
+Comodo GeekBuddy	PROGRAMFILES\Comodo\GeekBuddy	%ProgramFiles%\Comodo\GeekBuddy;HKLM\Software\GeekBuddyRSP
+Comodo System Utilities	PROGRAMFILES\COMODO\COMODO System Utilities	%ProgramFiles%\COMODO\COMODO System Utilities
+Complete Internet Repair	ROAMING\Rizonesoft\ComIntRep	
+Composer Dependency Manager for PHP	LOCAL\Composer;ROAMING\Composer	
+Conceiva Mezzmo	LOCAL\Conceiva;PROGRAMDATA\Conceiva;PROGRAMFILES\Conceiva	HKLM\Software\Conceiva\Mezzmo
+Conexant	PROGRAMDATA\Conexant	HKCU\Software\Conexant
+Connectify Hotspot	PROGRAMDATA\Connectify;PROGRAMFILES\Connectify	HKLM\Software\Connectify
+Conquer Online	PROGRAMFILES\NetDragon\Conquer Online 2.0	%ProgramFiles%\NetDragon\Conquer Online 2.0\AutoPatch
+Cook'n	LOCAL\DVO\Cook'n10App	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Cook'n
+Coolmuster PDF Image Extractor	PROGRAMFILES\Coolmuster	%ProgramFiles%\Coolmuster\Coolmuster PDF Image Extractor
+Copernic Desktop Search	LOCAL\Copernic;ROAMING\Copernic	
+Copy as Path ContextMenu	PROGRAMFILES\Copy Path Context Menu	%ProgramFiles%\Copy Path Context Menu
+CopyQ	ROAMING\copyq	
+CopyTrans	PROGRAMDATA\WindSolutions\CopyTrans*;ROAMING\WindSolutions\CopyTrans*	
+Core	PROGRAMFILES\Core Temp	%ProgramFiles%\Core Temp
+Corel AfterShot Pro	LOCAL\Corel\AfterShot Pro *	HKCU\Software\Corel\AfterShot Pro V3
+Corel PaintShop Pro	LOCAL\Corel PaintShop Pro	HKCU\Software\Corel\PaintShop Pro;HKCU\Software\Corel\PhotoDownloader
+CorelDRAW Graphics Suite X7	LOCAL\Corel\CorelDRAW Graphics Suite X7;PROGRAMFILES\Corel\CorelDRAW Graphics Suite X7	HKCU\Software\Corel\CorelDRAW\17.0
+Corsair iCue	LOCAL\Corsair;PROGRAMDATA\Corsair	
+Counter-Strike	PROGRAMFILES\Counter-Strike*	%ProgramFiles%\Counter-Strike*
+CrashRpt	LOCAL\CrashRpt	
+Crayon Physics Deluxe	ROAMING\Crayon Physics Deluxe	HKCU\Software\Valve\Steam\Apps\26900
+Creative Installation Information	PROGRAMFILES\Creative Installation Information	%ProgramFiles%\Creative Installation Information
+Creative Live! Central 3	ROAMING\Creative\Live! Central 3	
+Creative Sound Blaster	PROGRAMDATA\Creative\Software Update	
+Cricut Design Space	ROAMING\Cricut Design Space	
+Cromite	LOCAL\Cromite;PROGRAMFILES\Cromite	
+CrypTool 2	LOCAL\CrypTool2	HKCU\Software\CrypTool2.0
+Crysis	PROGRAMFILES\EA Games\Crysis *;PROGRAMFILES\EA Games\Crysis*	%ProgramFiles%\EA Games\Crysis*;%ProgramFiles%\Steam\Steamapps\common\Crysis*
+CrystalDiskInfo	PROGRAMFILES\CrystalDiskInfo	%ProgramFiles%\CrystalDiskInfo\Smart
+Cult of the Lamb	LOCALLOW\Massive Monster\Cult of the Lamb	
+Cultist Simulator	LOCALLOW\Weather Factory\Cultist Simulator	
+CurrencyManage	PROGRAMFILES\CurrencyManage	HKCU\Software\Liberty Street Software\CurrencyManage
+CurseForge	LOCAL\curseforge-updater;PROGRAMS\CurseForge Windows;ROAMING\CurseForge	
+CustomFolder	PROGRAMFILES\CustomFolder	HKCU\Software\CustomFolder
+CuteFTP	LOCAL\Globalscape\CuteFTP;ROAMING\Globalscape\CuteFTP	
+CutePDF Writer	LOCAL\CutePDF Writer	HKCU\Software\Acro Software Inc\CPW
+Cyber Privacy Suite	LOCAL\CyberPrivacySuite;ROAMING\Cyber Privacy Suite	
+Cyberduck	ROAMING\Cyberduck	HKCR\.cyberducklicense
+Cyberlab	LOCAL\Cyberlab	HKCU\Software\ZookaWare
+CyberLink AudioDirector	LOCAL\Cyberlink\AudioDirector	HKCU\Software\CyberLink\AudioDirector4;HKCU\Software\CyberLink\AudioDirector5;HKCU\Software\CyberLink\AudioDirector6;HKCU\Software\CyberLink\AudioDirector7;HKCU\Software\CyberLink\AudioDirector8;HKCU\Software\CyberLink\AudioDirector9
+CyberLink ColorDirector	LOCAL\Cyberlink\ColorDirector	HKCU\Software\CyberLink\ColorDirector3;HKCU\Software\CyberLink\ColorDirector4;HKCU\Software\CyberLink\ColorDirector5;HKCU\Software\CyberLink\ColorDirector6;HKCU\Software\CyberLink\ColorDirector7
+CyberLink Power2Go	LOCAL\Cyberlink\Power2Go*;PROGRAMFILES\Cyberlink\Power2Go*	HKCU\Software\CyberLink\Power2Go10;HKCU\Software\CyberLink\Power2Go11;HKCU\Software\CyberLink\Power2Go12;HKCU\Software\CyberLink\Power2Go9
+Cyberlink PowerCinema	LOCAL\PowerCinema	HKCU\Software\Cyberlink\PowerCinema
+CyberLink PowerDVD	LOCAL\Cyberlink\PowerDVD*;PROGRAMDATA\CyberLink\PowerDVD*	HKCU\Software\CyberLink\PowerDVD14;HKCU\Software\CyberLink\PowerDVD15;HKCU\Software\CyberLink\PowerDVD16;HKCU\Software\CyberLink\PowerDVD17;HKCU\Software\CyberLink\PowerDVD18;HKCU\Software\CyberLink\PowerDVD19;HKCU\Software\CyberLink\PowerDVD20;HKCU\Software\CyberLink\PowerDVD21;HKCU\Software\CyberLink\PowerDVD22
+CyberLink PowerProducer	PROGRAMFILES\HomeCinema	%ProgramFiles%\HomeCinema
+CyberScrub Privacy Suite	ROAMING\CyberScrub	HKCU\Software\CyberScrub\Privacy Suite
+Cybertron Privacy Eraser	ROAMING\Cybertron	
+Cycling '74	ROAMING\Cycling '74	
+CzDC	ROAMING\CzDC	
+Daemon Tools	PROGRAMDATA\DAEMON Tools*;ROAMING\DAEMON Tools*	HKCU\Software\Disc Soft;HKCU\Software\DT Soft
+Danger Scavenger	LOCALLOW\Star Drifters\Danger Scavenger	HKCU\Software\Valve\Steam\Apps\1169740
+Dangerous Waters	PROGRAMFILES\Sonalysts Combat Simulations\Dangerous Waters	%ProgramFiles%\Sonalysts Combat Simulations\Dangerous Waters;HKCU\Software\Valve\Steam\Apps\1600
+DARK	ROAMING\Kalypso Media\Dark	HKCU\Software\Valve\Steam\Apps\225360
+Dark Manor	ROAMING\DarkManor	
+DarkComet RAT	ROAMING\DCLogs	
+Darksiders Genesis	LOCAL\THQ Nordic\Darksiders Genesis	
+Dashlane	ROAMING\Dashlane	
+DataTron 7	PROGRAMFILES\DataTron7	%ProgramFiles%\DataTron7
+Daum Streaming Agent Manager	LOCAL\KakaoLiveAgent	
+Dawn of War	PROGRAMFILES\Dawn of War*	%ProgramFiles%\Dawn of War*
+DayZ	LOCAL\DayZ	HKCU\Software\Valve\Steam\Apps\221100
+DAZ 3D Studio	ROAMING\DAZ 3D	
+dBpoweramp	ROAMING\dBpoweramp	HKCU\Software\Illustrate\dBpoweramp
+DeadHash	LOCAL\deadhash-updater;ROAMING\deadhash	
+Debenu	PROGRAMDATA\Debenu	HKCU\Software\Debenu
+DECAdry Business Card	ROAMING\DECAdry	
+DeepBurner	ROAMING\DeepBurner	HKCU\Software\Astonsoft\DeepBurner
+Deezer Desktop	PROGRAMS\deezer.desktop;ROAMING\Deezer*	
+Default Programs Editor	LOCAL\factormystic.net\Default Programs Editor	
+Defraggler	PROGRAMFILES\Defraggler	HKCU\Software\Piriform\Defraggler
+Dell	LOCAL\Packages\DellInc.DellUpdate_htrsf667h5kn2;LOCAL\SupportSoft\DellSupportCenter;ROAMING\Creative\DELL Webcam Center	%ProgramFiles%\Dell*;HKLM\Software\Dell;HKLM\Software\PC-Doctor
+Dell Customer Connect	LOCAL\Packages\DellInc.DellCustomerConnect_htrsf667h5kn2	
+Dell Digital Delivery	LOCAL\Packages\DellInc.DellDigitalDelivery_htrsf667h5kn2	
+Dell Help & Support	LOCAL\Packages\DellInc.DellHelpSupport_htrsf667h5kn2	
+Dell Mobile Connect	LOCAL\Packages\ScreenovateTechnologies.DellMobileConnect_htrsf667h5kn2	
+Dell My Dell	LOCAL\Packages\DellInc.MyDell_htrsf667h5kn2	
+Dell Power Manager	LOCAL\Packages\DellInc.DellPowerManager_htrsf667h5kn2	
+Dell PremierColor	LOCAL\Packages\PortraitDisplays.DellPremierColor_2dgmkzkw4h30c	
+Dell Product Registration	LOCAL\Packages\DellInc.DellProductRegistration_htrsf667h5kn2	
+Dell Stage Suite	ROAMING\Dell\Dell Stage	
+Dell SupportAssist	LOCAL\Packages\DellInc.DellSupportAssistforPCs_htrsf667h5kn2;PROGRAMDATA\SupportAssist	
+Deponia	LOCAL\Daedalic Entertainment\Deponia	HKCU\Software\Valve\Steam\Apps\214340
+Desk 365	PROGRAMFILES\Desk 365;PROGRAMFILES\Desk 365*;ROAMING\Desk 365*	%ProgramFiles%\Desk 365*;HKCU\Software\V9\Desk 365;HKLM\Software\V9\Desk 365 Plus
+Desktop Dialing	ROAMING\Desktop Dialing	
+Desktop SMS	PROGRAMFILES\IDM\Desktop SMS	%ProgramFiles%\IDM\Desktop SMS
+Deutsche Bank Autobahn Toolbar	LOCAL\Deutsche Bank	
+DeviceDoctor	ROAMING\DeviceDoctorSoftware	
+Devolo Cockpit	PROGRAMFILES\devolo	HKLM\Software\devolo\dLAN
+Devolutions Remote Desktop Manager	LOCAL\Devolutions;ROAMING\Devolutions	
+Dexpot	ROAMING\Dexpot	
+DFX	LOCAL\DFX	HKCU\Software\DFX
+Diablo II/III	PROGRAMFILES\Diablo II;PROGRAMFILES\Diablo III*	HKCU\Software\Blizzard Entertainment\D3;HKCU\Software\Blizzard Entertainment\Diablo II
+Diagnose Windows	PROGRAMFILES\Diagnose Windows	%ProgramFiles%\Diagnose Windows
+Digi Net Mobile	PROGRAMDATA\Digi Net Mobile	
+Digital Confidence Batch Purifier	ROAMING\Digital Confidence	
+Digital Janitor	ROAMING\Digital Janitor	HKCU\Software\Davide Vitelaru\Digital Janitor
+Directory Lister	PROGRAMFILES\Directory Lister*	%ProgramFiles%\Directory Lister*
+Directory Opus	LOCAL\GPSoftware\Directory Opus;ROAMING\GPSoftware\Directory Opus	HKLM\Software\GPSoftware\Directory Opus
+Disco Elysium	LOCALLOW\ZAUM Studio\Disco Elysium	
+Discord	LOCAL\Discord*;ROAMING\Discord*	HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Discord;HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\DiscordCanary;HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\DiscordPTB
+Disk Space Fan	ROAMING\DiskSpaceFan	HKCU\Software\Cookapp\DSF4
+DiskBoss	LOCAL\DiskBoss Ultimate	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\DiskBoss Ultimate
+DiskMax	ROAMING\KoshyJohn.com\DiskMax	
+DiskTrix Ultimate Defrag	PROGRAMFILES\Disktrix	%ProgramFiles%\Disktrix\UltimateDefrag
+DisplayFusion	LOCAL\DisplayFusion;PROGRAMDATA\Binary Fortress Software\DisplayFusion;ROAMING\DisplayFusion	HKCU\Software\Binary Fortress Software\DisplayFusion
+DivX	PROGRAMDATA\DivX;ROAMING\DivX	HKCU\Software\DivX;HKLM\Software\DivXNetworks
+Dj MixStation	PROGRAMFILES\ejay\Dj MixStation*	%ProgramFiles%\ejay\Dj MixStation*
+DocuCom PDF	ROAMING\Zeon\DocuCom	
+Dolby Access	LOCAL\Packages\DolbyLaboratories.DolbyAccess_rz1tebttyb220	
+Donkey Kong Country	PROGRAMFILES\Donkey Kong Country	%ProgramFiles%\Donkey Kong Country
+Donut County	LOCALLOW\Annapurna Interactive\Donut County	
+DOOM 2016	LOCAL\id Software\DOOM	HKCU\Software\Valve\Steam\Apps\379720
+Download Accelerator Plus	PROGRAMFILES\DAP	%ProgramFiles%\DAP;HKCU\Software\SpeedBit\Download Accelerator
+Download Manager	ROAMING\Download Manager	
+DownTango	LOCAL\DownTango	
+Doxygen	PROGRAMFILES\Doxygen	%ProgramFiles%\Doxygen
+Dr. Despicable's Dastardly Deeds	ROAMING\HitPoint Studios\DrD	
+DraftSight	LOCAL\Dassault Systemes\DraftSight;ROAMING\DraftSight	HKCU\Software\Dassault Systemes\DraftSight;HKLM\Software\Dassualt Systemes\DraftSight
+Dragon Age: Origins	PROGRAMDATA\BioWare\Dragon Age	HKCU\Software\BioWare\Dragon Age;HKLM\Software\BioWare\Dragon Age
+Dragon UnPACKer 5	PROGRAMFILES\Dragon UnPACKer 5	HKCU\Software\Dragon Software\Dragon UnPACKer 5
+Dream Aquarium	PROGRAMFILES\Dream Aquarium	%ProgramFiles%\Dream Aquarium
+DriveImage XML	PROGRAMFILES\Runtime Software\DriveImage XML	HKLM\Software\Runtime Software\DIXML
+DriverEasy	PROGRAMFILES\Easeware\DriverEasy;ROAMING\Easeware\DriverEasy	%ProgramFiles%\Easeware\DriverEasy
+DriverGenius	LOCAL\DriverGenius;PROGRAMDATA\DriverGenius;PROGRAMFILES\Driver-Soft\DriverGenius	%ProgramFiles%\Driver-Soft\DriverGenius;HKLM\Software\Driver-Soft\DriverGenius
+DriverMax	LOCAL\Innovative Solutions\DriverMax;PROGRAMFILES\Innovative Solutions\DriverMax	HKCU\Software\Innovative Solutions\DriverMax
+Dropbox	LOCAL\Dropbox;LOCAL\Packages\DropboxInc.Dropbox_xbfy0k16fey96;PROGRAMDATA\Dropbox;PROGRAMFILES\Dropbox;ROAMING\DropBoxOem	HKCU\Software\Dropbox
+DS4Windows	ROAMING\DS4Windows	
+DSDCS InputMapper	PROGRAMFILES\DSDCS	%ProgramFiles%\DSDCS
+DU Meter	PROGRAMDATA\Hagel Technologies\DU Meter	HKCU\Software\Hagel\DU Meter
+DuckieTV	ROAMING\DuckieTV	
+Dungeons - The Dark Lord	ROAMING\Kalypso Media\Dungeons - The Dark Lord	
+Dungreed	LOCALLOW\TeamHoray\Dungreed	
+dupeGuru	ROAMING\Hardcoded Software\dupeGuru	
+DupKiller	PROGRAMFILES\DupKilIer	%ProgramFiles%\DupKilIer
+Duplicate Cleaner	ROAMING\DigitalVolcano;ROAMING\DigitalVolcano\DuplicateCleaner	
+DUSK	LOCALLOW\David Szymanski\Dusk	HKCU\Software\Valve\Steam\Apps\519860
+DVBDream	PROGRAMFILES\dvbdream	HKLM\Software\DVBDream
+DVBViewer	PROGRAMDATA\CMUV\DVBViewer;PROGRAMDATA\CMUV\DVBViewer*;PROGRAMFILES\DVBViewer;ROAMING\CMUV\DVBViewer*	HKLM\Software\CM&V\DVBViewer
+DVD Flick	PROGRAMFILES\DVD Flick;ROAMING\DVD Flick	%ProgramFiles%\DVD Flick
+DVD Shrink	PROGRAMDATA\DVD Shrink	HKCU\Software\DVD Shrink
+DVD-Cloner	PROGRAMDATA\DVD-Cloner*;PROGRAMFILES\DVD-Cloner Platinum;PROGRAMFILES\DVD-Cloner*;ROAMING\DVD-Cloner*	HKCU\Software\Dvd-cloner;HKCU\Software\DVD-Cloner Gold
+DVD-Ranger	PROGRAMDATA\DVDRanger	HKLM\Software\DVD-Ranger
+dvdcss	ROAMING\.dvdcss;ROAMING\dvdcss*	
+DVDFab	LOCAL\DVDFab*;ROAMING\DVDFab;ROAMING\DVDFab Player*	HKCU\Software\DVDFab;HKCU\Software\DVDFab Passkey;HKCU\Software\FabPlayer
+DVDVideoSoft	LOCAL\DVDVideoSoftTB;ROAMING\DVDVideoSoft	HKCU\Software\AppDataLow\Software\DVDVideoSoftTB;HKCU\Software\DVDVideoSoft
+DVDx	PROGRAMFILES\DVDx	HKCU\Software\DVDx
+Dyn	PROGRAMDATA\Dyn	HKCU\Software\Dyn\Dyn Updater
+Dynalist Obsidian	ROAMING\Obsidian	
+Dynamo	ROAMING\Dynamo	
+Eagle Animation	LOCAL\EagleAnimation;ROAMING\@brick-a-brack\eagle-animation;ROAMING\eagle-animation	
+Earth Alerts	ROAMING\Earth Alerts	HKCU\Software\South Wind Technologies\Earth Alerts
+EaseUS Data Recovery Wizard	PROGRAMFILES\EaseUS\EaseUS Data Recovery Wizard	%ProgramFiles%\EaseUS\EaseUS Data Recovery Wizard
+EaseUS KeyFinder	LOCAL\EaseUS\KeyFinder	
+EaseUS MobiSaver	PROGRAMFILES\EaseUS\EaseUS MobiSaver*	HKLM\Software\EASEUS\EASEUS IPhone Wizard;HKLM\Software\EaseUS\Mobisaver for Android
+EaseUS Partition Master	PROGRAMFILES\EASEUS\EASEUS Partition Master*	HKCU\Software\EASEUS\EASEUS Partition Manager
+EaseUS ToDo	PROGRAMFILES\EaseUS\Todo Backup	HKCU\Software\EaseUS\EaseUS Todo Backup
+East-Tec Eraser	PROGRAMDATA\East-Tec;PROGRAMFILES\east-tec Eraser	HKLM\Software\East-Tec\east-tec Eraser
+Easy Anti-Cheat	ROAMING\EasyAntiCheat	
+Easy Duplicate Finder	PROGRAMFILES\Easy Duplicate Finder 4;ROAMING\EasyDuplicateFinder	%ProgramFiles%\Easy Duplicate Finder 4;HKCU\Software\Easy Duplicate Finder
+EC XTRA Timer	ROAMING\The Toro Company	
+Ecosia Browser	LOCAL\EcosiaBrowser;PROGRAMFILES\EcosiaBrowser	
+Edna & Harvey: Harvey's New Eyes	LOCAL\Daedalic Entertainment\Harvey	HKCU\Software\Valve\Steam\Apps\219910
+Efficient Calendar	ROAMING\Efficient Calendar	
+EFSoftware	ROAMING\EFSoftware	
+Elcomsoft Password Recovery	PROGRAMDATA\Elcomsoft Password Recovery;PROGRAMFILES\Elcomsoft Password Recovery	HKCU\Software\ElcomSoft\Advanced Archive Password Recovery;HKCU\Software\ElcomSoft\Advanced Office Password Recovery;HKCU\Software\ElcomSoft\Advanced PDF Password Recovery;HKCU\Software\ElcomSoft\Distributed Password Recovery;HKCU\Software\ElcomSoft\Elcomsoft Internet Password Breaker;HKCU\Software\ElcomSoft\Elcomsoft Phone Password Breaker;HKCU\Software\ElcomSoft\Elcomsoft Proactive Password Auditor;HKCU\Software\ElcomSoft\Elcomsoft Wireless Security Auditor
+Electric Sheep	PROGRAMDATA\ElectricSheep	
+ElsterFormular	PROGRAMDATA\elsterformular;ROAMING\elsterformular	
+Eltima SWF Player	ROAMING\Eltima Software\SWF Player	
+Eluktronics Bluetooth Device Firmware Update Tool	PROGRAMDATA\BT_DFU_Tool	
+Eluktronics Control Center	LOCAL\Packages\ControlCenter3_wrbgcf7aesyd8;PROGRAMFILES\OEM\Eluktronics Control Center	%ProgramFiles%\OEM\Eluktronics Control Center
+eM Client	ROAMING\eM Client	HKCU\Software\eM Client
+Email Address Collector	ROAMING\DS Development\EAC	
+EmailTray	LOCALLOW\EmailTray	HKCU\Software\EmailTray
+EMCO Software	PROGRAMDATA\EMCO	
+Empire Earth	PROGRAMFILES\Empire Earth	%ProgramFiles%\Empire Earth
+Emsisoft HiJackFree	PROGRAMFILES\Emsisoft HiJackFree	HKLM\Software\Emsi Software GmbH\a-squared HiJackFree
+eMule	LOCAL\eMule;PROGRAMDATA\eMule;PROGRAMFILES\eMule	HKCU\Software\eMule
+EndNote X6	PROGRAMFILES\EndNote X6;PROGRAMFILES\EndNote*;ROAMING\EndNote	HKLM\Software\ISI ResearchSoft\EndNote
+EnhanceMy XP/Vista/Se7en/8	ROAMING\SeriousBit\EnhanceMy*	
+Enhanso	ROAMING\SeriousBit\Enhanso	
+Enpass	LOCAL\Sinew Software Systems Pvt Ltd\Enpass;ROAMING\Sinew Software Systems Pvt Ltd\Enpass	
+Epic Games Launcher	LOCAL\Epic Games;LOCAL\EpicGames;LOCAL\EpicGamesLauncher;LOCALLOW\EpicGamesLauncher;PROGRAMDATA\Epic	HKCU\Software\Epic Games\EpicGamesLauncher
+Epic Privacy Browser	LOCAL\Epic Privacy Browser;PROGRAMFILES\Epic Privacy Browser	
+Epson	ROAMING\com.epson.printlayout	HKCU\Software\EPSON
+Eraser	PROGRAMFILES\Eraser*	HKCU\Software\Heidi Computers Ltd\Eraser\5.5
+Erosion	LOCAL\Erosion	
+ESET	PROGRAMDATA\ESET;PROGRAMFILES\ESET	HKLM\Software\ESET\ESET Security
+eSignaDesktop	ROAMING\Indenova\eSigna Desktop	
+eSobi	ROAMING\eSobi	
+Essential NetTools 3	PROGRAMFILES\Essential NetTools	%ProgramFiles%\Essential NetTools;HKCU\Software\ENT3
+EssentialPIM	ROAMING\EssentialPIM;ROAMING\EssentialPIM*	HKLM\Software\clients\mail\essentialpim pro
+Esumsoft POP Peeper	ROAMING\POP Peeper	
+Etwok NetSpot	ROAMING\Etwok	
+EurekaLog	ROAMING\Neos Eureka S.r.l\EurekaLog	
+EuroSYSTEMS CoCut Professional 2011	PROGRAMFILES\EUROSYSTEMS\CoCut Professional 2011;ROAMING\EUROSYSTEMS\CoCut Professional 2011 15	HKCU\Software\EuroSYSTEMS\CoCut Professional 2011
+EuroSYSTEMS SmartCut Pro	PROGRAMFILES\EUROSYSTEMS\SmartCut Pro	HKCU\Software\EuroSYSTEMS
+Eusing Cleaner	ROAMING\Eusing\Eusing Cleaner	
+Eusing Free Registry Cleaner	ROAMING\Eusing\Free Registry Cleaner	
+Eusing Launcher	ROAMING\Eusing\Eusing Launcher	
+Evernote	LOCAL\Evernote;LOCALLOW\Evernote	
+Everyday Genius: SquareLogic	ROAMING\SquareLogic	HKCU\Software\Valve\Steam\Apps\32150
+Everything	LOCAL\EverythingToolbar;PROGRAMFILES\Everything;ROAMING\Everything	%ProgramFiles%\Everything
+Evince Document Viewer	LOCAL\Apps\Evince-*	
+ExeIco	PROGRAMFILES\ExeIco	HKCU\Software\XTZY\ExeIcon
+ExifPro	PROGRAMDATA\MiK\ExifPro	HKCU\Software\MKowalski\ExifPro
+Exodus	ROAMING\Exodus	HKCU\Software\Jabber\Exodus
+ExplorerXP	PROGRAMFILES\ExplorerXP	%ProgramFiles%\ExplorerXP
+Express Photo Digital	PROGRAMFILES\Express Digital\ExpressPhoto*	%ProgramFiles%\Express Digital\ExpressPhoto*
+EZ Backup Ultimate	ROAMING\EZ Backup Ultimate	HKCU\Software\Perception\EZ Backup Ultimate
+Facebook	LOCAL\Packages\FACEBOOK.FACEBOOK_8xx8rvfyw5nnt	
+Facebook Messenger	LOCAL\Facebook	
+FACEIT Client	ROAMING\FACEIT	
+Factorio	ROAMING\Factorio	HKCU\Software\Valve\Steam\Apps\427520
+Fallout Shelter	LOCAL\FalloutShelter	
+Famatech Advanced IP Scanner	PROGRAMFILES\Advanced IP Scanner*	%ProgramFiles%\Advanced IP Scanner*;HKCU\Software\famatech\Advanced IP Scanner;HKCU\Software\famatech\advanced_ip_scanner
+Fast Clean Pro	LOCAL\Fastcleanpro	
+FastCopy	ROAMING\FastCopy	
+FastStone Capture	ROAMING\FastStone\FSC	HKCU\Software\FastStone Capture
+FatBatt	PROGRAMDATA\MiserWare\FatBatt	HKCU\Software\MiserWare, Inc.\FatBatt
+FBReader	PROGRAMFILES\FBReader	%ProgramFiles%\FBReader;HKCU\Software\FBReader
+FEZ	ROAMING\FEZ	HKCU\Software\Valve\Steam\Apps\224760
+FFsplit	PROGRAMFILES\FFsplit;ROAMING\FFsplit	%ProgramFiles%\FFsplit
+FIGHTERStools	PROGRAMDATA\Fighters;ROAMING\Fighters	HKCU\Software\Fighters
+File Renamer Basic	LOCAL\File Renamer Basic	
+FileCleaner	ROAMING\FileCleaner	HKCU\Software\WebMinds, Inc\FileCleaner
+FileMind QuickFix	PROGRAMFILES\Metability Software\FileMindQuickFix	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\{92789900-80D0-4B61-B742-7897964A69AB}_is1
+FileZilla	PROGRAMFILES\FileZilla FTP Client	HKLM\Software\FileZilla Client
+Final Factory	LOCALLOW\Never Games\FinalFactory	
+FINAM Forex Terminal	PROGRAMFILES\FINAM Forex Terminal	%ProgramFiles%\FINAM Forex Terminal
+Find	PROGRAMFILES\Find Junk Files	%ProgramFiles%\Find Junk Files
+Finetuneapps AI Text Scanner	LOCAL\Packages\7549finetuneapps.DocumentScannerOCRPDFImagetoText_6a8h0qfxmjx9c	
+Firebird Project	PROGRAMFILES\Firebird	HKLM\Software\Firebird Project
+Fishdom H2O	ROAMING\Playrix Entertainment\Fishdom H2O Final	
+FixCleaner	ROAMING\FixCleaner	
+FL Studio	PROGRAMFILES\Image-Line\FL Studio*	%ProgramFiles%\Image-Line\FL Studio*
+Flame Keeper	LOCALLOW\Untold Tales\Flame Keeper	
+FlashFXP	PROGRAMFILES\FlashFXP	HKLM\Software\FlashFXP
+FlashIntegro	PROGRAMFILES\FlashIntegro;ROAMING\FlashIntegro	%ProgramFiles%\FlashIntegro
+Flashpoint Launcher	ROAMING\Flashpoint-Launcher	
+Flexibits Fantastical	LOCAL\Packages\FlexibitsInc.Fantastical_xhwyj10g4qjsr	
+FLEXnet	PROGRAMDATA\FLEXnet	HKCU\Software\FlexNet;HKLM\System\CurrentControlSet\services\FLEXnet Licensing Service
+Floorp	LOCAL\Floorp;ROAMING\Floorp	
+FocusOn Image Viewer	LOCAL\Pintosoft\FocusOn Image Viewer;PROGRAMFILES\Pintosoft\FocusOn Image Viewer	HKLM\Software\Pintosoft\FocusOn Image Viewer
+FonePaw Data Recovery	LOCAL\FonePaw	
+FontBase	ROAMING\FontBase	
+Foobar2000	PROGRAMFILES\foobar2000;ROAMING\foobar2000	%ProgramFiles%\foobar2000;HKLM\Software\foobar2000
+fopnu	ROAMING\fopnu	
+Ford Sync My iTunes	ROAMING\Ford Motor Company	
+ForgetBox	ROAMING\ForgetBox	HKCU\Software\ForgetBox SAS
+Format Factory	PROGRAMFILES\FormatFactory	%ProgramFiles%\FormatFactory
+Fort Firewall	LOCAL\Fort Firewall	
+Forte Agent	ROAMING\Forte	HKLM\Software\Forte
+Fortnite	LOCAL\FortniteGame*	
+Forward Observer	PROGRAMFILES\AAForwardObserver	%ProgramFiles%\AAForwardObserver
+Fotoboeken	LOCAL\Albelli.be Fotoboeken	
+Fotoworks XL	PROGRAMFILES\FotoWorksXL*	%ProgramFiles%\FotoWorksXL*
+Found: Free to Play	ROAMING\Elephant Games\Found - Free to Play	
+Fox Digital Copy	ROAMING\Fox Digital Copy	
+Foxit PDF Editor	LOCALLOW\Foxit;PROGRAMDATA\Foxit Software\Foxit PDF Editor;ROAMING\Foxit Software\Foxit PDF Editor;ROAMING\Foxit Software\Foxit PDF Editor*	
+Foxit PhantomPDF	LOCAL\Foxit PhantomPDF;PROGRAMFILES\Foxit Software\Foxit PhantomPDF;ROAMING\Foxit Software\Foxit PhantomPDF	HKCU\Software\Foxit Software\Foxit PhantomPDF 6.0;HKCU\Software\Foxit Software\Foxit PhantomPDF 7.0;HKCU\Software\Foxit Software\Foxit PhantomPDF 8.0;HKCU\Software\Foxit Software\Foxit PhantomPDF 9.0
+Foxit Reader	LOCAL\Foxit Reader;PROGRAMFILES\Foxit Software\Foxit Reader;ROAMING\Foxit Software\Foxit Reader	HKCU\Software\Foxit Software\Foxit Reader 6.0;HKCU\Software\Foxit Software\Foxit Reader 7.0
+Free Blu-ray Ripper	LOCAL\Blu-ray Master\Free Blu-ray Ripper	
+Free Download Manager	ROAMING\Free Download Manager	HKCU\Software\FreeDownloadManager.ORG\Free Download Manager
+Free Editor	PROGRAMFILES\Free Editor	%ProgramFiles%\Free Editor
+Free Opener	PROGRAMFILES\Free Opener	%ProgramFiles%\Free Opener
+Free Snipping Tool	ROAMING\Free Snipping Tool	
+Free Viewer	PROGRAMFILES\Free Viewer	%ProgramFiles%\Free Viewer
+FreeCommander XE	LOCAL\FreeCommanderXE;PROGRAMFILES\FreeCommander XE	
+FreeFileSync	PROGRAMFILES\FreeFileSync;ROAMING\FreeFileSync	
+FreeFixer	LOCAL\FreeFixer	
+Freemake Video Converter	PROGRAMDATA\Freemake\FreemakeVideoConverter	
+Freenet	LOCAL\Freenet	HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Freenet
+Freeplane	ROAMING\Freeplane	
+Frigate3	ROAMING\Frigate3	
+FrostWire	ROAMING\FrostWire	HKLM\Software\FrostWire
+G-Data	PROGRAMDATA\G Data;PROGRAMFILES\G Data	HKCU\Software\G Data
+Gainedge Better Explorer	PROGRAMFILES\Better Explorer;ROAMING\BExplorer	%ProgramFiles%\Better Explorer
+Gajim	ROAMING\Gajim	
+Game-Cloner	ROAMING\Game-Cloner	
+GameAnalyics	LOCAL\GameAnalyics	
+GameRanger	ROAMING\GameRanger	
+GameSave Manager	PROGRAMFILES\GameSave Manager*;ROAMING\GameSave Manager*	HKCR\GSM_gsba;HKCR\GSM_gsdu;HKCR\GSM_gsms
+Gardenscapes	ROAMING\Playrix Entertainment\Gardenscapes	
+Garena	PROGRAMDATA\Garena	
+Garmin MapSource	ROAMING\GARMIN\MapSource	HKCU\Software\Garmin\MapSource
+Geek Uninstaller	ROAMING\Geek Uninstaller	HKCU\Software\Geek Uninstaller
+GeekSquad	PROGRAMDATA\Geek Squad	
+Genie-Soft	ROAMING\Genie-soft	HKCU\Software\Genie-Soft
+Genspark Browser	LOCAL\GensparkSoftware\Genspark-Browser;PROGRAMFILES\GensparkSoftware\Genspark-Browser	
+Genymobile	LOCAL\Genymobile	HKCU\Software\Genymobile
+GeoVid Video Avatar	PROGRAMFILES\GeoVid;ROAMING\GeoVid	%ProgramFiles%\GeoVid\Video Avatar
+GetFLV	PROGRAMFILES\GetFLV	%ProgramFiles%\GetFLV;HKCU\Software\GetFLV
+GetRight	ROAMING\GetRight*	HKCU\Software\Headlight\GetRight
+Getting Over It with Bennett Foddy	LOCALLOW\Bennett Foddy\Getting Over It	
+GFI LanGuard	PROGRAMDATA\GFI Software\LanGuard*;PROGRAMFILES\GFI\LANguard*	%ProgramFiles%\GFI\LANguard*
+Ghost Browser	LOCAL\GhostBrowser;PROGRAMFILES\GhostBrowser	
+Ghostbuster	ROAMING\Ghostbuster	
+GhostMouse	PROGRAMFILES\GhostMouse	%ProgramFiles%\GhostMouse
+GIGABYTE ControlCenter	PROGRAMFILES\GIGABYTE\Control Center	%ProgramFiles%\ControlCenter;%ProgramFiles%\GIGABYTE\Control Center
+GIGABYTE EasyTune6	PROGRAMFILES\A58-Easytune6	%ProgramFiles%\A58-Easytune6
+GigaTribe	LOCAL\Shalsoft\Gigatribe	HKCU\Software\ShalSoft\GigaTribe
+GIMP	LOCAL\GIMP	
+Ginger	PROGRAMFILES\Ginger	%ProgramFiles%\Ginger
+GitHub Desktop	LOCAL\GitHub;LOCAL\GitHubDesktop	HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\GitHubDesktop
+Gizmo	ROAMING\Gizmo	
+Glary Utilities	ROAMING\GlarySoft\Glary Utilities	HKCU\Software\GlarySoft\Glary Utilities 5
+Global Delight Technologies Boom 3D	LOCAL\Packages\GlobalDelightTechnologies.Boom3D_b7pwcagxvespy	
+Globus Privacy	PROGRAMDATA\Globus Privacy	
+GMote	ROAMING\Gmote	
+Goalscape	PROGRAMFILES\GoalScape	%ProgramFiles%\GoalScape
+Going Under	LOCALLOW\Aggro Crab\Going Under	HKCU\Software\Valve\Steam\Apps\1154810
+GoldenCheetah	LOCAL\GoldenCheetah	
+GoldKey Acellus	LOCAL\Packages\GoldKeyCorporation.Acellus_v2rn50m687qry	
+Gom Player	ROAMING\GRETECH\GomPlayer	HKCU\Software\GRETECH\GomPlayer
+GoodSync	ROAMING\GoodSync	HKCU\Software\Siber Systems\GoodSync
+Google App	LOCAL\Google\Google	
+Google Apps Sync	LOCAL\Google\Google Apps*;ROAMING\Google\Google Apps*	
+Google Chrome	LOCAL\Google\Chrome*;PROGRAMFILES\Google\Chrome*	
+Google Drive	LOCAL\Google\Drive;LOCAL\Google\Drive Plugin for Office;LOCAL\Google\drivefs;PROGRAMFILES\Google\Drive	%ProgramFiles%\Google\Drive;HKCU\Software\Google\Drive
+Google Earth	LOCALLOW\Google\GoogleEarth;PROGRAMFILES\Google\GoogleEarth	
+Google Quick Share	LOCAL\Packages\NearbyShare_21hpf16v5xp10	
+GoPlayer	PROGRAMFILES\GoPlayer	%ProgramFiles%\GoPlayer
+GradeKeeper	ROAMING\Gradekeeper	HKCU\Software\Gradekeeper
+Grammarly	ROAMING\Grammarly	
+Graphisoft BIMx	LOCAL\Packages\GraphisoftSE.21795B871412D_ry7td4y6vfzjt	
+Green Ranch	ROAMING\Palaplay\GreenRanch_Survey	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Green RanchFINAL
+Greenfish Icon Editor Pro	LOCAL\gfie	
+Greenshot	LOCAL\Greenshot	
+Grim Tales: The Wishes CE	ROAMING\Elephant Games\Grim Tales The Wishes CE	
+GRIME	LOCALLOW\Clover Bite\GRIME	
+GroupWise Messenger	LOCAL\Novell\GroupWise Messenger	HKCU\Software\Novell\Messenger
+Growl	LOCAL\Growl	HKCU\Software\Growl
+GS RichCopy 360	PROGRAMFILES\GuruSquad\GS RichCopy 360	%ProgramFiles%\GuruSquad\GS RichCopy 360
+gSyncit	ROAMING\gSyncit	
+Guild Wars	PROGRAMFILES\Guild Wars*;ROAMING\Guild Wars*	%ProgramFiles%\Guild Wars*
+Gwent - The Witcher Card Game	LOCALLOW\CDProjektRED\Gwent;PROGRAMDATA\CDProjekt RED\Gwent	HKCU\Software\CDProjektRED\Gwent
+Halite	LOCAL\Halite	
+Halls of Torment	ROAMING\HallsOfTorment	HKCU\Software\Valve\Steam\Apps\2218750
+Halo: Spartan Assault	LOCAL\Packages\Microsoft.HaloSpartanAssault_8wekyb3d8bbwe	
+Hancom Office	ROAMING\HNC\Office	
+HandBrake	PROGRAMFILES\HandBrake;ROAMING\HandBrake	%ProgramFiles%\HandBrake
+Handy	ROAMING\Novosoft\Handy Backup	HKCU\Software\Novosoft\Handy Backup
+Happy Cloud	PROGRAMDATA\HappyCloud	HKCU\Software\HappyCloud
+Hard Disk Sentinel	PROGRAMFILES\Hard Disk Sentinel	%ProgramFiles%\Hard Disk Sentinel
+Hard Drive Inspector	PROGRAMDATA\AltrixSoft\Hard Drive Inspector	
+HDCleaner	PROGRAMFILES\HDCleaner	%ProgramFiles%\HDCleaner
+HDD Health	PROGRAMFILES\HDD Health	HKLM\System\CurrentControlSet\services\HDDHealth
+HDD Regenerator	PROGRAMFILES\HDD Regenerator	%ProgramFiles%\HDD Regenerator
+HDD Thermometer	PROGRAMDATA\HDD Thermometer	HKCU\Software\RSD Software, Inc.\HDD Thermometer
+Hearthstone	LOCAL\Blizzard\Hearthstone;PROGRAMFILES\Hearthstone	HKCU\Software\Blizzard Entertainment\Hearthstone
+Helium	LOCAL\imput\Helium;PROGRAMFILES\imput\Helium	
+Helium Music Manager	ROAMING\Intermedia Software\Helium *	
+herdProtect Anti-Malware Scanner	PROGRAMFILES\Reason\herdProtect	%ProgramFiles%\Reason\herdProtect\Scanner;HKCU\Software\Reason\herdProtect
+Heroes of the Storm	LOCAL\Blizzard Entertainment\Heroes of the Storm	HKLM\Software\Blizzard Entertainment\Heroes of the Storm
+Heroic Games Launcher	ROAMING\Heroic	
+HexChat	ROAMING\HexChat	
+HiBit Uninstaller	ROAMING\HiBitSoftware\HiBit Uninstaller	
+Hide.me VPN	ROAMING\Hide.me	
+HistoryKill	LOCAL\HistoryKill	
+HitmanPro	PROGRAMDATA\HitmanPro;PROGRAMFILES\Hitman Pro*	HKCU\Software\HitMan Pro;HKCU\Software\HitMan Pro 2;HKCU\Software\HitMan Pro 3;HKLM\Software\HitmanPro
+Holiday Express	PROGRAMFILES\GameHouse Games Collection\Holiday Express;PROGRAMFILES\Holiday Express	HKLM\Software\GameHouse\Holiday Express;HKLM\Software\HipSoft\Holiday Express
+Hostile Makeover	ROAMING\Merscom\Hostile Makeover	
+HostsMan	PROGRAMDATA\abelhadigital.com\HostsMan	
+HostsMan HostsServer	PROGRAMFILES\HostsMan	%ProgramFiles%\HostsMan\hostssrv.exe;HKLM\Software\abelhadigital.com\HostsServer
+Hotspot Shield	LOCALLOW\Hotspot_Shield;PROGRAMDATA\Hotspot Shield;PROGRAMFILES\Hotspot Shield	%ProgramFiles%\Hotspot Shield
+Hover Desk	PROGRAMFILES\HoverDesk	%ProgramFiles%\HoverDesk
+HP	LOCAL\TouchSmartData;ROAMING\hpqlog	%ProgramFiles%\HPQ\Shared\Sierra Wireless;HKCU\Software\HP
+HP Display Center	LOCAL\Packages\AD2F1837.HPDisplayCenter_v10z8vjag6ke6	
+HP Guide	LOCAL\HP Guide	
+HP HyperX NGENUITY	LOCAL\Packages\33C30B79.HyperXNGenuity_0a78dr3hq0pvt	
+HP Jumpstart	LOCAL\HP Jumpstart Apps	
+HP OMEN Gaming Hub	LOCAL\HPOMEN;LOCAL\Packages\AD2F1837.OMENCommandCenter_v10z8vjag6ke6	
+HP Smart	LOCAL\Packages\AD2F1837.HPPrinterControl_v10z8vjag6ke6	
+HP Support Assistant	LOCAL\Packages\AD2F1837.HPSupportAssistant_v10z8vjag6ke6	
+HTC Home Apis	PROGRAMFILES\HTC Home	%ProgramFiles%\HTC Home
+Huawei	PROGRAMFILES\HUAWEI Modem Driver	HKLM\Software\Huawei technologies
+Hue Sync	LOCAL\Packages\Signify.HueSync_j13q1hys0cg9e;LOCAL\Signify\huesync;ROAMING\HueSync	
+Hulu	LOCAL\Packages\HULULLC.HULUPLUS_fphbd361v8tya	
+Hulubulu Advanced Renamer	ROAMING\Hulubulu	
+Humble App	ROAMING\Humble App	
+Huru Beach Party	ROAMING\HuruBeachParty	
+HyperSnap	PROGRAMFILES\HyperSnap *	HKCU\Software\Hyperionics\HyperSnap 7;HKCU\Software\Hyperionics\HyperSnap 8
+I2P	PROGRAMFILES\i2p;ROAMING\I2P	%ProgramFiles%\i2p;HKLM\System\CurrentControlSet\Services\i2p
+Icaros	LOCAL\Icaros	
+IceCat	LOCAL\Mozilla\icecat;ROAMING\Mozilla\icecat	
+IceChat	LOCAL\IceChat Networks	
+Icecream Screen Recorder	LOCAL\Icecream	
+Icewind Dale	PROGRAMFILES\Black Isle\Icewind Dale	%ProgramFiles%\Black Isle\Icewind Dale
+IcoFX	ROAMING\IcoFX*	
+IconCool Editor	PROGRAMFILES\IconCoolEditor	%ProgramFiles%\IconCoolEditor
+ID Privacy Shield	PROGRAMFILES\ID Security Suite\ID Privacy Shield	%ProgramFiles%\ID Security Suite\ID Privacy Shield
+idoo Video Editor	PROGRAMFILES\idoo	%ProgramFiles%\idoo\Video Editor
+IDrive	LOCAL\IDrive;PROGRAMDATA\IDrive;PROGRAMFILES\IDriveWindows	%ProgramFiles%\IDriveWindows
+IDT NetGUI	ROAMING\IDT\NetGUI	
+iFunbox	PROGRAMFILES\i-Funbox DevTeam	%ProgramFiles%\i-Funbox DevTeam
+iGP11	PROGRAMFILES\S17L\iGP11	%ProgramFiles%\S17L\iGP11
+ImageGlass	LOCAL\ImageGlass	
+ImagePrinter Pro	LOCAL\ImagePrinter Pro	HKCU\Software\Code Industry\ImagePrinterPro
+ImageRanger	PROGRAMFILES\ImageRanger	%ProgramFiles%\ImageRanger
+Immersity	PROGRAMDATA\Simulated Reality	
+Immunet	PROGRAMDATA\Immunet;PROGRAMFILES\Immunet;ROAMING\Immunet	HKLM\Software\Immunet Protect
+Imo Messenger	ROAMING\Imo Messenger	
+iMobie	ROAMING\iMobie	
+ImTOO iPad Video Converter	PROGRAMFILES\ImTOO\iPad Video Converter	HKCU\Software\ImTOO\iPad Video Converter
+ImTOO Video Converter Ultimate	PROGRAMDATA\ImTOO\Video Converter Ultimate	HKCU\Software\ImTOO\Video Converter Ultimate
+IMVU	LOCAL\IMVU*;ROAMING\IMVU;ROAMING\IMVU Desktop*;ROAMING\IMVU*;ROAMING\IMVUApp;ROAMING\IMVUClient	HKCU\Software\IMVU
+iMyFone Umate	PROGRAMFILES\iMyFone	HKLM\Software\iMyFone\Umate
+Infix PDF Editor	LOCAL\Iceni\Infix	
+inFlow Inventory	PROGRAMDATA\inFlow Inventory;ROAMING\inFlow Inventory	
+InfraRecorder	ROAMING\InfraRecorder	
+InkScape	ROAMING\InkScape	HKLM\Software\Microsoft\Windows\CurrentVersion\App Paths\inkscape.exe
+InnoExtractor	LOCAL\InnoExtractor;PROGRAMFILES\InnoExtractor;ROAMING\InnoExtractor	%ProgramFiles%\InnoExtractor
+Instant Dungeon!	ROAMING\Instant Dungeon	HKCU\Software\Valve\Steam\Apps\326720
+Intel Graphics Command Center	LOCAL\Packages\AppUp.IntelGraphicsExperience_8j3eq9eme6ctt	
+Intel Processor Diagnostic Tool	PROGRAMFILES\Intel Corporation\Intel Processor Diagnostic Tool 64bit	HKCU\Software\Intel Corporation\Intel Processor Diagnostic Tool 64bit
+Intel Thunderbolt Control Center	LOCAL\Packages\AppUp.ThunderboltControlCenter_8j3eq9eme6ctt	
+Intel Unison	LOCAL\Packages\AppUp.IntelTechnologyMDE_8j3eq9eme6ctt	
+Intel Update Manager	PROGRAMDATA\Intel(R) Update Manager	
+Inter-Tel Device	PROGRAMFILES\Inter-Tel	%ProgramFiles%\Inter-Tel
+Internet Business Promoter	ROAMING\IBP	
+Internet Download Manager	PROGRAMFILES\Internet Download Manager	HKCU\Software\DownloadManager
+Intuit Data Protect	LOCAL\Intuit\Intuit Data Protect;PROGRAMDATA\Intuit\Intuit Data Protect	
+Intuit Entitlement Client	PROGRAMDATA\Intuit\Entitlement Client	
+Intuit Proline Tax Import	ROAMING\Intuit\PTI	
+Intuit QuickBooks	LOCAL\Intuit\QuickBooks;PROGRAMDATA\Intuit\Quickbooks;PROGRAMDATA\Intuit\QuickBooks DB Server Manager	HKLM\Software\Intuit\QuickBooks
+Intuit Quicken	PROGRAMDATA\Intuit\Quicken;ROAMING\Intuit\Quicken	HKLM\Software\Intuit\Quicken;HKLM\Software\Quicken
+Intuit TurboTax	PROGRAMDATA\Intuit\TurboTax;PROGRAMFILES\TurboTax*	%ProgramFiles%\TurboTax*
+inZOI	LOCAL\BlueClient	
+IObit Advanced SystemCare	PROGRAMDATA\IObit\Advanced SystemCare*;PROGRAMFILES\IObit\Advanced SystemCare Ultimate;PROGRAMFILES\IObit\Advanced SystemCare*;ROAMING\IObit\Advanced SystemCare*	HKLM\Software\IObit\Advanced SystemCare
+IObit KB Downloader	PROGRAMDATA\IObit\KBDownloader	
+IObit LiveUpdate	PROGRAMFILES\IObit\LiveUpdate	%ProgramFiles%\IObit\LiveUpdate
+IObit Malware Fighter	PROGRAMFILES\IObit\IObit Malware Fighter	%ProgramFiles%\IObit\IObit Malware Fighter
+IObit Smart Defrag	PROGRAMFILES\IObit\Smart Defrag*	%ProgramFiles%\IObit\Smart Defrag*
+IObit Software	ROAMING\IObit\Software Updater	
+IObit StartMenu8	PROGRAMFILES\IObit\Start Menu 8;ROAMING\IObit\StartMenu 8	HKLM\Software\IObit\StartMenu
+IObit Uninstaller	PROGRAMFILES\IObit\iObit Uninstaller;ROAMING\IObit\IObit Uninstaller	
+IP Hider Pro	ROAMING\IP Hider Pro	
+Iperius	PROGRAMDATA\IperiusBackup;PROGRAMFILES\Iperius Backup	%ProgramFiles%\Iperius Backup
+IPinside LWS Agent	LOCALLOW\IPinside	
+iPod-Cloner	PROGRAMFILES\iPod-Cloner	HKCU\Software\iPod-Cloner
+Iridium	LOCAL\Iridium;PROGRAMFILES\Iridium	
+iSkysoft Video Converter	PROGRAMDATA\iSkysoft Video Converter*;PROGRAMFILES\iSkysoft\Video Converter*	HKLM\Software\iSkysoft\iSkysoft Video Converter;HKLM\Software\iSkysoft\iSkysoft Video Converter Ultimate
+iSkysoft Video Editor	PROGRAMFILES\iSkysoft\Video Editor	%ProgramFiles%\iSkysoft\Video Editor
+iSpy	LOCAL\iSpy;ROAMING\iSpy	HKCU\Software\ISpy\ISPY
+iSysCleaner	PROGRAMFILES\Utils\iSysCleaner	%ProgramFiles%\Utils\iSysCleaner
+It Takes Two	LOCAL\ItTakesTwo	
+iTop Screen Recorder	ROAMING\iTop Screen Recorder	
+iTop Screenshot	ROAMING\iTop Screenshot	
+iTop VPN	ROAMING\iTop VPN	
+iWisoft Free Video Converter	PROGRAMFILES\iWisoft Free Video Converter	%ProgramFiles%\iWisoft Free Video Converter
+iXL	ROAMING\Fisher-Price\iXL	
+iZotope RX 2	ROAMING\iZotope	
+Jagex Launcher	PROGRAMDATA\Jagex	
+James Patterson's Women's Murder Club: Twice in a Blue Moon	ROAMING\Flood Light Games\WMC3	
+jAnrufmonitor	PROGRAMFILES\jAnrufmonitor	%ProgramFiles%\jAnrufmonitor
+Jatter	LOCAL\Jatter;PROGRAMFILES\Jatter	
+JavaRa	PROGRAMFILES\JavaRa 2.0;PROGRAMFILES\JavaRa*	%ProgramFiles%\JavaRa*
+Javelin PDF Reader	ROAMING\DrumlinSecurity\JavelinNew	
+JDownloader	PROGRAMFILES\JDownloader;PROGRAMFILES\JDownloader 2;PROGRAMFILES\JDownloader*	%ProgramFiles%\JDownloader;%ProgramFiles%\JDownloader 2;HKLM\Software\Classes\JDownloader2;HKLM\Software\JDownloader
+Jellyfin Media Player	LOCAL\Jellyfin Media Player;LOCAL\JellyfinMediaPlayer	
+Jet Downloader	PROGRAMFILES\CloudTech\Jet Downloader	%ProgramFiles%\CloudTech\Jet Downloader
+JetBrains dotPeek v1.1	LOCAL\JetBrains	HKLM\Software\JetBrains\dotPeek
+Jetico Personal Firewall	PROGRAMFILES\Jetico	HKCU\Software\Jetico\Personal Firewall
+Jitsi	PROGRAMFILES\Jitsi;ROAMING\Jitsi	%ProgramFiles%\Jitsi
+Join.Me	LOCAL\join.me	HKCU\Software\join.me
+Jojo's Fashion Show	ROAMING\Gamelab\Jojos Fashion Show	
+JOSM	LOCAL\JOSM	
+JRiver Media Center 18	ROAMING\J River\Media Center 18	HKCU\Software\J. River\Media Center 18
+Jubler Subtitle Editor	ROAMING\Jubler	
+Juniper Networks	LOCAL\Juniper Networks;ROAMING\Juniper Networks	HKCU\Software\Juniper Networks;HKLM\Software\Juniper Networks
+Just King	LOCALLOW\Vish Game Studio\King	
+Just Manager	LOCAL\JustManager;PROGRAMFILES\JustManager	%ProgramFiles%\JustManager;HKLM\Software\JustManager
+jv16 PowerTools	LOCAL\jv16PowerTools;PROGRAMFILES\jv16 PowerTools;PROGRAMFILES\jv16 PowerTools*	%ProgramFiles%\jv16 PowerTools*
+jv16 RegCleaner	PROGRAMFILES\RegCleaner	%ProgramFiles%\RegCleaner
+K-Lite Codec Pack	PROGRAMFILES\K-Lite*	HKLM\Software\KLCodecPack
+Kakao Talk	LOCAL\Kakao	
+Kalypso Launcher	ROAMING\Kalypso Media\Launcher	
+Kamo	LOCAL\Kamo;PROGRAMFILES\Kamo	HKCU\Software\Piriform\Kamo
+Kaseto	LOCAL\Kaseto	
+Kaspersky	PROGRAMDATA\Kaspersky Lab;PROGRAMFILES\Kaspersky Lab	HKCU\Software\KasperskyLab
+Kerish Doctor	PROGRAMDATA\Kerish Products\Kerish Doctor	HKLM\Software\Kerish Products\Kerish Doctor
+Keroon Reset Local Password Pro	PROGRAMFILES\Reset Local Password Pro	%ProgramFiles%\Reset Local Password Pro
+Keyboard Tracer	PROGRAMDATA\Keyboard Tracer	
+KeyMapper	LOCAL\KeyMapper	
+Kinetic Jump	LOCAL\Kjs.AppLife.Update	
+Kingo Root	LOCAL\Kingosoft\Kingo Root	
+Kingsoft Office	LOCAL\Kingsoft;PROGRAMFILES\Kingsoft;ROAMING\Kingsoft	HKCU\Software\Kingsoft
+Kingston SSD Manager	PROGRAMFILES\Kingston_SSD_Manager	%ProgramFiles%\Kingston_SSD_Manager
+Kite Plugin	ROAMING\Kite	
+Kiwix JS	LOCAL\Packages\Kiwix.KiwixJS_mc3511b08yc0e	
+Kleaner	PROGRAMFILES\Skyler Lyon\Kleaner	%ProgramFiles%\Skyler Lyon\Kleaner
+KlokworkTeamConsole	PROGRAMFILES\KlokworkTeamConsole	%ProgramFiles%\KlokworkTeamConsole
+KMS Emulator	PROGRAMDATA\KMSAuto*;PROGRAMDATA\Online_KMS_Activation;PROGRAMFILES\KMSpico	%ProgramFiles%\KMSpico
+Kobo Desktop	LOCAL\Kobo	
+Kodak	LOCAL\Kodak;PROGRAMDATA\Kodak;ROAMING\Kodak	HKCU\Software\Kodak;HKLM\Software\Eastman Kodak Company\KODAK AiO Home Center;HKLM\Software\Kodak\Kodak AiO Software
+Kodi	ROAMING\kodi*	
+Koffix Blocker	PROGRAMFILES\Koffix Blocker	%ProgramFiles%\Koffix Blocker
+Koinonein Bittorrent Client	LOCAL\Koinonein BitTorrent Client*;PROGRAMFILES\Koinonein BitTorrent Client	%ProgramFiles%\Koinonein BitTorrent Client
+KoPlayer	LOCAL\KoPlayerData	
+Krita	LOCAL\krita	HKLM\Software\Krita
+L0phtCrack	PROGRAMFILES\L0phtCrack *;PROGRAMFILES\L0phtCrack*	%ProgramFiles%\L0phtCrack*;HKCU\Software\L0pht Holdings LLC\L0phtCrack 6
+Lantern	ROAMING\Lantern	
+Larian Launcher	LOCAL\Larian Studios\Launcher	
+Last.FM	LOCAL\Last.fm	
+LastPass	LOCALLOW\LastPass	
+Launchy	ROAMING\Launchy	
+Lavender's Botanicals	ROAMING\MysteryStudio\Lavender	
+LBRY	ROAMING\LBRY	
+LDPlayer	ROAMING\lddownloader	
+League of Legends	LOCAL\Riot Games\League of Legends	
+Leapfrog Connect	PROGRAMDATA\Leapfrog;PROGRAMFILES\LeapFrog	%ProgramFiles%\LeapFrog\LeapFrog Connect
+LeapFTP	PROGRAMFILES\LeapFTP	%ProgramFiles%\LeapFTP
+Leawo Blu-ray Ripper	LOCAL\Leawo Blu-ray Ripper;ROAMING\Leawo\Blu-ray Ripper	
+Leawo Prof. Media	LOCAL\Leawo Prof;ROAMING\Leawo\Prof. Media	HKCU\Software\Leawo Software\SoftwarePassport\Leawo Prof. Media
+Leawo Video Converter	ROAMING\Leawo\Video Converter*	
+Legacy Games Launcher	LOCAL\legacy-games-launcher-updater;ROAMING\legacy-games-launcher	
+Legends of Amberland	ROAMING\Legends of Amberland	
+LEGO Universe	LOCAL\LEGO Software\LEGO Universe	
+Lenovo System	PROGRAMDATA\Lenovo\SystemUpdate	
+Lenovo Vantage	LOCAL\Packages\E046963F.LenovoCompanion_k1h2ywk1493x8	
+Letasoft Sound Booster	PROGRAMDATA\Letasoft	
+Leviev Sales Information Portal	PROGRAMFILES\Leviev Sales Information Portal	%ProgramFiles%\Leviev Sales Information Portal
+Lexmark	PROGRAMDATA\gn_logs	
+Lexware	LOCAL\Lexware;PROGRAMDATA\Lexware;PROGRAMFILES\Lexware;ROAMING\Lexware	
+LG ODD Auto Firmware	PROGRAMFILES\ODD Auto Firmware Update	%ProgramFiles%\ODD Auto Firmware Update
+LG PC Suite	LOCAL\LG Electronics\LG PC Suite	
+LG Software Innovations 1Click DVD Copy Pro	PROGRAMDATA\1click dvd copy pro	
+LibreOffice	PROGRAMFILES\LibreOffice;PROGRAMFILES\LibreOffice*;ROAMING\LibreOffice	HKLM\Software\LibreOffice
+LibreWolf	LOCAL\librewolf;LOCAL\Packages\31856maltejur.LibreWolf_ssmwz6s360tct;ROAMING\librewolf	
+LightScribe	PROGRAMDATA\LightScribe	HKCU\Software\LightScribe
+LightShot	LOCAL\Skillbrains\lightshot	%ProgramFiles%\Skillbrains\Updater
+LimeWire	ROAMING\LimeWire	HKLM\Software\LimeWire
+LINE Messenger	LOCAL\LINE	
+LINE Messenger Plugin	LOCAL\LineCall;LOCAL\LineMediaPlayer	
+Listary	PROGRAMFILES\Listary;ROAMING\Listary	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Listary_is1
+LockHunter	ROAMING\LockHunter	HKCU\Software\LockHunter
+Logitech Alert Commander	PROGRAMDATA\Logitech\Logitech Alert Commander	
+Logitech ASTRO C40 TR Configuration Software	LOCAL\Astro Gaming\ASTRO C40 TR Configuration Software	
+Logitech Astro Command Center	LOCAL\Packages\AstroGaming.AstroCommandCenter_9cg1kgznx2mv2	
+Logitech Capture	PROGRAMFILES\Logitech\LogiCapture	%ProgramFiles%\Logitech\LogiCapture
+Logitech Firmware Update Tool	LOCAL\FirmwareUpdateTool	
+Logitech Gaming Software	ROAMING\LogiShrd\LGS8_setup	
+Logitech Logi Bolt	LOCAL\LogiBolt	
+Logitech Logi Tune	PROGRAMFILES\Logitech\LogiTune	%ProgramFiles%\Logitech\LogiTune
+Logitech LogiOptions	PROGRAMFILES\Logitech\LogiOptions;ROAMING\LogiShrd\LogiOptions	
+Logitech MIXLINE	LOCAL\Logi\MIXLINE	
+Logitech Presentation	ROAMING\LogiShrd\LogiPresentation	
+Logitech SetPoint	PROGRAMFILES\Logitech\SetPointP	%ProgramFiles%\Logitech\SetPointP
+Logitech Streamlabs Desktop	ROAMING\slobs-client	
+Logitech Unifying Software	PROGRAMDATA\LogiShrd\Unifying	
+Lost Photos	LOCAL\Lost_Photos;PROGRAMFILES\Lost Photos	%ProgramFiles%\Lost Photos
+Lunascape Phoebe	ROAMING\Phoebe	
+Lupinho.Net Hardlink	LOCAL\Lupinho.Net	HKLM\Software\Lupinho.Net
+Lynx Web Browser	PROGRAMFILES\Lynx - web browser	%ProgramFiles%\Lynx - web browser
+Lyrik	LOCAL\Lyrik	HKLM\Software\Lyrik
+Lyx	ROAMING\LyX2.0	
+Macaw	ROAMING\Macaw	
+Machete	PROGRAMFILES\MacheteSoft;ROAMING\Machete	%ProgramFiles%\MacheteSoft\Machete;HKCU\Software\MacheteSoft\Machete
+Macrium Reflect	PROGRAMDATA\Macrium	HKCU\Software\Macrium\Reflect
+Magic: The Gathering Arena	PROGRAMFILES\MTG Arena	%ProgramFiles%\MTG Arena
+Magicka 2	ROAMING\ParadoxInteractive\Magicka2	
+MagicLine4NX	LOCAL\DreamSecurity\MagicLine4NX	
+MagicTweak Magic Utilities	PROGRAMFILES\Mgutil	%ProgramFiles%\Mgutil
+MAGIX ACID Pro	PROGRAMFILES\Sony\ACID Pro 5.0	%ProgramFiles%\Sony\ACID Pro 5.0
+MAGIX Photostory	ROAMING\MAGIX\Photostory*	
+MAGIX Video Easy TERRATEC Edition	ROAMING\MAGIX\Video_easy_TERRATEC_Edition	HKLM\Software\MAGIX\Video_easy_3_TerraTec
+Mailbird	LOCAL\Mailbird	
+MailWasher Pro	ROAMING\Firetrust\MailWasher	
+MAL	PROGRAMFILES\Mal Updater 2	%ProgramFiles%\Mal Updater 2
+Malwarebytes	PROGRAMDATA\Malwarebytes;PROGRAMDATA\Malwarebytes Anti-Exploit;PROGRAMFILES\Malwarebytes Anti-Exploit;ROAMING\Malwarebytes	HKCU\Software\Malwarebytes;HKLM\Software\Malwarebytes
+ManiaPlanet	PROGRAMDATA\ManiaPlanet	
+ManyCam	LOCAL\ManyCam;LOCAL\Visicom Media\ManyCam;ROAMING\ManyCam	HKCU\Software\ManyCam;HKLM\Software\ManyCam
+Marine Sharpshooter 3	PROGRAMFILES\Groove Games\Marine Sharpshooter 3	%ProgramFiles%\Groove Games\Marine Sharpshooter 3
+MassTube	LOCAL\MassTube;PROGRAMFILES\MassTube;ROAMING\MassTube	%ProgramFiles%\MassTube
+MATLAB	PROGRAMFILES\MATLAB;ROAMING\MathWorks\MATLAB	%ProgramFiles%\MATLAB
+Mavis Beacon	ROAMING\Broderbund\Mavis	
+Max Recorder	LOCAL\MaxRecorder	HKLM\Software\MaxRecorder
+Maxthon	LOCAL\Maxthon	
+MBBSoftware Audio Control	LOCAL\MBBSoftware	
+McAfee Real Protect	PROGRAMFILES\McAfee\Real Protect	%ProgramFiles%\McAfee\Real Protect
+McAfee Safe Connect	ROAMING\McAfee Safe Connect	
+Media Jukebox	PROGRAMFILES\J River\Media Jukebox	HKCU\Software\J. River\Music Exchange\1.0\Media Jukebox
+Media Player Classic	ROAMING\Media Player Classic	HKCU\Software\Gabest\Media Player Classic;HKCU\Software\MPC-BE;HKCU\Software\MPC-HC\MPC-HC
+MEGAsync	LOCAL\Mega Limited\MEGAsync	
+Melbits World	LOCALLOW\Melbot Studios\Melbits World	
+Melodics	LOCAL\Melodics	
+Meltytech Shotcut	LOCAL\Meltytech	
+Memeo	ROAMING\Memeo	
+MemoQ	PROGRAMDATA\MemoQ Server;ROAMING\MemoQ	
+MEmu Android Emulator	LOCAL\Microvirt\MEmu	
+Mercury	LOCAL\mercury;ROAMING\mercury	
+Messenger for Desktop	LOCAL\messengerfordesktop-updater;PROGRAMS\messengerfordesktop	
+Metamorphose	PROGRAMFILES\metamorphose;ROAMING\.metamorphose	%ProgramFiles%\metamorphose
+MetaTrader	PROGRAMFILES\MetaTrader*	%ProgramFiles%\MetaTrader*
+Metin2	PROGRAMFILES\Metin2	%ProgramFiles%\Metin2
+Micron Storage Executive	PROGRAMFILES\Micron Technology\Micron Storage Executive	HKLM\Software\Micron\StorageExecutive
+Midori	LOCAL\Midori;ROAMING\Midori	
+MiKTeX	LOCAL\MiKTeX;PROGRAMDATA\MiKTeX;PROGRAMFILES\MiKTeX	HKCU\Software\MiKTeX.org\MiKTeX
+MindGems Audio Dedupe	LOCAL\MindGems\Audio Dedupe	HKCU\Software\MindGems\Audio Dedupe
+MindGems Folder Size	PROGRAMDATA\MindGems\FolderSize;PROGRAMFILES\Folder Size	%ProgramFiles%\Folder Size
+MindManager	LOCAL\Mindjet\MindManager	
+Minecraft	LOCAL\Packages\Microsoft.MinecraftUWP_8wekyb3d8bbwe;PROGRAMFILES\Minecraft;ROAMING\.minecraft	%ProgramFiles%\Minecraft
+MiniTool Partition Wizard	PROGRAMFILES\MiniTool Partition Wizard *	HKCU\Software\MiniTool Software Limited\MiniTool Partition Wizard
+MiniTool ShadowMaker	PROGRAMFILES\MiniTool ShadowMaker	%ProgramFiles%\MiniTool ShadowMaker
+Miranda IM	PROGRAMFILES\Miranda IM;ROAMING\Miranda IM	%ProgramFiles%\Miranda IM
+mIRC Chat	PROGRAMFILES\mIRC;ROAMING\mIRC	HKCU\Software\mIRC
+Mirkes.De Tiny Hexer	ROAMING\mirkes.de	HKCU\Software\mirkes.de\Tiny Hexer
+MirrorFolder	PROGRAMDATA\Techsoft\MirrorFolder	
+MiTeC SQLite Query	ROAMING\MiTeC	
+Mixed In Key	LOCAL\Mixed In Key	
+Mixilab Animotica	LOCAL\Packages\24711Mixilab.Animotica_c39s816dkej80	
+MixMeister	PROGRAMFILES\MixMeister*	%ProgramFiles%\MixMeister*
+Mixxx	LOCAL\Mixxx	
+MKJogo MKLOL	PROGRAMFILES\MKJogo	%ProgramFiles%\MKJogo\MKLOL
+MKS_Vir Skaner Online	PROGRAMFILES\SkanerOnline	%ProgramFiles%\SkanerOnline
+MKVToolNix GUI	LOCAL\bunkus.org\MKVToolNix-Gui	
+MMOUI Minion	ROAMING\MMOUI	
+Mobogenie	LOCAL\Mobogenie	
+Molotov.tv	LOCAL\Molotov;ROAMING\Molotov	
+MonAlbumPhoto	LOCAL\MonAlbumPhoto	
+MonoSnap	LOCAL\MonoSnap	
+Monster Prom	LOCALLOW\Beautiful Glitch\Monster Prom	
+Moonlight Game Streaming	LOCAL\Moonlight Game Streaming Project;PROGRAMFILES\Moonlight Game Streaming	%ProgramFiles%\Moonlight Game Streaming;HKCU\Software\Moonlight Game Streaming Project\Moonlight
+MoreTerra	ROAMING\MoreTerra	
+Motherboard Monitor 5	PROGRAMFILES\Motherboard Monitor 5	HKCU\Software\Alexander van Kaam\MBM 5
+Motorola Device Manager	PROGRAMDATA\Motorola;PROGRAMFILES\Motorola;PROGRAMFILES\Motorola Mobility\Motorola Device Manager;ROAMING\Motorola	HKLM\Software\Motorola
+Mount & Blade	PROGRAMFILES\Mount&Blade*;PROGRAMFILES\Napoleonic Wars	%ProgramFiles%\Mount&Blade*;%ProgramFiles%\Napoleonic Wars;%ProgramFiles%\Steam\steamapps\common\Mount&Blade*
+Mousotron	PROGRAMFILES\Mousotron	%ProgramFiles%\Mousotron
+Movavi Photo Editor	LOCAL\Movavi\Photo Editor;ROAMING\Movavi Photo Editor*	
+Movavi Screen Recorder	LOCAL\Movavi Screen Recorder;LOCAL\Movavi\Screen Recorder;ROAMING\Movavi Screen Recorder*	
+Movavi Video Editor	LOCAL\Movavi\Video Editor;ROAMING\Movavi Video Editor*	
+Movavi Video Suite	LOCAL\Movavi\Video Suite;ROAMING\Movavi Video Suite*	
+Mozilla Firefox	LOCAL\Mozilla\Firefox;LOCAL\Packages\Mozilla.Firefox_n80bbvh6b1yt2;ROAMING\Mozilla\Firefox	
+MP3Gain	PROGRAMFILES\MP3Gain	HKCU\Software\VB and VBA Program Settings\MP3GainAnalysis
+MP3jam	ROAMING\MP3jam	
+Mp3Rocket	ROAMING\Mp3Rocket	
+Mp3tag	ROAMING\Mp3tag	HKLM\Software\Florian Heidenreich\Mp3tag
+MPK mini Software Manager	LOCAL\MPK-mini-Software-Manager-Updater;ROAMING\MPK-mini-Software-Manager	
+MPlayer	LOCAL\MPlayer	
+mpv	LOCAL\mpv	
+mRemoteNG	ROAMING\mRemoteNG	HKLM\Software\mRemoteNG
+MrSafe	PROGRAMFILES\MrSafe	%ProgramFiles%\MrSafe
+MSI Afterburner	PROGRAMFILES\MSI Afterburner	HKCU\Software\MSI
+MTA: San Andreas	PROGRAMDATA\MTA San Andreas All;PROGRAMFILES\MTA San Andreas 1.*	HKLM\Software\Multi Theft Auto: San Andreas All
+Mth Degree Samsung TV Discovery Tool	LOCAL\Packages\MthDegree.SamsungTVConfigurator_eym3e5s6pgfvg	
+Mullvad	LOCAL\Mullvad;ROAMING\Mullvad	
+Mullvad VPN	LOCAL\Mullvad VPN;PROGRAMDATA\Mullvad VPN	HKLM\Software\Mullvad VPN
+Multi Commander	PROGRAMFILES\MultiCommander*;ROAMING\MultiCommander	HKCU\Software\MultiCommander
+Multi-Edit 2008	ROAMING\Multi Edit Software\Multi-Edit	HKCU\Software\Multi Edit Software\Multi-Edit\11.0
+MultiHasher	PROGRAMFILES\MultiHasher	HKLM\Software\abelhadigital.com\MultiHasher
+Mumble	ROAMING\Mumble	HKCU\Software\Mumble
+Murder, She Wrote	ROAMING\MysteryStudio\MSW	
+Muse Group Muse Hub	LOCAL\Muse Hub	
+MuseScore	LOCAL\MusE	
+MusicBee	ROAMING\MusicBee	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\MusicBee
+My Family Tree	LOCAL\My Family Tree	
+My Horse and Me	PROGRAMFILES\Atari\My Horse and Me	HKLM\Software\My Horse and Me 2
+My Movies Collection	PROGRAMDATA\My Movies	
+My Riding Stables	PROGRAMFILES\My Riding Stables*	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\MyRidingStables
+My Singing Monsters	PROGRAMFILES\My Singing Monsters	%ProgramFiles%\My Singing Monsters
+My ViewPad	PROGRAMFILES\My ViewPad	%ProgramFiles%\My ViewPad
+MyDefrag	PROGRAMFILES\MyDefrag *	HKCU\Software\MyDefrag
+MyLanViewer	LOCAL\MyLanViewer;PROGRAMFILES\MyLanViewer	%ProgramFiles%\MyLanViewer
+MyNextbase Player	ROAMING\MyNextbase Player	
+Mypal	LOCAL\Mypal68;ROAMING\Mypal68	
+MyPC	PROGRAMFILES\MyPC Backup	%ProgramFiles%\MyPC Backup
+MyPhoneExplorer	ROAMING\MyPhoneExplorer	HKCU\Software\MyPhoneExplorer
+MySMS	LOCAL\sms.at\mysms	HKCU\Software\sms.at\mysms
+MySQL Workbench	ROAMING\MySQL	
+Myst	LOCAL\Myst	
+MyWinLocker	PROGRAMFILES\EgisTec\MyWinLocker*	%ProgramFiles%\EgisTec\MyWinLocker*
+Nahimic Companion	LOCAL\NhNotifSys\nahimic	
+Nancy Drew: The Secret of Shadow Ranch	PROGRAMFILES\Nancy Drew*	%ProgramFiles%\Nancy Drew*
+Nanjing Swansoft SSCNC Simulator	PROGRAMFILES\Nanjing Swansoft	%ProgramFiles%\Nanjing Swansoft\SSCNC
+Napoleon	ROAMING\The Creative Assembly\Napoleon	
+Native Instruments Software	LOCAL\Native Instruments	
+Natural Selection 2	ROAMING\Natural Selection 2	%ProgramFiles%\Steam\steamapps\common\Natural Selection 2;HKCU\Software\Valve\Steam\Apps\4920
+NAVER Whale	LOCAL\Naver;PROGRAMFILES\Naver	
+NCH Software BroadWave Streaming Audio	PROGRAMDATA\NCH Software\BroadWave	
+NCH Software Express Burn	PROGRAMFILES\NCH Software\ExpressBurn	HKCU\Software\NCH Software\ExpressBurn
+NCH Software Express Rip CD Ripper	PROGRAMFILES\NCH Software\ExpressRip	%ProgramFiles%\NCH Software\ExpressRip
+NCH Software Express Zip	ROAMING\NCH Software\ExpressZip	
+NCH Software Golden Records	ROAMING\NCH Software\Golden	
+NCH Software MixPad Multitrack Mixer	PROGRAMFILES\NCH Software\MixPad	%ProgramFiles%\NCH Software\MixPad
+NCH Software PhotoPad Photo Editor	PROGRAMFILES\NCH Software\PhotoPad	HKCU\Software\NCH Software\PhotoPad
+NCH Software PicoPDF PDF Editor	PROGRAMFILES\NCH Software\PicoPDF	HKCU\Software\NCH Software\PicoPDF
+NCH Software Pixillion Image Converter	PROGRAMFILES\NCH Software\Pixillion	HKCU\Software\NCH Software\Pixillion
+NCH Software RecordPad Sound Recorder	PROGRAMFILES\NCH Software\Recordpad;PROGRAMFILES\NCH Swift Sound\Recordpad;ROAMING\NCH Software\RecordPad	%ProgramFiles%\NCH Software\Recordpad;%ProgramFiles%\NCH Swift Sound\Recordpad
+NCH Software Scribe	ROAMING\NCH Software\Scribe	HKCU\Software\NCH Software\Scribe
+NCH Software SoundTap Streaming Audio Recorder	ROAMING\NCH Software\SoundTap	
+NCH Software Switch Audio-Converter	ROAMING\NCH Software\Switch	HKCU\Software\NCH Software\Switch
+NCH Software VideoPad Video Editor	PROGRAMFILES\NCH Software\VideoPad	%ProgramFiles%\NCH Software\VideoPad
+NCH Software Warp Registry Cleaner	PROGRAMFILES\NCH Software\Warp;ROAMING\NCH Software\Warp	%ProgramFiles%\NCH Software\Warp
+NCH Software WavePad Sound Editor	PROGRAMFILES\NCH Software\WavePad;ROAMING\NCH Software\WavePad	HKCU\Software\NCH Software\WavePad
+NCSOFT Game Launcher	ROAMING\NCSoft	
+Neon Abyss	LOCALLOW\Veewo\Neon Abyss	
+Neostar CMS Station Client	PROGRAMFILES\Neostar CMS Station	HKLM\Software\company\Neostar CMS
+Nero	PROGRAMDATA\Ahead\Nero BackItUp*	HKCU\Software\Ahead;HKCU\Software\Nero
+Nero TuneItUp	PROGRAMDATA\Nero\Nero TuneItUp	
+Net-Peeker	PROGRAMDATA\eMingSoftware\NetPeeker	HKLM\Software\eMingSoftware\NetPeeker
+Net2Printer RDP	ROAMING\Net2Printer RDP Client	
+NetBeans IDE	ROAMING\NetBeans	
+Netflix	LOCAL\Packages\4DF9E0F8.Netflix_mcm4njqhnhss8	
+NETGEAR Genie	LOCAL\NETGEARGenie	HKLM\Software\NETGEAR Genie
+NetSurf Browser	ROAMING\NetSurf	
+NetworkActiv AUTAPF	PROGRAMFILES\NetworkActiv AUTAPF*	%ProgramFiles%\NetworkActiv AUTAPF*
+Newsbin Pro	LOCAL\Newsbin	HKCU\Software\DJI Interprises\Newsbin Pro;HKCU\Software\DJI Interprises\Newsbin50
+Newsleecher	ROAMING\Newsleecher	
+neXBC	PROGRAMFILES\neXBC	%ProgramFiles%\neXBC
+Nexon Launcher	ROAMING\NexonLauncher;ROAMING\NexonLauncher*;ROAMING\NexonLauncherSwapApp	
+Nextcloud	LOCAL\Nextcloud;ROAMING\Nextcloud	
+Nextup TextAloud	LOCAL\NextUp	HKCU\Software\NextUpTech\TextAloud3
+Nexus Mods App	LOCAL\NexusMods.App	
+Nicotine+	PROGRAMFILES\Nicotine+;ROAMING\nicotine	%ProgramFiles%\Nicotine+
+Nidhogg	ROAMING\Nidhogg	
+Nikon Capture NX2	LOCAL\Nikon\Capture NX	HKLM\Software\Nikon\Capture NX 2
+Nikon ViewNX 2 Pic Viewer	LOCAL\Nikon\ViewNX 2	HKLM\Software\Nikon\MCA2\ViewNX 2
+Nitro PDF Reader	ROAMING\Nitro	HKCU\Software\Nitro PDF\Reader
+Nitrous	ROAMING\.nitrous	
+nLite	PROGRAMFILES\nLite	%ProgramFiles%\nLite
+Noise Blocker	ROAMING\Noise Blocker	
+NordVPN	LOCAL\NordVPN	
+Norman Security Suite	PROGRAMFILES\Norman	%ProgramFiles%\Norman
+Norton	PROGRAMDATA\NortonInstaller	
+Norton Online	PROGRAMDATA\Symantec\Norton Online Backup	
+Norton Secure VPN	LOCAL\Norton Secure VPN	
+Norton Utilities	PROGRAMFILES\Norton SystemWorks Premier Edition\Norton Utilities;PROGRAMFILES\Norton Utilities*;ROAMING\Norton Utilities;ROAMING\Norton Utilities *	%ProgramFiles%\Norton SystemWorks Premier Edition\Norton Utilities;%ProgramFiles%\Norton Utilities*
+Notepad++	ROAMING\Notepad++	HKLM\Software\Notepad++
+Notion	LOCAL\notion-updater;ROAMING\Notion	
+Nox	LOCAL\Nox	HKLM\Software\BigNox
+nProtect Online Security	LOCALLOW\nProtect	
+NT Registry Optimizer	PROGRAMFILES\NT Registry Optimizer	%ProgramFiles%\NT Registry Optimizer
+NTI Backup Now	PROGRAMFILES\New Tech Infosystems\NTI Backup Now 5	%ProgramFiles%\New Tech Infosystems\NTI Backup Now 5
+Nuance Dragon Natually Speaking 12	ROAMING\Nuance	HKCU\Software\ScanSoft\NaturallySpeaking12
+NVIDIA Broadcast	ROAMING\nvidia-broadcast	
+NVIDIA Control Panel	LOCAL\Packages\NVIDIACorp.NVIDIAControlPanel_56jybvy8sckqj	
+NVIDIA Image Comparison Analysis Tool	ROAMING\icat	
+OBS Studio	PROGRAMDATA\obs-studio;ROAMING\OBS;ROAMING\obs-studio;ROAMING\obs-studio-node-server	
+OcenAudio	LOCAL\OcenAudio	
+Oculus	LOCAL\Oculus;ROAMING\Oculus;ROAMING\OculusClient	
+OE Classic	LOCAL\OEClassic	HKCU\Software\OEClassic
+Okular	LOCAL\okular	
+OmniTracker	LOCAL\OMNINET GmbH\OMNITRACKER	HKCU\Software\OmniNet\OmniTracker
+One More Multiverse	LOCAL\onemoremultiverse-updater;ROAMING\OneMoreMultiverse	
+OneSafe PC Cleaner	ROAMING\OneSafe PC Cleaner	HKCU\Software\OneSafe PC Cleaner
+Ontrack EasyRecovery	PROGRAMFILES\Kroll Ontrack\Ontrack EasyRecovery*	%ProgramFiles%\Kroll Ontrack\Ontrack EasyRecovery*
+Ookla Speed Test	LOCAL\Packages\Ookla.SpeedtestbyOokla_43tkc6nmykmb6;LOCALLOW\Ookla	
+OpalCalc	PROGRAMFILES\OpalCalc;ROAMING\OpalCalc_prefs	%ProgramFiles%\OpalCalc
+Open Freely	PROGRAMFILES\Open Freely	%ProgramFiles%\Open Freely
+Open-Shell	LOCAL\OpenShell	
+OpenDNS	ROAMING\OpenDNS Updater	HKCU\Software\OpenDNS Updater
+OpenFire	PROGRAMFILES\Openfire	%ProgramFiles%\Openfire
+OpenOffice.org	PROGRAMFILES\OpenOffice*;ROAMING\OpenOffice*	HKLM\Software\OpenOffice;HKLM\Software\OpenOffice.org
+OpenRGB	ROAMING\OpenRGB	
+OpenShot	PROGRAMFILES\OpenShot Video Editor	%ProgramFiles%\OpenShot Video Editor
+OpenVPN	PROGRAMFILES\OpenVPN	HKLM\Software\OpenVPN
+Opera	ROAMING\Opera Software\Opera*	
+Opera GX	ROAMING\Opera Software\Opera GX*	
+OptimumLink	ROAMING\OptimumLink	
+Oracle Java	LOCALLOW\Oracle;PROGRAMDATA\Oracle	HKLM\Software\JavaSoft\Java Plug-in;HKLM\Software\JavaSoft\Java Runtime Environment;HKLM\Software\JavaSoft\Java Web Start
+osu!	LOCAL\osu!;PROGRAMFILES\Osu!	HKCU\Software\Osu!
+Outer Wilds	LOCALLOW\Mobius Digital\Outer Wilds	
+Outer Wilds Mod Manager	ROAMING\OuterWildsModManager	
+Outward	LOCALLOW\Nine Dots Studio\Outward	
+Oxygen 14	PROGRAMFILES\Oxygen XML Editor 14	%ProgramFiles%\Oxygen XML Editor 14
+PACE Eden	LOCAL\PACE;PROGRAMDATA\PACE	
+Pacific Storm	PROGRAMFILES\Buka\Pacific Storm	%ProgramFiles%\Buka\Pacific Storm;HKCU\Software\Valve\Steam\Apps\11250
+PageTech PCLReader	PROGRAMDATA\PageTech	HKLM\SOFTWARE\PageTech
+Paint Shop Pro	PROGRAMFILES\Jasc Software Inc\Paint Shop Pro*	HKCU\Software\Jasc\Paint Shop Pro 6
+Paint.NET	LOCAL\Paint.NET	HKCU\Software\Paint.NET
+Pale Moon	LOCAL\Moonchild Productions\Pale Moon;ROAMING\Moonchild Productions\Pale Moon	
+Palia	LOCAL\Palia	
+Paltalk Messenger	PROGRAMFILES\Paltalk Messenger;ROAMING\Paltalk	%ProgramFiles%\Paltalk Messenger
+Panasonic HD Writer	LOCAL\Panasonic;PROGRAMDATA\Panasonic	
+Pandion	ROAMING\Pandion	HKCU\Software\Pandion
+Paradox Interactive Launcher	LOCAL\Paradox Interactive\Launcher*;ROAMING\Launcher-main;ROAMING\Paradox Interactive\launcher-v2	
+Paragon Software	PROGRAMFILES\Paragon Software	%ProgramFiles%\Paragon Software
+Parallel Password Recovery	PROGRAMFILES\Parallel Password Recovery	HKCU\Software\Parallel Password Recovery
+Paranormal Agency	ROAMING\Shape Games\Paranormal_v*	
+Parsec	ROAMING\Parsec	
+Partner Application	PROGRAMDATA\Partner	
+Passware Encryption Analyzer	PROGRAMFILES\Passware\Encryption Analyzer*;ROAMING\Passware\EncryptionAnalyzer;ROAMING\PasswareEncryptionAnalyzer	%ProgramFiles%\Passware\Encryption Analyzer*
+Passware Search Index Examiner	PROGRAMFILES\Passware\Search Index Examiner*;ROAMING\Passware\SearchIndexExaminer	%ProgramFiles%\Passware\Search Index Examiner*
+Patch My PC	LOCAL\Patch_My_PC,_LLC	
+Patch Quest	LOCALLOW\Lychee Game Labs\Patch Quest	
+Path of Exile	PROGRAMFILES\Grinding Gear Games\Path of Exile	HKCU\Software\GrindingGearGames\Path of Exile;HKCU\Software\Valve\Steam\Apps\238960
+PAYDAY 2	LOCAL\PAYDAY 2	HKCU\Software\Valve\Steam\Apps\218620
+PC Doctor	PROGRAMFILES\PC-Doctor For Windows	%ProgramFiles%\PC-Doctor For Windows
+PC TechZone Merlin InstantFeedback	PROGRAMFILES\PC TechZone	%ProgramFiles%\PC TechZone\Merlin InstantFeedback
+PC Trek Advanced Password Recovery Suite	PROGRAMFILES\Advanced Password Recovery Suite	%ProgramFiles%\Advanced Password Recovery Suite
+PCWinBooster	ROAMING\Soft4Boost\PCWinBooster*	
+PDF Architect	ROAMING\PDF Architect*;ROAMING\pdfforge_gmbh\PDF_Architect*	
+PDF Editor 4	PROGRAMFILES\PDF Editor 4	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\PDF Editor 4
+PDF-XChange	PROGRAMDATA\PDF-XChange	HKCU\Software\Tracker Software\PDFViewer;HKCU\Software\Tracker Software\PDFXEditor
+PDF24 Creator	PROGRAMFILES\PDF24	%ProgramFiles%\PDF24
+PDFCreator	LOCAL\PDFCreator;LOCAL\PDFForge\PDFCreator;PROGRAMFILES\PDFCreator	
+PDFill PDF Tools	PROGRAMFILES\PlotSoft\PDFill_PDF_Tools	%ProgramFiles%\PlotSoft\PDFill_PDF_Tools
+PDFsam	PROGRAMDATA\PDFsam Basic;PROGRAMDATA\PDFsam Enhanced*;ROAMING\PDFsam Enhanced*	
+PeaZip	PROGRAMFILES\PeaZip	%ProgramFiles%\PeaZip
+Peerblock	PROGRAMFILES\Peerblock	%ProgramFiles%\Peerblock
+PerfectDisk	PROGRAMDATA\Raxco\PerfectDisk	HKCU\Software\Raxco\PerfectDisk
+PerfectRegistry	PROGRAMFILES\Raxco\PerfectRegistry;ROAMING\Raxco\PerfectRegistry	%ProgramFiles%\Raxco\PerfectRegistry;HKCU\Software\Raxco\PerfectRegistry
+PerfectUpdater	ROAMING\Raxco\PerfectUpdater	HKCU\Software\Raxco\PerfectUpdater
+Performance Maintainer	PROGRAMFILES\PC Starters\Performance Maintainer	%ProgramFiles%\PC Starters\Performance Maintainer
+Pet Pals: Animal Doctor	PROGRAMFILES\Legacy Interactive\Pet Pals Animal Doctor	HKLM\Software\Legacy Interactive\Pet Pals
+pgAdmin	ROAMING\pgAdmin	
+Photo DVD Slideshow	ROAMING\Photo DVD Slideshow	
+Photo Print Calendar 3.00E Beta	PROGRAMFILES\Photo Print Calendar	HKLM\Software\Computer Institute of Japan, Ltd.\Photo Print Calendar from YOKOHAMA Ver.3.00E beta\3.00E beta
+Photo! Editor	PROGRAMFILES\Photo!	HKCU\Software\VicMan Software\Photo! Editor
+PhrozenSoft	ROAMING\PhrozenSoft	
+Pi Network	LOCAL\pi-network-desktop-updater;PROGRAMS\pi-network-desktop;ROAMING\Pi Network	
+PictoQuest	LOCALLOW\NanoPiko\PictoQuest	
+Pictus	ROAMING\Poppeman\Pictus	HKLM\Software\Poppeman\Pictus
+PicView	LOCAL\Ruben2776\PicView_StrongName_*;PROGRAMFILES\PicView	%ProgramFiles%\PicView
+Pinnacle Studio	PROGRAMFILES\Pinnacle	%ProgramFiles%\Pinnacle\Studio*
+Pioneer Rekordbox	ROAMING\Pioneer	
+Pipy	ROAMING\Pipy	
+PixelFlasher	ROAMING\PixelFlasher	
+PKZip	PROGRAMFILES\PKWARE\PKZIPW	%ProgramFiles%\PKWARE\PKZIPW
+Plague Inc: Evolved	LOCALLOW\Ndemic Creations\Plague Inc Evolved	
+Planet Horse	PROGRAMFILES\Planet Horse	%ProgramFiles%\Planet Horse
+Plantronics Spokes	LOCAL\Plantronics	
+Plants vs. Zombies	LOCAL\PVZCache;PROGRAMFILES\Popcap Games\Plants vs Zombies	
+PlayFirst Games	ROAMING\PlayFirst	
+Plex Media Server	LOCAL\Plex Media Server;PROGRAMFILES\Plex\Plex Media Server	HKCU\Software\Plex, Inc.\Plex Media Server
+PlumChoice Quick Connect	LOCAL\Tific	
+Plus500	LOCAL\Plus500;PROGRAMFILES\Plus500	%ProgramFiles%\Plus500;HKCU\Software\Plus500
+Pogo Games	ROAMING\Pogo Games	
+Pointstone Registry Cleaner	ROAMING\Pointstone\Registry Cleaner	
+Pointstone Total Privacy	PROGRAMFILES\Pointstone\Total Privacy*	HKCU\Software\Pointstone\Total Privacy
+Pok3D	PROGRAMFILES\Pok3d;ROAMING\Pok3d	%ProgramFiles%\Pok3d
+PokerStars	LOCAL\PokerStars;PROGRAMFILES\PokerStars*	
+Polarity	PROGRAMFILES\Polarity;ROAMING\Stanley Lim\Polarity	%ProgramFiles%\Polarity
+Porcunipine	LOCALLOW\Big Green Pillow\Porcunipine	
+Portfolio Performance	LOCAL\PortfolioPerformance	
+PostBox	LOCAL\PostBox;ROAMING\PostBox	
+Postman	LOCAL\Postman;ROAMING\Postman	
+PotPlayer	LOCAL\Daum\PotPlayer;PROGRAMFILES\PotPlayer;ROAMING\Daum\PotPlayer	HKCU\Software\Daum\PotPlayerMini;HKCU\Software\Daum\PotPlayerMini64
+PowerENGAGE	ROAMING\PowerENGAGE	
+PowerISO	PROGRAMFILES\PowerISO;ROAMING\PowerISO	HKCU\Software\PowerISO
+PowerPoint Repair Toolbox	LOCAL\PowerPoint Repair Toolbox;PROGRAMFILES\PowerPoint Repair Toolbox	%ProgramFiles%\PowerPoint Repair Toolbox
+PowerTerm WebConnect DeskView	LOCAL\Ericom	
+PPTX Repair Kit	LOCAL\PPTX Repair Kit;PROGRAMFILES\PPTX Repair Kit	%ProgramFiles%\PPTX Repair Kit
+Predator	PROGRAMDATA\Predator-Usb	HKLM\Software\Predator-Usb
+Presto Transfer Ultimate	ROAMING\Presto Transfer Ultimate	HKCU\Software\Perception\Presto Transfer Ultimate
+Prevent Restore	ROAMING\Prevent Restore	
+Prince of Persia	LOCAL\Ubisoft\Prince of Persia*;PROGRAMFILES\Ubisoft\Prince of Persia*	%ProgramFiles%\Ubisoft\Prince of Persia*;HKLM\Software\Ubisoft\Prince of Persia The Sands of Time;HKLM\Software\Ubisoft\Prince of Persia Warrior Within
+priPrinter	PROGRAMDATA\priPrinter;ROAMING\Pelikan Software KFT\priPrinter	HKLM\Software\Pelikan Software KFT\priPrinter
+Prison Architect	LOCAL\Introversion\Prison Architect	HKCU\Software\Valve\Steam\Apps\233450
+privacy.sexy	LOCAL\privacy.sexy-updater;ROAMING\privacy.sexy	
+PrivaZer	LOCAL\PrivaZer	HKCU\Software\PrivaZer
+Privoxy	PROGRAMFILES\Vidalia Bundle\Privoxy	HKCU\Software\Privoxy
+Procaster	LOCAL\Procaster	
+Process Hacker	PROGRAMFILES\Process Hacker;ROAMING\Process Hacker	%ProgramFiles%\Process Hacker
+Processing	ROAMING\Processing	
+ProcessLasso	LOCAL\ProcessLasso;PROGRAMFILES\Process Lasso;ROAMING\ProcessLasso	HKCU\Software\ProcessLasso
+ProgDVB	PROGRAMFILES\ProgDVB	%ProgramFiles%\ProgDVB
+Project64	PROGRAMFILES\Project64 2.*;PROGRAMFILES\Project64*	%ProgramFiles%\Project64*;HKCU\Software\N64 Emulation
+Proton Mail-bridge	ROAMING\protonmail\bridge-v3	
+Proton VPN	LOCAL\Proton;PROGRAMDATA\ProtonVPN	
+PS3 Media Server	PROGRAMFILES\PS3 Media Server	HKCU\Software\PS3 Media Server
+Psi	LOCAL\Psi+;ROAMING\Psi+	HKCU\Software\psi-im.org\Psi
+PSoC Designer 5.4	ROAMING\Cypress_Semiconductor\PSoC_Designer_54	
+PSPad	ROAMING\PSpad	
+PUBG Lite	PROGRAMFILES\PUBGLite	%ProgramFiles%\PUBGLite
+PunkBuster	LOCAL\PunkBuster	
+Puran Defrag	PROGRAMFILES\Puran Defrag	HKLM\Software\Puran Software\Puran Defrag
+Pure Networks	PROGRAMDATA\Pure Networks	HKCU\Software\Pure Networks
+Puritan File Destroyer Elite	PROGRAMDATA\Puritan	HKCU\Software\Puritan\File Destroyer Elite
+Pushbullet	ROAMING\Pushbullet	
+PuTTY	LOCAL\NETworkManager\PuTTY*;LOCAL\NETworkManager\PuTTY_Log	
+PySol Fan Club edition	PROGRAMFILES\PySol Fan Club Edition;ROAMING\PySolFC	
+qBittorrent	LOCAL\qBittorrent	
+Qiqqa	LOCAL\Quantisle\Qiqqa	
+QQBrowser	LOCAL\Tencent\QQBrowser;PROGRAMFILES\Tencent\QQBrowser;ROAMING\Tencent\QQBrowser	
+QTranslate	ROAMING\QTranslate	
+QTTabBar	ROAMING\QTTabBar	HKCU\Software\Quizo\QTTabBar
+Quest3D	ROAMING\Quest3D	
+QuickDic	PROGRAMFILES\QuickDic	%ProgramFiles%\QuickDic
+Quicken WillMaker Plus	LOCAL\Quicken WillMaker Plus *;LOCAL\Quicken WillMaker Plus*	
+QuickFind Autoplay Repair	PROGRAMFILES\Autoplay Repair	%ProgramFiles%\Autoplay Repair;HKCU\Software\APR
+QuickPAR	LOCAL\QuickPar	HKCU\Software\QuickPar
+Qurb4	LOCAL\Qurb4	
+qutIM	ROAMING\qutIM	HKCU\Software\qutIM
+RadeonPro	ROAMING\RadeonPro	
+Radialix 2	PROGRAMFILES\Radialix 2	HKCU\Software\Radialix
+RadioBOSS	ROAMING\djsoft.net\RadioBOSS*	
+Rage	ROAMING\id software\rage	HKCU\Software\Valve\Steam\Apps\9200
+Rainmeter	ROAMING\Rainmeter	HKLM\Software\Rainmeter
+Ranch Rush	PROGRAMDATA\FreshGames\RanchRush;PROGRAMFILES\Ranch Rush*	%ProgramFiles%\Ranch Rush*;HKLM\Software\Big Fish Games\Persistence\Install\F2580T1L1;HKLM\Software\Big Fish Games\Persistence\Install\F5659T1L1;HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Ranch Rush1.0
+Raspberry Pi Imager	LOCAL\Raspberry Pi	
+RAV Antivirus	ROAMING\rav-antivirus-client	
+Rayman Legends	PROGRAMFILES\Rayman Legends	%ProgramFiles%\Rayman Legends
+Razer	LOCAL\Razer;PROGRAMDATA\Razer;PROGRAMFILES\Razer	
+RCleaner	PROGRAMFILES\RCleaner	%ProgramFiles%\RCleaner
+Real Network Monitor	PROGRAMFILES\Real Network Monitor	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Real Network Monitor
+Realore Whiterra Roads of Rome NG	ROAMING\Realore Whiterra Roads of Rome NG	
+RealPlayer	LOCAL\Real;PROGRAMDATA\Real;PROGRAMFILES\Real;ROAMING\Real	
+Reckless Racing	LOCAL\Packages\Microsoft.Studios.RecklessRacingUltimate_8wekyb3d8bbwe	
+Recovery Toolbox for Word	LOCAL\Recovery Toolbox for Word	
+Recuva	PROGRAMDATA\Recuva;PROGRAMFILES\Recuva	HKCU\Software\Piriform\Recuva
+Reflector	ROAMING\Reflector	
+Reg Organizer	LOCAL\ChemTable Software\Reg Organizer;PROGRAMFILES\Reg Organizer	HKCU\Software\ChemTable Software\Reg Organizer
+RegAlyzer	ROAMING\Safer Networking\RegAlyzer	HKCU\Software\PepiMK Software\Analysis tools\RegAlyzer;HKCU\Software\Safer Networking Limited\RegAlyzer;HKLM\Software\Safer Networking Limited\HiveManager
+RegDoctor	PROGRAMFILES\RegDoctor	%ProgramFiles%\RegDoctor
+RegHunter	PROGRAMFILES\Enigma Software Group\RegHunter	%ProgramFiles%\Enigma Software Group\RegHunter
+Registry Corrector	ROAMING\RegCorrector	
+Registry Drill	PROGRAMFILES\Easy Desk Utilities\Registry Drill	%ProgramFiles%\Easy Desk Utilities\Registry Drill
+Registry Finder	PROGRAMFILES\Registry Finder;ROAMING\RegistryFinder	
+Registry Help Pro	ROAMING\Registry Help Pro	
+Registry Recon	PROGRAMFILES\Arsenal Recon\Registry Recon	%ProgramFiles%\Arsenal Recon\Registry Recon
+Registry Recovery Toolbox	LOCAL\Registry Recovery Toolbox	HKCU\Software\Registry Recovery Toolbox
+Registry Winner	PROGRAMFILES\Registry Winner	%ProgramFiles%\Registry Winner
+RegistryFix	PROGRAMFILES\RegistryFix	%ProgramFiles%\RegistryFix
+RegScrubVistaXP	PROGRAMFILES\RegScrubVistaXP	%ProgramFiles%\RegScrubVistaXP
+RegServo	PROGRAMDATA\regservo	
+RegVac Registry Cleaner	PROGRAMFILES\RegVac Registry Cleaner	%ProgramFiles%\RegVac Registry Cleaner
+RegWork	PROGRAMFILES\RegWork	%ProgramFiles%\RegWork
+Remo Repair PowerPoint	PROGRAMFILES\Remo Repair PowerPoint*	%ProgramFiles%\Remo Repair PowerPoint*
+Rename Expert	ROAMING\Rename Expert	
+Renault Media Nav Evolution Toolbox	ROAMING\RenaultAutomotive	
+Replay Media Catcher	LOCAL\Replay Media Catcher 5;PROGRAMFILES\Applian Technologies\Replay Media Catcher*;ROAMING\Replay Media Catcher 4	HKLM\Software\Applian Technologies\Replay Media Catcher 5
+Resilio Sync	ROAMING\BitTorrent Sync;ROAMING\Resilio Sync	
+Resource Hacker	PROGRAMFILES\Resource Hacker	%ProgramFiles%\Resource Hacker
+Respondus	LOCAL\Respondus	
+Restore Point Creator	PROGRAMFILES\Restore Point Creator	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\{CC48DE1C-8EC2-43BC-9201-29701CD9AE13}_is1
+ResumeMaker	PROGRAMDATA\Individual Software\ResumeMaker	
+Revo Uninstaller	LOCAL\VS Revo Group\Revo Uninstaller*;PROGRAMFILES\VS Revo Group\Revo Uninstaller Pro	
+Ride!	PROGRAMFILES\Ride!	%ProgramFiles%\Ride!
+Riding Academy 3D	LOCAL\Riding Academy 3D	HKCU\Software\Program-Ace\RidingAcademy3D
+Riding Star 3	PROGRAMFILES\Riding Star 3	HKLM\Software\DTP\Riding Star 3
+RIFT	PROGRAMFILES\RIFT;ROAMING\RIFT	
+Rift of the NecroDancer	LOCALLOW\Brace Yourself Games\Rift of the NecroDancer*	
+RimWorld	LOCALLOW\Ludeon Studios\RimWorld by Ludeon Studios	HKCU\Software\Valve\Steam\Apps\294100
+Ring Central	PROGRAMDATA\RingCentral	
+Riot Client	LOCAL\Riot Games\Riot Client;ROAMING\riot-client-ux	
+Riot Vanguard	PROGRAMFILES\Riot Vanguard	%ProgramFiles%\Riot Vanguard
+Rising Hell	LOCALLOW\Tahoe Games\Rising Hell	
+Risk of Rain 2	LOCALLOW\Hopoo Games, LLC\Risk of Rain 2	
+Riverbed AirPcap	PROGRAMFILES\Riverbed	%ProgramFiles%\Riverbed\AirPcap\driver
+Roblox	LOCAL\Roblox;PROGRAMDATA\Roblox	
+RoboBasket3	ROAMING\RoboBasket3	
+Roccat Swarm	PROGRAMFILES\ROCCAT;ROAMING\ROCCAT	
+Rochard	LOCALLOW\Recoil Games\Rochard	HKCU\Software\Valve\Steam\Apps\107800
+Rock of Ages	PROGRAMFILES\ATLUS\Rock of Ages	HKCU\Software\Valve\Steam\Apps\22230;HKLM\Software\ACE Team\Rock of Ages
+rocksdanister Lively Wallpaper	LOCAL\Packages\12030rocksdanister.LivelyWallpaper_97hta09mmv6hy	
+RoGlass	LOCAL\RoGlass	
+Roland Cloud Manager	LOCAL\Roland Cloud;ROAMING\Roland Cloud	
+ROLI Connect	ROAMING\ROLI Connect	
+RollBack Rx	PROGRAMFILES\Shield	%ProgramFiles%\Shield
+Router Port Forwarding	PROGRAMFILES\Router Port Forwarding	%ProgramFiles%\Router Port Forwarding
+Roxio	PROGRAMDATA\Roxio;ROAMING\Roxio;ROAMING\Roxio Burn;ROAMING\Roxio Log Files	HKCU\Software\Roxio
+RPKG	LOCAL\rpkg	
+RssBandit	ROAMING\RssBandit	
+Rust	LOCALLOW\Facepunch Studios LTD\Rust	%ProgramFiles%\Steam\SteamApps\Common\Rust
+RuTracker Proxy	ROAMING\rto-proxy	
+Safe Watch	LOCALLOW\Safe-Watch-Updater	
+SageThumbs	PROGRAMFILES\SageThumbs	%ProgramFiles%\SageThumbs\64\SageThumbs.dll
+Samsung	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungQuickSearch_3c1yjt4zspk6g;LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungUpdate_3c1yjt4zspk6g	
+Samsung Account	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungAccount_3c1yjt4zspk6g;LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungAccountPluginforSa_3c1yjt4zspk6g	
+Samsung Air Command	LOCAL\Packages\SAMSUNGELECTRONICSCoLtd.AirCommand_wyx1vj98g3asy	
+Samsung Bixby	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.Bixby_3c1yjt4zspk6g;LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungIntelligenceVoiceS_3c1yjt4zspk6g	
+Samsung Cloud	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungCloudPlatformManag_3c1yjt4zspk6g	
+Samsung Device Care	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungPCCleaner_3c1yjt4zspk6g	
+Samsung Display Manager	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.432392D72213_3c1yjt4zspk6g	
+Samsung Find	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungFind_3c1yjt4zspk6g;PROGRAMDATA\Samsung\SamsungFind	
+Samsung Flow	LOCAL\Packages\SAMSUNGELECTRONICSCoLtd.SamsungFlux_wyx1vj98g3asy	
+Samsung Galaxy Book Settings	LOCAL\Packages\SAMSUNGELECTRONICSCoLtd.GalaxySetting_wyx1vj98g3asy	
+Samsung Galaxy Book Smart Switch	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SmartSwitchforGalaxyBook_3c1yjt4zspk6g	
+Samsung Galaxy Buds	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.GalaxyBuds_3c1yjt4zspk6g	
+Samsung Gallery	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.PCGallery_3c1yjt4zspk6g	
+Samsung Game Link	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungVSTLink_3c1yjt4zspk6g	
+Samsung HMD Odyssey Control	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.OdysseyControl_3c1yjt4zspk6g	
+Samsung HMD Odyssey Experience	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungHMDOdysseyExperien_3c1yjt4zspk6g	
+Samsung HMD Odyssey Home	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungHMDOdysseyHome_3c1yjt4zspk6g	
+Samsung Internet	LOCAL\Samsung\Internet;PROGRAMFILES\Samsung\Internet	
+Samsung Kies	PROGRAMDATA\Samsung\Kies;ROAMING\Samsung\Kies;ROAMING\Samsung\Kies*	HKCU\Software\Samsung\Kies2.0;HKCU\Software\Samsung\Kies3.0;HKLM\Software\SAMSUNG\USB_DRIVER
+Samsung Knox Matrix	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.KnoxMatrixforWindows_3c1yjt4zspk6g	
+Samsung Link Sharing	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.1412377A9806A_3c1yjt4zspk6g	
+Samsung Live Message	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.LiveMessage_3c1yjt4zspk6g	
+Samsung Live Wallpaper	LOCAL\Packages\Sidia.LiveWallpaper_wkpx6gdq8qyz8	
+Samsung Magician	PROGRAMDATA\Samsung\Samsung Magician;PROGRAMFILES\Samsung Magician;PROGRAMFILES\Samsung\Samsung Magician;ROAMING\Samsung Magician	HKLM\Software\Samsung Magician
+Samsung MSSCS	PROGRAMDATA\Samsung\MSSCS	HKLM\SOFTWARE\SAMSUNG
+Samsung Notes	LOCAL\Packages\SAMSUNGELECTRONICSCoLtd.SamsungNotes_wyx1vj98g3asy	
+Samsung Odyssey 3D Hub	LOCAL\Odyssey3DHub	
+Samsung Parental Controls	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungParentalControls_3c1yjt4zspk6g	
+Samsung Pass	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungPass_3c1yjt4zspk6g	
+Samsung PENUP	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.PENUP_3c1yjt4zspk6g	
+Samsung Phone	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungPhone_3c1yjt4zspk6g	
+Samsung Printer Experience	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungPrinterExperience_3c1yjt4zspk6g	
+Samsung Private Share	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.PrivateShare_3c1yjt4zspk6g	
+Samsung Quick Share	LOCAL\Packages\SAMSUNGELECTRONICSCoLtd.SamsungQuickShare_wyx1vj98g3asy;PROGRAMDATA\Samsung\QuickShare	
+Samsung Recovery	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungRecovery_3c1yjt4zspk6g;PROGRAMDATA\Samsung\Recovery	
+Samsung Screen Recorder	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungScreenRecording_3c1yjt4zspk6g	
+Samsung Second Screen	LOCAL\Packages\SAMSUNGELECTRONICSCoLtd.SecondScreen_wyx1vj98g3asy	
+Samsung Settings	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungSettings_3c1yjt4zspk6g;LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungSettingsRuntime_3c1yjt4zspk6g	
+Samsung Smart Switch	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungSmartSwitch_3c1yjt4zspk6g;PROGRAMFILES\Samsung\SmartSwitch;ROAMING\Samsung\SmartSwitchPCtoPC	
+Samsung SmartThings	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SmartThingsWindows_3c1yjt4zspk6g	
+Samsung Software Upgrade Assistant	LOCAL\MSU	
+Samsung Studio	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungStudio_3c1yjt4zspk6g	
+Samsung Studio Plus	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.StudioPlus_3c1yjt4zspk6g	
+Samsung teamPL	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.873506AC0B4C_3c1yjt4zspk6g	
+Samsung Whiteboard	LOCAL\Packages\SAMSUNGELECTRONICSCO.LTD.SamsungWhiteboard_3c1yjt4zspk6g	
+Sandisk	ROAMING\com.sandisk.softwareInstaller	
+Santa Ride! 2	PROGRAMFILES\Invictus Games\Santa Ride! 2	%ProgramFiles%\Invictus Games\Santa Ride! 2
+Sauerbraten	PROGRAMFILES\Sauerbraten	%ProgramFiles%\Sauerbraten
+SBCleaner	PROGRAMDATA\CzechMex LLC\SBCleaner;PROGRAMDATA\CzechMex LLC\SBCleaner*;PROGRAMDATA\CzechMex LLC\SBCleanerFree	
+SBMAV Disk Cleaner	PROGRAMFILES\SBMAV Disk Cleaner;ROAMING\SBMAV Disk Cleaner	HKCU\Software\SBMAV Software\Disk Cleaner
+ScanSnap	PROGRAMFILES\PFU\ScanSnap	%ProgramFiles%\PFU\ScanSnap;HKCU\Software\PFU\ScanToOffice
+Scooter Software Beyond Compare	ROAMING\Scooter Software	
+Screenpresso	ROAMING\Learnpulse\Screenpresso	
+Scribus	ROAMING\Scribus	
+Scrivener	LOCAL\LiteratureandLatte\Scrivener	
+ScummVM	ROAMING\ScummVM	
+SdfBrowser	ROAMING\BokorBéla\SdfBrowser	
+Seagate Dashboard	ROAMING\Seagate\Seagate Dashboard	HKLM\Software\Seagate\Seagate Dashboard\CurrentVersion
+Seagate SeaTools for Windows	PROGRAMFILES\Seagate\SeaTools for Windows	HKLM\Software\SeaToolsforWindows
+SeaMonkey	LOCAL\Mozilla\SeaMonkey;ROAMING\Mozilla\SeaMonkey	
+Second Copy	LOCAL\Centered Systems\Second Copy	HKCU\Software\Centered Systems\Second Copy 2000
+SecondLife	ROAMING\SecondLife	
+SecuKitNXS	LOCALLOW\KICA\nxClient	
+SecureCRT	ROAMING\VanDyke\SecureCRT	HKCU\Software\VanDyke\SecureCRT
+SecureDownloadManager	LOCAL\e-academy Inc\SecureDownloadManager	HKCU\Software\e-academy Inc.\SecureDownloadManager
+SecuROM Diagnostics Tool	ROAMING\SecuROM	HKCU\Software\SecuROM
+Serious Sam	PROGRAMFILES\Serious Sam*	%ProgramFiles%\Serious Sam*;%ProgramFiles%\Steam\steamApps\Common\Serious Sam*
+ServeToMe	ROAMING\ProjectsWithLove\ServeToMe	
+Serviio	PROGRAMFILES\Serviio	HKLM\Software\Serviio
+Shareaza	LOCAL\Shareaza	HKCU\Software\BHO Shareaza
+ShareX	LOCAL\Packages\19568ShareX.ShareX_egrzcvs15399j;PROGRAMFILES\ShareX	%ProgramFiles%\ShareX
+Shattered Horizon	LOCAL\Futuremark\Shattered Horizon	
+She and the Light Bearer	LOCALLOW\Mojiken\She and the Light Bearer	HKCU\Software\Valve\Steam\Apps\658590
+Shift	LOCAL\Shift;PROGRAMFILES\Shift	
+Shogun2	ROAMING\The Creative Assembly\Shogun2	
+ShooterGame	LOCAL\ShooterGame	
+Should I Remove It?	PROGRAMFILES\Reason\Should I Remove It	HKCU\Software\Reason
+ShrewSoft VPN Client	PROGRAMFILES\ShrewSoft	%ProgramFiles%\ShrewSoft\VPN Client
+Shuffle Party	LOCAL\Packages\Microsoft.ShuffleParty_8wekyb3d8bbwe	
+SideQuest	LOCAL\sidequest-updater;ROAMING\SideQuest	
+Sigma	LOCAL\Sigma;PROGRAMFILES\Sigma	
+Signal Messenger	ROAMING\Signal	
+SignKorea	LOCALLOW\SignKorea	
+SigParser	PROGRAMFILES\UpdateStar\SigParser;ROAMING\UpdateStar GmbH\SigParser	%ProgramFiles%\UpdateStar\SigParser
+Silent Hunter III	PROGRAMFILES\Ubisoft\SilentHunterIII	%ProgramFiles%\Ubisoft\SilentHunterIII;HKCU\Software\Valve\Steam\Apps\15210
+Silhouette Studio	ROAMING\com.aspexsoftware.s*	
+SimCity 4	PROGRAMFILES\Maxis\SimCity 4 Deluxe	HKLM\Software\Maxis\SimCity 4
+Similarity	ROAMING\Similarity	
+SIMS RACER	PROGRAMDATA\SIMS;PROGRAMFILES\SIMS	%ProgramFiles%\SIMS\RACER
+SiSense	PROGRAMDATA\SiSense;ROAMING\SiSense	
+SketchUp Make	LOCAL\SketchUp;ROAMING\SketchUp;ROAMING\Trimble Connect for Sketchup	HKCU\Software\SketchUp
+Sky Go	ROAMING\Sky Go;ROAMING\Sky\Sky Go	
+Slack	ROAMING\Slack	
+Sleipnir	PROGRAMFILES\Fenrir Inc\Sleipnir5;ROAMING\Fenrir Inc\Sleipnir5	
+Slim PDF Reader	LOCAL\Investintech.com Inc\SPR	
+Smart PDF Creator Pro	ROAMING\Smart PDF Creator Pro	
+SmartDrive-Wiz	PROGRAMFILES\Opoku\SmartDrive-Wiz	%ProgramFiles%\Opoku\SmartDrive-Wiz
+SmartFTP	ROAMING\SmartFTP	HKCU\Software\SmartFTP
+SmartSynchronize	ROAMING\syntevo\SmartSynchronize	
+SMPlayer	LOCAL\Packages\55144RicardoVillalba.SMPlayerMediaPlayer_0jd1krfsa5x8y	
+Snagit	LOCAL\TechSmith\Snagit	HKCU\Software\TechSmith\Snagit
+Snapfish Picture Mover	ROAMING\PictureMover	
+Sobees	ROAMING\sobees Ltd	
+SocialFolders	LOCAL\ftopia\SocialFolders	
+Soda PDF	ROAMING\Soda PDF*	
+Soda Player	LOCAL\sodaplayer;ROAMING\Soda Player	
+Soft Organizer	PROGRAMFILES\Soft Organizer	%ProgramFiles%\Soft Organizer
+SoftCafe MenuPro	ROAMING\SoftCafe	
+SoftCDN YouTube Downloader	ROAMING\SoftCDN	
+SoftEther VPN	PROGRAMFILES\SoftEther VPN Client	HKCU\Software\SoftEther Project\SoftEther VPN
+Softube Central	ROAMING\SoftubeCentral	
+Software Informer	ROAMING\Software Informer	
+SolarWinds Wake-On-Lan	PROGRAMDATA\SolarWinds;PROGRAMFILES\SolarWinds	HKCU\Software\VB and VBA Program Settings\Wake-On-Lan
+Solus	LOCAL\Solus	
+Solvusoft WinThruster	ROAMING\WinThruster	HKCU\Software\WinThruster
+Sonata	LOCAL\Sonata;PROGRAMFILES\Sonata	%ProgramFiles%\Sonata
+SongKong	ROAMING\SongKong	
+Sonic Visualiser	ROAMING\sonic-visualiser	HKCU\Software\sonic-visualiser
+Sony Magic	ROAMING\Sony Corporation\Auto Magic Update Client	
+Sony Media Go	LOCAL\Sony\Media Go Video Playback engine;ROAMING\Sony\Media Go;ROAMING\Sony\Media Go Installer	HKCU\Software\Sony Corporation\Media Go
+Sony Media Manager	ROAMING\Sony\Media Manager	
+Sony Mobile Emma	PROGRAMFILES\Sony Mobile	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Emma
+Sony Sound Organizer	ROAMING\Sony Corporation\Sound Organizer	
+Sorcery! Parts 1 and 2	LOCAL\inkle\Sorcery	HKCU\Software\Valve\Steam\Apps\411000
+Soulseek	LOCAL\Soulseek Chat Logs;LOCAL\SoulseekQt;PROGRAMFILES\Soulseek*	%ProgramFiles%\Soulseek*
+SoundMAX	PROGRAMFILES\Analog Devices\SoundMAX	%ProgramFiles%\Analog Devices\SoundMAX
+Space Engineers	ROAMING\SpaceEngineers	HKCU\Software\Valve\Steam\Apps\244850
+SpeedFan	PROGRAMFILES\SpeedFan	HKCU\Software\SpeedFan
+SpeedyComputer	ROAMING\SpeedyComputer	
+Spider Player	ROAMING\Spider Player	
+SpiderOak	ROAMING\SpiderOak	
+Spitfire Audio	ROAMING\com.spitfireaudio;ROAMING\Spitfire Audio	
+Spitkiss	LOCALLOW\Triple Topping Games\Spitkiss	
+SPlayer	ROAMING\SPlayer	
+SpongeBob Diner Dash	PROGRAMFILES\SpongeBob Diner Dash	%ProgramFiles%\SpongeBob Diner Dash
+Spooky Mall	PROGRAMDATA\SpookyMall;PROGRAMFILES\Foxy Games\Spooky Mall	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Spooky Mall1.0
+SporTV	LOCAL\SporTV	
+Spotflux	PROGRAMFILES\Spotflux;ROAMING\.spotflux	%ProgramFiles%\Spotflux;HKLM\Software\Spotflux
+Spotify	LOCAL\Packages\SpotifyAB.SpotifyMusic_zpdnekdrzrea0;LOCAL\Spotify;ROAMING\Spotify	
+Spoutcraft	ROAMING\.spoutcraft	
+Spybot AntiBeacon	LOCAL\Safer-Networking Ltd\Spybot*	
+SpyHunter	PROGRAMFILES\EnigmaSoft\SpyHunter	%ProgramFiles%\EnigmaSoft\SpyHunter
+SpyShelter	ROAMING\SpyShelter	
+SpywareBlaster	PROGRAMFILES\SpywareBlaster	%ProgramFiles%\SpywareBlaster
+SQL Anywhere 11	PROGRAMDATA\SQL Anywhere 11	
+Star Citizen	LOCAL\Star Citizen;PROGRAMFILES\Roberts Space Industries\StarCitizen;ROAMING\RSI Launcher;ROAMING\rsilauncher	
+Star Downloader	PROGRAMFILES\Star Downloader	HKCU\Software\Star Downloader
+Star Wars: The Force Unleashed	LOCAL\LucasArts\Star Wars The Force Unleashed*	
+Star Wars: The Old Republic	PROGRAMFILES\EA Games\Star Wars - The Old Republic	HKLM\Software\BioWare\Star Wars-The Old Republic
+StarCraft I/II	LOCAL\Blizzard Entertainment\StarCraft II;ROAMING\Blizzard\StarCraft	HKCU\Software\Blizzard Entertainment\Starcraft;HKLM\Software\Blizzard Entertainment\StarCraft II
+Stardew Valley	ROAMING\StardewValley	
+Stardock Fences	LOCAL\Stardock\Fences*;PROGRAMDATA\Stardock\Fences*;PROGRAMFILES\Stardock\Fences;ROAMING\Stardock\Fences	HKLM\Software\Stardock\Misc\Fences;HKLM\Software\Stardock\Misc\Fences2
+Stardock ObjectDock Plus	LOCAL\Stardock\ObjectDockPlus;PROGRAMFILES\Stardock\ObjectDock Plus	%ProgramFiles%\Stardock\ObjectDock Plus
+Stardock Start11	LOCAL\StarDock\Start11;PROGRAMDATA\StarDock\Start11;PROGRAMFILES\Stardock\Start11	%ProgramFiles%\Stardock\Start11
+StarMoney	PROGRAMDATA\StarMoney *;PROGRAMDATA\StarMoney*	
+StarOffice	PROGRAMFILES\Sun\StarOffice*;ROAMING\StarOffice*	%ProgramFiles%\Sun\StarOffice*
+Start Menu Reviver	PROGRAMFILES\ReviverSoft\Start Menu Reviver	HKLM\Software\Start Menu Reviver
+Startup Panic	LOCALLOW\Algorock\Startup Panic	
+StarVaders	LOCALLOW\Pengonauts\StarVaders	
+STDU Viewer	LOCAL\STDUViewer;PROGRAMFILES\STDU Viewer	%ProgramFiles%\STDU Viewer
+Steam	ROAMING\SteamVR	HKCU\Software\Valve\Steam
+Steed	PROGRAMDATA\Steed	
+SteelSeries	PROGRAMDATA\SteelSeries;PROGRAMFILES\SteelSeries	
+Steinberg Cubase	PROGRAMFILES\Steinberg	%ProgramFiles%\Steinberg\Cubase*
+Stellar Phoenix Registry Manager	PROGRAMFILES\Stellar Phoenix Registry Manager	%ProgramFiles%\Stellar Phoenix Registry Manager
+Stellarium	ROAMING\Stellarium	
+SterJo NetStalker	LOCAL\SterJo NetStalker	
+STOIK Video Converter 2	ROAMING\STOIK	HKCU\Software\STOIK
+Stranded Deep	LOCALLOW\Beam Team Games\Stranded Deep	
+Stranglehold	LOCAL\Midway\Stranglehold	
+Stream-Cloner	ROAMING\Stream-Cloner	HKCU\Software\Stream-Cloner
+Stremio	LOCAL\Smart Code LTD\Stremio;ROAMING\Stremio	
+Stronghold Crusader	PROGRAMFILES\Firefly Studios\Stronghold Crusader	%ProgramFiles%\Firefly Studios\Stronghold Crusader
+StudioLine Photo Basic	PROGRAMDATA\H&M System Software\StudioLine Photo Basic 3;PROGRAMFILES\StudioLine Photo Basic	%ProgramFiles%\StudioLine Photo Basic;HKCU\Software\StudioLine\StudioLine Photo Basic
+SubiT	ROAMING\SubiT	
+Sublime Text	ROAMING\Sublime Text;ROAMING\Sublime Text 2;ROAMING\Sublime Text 3;ROAMING\Sublime Text*	
+Success Story	ROAMING\Shape Games\SuccessStory	
+SumatraPDF	LOCAL\SumatraPDF;ROAMING\SumatraPDF	
+Sundered	LOCALLOW\Thunder Lotus Games\Sundered	
+SUPERAntiSpyware	PROGRAMDATA\SUPERAntiSpyware.com;PROGRAMFILES\SUPERAntiSpyware	HKCU\Software\SUPERAntiSpyware.com\SUPERAntiSpyware;HKLM\Software\SUPERAntiSpyware.com\SUPERAntiSpyware
+Superliminal	LOCALLOW\PillowCastle\Superliminal*	
+Supermium	LOCAL\Supermium;PROGRAMFILES\Supermium	
+SuperMP3Download	PROGRAMDATA\SuperMP3Download;PROGRAMFILES\SuperMp3Download	%ProgramFiles%\SuperMp3Download
+Superstar Racing	LOCAL\Chat Republic Games\Superstar Racing	
+SuperSync	ROAMING\SuperSync	
+SuperWinMenu	ROAMING\SuperWinMenu	
+Surfshark VPN	LOCAL\Surfshark;PROGRAMDATA\Surfshark;ROAMING\Surfshark	
+SuuntoLink	LOCAL\SuuntoLink;ROAMING\SuuntoLink	
+Swift	ROAMING\Swift	HKCU\Software\Swift
+Sylpheed	ROAMING\Sylpheed	
+SyncBackFree	LOCAL\2BrightSparks\SyncBackFree	HKCU\Software\2BrightSparks\SyncBackFree
+Syncovery	PROGRAMDATA\Syncovery	HKCU\Software\Syncovery
+Syncthing	LOCAL\Syncthing;PROGRAMFILES\Syncthing	
+SyncTrayzor	ROAMING\SyncTrayzor	
+Synergy	LOCALLOW\Leikir Studio\Synergy	
+Synthesia	ROAMING\Synthesia	HKCU\Software\Classes\synthesia
+System Explorer	PROGRAMDATA\SystemExplorer;PROGRAMFILES\System Explorer	%ProgramFiles%\System Explorer
+System Mechanic	PROGRAMFILES\iolo\System Mechanic	HKCU\Software\iolo\System Mechanic
+System Tray Cleaner	LOCAL\Innovative Solutions\System Tray Cleaner;PROGRAMFILES\Innovative Solutions\System Tray Cleaner	%ProgramFiles%\Innovative Solutions\System Tray Cleaner;HKCU\Software\Innovative Solutions\System Tray Cleaner
+SystemScheduler	PROGRAMFILES\SystemScheduler	%ProgramFiles%\SystemScheduler
+SysTools AD Browser	PROGRAMFILES\SysTools AD Browser	%ProgramFiles%\SysTools AD Browser
+SysTools PDF Unlocker	PROGRAMFILES\SysTools PDF Unlocker	%ProgramFiles%\SysTools PDF Unlocker
+SysTracer	PROGRAMFILES\SysTracer	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\SysTracer
+Systweak Advanced PC Cleanup	PROGRAMFILES\Advanced PC Cleanup	%ProgramFiles%\Advanced PC Cleanup;HKCU\Software\Systweak\Advanced PC Cleanup
+Systweak Advanced System Optimizer 3	PROGRAMFILES\Advanced System Optimizer 3	%ProgramFiles%\Advanced System Optimizer 3;HKLM\Software\Systweak\ASO3
+Systweak Advanced System Protector	PROGRAMFILES\Advanced System Protector;ROAMING\Systweak\Advanced System Protector	%ProgramFiles%\Advanced System Protector;HKCU\Software\Systweak\Advanced System Protector
+Systweak RegClean Pro	ROAMING\Systweak\RegClean Pro	HKCU\Software\Systweak\RegClean Pro
+Task ForceQuit Pro	PROGRAMDATA\Softorino\Task ForceQuit Pro*	
+TAudio Converter	ROAMING\TAC	
+TeamLink	LOCAL\Team-Link-Updater;ROAMING\Team-Link;ROAMING\TeamLink	
+TeamSpeak 3	LOCAL\TeamSpeak 3 Client;PROGRAMFILES\TeamSpeak 3 Client	HKCU\Software\TeamSpeak 3 Client
+TeamViewer	LOCAL\TeamViewer;PROGRAMFILES\TeamViewer;ROAMING\TeamViewer	%ProgramFiles%\TeamViewer\Version*;HKCU\Software\TeamViewer
+Technic Launcher	ROAMING\.technic*	
+TechSmith DubIt	PROGRAMFILES\TechSmith\DubIt	HKCU\Software\TechSmith\DubIt
+TEdit	ROAMING\TEdit	
+Teeworlds	ROAMING\Teeworlds	
+Telegram Desktop	PROGRAMFILES\Telegram Desktop;ROAMING\Telegram Desktop	%ProgramFiles%\Telegram Desktop
+Telerik Fiddler Everywhere	ROAMING\Fiddler Everywhere	
+Tencent AndroidServer	ROAMING\Tencent\AndroidServer	
+Tencent WeChat	LOCAL\Tencent\BrowsingService;ROAMING\Tencent\WeChat	
+TeraCopy	PROGRAMFILES\TeraCopy;ROAMING\TeraCopy	HKCU\Software\Code Sector\TeraCopy
+Terasology	ROAMING\.terasology	
+Tesla Legacy	LOCAL\Astar Games\Tesla Legacy	
+TGCM	ROAMING\TGCMLog	
+The Bat	ROAMING\The Bat!	HKCU\Software\RIT\The Bat!
+The Clumsys 2: The Butterfly Effect	LOCAL\BanzaiInteractive\Clumsys2	
+The Creative Assembly Launcher	ROAMING\The Creative Assembly\Launcher	
+The Da Vinci Code	PROGRAMFILES\2K Games\The Da Vinci Code	%ProgramFiles%\2K Games\The Da Vinci Code
+The Lord of the Rings Online Launcher	LOCAL\The Lord Of The Rings Online;LOCAL\Turbine\The Lord of the Rings Online	
+The Mystery of the Mary Celeste	ROAMING\Merscom\The Mystery of the Mary Celeste	
+The Outer Worlds	LOCAL\Indiana	
+The Rise of Atlantis	PROGRAMDATA\Playrix Entertainment\The Rise of Atlantis	
+The Swords of Ditto	LOCAL\The_Swords_of_Ditto	
+The Tiny Bang Story	ROAMING\Colibri Games\The Tiny Bang Story	HKCU\Software\Valve\Steam\Apps\96000
+The Witcher	LOCAL\The Witcher*	
+Thorium	LOCAL\Thorium;PROGRAMFILES\Thorium	
+ThumbsPlus	PROGRAMFILES\Thumbsplus *;ROAMING\Thumbsplus	HKCU\Software\Cerious Software Inc.
+Thunderbird	LOCAL\Packages\MozillaThunderbird.MozillaThunderbirdRelease_h5892qc0xkpca;LOCAL\Packages\MozillaThunderbird.MZLA_h5892qc0xkpca;LOCAL\Packages\MozillaThunderbird.ThunderbirdBeta_h5892qc0xkpca;LOCAL\Thunderbird;ROAMING\Thunderbird	
+TIDAL	LOCAL\TIDAL;ROAMING\TIDAL	
+TightVNC	ROAMING\TightVNC	
+Time Adjuster	PROGRAMFILES\TimeAdjuster	HKCU\Software\IrekZielinskiSoft\TimeAdjuster
+TimeRabbit	ROAMING\TimeRabbit	
+Tinseltown Dreams	LOCAL\Namco Networks\Tinseltown Dreams	
+Tixati	ROAMING\tixati	
+TK-Data	LOCAL\tkdata	
+Tom Clancy's Ghost Recon	PROGRAMFILES\Red Storm Entertainment\Ghost Recon	%ProgramFiles%\Red Storm Entertainment\Ghost Recon;HKCU\Software\Valve\Steam\Apps\15300
+Tom Clancy's Rainbow Six 3: Raven Shield	PROGRAMFILES\Red Storm Entertainment\RavenShield	%ProgramFiles%\Red Storm Entertainment\RavenShield;HKCU\Software\Valve\Steam\Apps\19830
+Tom Clancy's Rainbow Six: Vegas 2	PROGRAMFILES\Ubisoft\Tom Clancy's Rainbow Six Vegas 2	%ProgramFiles%\Ubisoft\Tom Clancy's Rainbow Six Vegas 2;HKCU\Software\Valve\Steam\Apps\15120
+Tomahawk	LOCAL\Tomahawk	HKCU\Software\Tomahawk
+Tomboy	LOCAL\Tomboy	
+TomTom	LOCAL\TomTom;ROAMING\TomTom	HKCU\Software\TomTom;HKLM\Software\Classes\tomtomhome
+ToniArts EasyCleaner Duplicates	PROGRAMFILES\ToniArts	HKLM\Software\ToniArts\EasyCleaner
+Toolbar Cleaner	PROGRAMFILES\Toolbar Cleaner	%ProgramFiles%\Toolbar Cleaner;HKLM\Software\Toolbar Cleaner
+Toolwiz Care	LOCAL\ToolwizCare*	
+Topaz Photo AI	PROGRAMDATA\Topaz Labs LLC\Topaz Photo AI	HKCU\SOFTWARE\Topaz Labs LLC\Topaz Photo AI
+Topaz Video AI	ROAMING\Topaz Labs LLC\Topaz Video AI	
+Torchlight	ROAMING\Runic Games\Torchlight	HKCU\Software\Valve\Steam\Apps\200710;HKCU\Software\Valve\Steam\Apps\41500;HKLM\Software\Runic Games\Torchlight II
+Torrent Search	PROGRAMFILES\Torrent Search	%ProgramFiles%\Torrent Search
+TortoiseHg	ROAMING\TortoiseHg	HKCU\Software\tortoisemerge
+TortoiseSVN	ROAMING\TortoiseSVN	HKCU\Software\TortoiseSVN
+Toshiba BluetoothStack	LOCAL\Toshiba\BluetoothStack	HKLM\Software\Toshiba\BluetoothStack
+Toshiba Book Place	ROAMING\Book Place	
+Toshiba PC Diagnostic Tool Utility	ROAMING\Toshiba\PCDiag	
+Total Commander	LOCAL\GHISLER	
+Total Uninstall	PROGRAMDATA\Martau\Total Uninstall*;PROGRAMFILES\Total Uninstall*	
+TP-Link	LOCAL\TP-Link;PROGRAMDATA\TP-Link	
+TrackMania Forever	PROGRAMDATA\TrackMania	
+Treesize	PROGRAMFILES\JAM Software\TreeSize *;ROAMING\JAM Software\TreeSize *	%ProgramFiles%\JAM Software\TreeSize *
+Trend Micro AntiRansomware Tool	PROGRAMFILES\AntiRansomware2.0	%ProgramFiles%\AntiRansomware2.0
+Trend Micro HijackThis	PROGRAMFILES\Trend Micro\HijackThis	HKLM\Software\TrendMicro\HijackThis
+Trend Micro RUBotted	PROGRAMDATA\Trend Micro\RUBotted;PROGRAMFILES\Trend Micro\RUBotted	HKLM\Software\TrendMicro\RUBotted
+Trillian	PROGRAMFILES\Trillian;ROAMING\Trillian	HKLM\Software\Clients\IM\Trillian
+Triolan DDD++	PROGRAMFILES\Triolan DDD++	%ProgramFiles%\Triolan DDD++
+TrojanHunter	PROGRAMFILES\TrojanHunter*	HKCU\Software\TrojanHunter
+Tropico	ROAMING\Tropico*	HKCU\Software\Haemimont Games\Tropico 4;HKLM\Software\Haemimont Games\Tropico3
+TuneIn Radio	LOCAL\Packages\TuneIn.TuneInRadio_6bhtb546zcxnj;ROAMING\TuneIn	
+TunnelBear VPN	PROGRAMFILES\TunnelBear;ROAMING\TunnelBear	%ProgramFiles%\TunnelBear
+Turbo VPN	LOCAL\TurboVPN	
+Turnip Boy Commits Tax Evasion	LOCALLOW\Snoozy Kazoo\Turnip Boy Commits Tax Evasion	HKCU\Software\Valve\Steam\Apps\1205450
+TV-Browser	PROGRAMFILES\TV-Browser;ROAMING\TV-Browser	%ProgramFiles%\TV-Browser
+TV_Net	LOCALLOW\TV_Net	
+TVersity	PROGRAMFILES\TVersity;PROGRAMFILES\TVersity Codec Pack	HKLM\Software\TVersity\Media Server
+Tweaking.com Windows Repair	PROGRAMFILES\Tweaking.com	%ProgramFiles%\Tweaking.com;HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Tweaking.com - Windows Repair (All in One)
+TweakNow PowerPack	PROGRAMFILES\TweakNow PowerPack	HKCU\Software\TweakNow PowerPack
+Twinkle Tray	LOCAL\Packages\38002AlexanderFrangos.TwinkleTray_m7qx9dzpwqaze	
+Twitch	ROAMING\Twitch	
+Twitter	LOCAL\Packages\9E2F88E3.TWITTER_wgeqdkkx372wm	
+Tzip	PROGRAMFILES\Tzip	%ProgramFiles%\Tzip
+Ubisoft Connect	PROGRAMFILES\Ubisoft\Ubisoft Game Launcher	%ProgramFiles%\Ubisoft\Ubisoft Game Launcher
+Ulaa	LOCAL\Zoho\Ulaa;PROGRAMFILES\Zoho\Ulaa	
+UltraCompare	ROAMING\IDMComp\UltraCompare	HKCU\Software\IDM Computer Solutions\UltraCompare Pro
+UltraDefrag	PROGRAMFILES\UltraDefrag	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\UltraDefrag
+UltraEdit	PROGRAMFILES\IDM Computer Solutions\UltraEdit;ROAMING\IDMComp\UltraEdit	HKCU\Software\IDM Computer Solutions\UltraEdit
+UltraISO	PROGRAMFILES\UltraISO	HKCU\Software\EasyBoot Systems
+Unchecky	PROGRAMDATA\Unchecky	HKCU\Software\Unchecky
+UnHackMe	PROGRAMFILES\UnHackMe	HKLM\Software\Greatis
+Unicenta Open POS	PROGRAMFILES\Unicentaopos*	%ProgramFiles%\Unicentaopos*
+Unified Remote	ROAMING\Unified Remote	HKCU\Software\Unified Remote
+UniGetUI	LOCAL\UniGetUI	
+Uninstall Tool	PROGRAMFILES\Uninstall Tool	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Uninstall Tool_is1
+Universal Viewer	ROAMING\ATViewer	
+Universe Sandbox	LOCALLOW\Giant Army\Universe Sandbox*	
+Unlocker	PROGRAMFILES\Unlocker	%ProgramFiles%\Unlocker
+Unreal Tournament: Game of the Year	PROGRAMFILES\GOG.com\Unreal Tournament GOTY	%ProgramFiles%\GOG.com\Unreal Tournament GOTY
+USB Disk Security	PROGRAMFILES\USB Disk Security	%ProgramFiles%\USB Disk Security
+USB Redirector	PROGRAMFILES\USB Redirector	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\{FB9376AC-5253-42a5-AC0A-D306F32FFAD2}
+USB Safely Remove	PROGRAMFILES\USB Safely Remove;ROAMING\USBSafelyRemove	HKCU\Software\SafelyRemove
+UserBenchmark	PROGRAMFILES\User Benchmark;ROAMING\UserBenchmark	%ProgramFiles%\User Benchmark
+uTorrent	LOCALLOW\uTorrent;LOCALLOW\uTorrentBar;PROGRAMFILES\uTorrent;ROAMING\utorrent	HKCU\Software\BitTorrent\uTorrent
+uTorrent Web	ROAMING\uTorrent Web	
+UVI Portal	ROAMING\UVI Portal;ROAMING\UVI Portal*;ROAMING\UVIPortalCache	
+V&V Messenger Chat	ROAMING\AJabber	
+V-Ray	ROAMING\ChaosGroup\V-Ray For *;ROAMING\ChaosGroup\V-Ray For Revit*;ROAMING\ChaosGroup\V-Ray For SketchUp	
+Valfaris	LOCALLOW\Steel Mantis\Valfaris	
+Valorant	LOCAL\VALORANT	
+Vampire Survivors	LOCALLOW\poncle\Vampire Survivors;ROAMING\Vampire_Survivors	HKCU\Software\Valve\Steam\Apps\1794680
+Vbs2Exe	PROGRAMFILES\Vbs2Exe	%ProgramFiles%\Vbs2Exe;HKCU\Software\enkeladress\vbs2exe
+VCW VicMan's Photo Editor	PROGRAMFILES\VCW VicMan's Photo Editor	%ProgramFiles%\VCW VicMan's Photo Editor
+VDownloader	ROAMING\VDownloader	
+Ventrilo Chat	ROAMING\ventrilo	HKCU\Software\Ventrilo
+VHD Attach	PROGRAMFILES\Josip Medved\VHD Attach	HKCU\Software\Josip Medved\VHD Attach
+VicMan Web Photo Album	PROGRAMFILES\Web Photo Album	%ProgramFiles%\Web Photo Album;HKCU\Software\VicMan Software\Web Photo Album
+Viddly YouTube Downloader	LOCAL\Viddly YouTube Downloader;ROAMING\Viddly Inc\Viddly YouTube Downloader	
+Video Thumbnails Maker	PROGRAMFILES\Video Thumbnails Maker	%ProgramFiles%\Video Thumbnails Maker
+Videoder	ROAMING\Videoder	
+VideoGet	PROGRAMFILES\VideoGet	HKCU\Software\Nuclear Coffee\VideoGet
+Vidmore Screen Recorder	LOCAL\Vidmore	
+VirtuaWin	ROAMING\VirtuaWin	
+Visual Watermark	LOCAL\Visual Watermark Common;LOCAL\Visual Watermark*	
+Vit Registry Fix	PROGRAMFILES\VITSOFT\Vit Registry Fix	HKCU\Software\VITSOFT\Vit Registry Fix
+Vivaldi	LOCAL\Vivaldi;PROGRAMFILES\Vivaldi	
+Vizzed Retro Game Room	LOCALLOW\VizzedRgr	
+VLC Media Player	LOCAL\Packages\VideoLAN.VLC_paz6r1rewnh0a;ROAMING\vlc	
+VMware Personal Desktop Virtualization	LOCAL\VMware;PROGRAMDATA\VMware	HKLM\Software\VMware, Inc.\VMware Player;HKLM\Software\VMware, Inc.\VMware Workstation
+Vodafone	PROGRAMDATA\Vodafone;PROGRAMFILES\Vodafone;ROAMING\Vodafone	HKCU\Software\Vodafone
+VoiCenter	LOCAL\VoiCenter	
+VoipBuster	ROAMING\VoipBuster	
+Vortex	LOCAL\Vortex-Updater;ROAMING\Vortex	
+VSO Batcher	ROAMING\Vso\VSO Batcher	HKCU\Software\VSO\VSO Batcher
+VSO Blindwrite	PROGRAMDATA\VSO\Blindwrite	HKCU\Software\VSO\Blindwrite
+VSO ConvertXToDVD	PROGRAMFILES\VSO\ConvertX	HKCU\Software\VSO\ConvertXtoDVD
+VSO Downloader	PROGRAMDATA\VSO\VSO Downloader;ROAMING\VSO\VSO Downloader	HKCU\Software\VSO\VSO Downloader
+VSO Media Player	PROGRAMDATA\VSO\VSO Media Player;ROAMING\VSO\VSO Media Player	HKCU\Software\VSO\VSO Media Player
+VueScan	PROGRAMFILES\VueScan	%ProgramFiles%\VueScan
+Vuze	PROGRAMFILES\Vuze	HKCU\Software\Azureus
+Wanted Weapons of Fate	LOCAL\wanted	
+War Thunder	PROGRAMFILES\War Thunder	HKCU\Software\Gaijin\WarThunder;HKCU\Software\Valve\Steam\Apps\236390
+Warcraft III	PROGRAMFILES\Warcraft III	%ProgramFiles%\Warcraft III;HKLM\Software\Blizzard Entertainment\Warcraft III
+Warframe	LOCAL\Warframe	HKCU\Software\Digital Extremes\Warframe
+Wargaming.net GameCenter	PROGRAMFILES\Wargaming.net\GameCenter	%ProgramFiles%\Wargaming.net\GameCenter
+Wargaming.net World of Tanks	ROAMING\Wargaming.net\WorldofTanks	
+Warhammer	ROAMING\The Creative Assembly\Warhammer*	HKCU\Software\Valve\Steam\Apps\4570
+Waterfox	LOCAL\Waterfox;ROAMING\Waterfox	
+Watto Studios Game Extractor	PROGRAMFILES\Game Extractor	%ProgramFiles%\Game Extractor
+Wave Systems Corp	LOCAL\Wave Systems Corp;PROGRAMDATA\Wave Systems Corp;ROAMING\Wave Systems Corp	
+Wavebox	LOCAL\Waveboxapp;PROGRAMFILES\Waveboxapp	
+Waves Audio	LOCAL\Waves Audio;ROAMING\Waves Audio	
+Wavosaur	PROGRAMFILES\Wavosaur	%ProgramFiles%\Wavosaur
+Weather Watcher Live	ROAMING\WeatherWatcherLive	HKCU\Software\VB and VBA Program Settings\Weather Watcher Live
+WebP Codec	PROGRAMFILES\WebP Codec	%ProgramFiles%\WebP Codec
+Webroot SecureAnywhere	LOCALLOW\Webroot;PROGRAMFILES\Webroot	%ProgramFiles%\Webroot
+WebTorrent	LOCAL\WebTorrent;ROAMING\WebTorrent	
+West of Loathing	LOCALLOW\Asymmetric Software\West of Loathing	HKCU\Software\Valve\Steam\Apps\597220
+Western Digital Dashboard	LOCAL\Western Digital\Dashboard	HKLM\SOFTWARE\Western Digital\SSD Dashboard
+WhatPulse	ROAMING\WhatPulse	HKCU\Software\WhatPulse
+WhatsApp	LOCAL\WhatsApp;ROAMING\WhatsApp	
+wherewhere App Installer (Mobile)	LOCAL\Packages\18184wherewhere.AndroidAppInstaller_4v4sx105x6y4r	
+Who Pressed Mute On Uncle Marcus	LOCALLOW\Wales Interactive\Who Pressed Mute On Uncle Marcus;LOCALLOW\Wales Interactive\Who Pressed Mute On Uncle Marcus_	
+Whoer VPN	PROGRAMFILES\Whoer	%ProgramFiles%\Whoer
+WildTangent	ROAMING\WildTangent	
+Win Movie Maker	ROAMING\VideoWinSoft	
+WinAce	PROGRAMFILES\WinAce	%ProgramFiles%\WinAce;HKU\.DEFAULT\Software\e-merge\WinAce\2.0
+WinAVI Video Converter	LOCAL\winavi	HKCU\Software\ZjSoft\WinAVI
+Windscribe VPN	LOCAL\Windscribe;PROGRAMFILES\Windscribe	%ProgramFiles%\Windscribe
+Winemaker Extraordinaire	ROAMING\UClick\Winemaker Extraordinaire	
+WinExt Registry Fixer	ROAMING\TSS\WERF	
+WinGate Proxy Server	PROGRAMFILES\WinGate	%ProgramFiles%\WinGate;HKCU\Software\Qbik Software\GateKeeper
+Winget-AutoUpdate	PROGRAMFILES\Winget-AutoUpdate	%ProgramFiles%\Winget-AutoUpdate
+WinHTTrack	PROGRAMFILES\WinHTTrack	HKCU\Software\WinHTTrack Website Copier
+winLAME	LOCAL\winLAME	
+WinMount	ROAMING\WinMount	HKCU\Software\WinMount Applications\WinMount
+WinPcap	PROGRAMFILES\WinPcap	HKLM\Software\WinPcap
+WinRAR	PROGRAMFILES\WinRAR	HKCU\Software\WinRAR
+WinRemote	PROGRAMDATA\Banamalon\WinRemoteService	
+WinSetupFromUSB	PROGRAMFILES\WinSetupFromUSB	%ProgramFiles%\WinSetupFromUSB
+Winsome Technologies File Renamer	ROAMING\Winsome Technologies\Winsome File Renamer *	
+Winsome Technologies Find And Replace Tool For Excel	ROAMING\Winsome Technologies\Find And Replace Tool For Excel *	
+Winsome Technologies Find And Replace Tool For Word	ROAMING\Winsome Technologies\Find And Replace Tool For Word *	
+Winsome Technologies Image to PDF Converter	ROAMING\Winsome Technologies\Image to PDF Converter *	
+Winsome Technologies PDF Combiner	ROAMING\Winsome Technologies\PDF Combiner *	
+Winsome Technologies PDF Security	ROAMING\Winsome Technologies\PDF Security *	
+Winsome Technologies PDF to Image Converter	ROAMING\Winsome Technologies\PDF to Image Converter *	
+Winsome Technologies Stamp And Number Pro	ROAMING\Winsome Technologies\Stamp And Number Pro *	
+Winsome Technologies TIFF PDF Counter	ROAMING\Winsome Technologies\TIFF PDF Counter *	
+Winsome Technologies TIFF Splitter	ROAMING\Winsome Technologies\TIFF Splitter *	
+WinSysClean	PROGRAMFILES\WinSysClean *;PROGRAMFILES\WinSysClean*	%ProgramFiles%\WinSysClean*
+WinTools.net	PROGRAMFILES\Godlike Developers\WinTools.net*;PROGRAMFILES\WinTools Software\WinTools.net*	%ProgramFiles%\Godlike Developers\WinTools.net*;%ProgramFiles%\WinTools Software\WinTools.net*
+WinToUSB	PROGRAMFILES\WinToUSB	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\WinToUSB_is1
+WinX DVD Author	PROGRAMFILES\Digiarty\WinX DVD Author*	%ProgramFiles%\Digiarty\WinX DVD Author*
+WinX DVD Ripper Platinum	ROAMING\Digiarty\WinX DVD Ripper Platinum	
+WinX YouTube Downloader	ROAMING\Digiarty\WinX YouTube Downloader;ROAMING\WinX YouTube Downloader	
+WinZip	LOCAL\Nico Mak Computing\WinZip Update Notifier;LOCAL\WinZip	HKCU\Software\Nico Mak Computing\WinZip
+WinZip Privacy Protector	LOCAL\WinZipPrivacyProtector	
+WinZip Registry Optimizer	PROGRAMFILES\WinZip Registry Optimizer;ROAMING\Nico Mak Computing\WinZip Registry Optimizer	%ProgramFiles%\WinZip Registry Optimizer
+Wire	LOCAL\wire;ROAMING\Wire	
+Wirecast	ROAMING\Wirecast	
+Wireshark	PROGRAMFILES\Wireshark;ROAMING\Wireshark	%ProgramFiles%\Wireshark
+Wise Care 365	ROAMING\Wise Care 365	HKLM\Software\WiseCleaner\WiseCare365
+Wise Video/YouTube Downloader	PROGRAMFILES\Wise	%ProgramFiles%\Wise\Wise Video Downloader;%ProgramFiles%\Wise\Wise YouTube Downloader;HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Wise Video Downloader_is1;HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Wise Youtube Downloader_is1
+WiseVector StopX	PROGRAMFILES\WiseVector	%ProgramFiles%\WiseVector
+Wizards of the Coast	LOCALLOW\Wizards of the Coast	
+WM Recorder	PROGRAMFILES\WM Recorder*	%ProgramFiles%\WM Recorder*
+Wolfenstein: MP	LOCAL\id Software\WolfMP	
+WolfQuest	PROGRAMFILES\WolfQuest	HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\{9E6AD6CF-1EFF-43E4-86C4-5C00254C3D8E}
+Wondershare AllMyTube	PROGRAMDATA\Wondershare AllMyTube;PROGRAMDATA\Wondershare\AllMyTube;PROGRAMFILES\Wondershare\AllMyTube;ROAMING\Wondershare AllMyTube	HKLM\Software\Wondershare\Wondershare AllMyTube
+Wondershare Dr.Fone	PROGRAMDATA\Wondershare\dr.fone;PROGRAMFILES\Wondershare\dr.fone;PROGRAMFILES\Wondershare\Wondershare Dr.Fone	%ProgramFiles%\Wondershare\Wondershare Dr.Fone
+Wondershare Filmora	PROGRAMFILES\Wondershare\Wondershare Filmora	HKLM\Software\Wondershare\Wondershare Filmora;HKLM\Software\Wondershare\Wondershare FilmoraPro
+Wondershare MobileGo	PROGRAMFILES\Wondershare\MobileGo;ROAMING\Wondershare\MobileGo;ROAMING\Wondershare\MobileGo for iOS	HKCU\Software\Wondershare\MobileGo
+Wondershare PDF Editor	ROAMING\Wondershare\PDF Editor	HKLM\Software\Wondershare\Wondershare PDF Editor
+Wondershare Recoverit	PROGRAMDATA\Wondershare\Recoverit*	
+Wondershare Repairit	PROGRAMDATA\Wondershare\Repairit;PROGRAMFILES\Wondershare\Repairit	%ProgramFiles%\Wondershare\Repairit
+Wondershare SafeEraser	PROGRAMFILES\Wondershare\SafeEraser;ROAMING\Wondershare\SafeEraser	HKLM\Software\Wondershare\SafeEraser
+Wondershare UniConverter	PROGRAMDATA\Wondershare\UniConverter*	HKLM\Software\Wondershare\Wondershare UniConverter;HKLM\Software\Wondershare\Wondershare UniConverter 13
+Wondershare Video Converter	PROGRAMDATA\Wondershare Video Converter*;PROGRAMFILES\Wondershare Video Converter*;PROGRAMFILES\Wondershare\Video Converter*	%ProgramFiles%\Wondershare Video Converter*;%ProgramFiles%\Wondershare\Video Converter*
+Wondershare Video Editor	PROGRAMDATA\Wondershare Video Editor	
+Wordweb	ROAMING\WordWeb	HKCU\Software\WordWeb
+World of Warcraft	PROGRAMFILES\World of Warcraft	HKCU\Software\Blizzard Entertainment\World of Warcraft
+Wowhead Client	PROGRAMDATA\wowhead	HKCU\Software\Wowhead\WowHead Client
+WS FTP Pro	ROAMING\Ipswitch\WS_FTP	HKCU\Software\Ipswitch\WS_FTP
+wufuc	PROGRAMDATA\wufuc	
+X-NetStat	ROAMING\X-NetStat*	
+X-Ways WinHex	LOCAL\X-Ways	
+Xara WebDesigner	LOCAL\Xara\WebDesigner	HKCU\Software\Xara\WebDesigner
+Xiaomi	ROAMING\Xiaomi	
+Xilisoft AVI to DVD Converter	LOCAL\Xilisoft\AVI to DVD Converter	
+Xilisoft Video Converter	PROGRAMDATA\Xilisoft\Video Converter*	HKCU\Software\Xilisoft\Video Converter Ultimate;HKLM\Software\Xilisoft\Video Converter Platinum;HKLM\Software\Xilisoft\Video Converter Standard;HKLM\Software\Xilisoft\Video Converter Ultimate
+XMind	ROAMING\XMind	
+XnView	PROGRAMFILES\XnView;PROGRAMFILES\XnViewMP;ROAMING\XnView;ROAMING\XnViewMP	HKCU\Software\XnView;HKLM\Software\XnView
+XPort 360	ROAMING\Datel\XPort 360	
+Xsplit	LOCAL\SplitMediaLabs\XSplit;PROGRAMDATA\SplitMediaLabs\XSplit;PROGRAMFILES\SplitmediaLabs\XSplit Broadcaster;ROAMING\SplitMediaLabs\XSplit*	%ProgramFiles%\SplitmediaLabs\XSplit Broadcaster;HKLM\Software\Splitmedialabs\XSplit
+XYplorer	ROAMING\XYplorer	
+YACReader	LOCAL\YACReader	
+Yandex	LOCAL\Yandex;PROGRAMFILES\Yandex	
+YouTubeByClick	ROAMING\YouTubeByClick	
+yWriter	ROAMING\Spacejock Software\yWriter*	
+Zemana AntiMalware	LOCAL\Zemana	
+Zen	LOCAL\Zen;ROAMING\Zen	
+Zend Studio	PROGRAMFILES\Zend	HKCU\Software\Zend\ZendStudio
+ZipGenius	ROAMING\ZipGenius	HKCU\Software\M.Dev Software\ZG5
+ZoneIDTrimmer	PROGRAMFILES\Gasanov.net\ZoneIDTrimmer;ROAMING\ZoneIDTrimmer	%ProgramFiles%\Gasanov.net\ZoneIDTrimmer;HKLM\Software\Gasanov.net\ZoneIDTrimmer
+Zoner Photo Studio	LOCAL\Zoner	HKCU\Software\ZONER\Zoner Photo Studio 15;HKCU\Software\ZONER\Zoner Photo Studio 16;HKCU\Software\ZONER\Zoner Photo Studio 18
+Zoom	ROAMING\Zoom;ROAMING\Zoom Plugin	
+Zoosk	ROAMING\com.zoosk.desktop.*	
+Zynga Games	LOCAL\Zynga	

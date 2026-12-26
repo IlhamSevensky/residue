@@ -15,6 +15,7 @@ use residue_core::paths::{expand_env, is_within, normalize, parent};
 use residue_core::system::ShortcutPlace;
 use residue_core::*;
 
+use crate::known::{self, KnownApp, Place, Signs};
 use crate::Scan;
 
 /// Folders Windows, the shell or common runtimes make in these places.
@@ -171,6 +172,8 @@ pub(crate) struct Alive {
     exact: HashMap<String, Holder>,
     /// Programs in Downloads that were started before: name and file name.
     downloads: Vec<(String, String)>,
+    /// Programs that were started before and are gone now: name and full path.
+    ran: Vec<(String, String)>,
 }
 
 /// Who a name or a folder in the inventory comes from.
@@ -275,6 +278,20 @@ impl Alive {
         downloads
             .find(|(n, _)| alike(n, &k))
             .map(|(_, file)| Claim::Download(file.clone()))
+    }
+
+    /// Whether the folder that holds `path` (or one above it) is itself an app's own.
+    fn is_part(&self, path: &str) -> bool {
+        self.paths.iter().any(|(a, _)| is_within(path, a))
+    }
+
+    /// A program that Windows remembers starting and that no longer exists, from this
+    /// folder or with its name.
+    fn ran_before(&self, path: &str, name: &str) -> Option<&str> {
+        let k = key(name);
+        let mut all = self.ran.iter();
+        all.find(|(n, p)| is_within(p, path) || (k.len() >= 4 && *n == k))
+            .map(|(_, p)| p.as_str())
     }
 
     fn claims(&self, path: Option<&str>, name: &str) -> bool {
@@ -462,6 +479,7 @@ pub(crate) fn alive(s: &Scan) -> Alive {
         a.name(&name_from_path(&dir), &by);
         a.path(&dir, &by);
     }
+    package_managers(s, &mut a);
     crate::recorded::claim(s, &mut a);
     // A package whose programs are in an ordinary folder keeps that folder in use,
     // unless it is a part of the app that is looked past. Without that folder there
@@ -498,6 +516,9 @@ pub(crate) fn alive(s: &Scan) -> Alive {
         .map(normalize)
         .collect();
     for p in remembered.iter().filter(|p| !windows(p)) {
+        if !is_installer(p) && crate::surely_missing(s.view, p) {
+            a.ran.push((key(&name_from_path(p)), p.clone()));
+        }
         if is_installer(p)
             || setups.contains(&normalize(p))
             || s.view.path_state(p) != residue_core::system::PathState::Exists
@@ -561,27 +582,85 @@ pub(crate) fn alive(s: &Scan) -> Alive {
     a
 }
 
+/// Apps that Scoop and Chocolatey installed. Neither lists all of them in Installed
+/// apps, so without this their folders would look like leftovers.
+fn package_managers(s: &Scan, a: &mut Alive) {
+    let env = |n: &str| s.view.env(n).filter(|v| !v.is_empty());
+    let or = |var: &str, base: &str, sub: &str| {
+        env(var).or_else(|| Some(format!(r"{}\{sub}", env(base)?)))
+    };
+    let scoops = [
+        or("SCOOP", "USERPROFILE", "scoop"),
+        or("SCOOP_GLOBAL", "ProgramData", "scoop"),
+    ];
+    for root in scoops.into_iter().flatten() {
+        for d in s
+            .view
+            .list_dirs(&format!(r"{root}\apps"))
+            .unwrap_or_default()
+        {
+            let by = Holder::App(d.name.clone());
+            a.apps.insert(d.name.clone());
+            a.name(&d.name, &by);
+            a.path(&d.path, &by);
+            // Each version has a folder of its own, with the programs in it.
+            for v in s.view.list_dirs(&d.path).unwrap_or_default() {
+                if !v.is_link {
+                    a.path(&v.path, &by);
+                }
+            }
+        }
+    }
+    let gone = s.without.map(|r| key(&clean_app_name(&r.app.name)));
+    if let Some(root) = or("ChocolateyInstall", "ProgramData", "chocolatey") {
+        for d in s
+            .view
+            .list_dirs(&format!(r"{root}\lib"))
+            .unwrap_or_default()
+        {
+            let name = d.name.split('.').next().unwrap_or(&d.name);
+            // The package of an app that was just uninstalled can stay behind.
+            if gone.as_ref().is_some_and(|g| alike(g, &key(name))) {
+                continue;
+            }
+            let by = Holder::Thing(format!("the Chocolatey package {name}"));
+            a.name(name, &by);
+            a.path(&d.path, &by);
+        }
+    }
+}
+
 /// Where to look for leftover folders, from the environment.
 pub(crate) fn roots(s: &Scan) -> Vec<String> {
+    places(s).into_iter().map(|(_, r)| r).collect()
+}
+
+fn places(s: &Scan) -> Vec<(Place, String)> {
     let env = |n: &str| s.view.env(n).filter(|v| !v.is_empty());
-    let mut out: Vec<String> = Vec::new();
-    for n in [
-        "ProgramFiles",
-        "ProgramFiles(x86)",
-        "ProgramW6432",
-        "ProgramData",
-        "APPDATA",
-        "LOCALAPPDATA",
+    let mut out: Vec<(Place, String)> = Vec::new();
+    for (n, place) in [
+        ("ProgramFiles", Place::ProgramFiles),
+        ("ProgramFiles(x86)", Place::ProgramFiles),
+        ("ProgramW6432", Place::ProgramFiles),
+        ("ProgramData", Place::ProgramData),
+        ("APPDATA", Place::Roaming),
+        ("LOCALAPPDATA", Place::Local),
     ] {
         if let Some(v) = env(n) {
-            out.push(v);
+            out.push((place, v));
         }
     }
     if let Some(p) = env("USERPROFILE") {
-        out.push(format!(r"{p}\AppData\LocalLow"));
+        out.push((Place::LocalLow, format!(r"{p}\AppData\LocalLow")));
+    }
+    // Where apps installed for one user usually are. Many PCs don't have it.
+    if let Some(l) = env("LOCALAPPDATA").map(|l| format!(r"{l}\Programs")) {
+        if s.view.path_state(&l) != residue_core::system::PathState::Missing {
+            out.push((Place::Programs, l));
+        }
     }
     let mut seen = HashSet::new();
-    out.retain(|r| seen.insert(normalize(r)));
+    out.retain(|(_, r)| seen.insert(normalize(r)));
     out
 }
 
@@ -598,7 +677,71 @@ pub(crate) fn detect(s: &mut Scan, progress: &dyn Fn(f32, &str)) {
     store_packages(s);
     user_keys(s, &alive);
     empty_start_menu_folders(s, &alive);
+    steam_folders(s, &alive);
 }
+
+/// Folders in Steam's libraries that none of Steam's own records names, such as what
+/// mods left in a game's folder. Only in a library whose every record can be read.
+fn steam_folders(s: &mut Scan, alive: &Alive) {
+    let mut items = 0;
+    let mut errors = Vec::new();
+    for lib in crate::launchers::steam_commons(s.view, &s.inv) {
+        let (dirs, named) = match lib.games {
+            Ok(named) => (s.view.list_dirs(&lib.common).unwrap_or_default(), named),
+            Err(why) => {
+                errors.push(format!("{}: {why}", lib.common));
+                continue;
+            }
+        };
+        items += dirs.len();
+        for d in dirs {
+            let k = key(&d.name);
+            let used = matches!(
+                alive.claim(Some(&d.path), &d.name),
+                Some(Claim::App(_) | Claim::Thing(_))
+            );
+            if d.is_link
+                || used
+                || is_system_dir(&d.name)
+                || STEAM_KEEPS.iter().any(|n| k.starts_with(n))
+                || named.iter().any(|n| n.eq_ignore_ascii_case(&d.name))
+            {
+                continue;
+            }
+            let facts = s.facts(&d.path);
+            let mut evidence = vec![Evidence {
+                kind: EvidenceKind::Unclaimed,
+                detail: "Steam has no installed game with this folder".into(),
+            }];
+            evidence.extend(age(idle_days(facts.as_ref(), &d)));
+            let mut f = Finding::new(
+                Target::Folder {
+                    path: d.path.clone(),
+                },
+                d.name.clone(),
+                EvidenceClass::Strong,
+                60,
+                evidence,
+                "Left in Steam's library by a game that Steam no longer has installed. It may contain mods or saved games you added.".into(),
+            );
+            set_contents(&mut f, facts);
+            s.add_with(f, left_alone_by_name(&d.name));
+        }
+    }
+    s.coverage.push(Coverage {
+        source: "steam_libraries".into(),
+        status: if errors.is_empty() {
+            CoverageStatus::Read
+        } else {
+            CoverageStatus::Partial
+        },
+        items,
+        reason: (!errors.is_empty()).then(|| errors.join("; ")),
+    });
+}
+
+/// Steam's own folders among the games.
+const STEAM_KEEPS: &[&str] = &["steam", "proton"];
 
 /// Whether a folder holds no files at any depth (up to a few levels).
 pub(crate) fn holds_no_files(s: &Scan, dir: &str, depth: u8) -> bool {
@@ -649,7 +792,7 @@ fn empty_start_menu_folders(s: &mut Scan, alive: &Alive) {
             if !holds_no_files(s, &d.path, 3) {
                 continue;
             }
-            let f = Finding::new(
+            let mut f = Finding::new(
                 Target::Folder {
                     path: d.path.clone(),
                 },
@@ -662,6 +805,8 @@ fn empty_start_menu_folders(s: &mut Scan, alive: &Alive) {
                 }],
                 "Empty Start menu folder.".into(),
             );
+            // A removal checks that it is still the same, like any other folder.
+            set_contents(&mut f, s.facts(&d.path));
             s.add_with(f, None);
         }
     }
@@ -693,16 +838,16 @@ fn folders(s: &mut Scan, alive: &Alive, progress: &dyn Fn(f32, &str)) {
     let mut errors = Vec::new();
     let mut any = false;
     let mut listed = Vec::new();
-    for root in roots(s) {
+    for (place, root) in places(s) {
         match s.view.list_dirs(&root) {
-            Ok(d) => listed.push(d),
+            Ok(d) => listed.push((place, d)),
             Err(e) => errors.push(format!("{root}: {}", e.reason)),
         }
     }
-    let total = listed.iter().map(Vec::len).sum::<usize>().max(1);
+    let total = listed.iter().map(|(_, d)| d.len()).sum::<usize>().max(1);
     let mut done = 0usize;
     let mut shown = 0u32;
-    for dirs in listed {
+    for (place, dirs) in listed {
         any = true;
         items += dirs.len();
         for d in dirs {
@@ -715,86 +860,19 @@ fn folders(s: &mut Scan, alive: &Alive, progress: &dyn Fn(f32, &str)) {
                     "Checking folders…",
                 );
             }
-            if d.is_link || is_system_dir(&d.name) {
+            // A developer tool's cache is listed with the other caches.
+            let is_cache = residue_core::caches::at(&d.path, &|n| s.view.env(n)).is_some();
+            if d.is_link || is_system_dir(&d.name) || is_cache {
                 continue;
             }
             match alive.claim(Some(&d.path), &d.name) {
                 Some(Claim::App(app)) => {
                     s.history.record(&d.path, &app, &today);
-                    continue;
+                    of_a_used_maker(s, alive, place, &d);
                 }
-                Some(_) => continue,
-                None => {}
+                Some(_) => of_a_used_maker(s, alive, place, &d),
+                None => unclaimed_folder(s, alive, place, d, &today),
             }
-            let mut evidence = vec![Evidence {
-                kind: EvidenceKind::Unclaimed,
-                detail:
-                    "No installed app, service, task, shortcut or startup entry uses this folder"
-                        .into(),
-            }];
-            let mut score = 30;
-            let mut class = EvidenceClass::Weak;
-            let mut app_guess = d.name.clone();
-            let mut verdict = "No installed app seems to use this folder. It might belong to an app you removed, or to a portable app you still use.".to_string();
-            if let Some(o) = s
-                .config
-                .history
-                .owner_of(&d.path)
-                .filter(|o| !alive.apps.contains(&o.app))
-            {
-                class = EvidenceClass::Strong;
-                score = 70;
-                app_guess = o.app.clone();
-                evidence.push(Evidence {
-                    kind: EvidenceKind::OwnerUninstalled,
-                    detail: format!(
-                        "{} used it (last seen installed on {}) and is no longer installed",
-                        o.app, o.last_seen
-                    ),
-                });
-                verdict = format!("Used by {}, which is no longer installed.", o.app);
-            }
-            // At any depth when it can be read; otherwise what is directly in it.
-            let facts = s.facts(&d.path);
-            let idle_days = facts
-                .as_ref()
-                .and_then(|f| f.changed_at.as_deref())
-                .and_then(|t| residue_core::time::days_since(t, std::time::SystemTime::now()))
-                .or(d.idle_days);
-            if let Some(days) = idle_days.filter(|d| *d >= IDLE_DAYS) {
-                score += 20;
-                evidence.push(Evidence {
-                    kind: EvidenceKind::Untouched,
-                    detail: format!("Not changed in {days} days"),
-                });
-            }
-            if let Some(days) = idle_days.filter(|d| *d < RECENT_DAYS) {
-                evidence.push(Evidence {
-                    kind: EvidenceKind::RecentlyChanged,
-                    detail: match days {
-                        0 => "Something in it changed today".into(),
-                        1 => "Something in it changed yesterday".into(),
-                        n => format!("Something in it changed {n} days ago"),
-                    },
-                });
-            }
-            // Folders in AppData can hold saved games and settings.
-            if class == EvidenceClass::Weak && in_appdata(s, &d.path) {
-                verdict.push_str(" It may contain saved games or settings.");
-            }
-            let mut f = Finding::new(
-                Target::Folder {
-                    path: d.path.clone(),
-                },
-                app_guess,
-                class,
-                score,
-                evidence,
-                verdict,
-            );
-            set_contents(&mut f, facts);
-            let why = left_alone_by_name(&d.name);
-            s.add_with(f, why);
         }
     }
     let status = if !any {
@@ -812,7 +890,310 @@ fn folders(s: &mut Scan, alive: &Alive, progress: &dyn Fn(f32, &str)) {
     });
 }
 
-fn set_contents(f: &mut Finding, facts: Option<FolderFacts>) {
+/// Days since anything in a folder changed: at any depth when it can be read,
+/// otherwise what is directly in it.
+fn idle_days(facts: Option<&FolderFacts>, d: &residue_core::system::DirEntry) -> Option<u32> {
+    facts
+        .and_then(|f| f.changed_at.as_deref())
+        .and_then(|t| residue_core::time::days_since(t, std::time::SystemTime::now()))
+        .or(d.idle_days)
+}
+
+fn is_recent(days: Option<u32>) -> bool {
+    days.is_some_and(|d| d < RECENT_DAYS)
+}
+
+/// How long ago something in a folder changed, when that says something.
+fn age(days: Option<u32>) -> Option<Evidence> {
+    let days = days?;
+    let (kind, detail) = match days {
+        0 => (
+            EvidenceKind::RecentlyChanged,
+            "Something in it changed today".into(),
+        ),
+        1 => (
+            EvidenceKind::RecentlyChanged,
+            "Something in it changed yesterday".into(),
+        ),
+        n if n < RECENT_DAYS => (
+            EvidenceKind::RecentlyChanged,
+            format!("Something in it changed {n} days ago"),
+        ),
+        n if n >= IDLE_DAYS => (EvidenceKind::Untouched, format!("Not changed in {n} days")),
+        _ => return None,
+    };
+    Some(Evidence { kind, detail })
+}
+
+/// What the known apps list says about one folder.
+enum Told {
+    /// Nothing.
+    Nothing,
+    /// An installed app has the name of this folder's app. Its name, when known.
+    Used(Option<String>),
+    /// Its app, and a sign of it that is surely gone.
+    App(KnownApp, Option<String>),
+}
+
+fn told(s: &Scan, alive: &Alive, place: Place, folder: &str, path: &str) -> Told {
+    let Some(app) = s.config.known.owner(place, folder).cloned() else {
+        return Told::Nothing;
+    };
+    let gone = |app: &KnownApp| match known::signs(s.view, app, path) {
+        Signs::Gone(sign) => Some(sign),
+        Signs::None | Signs::There => None,
+    };
+    match known::in_use(alive, &app) {
+        Some(Claim::App(by)) => Told::Used(Some(by)),
+        Some(Claim::Thing(_)) => Told::Used(None),
+        // The maker's name says nothing about a folder inside the maker's own folder.
+        Some(Claim::Maker(_)) if folder.contains('\\') => {
+            let sign = gone(&app);
+            Told::App(app, sign)
+        }
+        // The maker, or a program in Downloads, has the name: only the name is known.
+        Some(_) => Told::App(app, None),
+        None => {
+            // A very short name can be anyone's.
+            let last = residue_core::paths::file_name(folder);
+            let sign = gone(&app).filter(|_| key(last).len() >= 4);
+            Told::App(app, sign)
+        }
+    }
+}
+
+/// Words for a sign that is gone.
+fn sign_gone(app: &str, sign: &str) -> Evidence {
+    let what = if sign.starts_with('%') {
+        "program folder"
+    } else {
+        "settings"
+    };
+    Evidence {
+        kind: EvidenceKind::KnownAppGone,
+        detail: format!(
+            "The {what} that {app} has while it is installed no longer exist{}: {sign}",
+            if what == "settings" { "" } else { "s" }
+        ),
+    }
+}
+
+/// A folder that nothing claims.
+fn unclaimed_folder(
+    s: &mut Scan,
+    alive: &Alive,
+    place: Place,
+    d: residue_core::system::DirEntry,
+    today: &str,
+) {
+    let told = told(s, alive, place, &d.name, &d.path);
+    if let Told::Used(by) = told {
+        if let Some(app) = by {
+            s.history.record(&d.path, &app, today);
+        }
+        return;
+    }
+    let mut evidence = vec![Evidence {
+        kind: EvidenceKind::Unclaimed,
+        detail: "No installed app, service, task, shortcut or startup entry uses this folder"
+            .into(),
+    }];
+    let mut score = 30;
+    let mut class = EvidenceClass::Weak;
+    let mut app_guess = d.name.clone();
+    let mut verdict = "No installed app seems to use this folder. It might belong to an app you removed, or to a portable app you still use.".to_string();
+    let facts = s.facts(&d.path);
+    let days = idle_days(facts.as_ref(), &d);
+    if let Some(o) = s
+        .config
+        .history
+        .owner_of(&d.path)
+        .filter(|o| !alive.apps.contains(&o.app))
+    {
+        class = EvidenceClass::Strong;
+        score = 70;
+        app_guess = o.app.clone();
+        evidence.push(Evidence {
+            kind: EvidenceKind::OwnerUninstalled,
+            detail: format!(
+                "{} used it (last seen installed on {}) and is no longer installed",
+                o.app, o.last_seen
+            ),
+        });
+        verdict = format!("Used by {}, which is no longer installed.", o.app);
+    } else if let Told::App(app, sign) = told {
+        app_guess = app.name.clone();
+        evidence.push(Evidence {
+            kind: EvidenceKind::KnownApp,
+            detail: format!("{} is known to use a folder with this name", app.name),
+        });
+        verdict = format!(
+            "{} uses a folder with this name, and it doesn't seem to be installed.",
+            app.name
+        );
+        if let Some(sign) = sign.filter(|_| !is_recent(days)) {
+            class = EvidenceClass::Strong;
+            score = 60;
+            evidence.push(sign_gone(&app.name, &sign));
+            verdict = format!("Used by {}, which is no longer installed.", app.name);
+        }
+    } else if s.config.known.is_maker(place, &d.name) {
+        if let Some(apps) = apps_of_maker(s, alive, place, &d) {
+            let names = apps.names.join(", ");
+            evidence.push(Evidence {
+                kind: EvidenceKind::KnownApp,
+                detail: format!("Known apps that use a folder in it: {names}"),
+            });
+            if let [one] = apps.names.as_slice() {
+                app_guess = one.clone();
+            }
+            if apps.all_gone && !is_recent(days) {
+                class = EvidenceClass::Strong;
+                score = 60;
+                evidence.extend(apps.signs);
+                verdict = if apps.names.len() == 1 {
+                    format!("Used by {names}, which is no longer installed.")
+                } else {
+                    format!("Used by {names}. None of them is installed any more.")
+                };
+            }
+        }
+    }
+    if let Some(program) = alive.ran_before(&d.path, &d.name) {
+        if class == EvidenceClass::Weak {
+            score += 15;
+        }
+        evidence.push(Evidence {
+            kind: EvidenceKind::RanBefore,
+            detail: format!("You opened {program} before, and it no longer exists"),
+        });
+    }
+    if let Some(e) = age(days) {
+        if e.kind == EvidenceKind::Untouched {
+            score += 20;
+        }
+        evidence.push(e);
+    }
+    let by_history = evidence
+        .iter()
+        .any(|e| e.kind == EvidenceKind::OwnerUninstalled);
+    // Folders in AppData can hold saved games and settings.
+    if !by_history && in_appdata(s, &d.path) {
+        verdict.push_str(" It may contain saved games or settings.");
+    }
+    let mut f = Finding::new(
+        Target::Folder {
+            path: d.path.clone(),
+        },
+        app_guess,
+        class,
+        score,
+        evidence,
+        verdict,
+    );
+    set_contents(&mut f, facts);
+    let why = left_alone_by_name(&d.name);
+    s.add_with(f, why);
+}
+
+/// The known apps with a folder inside a maker's folder.
+struct OfMaker {
+    names: Vec<String>,
+    signs: Vec<Evidence>,
+    /// Everything in the maker's folder belongs to apps that are surely gone.
+    all_gone: bool,
+}
+
+fn apps_of_maker(
+    s: &Scan,
+    alive: &Alive,
+    place: Place,
+    maker: &residue_core::system::DirEntry,
+) -> Option<OfMaker> {
+    let subs = s.view.list_dirs(&maker.path).ok()?;
+    let mut out = OfMaker {
+        names: Vec::new(),
+        signs: Vec::new(),
+        all_gone: s.view.list_files(&maker.path).is_empty(),
+    };
+    for d in &subs {
+        let inside = format!(r"{}\{}", maker.name, d.name);
+        match told(s, alive, place, &inside, &d.path) {
+            Told::App(app, sign) if !d.is_link => {
+                match sign {
+                    Some(sign) => out.signs.push(sign_gone(&app.name, &sign)),
+                    None => out.all_gone = false,
+                }
+                if !out.names.contains(&app.name) {
+                    out.names.push(app.name);
+                }
+            }
+            _ => out.all_gone = false,
+        }
+    }
+    (!out.names.is_empty()).then_some(out)
+}
+
+/// Folders of known apps that are gone, inside the folder of a maker whose other
+/// apps are still here. Listed only when a sign of the app is surely gone too:
+/// nothing else tells them from a part of those other apps.
+fn of_a_used_maker(
+    s: &mut Scan,
+    alive: &Alive,
+    place: Place,
+    maker: &residue_core::system::DirEntry,
+) {
+    if !s.config.known.is_maker(place, &maker.name)
+        || left_alone_by_name(&maker.name).is_some()
+        || alive.is_part(&maker.path)
+    {
+        return;
+    }
+    for d in s.view.list_dirs(&maker.path).unwrap_or_default() {
+        let inside = format!(r"{}\{}", maker.name, d.name);
+        if d.is_link
+            || is_system_dir(&d.name)
+            || left_alone_by_name(&d.name).is_some()
+            || alive.claims(Some(&d.path), &d.name)
+        {
+            continue;
+        }
+        let Told::App(app, Some(sign)) = told(s, alive, place, &inside, &d.path) else {
+            continue;
+        };
+        let facts = s.facts(&d.path);
+        let days = idle_days(facts.as_ref(), &d);
+        if is_recent(days) {
+            continue;
+        }
+        let mut evidence = vec![
+            Evidence {
+                kind: EvidenceKind::KnownApp,
+                detail: format!("{} is known to use a folder with this name", app.name),
+            },
+            sign_gone(&app.name, &sign),
+        ];
+        evidence.extend(age(days));
+        let mut verdict = format!("Used by {}, which is no longer installed.", app.name);
+        if in_appdata(s, &d.path) {
+            verdict.push_str(" It may contain saved games or settings.");
+        }
+        let mut f = Finding::new(
+            Target::Folder {
+                path: d.path.clone(),
+            },
+            app.name,
+            EvidenceClass::Strong,
+            60,
+            evidence,
+            verdict,
+        );
+        set_contents(&mut f, facts);
+        s.add_with(f, None);
+    }
+}
+
+pub(crate) fn set_contents(f: &mut Finding, facts: Option<FolderFacts>) {
     f.size_bytes = facts.as_ref().filter(|c| c.complete).map(|c| c.bytes);
     f.contents = facts;
 }
@@ -873,7 +1254,11 @@ fn store_packages(s: &mut Scan) {
         if d.is_link || !d.name.contains('_') || families.contains(&d.name.to_lowercase()) {
             continue;
         }
-        let app = d.name.split('_').next().unwrap_or(&d.name).to_string();
+        let inside = format!(r"Packages\{}", d.name);
+        let app = match s.config.known.owner(Place::Local, &inside) {
+            Some(known) => known.name.clone(),
+            None => d.name.split('_').next().unwrap_or(&d.name).to_string(),
+        };
         let mut f = Finding::new(
             Target::Folder { path: d.path.clone() },
             app,

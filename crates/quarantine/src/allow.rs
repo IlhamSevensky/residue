@@ -3,8 +3,10 @@
 //! anything not on it is refused. Both are asked, before a removal and again
 //! before a restore.
 
+use std::sync::Arc;
+
 use residue_core::app::same_target;
-use residue_core::paths::{file_name, is_judgeable, is_within, normalize, parent};
+use residue_core::paths::{file_name, is_judgeable, is_within, normalize, parent, path_fits};
 use residue_core::protect::{self, ProtectedRoots, CLASSES_NEVER};
 use residue_core::{Hive, Target};
 
@@ -17,6 +19,11 @@ pub struct AllowList {
     /// Folders whose direct subfolders may be removed: Program Files, ProgramData,
     /// the AppData folders and the Store app data folder.
     pub folder_parents: Vec<String>,
+    /// Folders of known apps inside a maker's folder, in full, where `*` in a name is
+    /// any text. Only what a scan names; everything else in there can't be removed.
+    pub known_nested: Arc<[String]>,
+    /// Caches of developer tools: exactly these folders.
+    pub caches: Vec<String>,
     /// The Start menu's own folders. A folder directly in one may be removed when
     /// it is empty, which is checked right before.
     pub menu_roots: Vec<String>,
@@ -81,8 +88,15 @@ impl AllowList {
                 };
                 let up = parent(path).filter(|_| is_judgeable(path));
                 let direct = up.as_deref().is_some_and(is_root);
+                // A game's folder in one of Steam's libraries, on any drive.
+                let game = up
+                    .as_deref()
+                    .is_some_and(|p| normalize(p).ends_with(r"\steamapps\common"));
                 let deeper = up.and_then(|p| parent(&p)).as_deref().is_some_and(is_root);
-                if direct || (named && deeper) {
+                let known = || deeper && self.known_nested.iter().any(|p| path_fits(p, path));
+                let cache = || self.caches.iter().any(|c| normalize(c) == normalize(path));
+                let app = matches!(self.reach, Reach::App(_));
+                if direct || (named && deeper) || (!app && (game || cache() || known())) {
                     Ok(())
                 } else {
                     no("Folders in this place can only be viewed.")
@@ -107,6 +121,13 @@ impl AllowList {
                     no("This settings key can only be viewed.")
                 }
             }
+            Target::RegValue {
+                hive, key, name, ..
+            } if protect::is_firewall_rule(*hive, key, name)
+                || protect::is_event_sound(*hive, key, name) =>
+            {
+                Ok(())
+            }
             Target::RegValue { key, .. } => {
                 let k = normalize(key);
                 let known = [
@@ -118,7 +139,7 @@ impl AllowList {
                 if known.iter().any(|e| k.ends_with(e)) {
                     Ok(())
                 } else {
-                    no("Not a startup, shared file or font entry.")
+                    no("Not a startup, shared file, font, sound or firewall entry.")
                 }
             }
             Target::Service { name } => {

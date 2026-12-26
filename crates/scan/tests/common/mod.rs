@@ -1,0 +1,219 @@
+//! A made-up machine for the scan's tests.
+#![allow(dead_code)]
+
+use std::collections::HashMap;
+
+use residue_core::protect::ProtectedRoots;
+use residue_core::system::*;
+use residue_core::*;
+use residue_scan::ScanConfig;
+
+#[derive(Default)]
+pub struct Fake {
+    pub files: HashMap<String, PathState>,
+    pub drives: HashMap<char, DriveKind>,
+    pub run: Vec<RunValue>,
+    pub uninstall: Vec<UninstallEntry>,
+    pub services: Vec<ServiceEntry>,
+    pub shortcuts: Vec<ShortcutEntry>,
+    pub tasks: Vec<TaskEntry>,
+    pub app_paths: Vec<AppPathEntry>,
+    pub shared: Vec<SharedDllEntry>,
+    pub open_with: Vec<OpenWithEntry>,
+    pub file_types: Vec<ProgIdEntry>,
+    pub fonts: Vec<FontEntry>,
+    pub dirs: HashMap<String, Vec<DirEntry>>,
+    pub families: Vec<String>,
+    pub user_keys: Vec<String>,
+    pub msi: Option<Vec<String>>,
+    /// Files in a folder, by lower-case folder path.
+    pub file_names: HashMap<String, Vec<String>>,
+    /// Text files, by lower-case path.
+    pub texts: HashMap<String, String>,
+    pub facts: HashMap<String, FolderFacts>,
+    pub running: Vec<String>,
+    pub remembered: Vec<String>,
+    /// Environment variables beyond the fixed ones in `env`.
+    pub env_list: Vec<(String, String)>,
+    pub sounds: Vec<SoundEntry>,
+    pub firewall: Vec<FirewallRule>,
+    pub msi_records: Vec<MsiRecord>,
+    /// What refers to the Package Cache; `None` when it can't be read.
+    pub refs: Option<Vec<String>>,
+    /// Registry keys that exist, as `HKCU\\...`, lower case.
+    pub keys: Vec<String>,
+    /// The installed apps list can't be read.
+    pub no_list: bool,
+}
+
+impl Fake {
+    pub fn new() -> Self {
+        let mut f = Fake::default();
+        f.drives.insert('c', DriveKind::Fixed);
+        f.drives.insert('d', DriveKind::Fixed);
+        f.drives.insert('e', DriveKind::Removable);
+        f.drives.insert('n', DriveKind::Network);
+        f.msi = Some(vec!["{11111111-1111-1111-1111-111111111111}".into()]);
+        f
+    }
+    pub fn exists(mut self, p: &str) -> Self {
+        self.files.insert(p.to_lowercase(), PathState::Exists);
+        self
+    }
+    pub fn unreadable(mut self, p: &str) -> Self {
+        self.files.insert(p.to_lowercase(), PathState::Unreadable);
+        self
+    }
+    pub fn run(mut self, name: &str, cmd: &str) -> Self {
+        self.run.push(RunValue {
+            hive: Hive::CurrentUser,
+            view: RegView::Native64,
+            key: r"Software\Microsoft\Windows\CurrentVersion\Run".into(),
+            name: name.into(),
+            command: cmd.into(),
+        });
+        self
+    }
+}
+
+impl SystemView for Fake {
+    fn path_state(&self, path: &str) -> PathState {
+        *self
+            .files
+            .get(&path.to_lowercase())
+            .unwrap_or(&PathState::Missing)
+    }
+    fn drive_kind(&self, path: &str) -> DriveKind {
+        let c = path.chars().next().unwrap_or('?').to_ascii_lowercase();
+        *self.drives.get(&c).unwrap_or(&DriveKind::Absent)
+    }
+    fn env(&self, name: &str) -> Option<String> {
+        if let Some((_, v)) = self.env_list.iter().find(|(n, _)| n == name) {
+            return Some(v.clone());
+        }
+        match name.to_lowercase().as_str() {
+            "programfiles" => Some(r"C:\Program Files".into()),
+            "appdata" => Some(r"C:\Users\Ann\AppData\Roaming".into()),
+            "localappdata" => Some(r"C:\Users\Ann\AppData\Local".into()),
+            "systemroot" | "windir" => Some(r"C:\Windows".into()),
+            "userprofile" => Some(r"C:\Users\Ann".into()),
+            "programdata" => Some(r"C:\ProgramData".into()),
+            _ => None,
+        }
+    }
+    fn sounds(&self) -> Result<Read<SoundEntry>, SourceError> {
+        Ok(Read::ok(self.sounds.clone()))
+    }
+    fn firewall_rules(&self) -> Result<Read<FirewallRule>, SourceError> {
+        Ok(Read::ok(self.firewall.clone()))
+    }
+    fn msi_records(&self) -> Result<Vec<MsiRecord>, SourceError> {
+        Ok(self.msi_records.clone())
+    }
+    fn package_refs(&self) -> Result<Vec<String>, SourceError> {
+        self.refs.clone().ok_or_else(|| SourceError::new("denied"))
+    }
+    fn key_exists(&self, hive: Hive, key: &str) -> Option<bool> {
+        let k = format!(r"{}\{key}", hive.short()).to_lowercase();
+        Some(self.keys.contains(&k))
+    }
+    fn run_values(&self) -> Result<Read<RunValue>, SourceError> {
+        Ok(Read::ok(self.run.clone()))
+    }
+    fn uninstall_entries(&self) -> Result<Read<UninstallEntry>, SourceError> {
+        if self.no_list {
+            return Err(SourceError::new("denied"));
+        }
+        Ok(Read::ok(self.uninstall.clone()))
+    }
+    fn services(&self) -> Result<Read<ServiceEntry>, SourceError> {
+        Ok(Read::ok(self.services.clone()))
+    }
+    fn shortcuts(&self) -> Result<Read<ShortcutEntry>, SourceError> {
+        Ok(Read::ok(self.shortcuts.clone()))
+    }
+    fn tasks(&self) -> Result<Read<TaskEntry>, SourceError> {
+        Ok(Read::ok(self.tasks.clone()))
+    }
+    fn app_paths(&self) -> Result<Read<AppPathEntry>, SourceError> {
+        Ok(Read::ok(self.app_paths.clone()))
+    }
+    fn shared_dlls(&self) -> Result<Read<SharedDllEntry>, SourceError> {
+        Ok(Read::ok(self.shared.clone()))
+    }
+    fn open_with(&self) -> Result<Read<OpenWithEntry>, SourceError> {
+        Ok(Read::ok(self.open_with.clone()))
+    }
+    fn user_file_types(&self) -> Result<Read<ProgIdEntry>, SourceError> {
+        Ok(Read::ok(self.file_types.clone()))
+    }
+    fn fonts(&self) -> Result<Read<FontEntry>, SourceError> {
+        Ok(Read::ok(self.fonts.clone()))
+    }
+    fn list_dirs(&self, root: &str) -> Result<Vec<DirEntry>, SourceError> {
+        Ok(self
+            .dirs
+            .get(&root.to_lowercase())
+            .cloned()
+            .unwrap_or_default())
+    }
+    fn folder_facts(&self, path: &str) -> Option<FolderFacts> {
+        Some(
+            self.facts
+                .get(&path.to_lowercase())
+                .cloned()
+                .unwrap_or(FolderFacts {
+                    bytes: 1024,
+                    files: 1,
+                    complete: true,
+                    ..Default::default()
+                }),
+        )
+    }
+    fn running_programs(&self) -> Result<Vec<String>, SourceError> {
+        Ok(self.running.clone())
+    }
+    fn remembered_programs(&self) -> Vec<String> {
+        self.remembered.clone()
+    }
+    fn store_families(&self) -> Result<Vec<String>, SourceError> {
+        Ok(self.families.clone())
+    }
+    fn user_software_keys(&self) -> Result<Vec<String>, SourceError> {
+        Ok(self.user_keys.clone())
+    }
+    fn msi_product_codes(&self) -> Result<Vec<String>, SourceError> {
+        self.msi
+            .clone()
+            .ok_or_else(|| SourceError::new("not readable"))
+    }
+    fn os_description(&self) -> String {
+        "Fake".into()
+    }
+    fn is_elevated(&self) -> bool {
+        false
+    }
+    fn list_files(&self, dir: &str) -> Vec<String> {
+        self.file_names
+            .get(&dir.to_lowercase())
+            .cloned()
+            .unwrap_or_default()
+    }
+    fn read_text(&self, path: &str) -> Option<String> {
+        self.texts.get(&path.to_lowercase()).cloned()
+    }
+    fn env_vars(&self) -> Vec<(String, String)> {
+        self.env_list.clone()
+    }
+}
+
+pub fn config() -> ScanConfig {
+    ScanConfig {
+        roots: ProtectedRoots {
+            never_inside: vec![r"C:\Windows".into()],
+            never_exact: vec![r"C:\Program Files".into()],
+        },
+        windows_dir: Some(r"C:\Windows".into()),
+        ..Default::default()
+    }
+}

@@ -6,6 +6,7 @@
 //! or a recorded snapshot in tests.
 
 pub mod app;
+pub mod caches;
 pub mod channel;
 pub mod cmdline;
 pub mod history;

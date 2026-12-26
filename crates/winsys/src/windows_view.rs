@@ -75,6 +75,126 @@ fn describe(e: &io::Error) -> String {
     }
 }
 
+/// Every code and folder that setups and Windows Installer keep, for everyone and
+/// for each user it has records of. Stops at the first thing that can't be read.
+fn package_refs() -> io::Result<Vec<String>> {
+    let open = |hive: Hive, key: &str| -> io::Result<Option<RegKey>> {
+        match root(hive).open_subkey_with_flags(key, KEY_READ | KEY_WOW64_64KEY) {
+            Ok(k) => Ok(Some(k)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e),
+        }
+    };
+    let sub = |k: &RegKey, name: &str| -> io::Result<Option<RegKey>> {
+        match k.open_subkey_with_flags(name, KEY_READ | KEY_WOW64_64KEY) {
+            Ok(k) => Ok(Some(k)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e),
+        }
+    };
+    let mut out = Vec::new();
+    let text = |k: &RegKey, name: &str| match k.get_value::<String, _>(name) {
+        Ok(v) => Ok(v),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(String::new()),
+        Err(e) => Err(e),
+    };
+    // Setups made with WiX: each thing they share, and who depends on it.
+    for (hive, key) in [
+        (
+            Hive::LocalMachine,
+            r"SOFTWARE\Classes\Installer\Dependencies",
+        ),
+        (
+            Hive::LocalMachine,
+            r"SOFTWARE\WOW6432Node\Classes\Installer\Dependencies",
+        ),
+        (
+            Hive::CurrentUser,
+            r"Software\Classes\Installer\Dependencies",
+        ),
+    ] {
+        let Some(all) = open(hive, key)? else {
+            continue;
+        };
+        for name in all.enum_keys() {
+            let name = name?;
+            if let Some(k) = sub(&all, &name)? {
+                out.push(text(&k, "")?);
+                if let Some(d) = sub(&k, "Dependents")? {
+                    for by in d.enum_keys() {
+                        out.push(by?);
+                    }
+                }
+            }
+            out.push(name);
+        }
+    }
+    // Windows Installer: products and patches of everyone and of each user, and the
+    // folders they were installed from.
+    let codes = |out: &mut Vec<String>, all: &RegKey, source: bool| -> io::Result<()> {
+        for packed in all.enum_keys() {
+            let packed = packed?;
+            out.extend(crate::unpack_code(&packed));
+            if source {
+                if let Some(k) = sub(all, &format!(r"{packed}\SourceList"))? {
+                    out.push(text(&k, "LastUsedSource")?);
+                }
+            }
+        }
+        Ok(())
+    };
+    for (hive, key) in [
+        (Hive::LocalMachine, r"SOFTWARE\Classes\Installer"),
+        (Hive::CurrentUser, r"Software\Microsoft\Installer"),
+    ] {
+        for part in ["Products", "Patches"] {
+            if let Some(all) = open(hive, &format!(r"{key}\{part}"))? {
+                codes(&mut out, &all, true)?;
+            }
+        }
+    }
+    let users = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData";
+    if let Some(all) = open(Hive::LocalMachine, users)? {
+        for sid in all.enum_keys() {
+            let sid = sid?;
+            for part in ["Products", "Patches"] {
+                let Some(list) = sub(&all, &format!(r"{sid}\{part}"))? else {
+                    continue;
+                };
+                codes(&mut out, &list, false)?;
+                for packed in list.enum_keys() {
+                    let packed = packed?;
+                    if let Some(k) = sub(&list, &format!(r"{packed}\InstallProperties"))? {
+                        out.push(text(&k, "InstallSource")?);
+                        out.push(text(&k, "UninstallString")?);
+                    }
+                }
+            }
+        }
+    }
+    // What setups of this kind write into Installed apps besides the usual values.
+    for (hive, _, flag) in places() {
+        let base = match root(hive).open_subkey_with_flags(UNINSTALL_KEY, KEY_READ | flag) {
+            Ok(k) => k,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(e),
+        };
+        for name in base.enum_keys() {
+            let k = base.open_subkey_with_flags(name?, KEY_READ | flag)?;
+            for value in [
+                "BundleCachePath",
+                "BundleProviderKey",
+                "ModifyPath",
+                "InstallSource",
+            ] {
+                out.push(text(&k, value)?);
+            }
+        }
+    }
+    out.retain(|s| !s.is_empty());
+    Ok(out)
+}
+
 impl SystemView for WindowsView {
     fn path_state(&self, path: &str) -> PathState {
         match std::fs::symlink_metadata(path) {
@@ -445,6 +565,97 @@ impl SystemView for WindowsView {
             }
         }
         Ok(out)
+    }
+
+    fn sounds(&self) -> Result<Read<SoundEntry>, SourceError> {
+        const KEY: &str = r"AppEvents\Schemes\Apps";
+        let mut out = Read::default();
+        let all = match root(Hive::CurrentUser).open_subkey_with_flags(KEY, KEY_READ) {
+            Ok(k) => k,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(out),
+            Err(e) => return Err(SourceError::new(format!("HKCU\\{KEY}: {}", describe(&e)))),
+        };
+        for app in all.enum_keys().flatten() {
+            let Ok(events) = all.open_subkey_with_flags(&app, KEY_READ) else {
+                out.errors.push(format!("{app}: could not be read"));
+                continue;
+            };
+            for event in events.enum_keys().flatten() {
+                let current = format!(r"{event}\.Current");
+                let Ok(k) = events.open_subkey_with_flags(&current, KEY_READ) else {
+                    continue;
+                };
+                out.items.push(SoundEntry {
+                    key: format!(r"{KEY}\{app}\{current}"),
+                    app: app.clone(),
+                    event,
+                    file: get_string(&k, ""),
+                });
+            }
+        }
+        Ok(out)
+    }
+
+    fn firewall_rules(&self) -> Result<Read<FirewallRule>, SourceError> {
+        use residue_core::protect::FIREWALL_RULES;
+        let k = root(Hive::LocalMachine)
+            .open_subkey_with_flags(FIREWALL_RULES, KEY_READ | KEY_WOW64_64KEY)
+            .map_err(|e| SourceError::new(format!("Firewall rules: {}", describe(&e))))?;
+        let mut out = Read::default();
+        for v in k.enum_values() {
+            match v {
+                Ok((id, value)) => {
+                    let text = <String as winreg::types::FromRegValue>::from_reg_value(&value);
+                    if let Ok(text) = text {
+                        out.items.push(FirewallRule { id, text });
+                    }
+                }
+                Err(e) => out.errors.push(describe(&e)),
+            }
+        }
+        Ok(out)
+    }
+
+    fn msi_records(&self) -> Result<Vec<MsiRecord>, SourceError> {
+        const KEY: &str =
+            r"SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData\S-1-5-18\Products";
+        let k = match root(Hive::LocalMachine)
+            .open_subkey_with_flags(KEY, KEY_READ | KEY_WOW64_64KEY)
+        {
+            Ok(k) => k,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => {
+                return Err(SourceError::new(format!(
+                    "Windows Installer: {}",
+                    describe(&e)
+                )))
+            }
+        };
+        let mut out = Vec::new();
+        for packed in k.enum_keys().flatten() {
+            let Some(code) = crate::unpack_code(&packed) else {
+                continue;
+            };
+            let name = k
+                .open_subkey_with_flags(format!(r"{packed}\InstallProperties"), KEY_READ)
+                .map(|p| get_string(&p, "DisplayName"))
+                .unwrap_or_default();
+            out.push(MsiRecord {
+                key: format!(r"{KEY}\{packed}"),
+                code,
+                name,
+            });
+        }
+        Ok(out)
+    }
+
+    fn package_refs(&self) -> Result<Vec<String>, SourceError> {
+        package_refs().map_err(|e| {
+            SourceError::new(format!(
+                "What refers to the Package Cache could not be read in full: {}",
+                describe(&e)
+            ))
+        })
     }
 
     fn list_dirs(&self, root: &str) -> Result<Vec<DirEntry>, SourceError> {
@@ -937,6 +1148,8 @@ mod folders {
 
     /// Stop measuring a folder after this many entries; the size is then unknown.
     const MAX_ENTRIES: usize = 200_000;
+    /// The same for a developer tool's cache, which holds many small files.
+    const MAX_CACHE_ENTRIES: usize = 3_000_000;
 
     fn days_since(t: SystemTime) -> Option<u32> {
         SystemTime::now()
@@ -988,6 +1201,12 @@ mod folders {
 
     pub fn facts(path: &str) -> Option<FolderFacts> {
         let first = std::fs::read_dir(path).ok()?;
+        let cache = residue_core::caches::at(path, &|n| std::env::var(n).ok()).is_some();
+        let limit = if cache {
+            MAX_CACHE_ENTRIES
+        } else {
+            MAX_ENTRIES
+        };
         let mut out = FolderFacts {
             complete: true,
             ..Default::default()
@@ -1001,14 +1220,17 @@ mod folders {
         while let Some(entries) = open {
             for e in entries {
                 seen += 1;
-                if seen > MAX_ENTRIES {
+                if seen > limit {
                     out.complete = false;
                     break;
                 }
-                let Some((e, md)) = e
-                    .ok()
-                    .and_then(|e| std::fs::symlink_metadata(e.path()).ok().map(|m| (e, m)))
-                else {
+                // What the folder itself says about a file is much faster to read than
+                // the file, and good enough for a cache.
+                let of = |e: &std::fs::DirEntry| match cache {
+                    true => e.metadata(),
+                    false => std::fs::symlink_metadata(e.path()),
+                };
+                let Some((e, md)) = e.ok().and_then(|e| of(&e).ok().map(|m| (e, m))) else {
                     out.complete = false;
                     continue;
                 };
@@ -1037,7 +1259,7 @@ mod folders {
                 }
             }
             open = None;
-            if seen > MAX_ENTRIES {
+            if seen > limit {
                 break;
             }
             while let Some(dir) = stack.pop() {

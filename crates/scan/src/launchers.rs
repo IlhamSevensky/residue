@@ -114,6 +114,55 @@ fn steam_libraries(view: &dyn SystemView, inv: &Inventory) -> Vec<(String, Vec<S
     merged
 }
 
+/// The games folder of one Steam library.
+pub(crate) struct Common {
+    /// `...\steamapps\common`
+    pub common: String,
+    /// The folders that Steam's records in this library name, or why that can't be told.
+    pub games: Result<Vec<String>, String>,
+}
+
+/// The games folder of each Steam library that is there right now.
+pub(crate) fn steam_commons(view: &dyn SystemView, inv: &Inventory) -> Vec<Common> {
+    let mut out = Vec::new();
+    for (lib, ids) in steam_libraries(view, inv) {
+        let apps = format!(r"{lib}\steamapps");
+        let common = format!(r"{apps}\common");
+        if view.path_state(&common) != PathState::Exists {
+            continue;
+        }
+        let records: Vec<String> = view
+            .list_files(&apps)
+            .into_iter()
+            .filter(|f| {
+                let f = f.to_lowercase();
+                f.starts_with("appmanifest_") && f.ends_with(".acf")
+            })
+            .collect();
+        let mut games = Ok(Vec::new());
+        for f in &records {
+            let text = view.read_text(&format!(r"{apps}\{f}")).unwrap_or_default();
+            let dir = vdf_pairs(&text)
+                .into_iter()
+                .find(|(k, _)| k == "installdir");
+            match (dir, &mut games) {
+                (Some((_, d)), Ok(all)) if !d.trim().is_empty() => all.push(d),
+                _ => games = Err(format!("{f} can't be read")),
+            }
+        }
+        // Steam's list of the library and the records in it have to agree.
+        let there = |id: &String| {
+            let name = format!("appmanifest_{id}.acf");
+            records.iter().any(|f| f.eq_ignore_ascii_case(&name))
+        };
+        if games.is_ok() && !ids.iter().all(there) {
+            games = Err("Steam lists a game whose record is missing".into());
+        }
+        out.push(Common { common, games });
+    }
+    out
+}
+
 /// Whether a launcher still has a game, read from its own files. `None` when it
 /// can't be told: a library on an unplugged drive, or a file being rewritten.
 pub(crate) fn still_has(view: &dyn SystemView, inv: &Inventory, id: &str) -> Option<bool> {

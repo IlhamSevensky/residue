@@ -29,31 +29,7 @@ fn data_dir() -> Option<PathBuf> {
 /// the owner history for next time. Runs on a worker thread.
 #[cfg(windows)]
 fn run_scan(progress: &dyn Fn(f32, &str)) -> Result<Report, String> {
-    use residue_core::history::OwnerHistory;
-    let env = |n: &str| std::env::var(n).ok();
-    let history_path = data_dir().map(|d| d.join("history.json"));
-    let history = history_path
-        .as_ref()
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .map(|t| OwnerHistory::from_json(&t))
-        .unwrap_or_default();
-    let config = residue_scan::ScanConfig {
-        roots: residue_winsys::protected_roots(&env),
-        windows_dir: env("SystemRoot"),
-        history,
-        measure: None,
-        recordings: residue_removal::recordings(),
-    };
-    let view = residue_winsys::WindowsView::new();
-    let (mut report, history) = residue_scan::scan_with_progress(&view, &config, progress);
-    residue_removal::Engine::new().mark_view_only(&mut report, None);
-    if let (Some(dir), Some(path)) = (data_dir(), history_path) {
-        let _ = std::fs::create_dir_all(dir);
-        if let Ok(text) = serde_json::to_string_pretty(&history) {
-            let _ = std::fs::write(path, text);
-        }
-    }
-    Ok(report)
+    residue_removal::full_scan(progress)
 }
 
 #[cfg(not(windows))]

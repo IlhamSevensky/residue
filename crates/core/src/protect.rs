@@ -15,7 +15,7 @@ pub struct ProtectedRoots {
 }
 
 /// Folder names that are never offered wherever they are (from BCU's list).
-const NEVER_NAMES: [&str; 22] = [
+const NEVER_NAMES: [&str; 24] = [
     "microsoft",
     "microsoft games",
     "temp",
@@ -38,6 +38,8 @@ const NEVER_NAMES: [&str; 22] = [
     "winsxs",
     "windowsapps",
     "directx",
+    "package cache",
+    "steamapps",
 ];
 
 /// Top-level keys under SOFTWARE that are never offered.
@@ -160,8 +162,31 @@ fn check_path(path: &str, roots: &ProtectedRoots) -> Option<String> {
     None
 }
 
+/// The one key with this PC's own Windows Firewall rules.
+pub const FIREWALL_RULES: &str =
+    r"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules";
+
+/// Whether a value is a Windows Firewall rule kept on this PC.
+pub fn is_firewall_rule(hive: Hive, key: &str, name: &str) -> bool {
+    hive == Hive::LocalMachine && normalize(key) == normalize(FIREWALL_RULES) && !name.is_empty()
+}
+
+/// Whether a value is the sound file of one event: the default value of
+/// `AppEvents\Schemes\Apps\<app>\<event>\.Current`.
+pub fn is_event_sound(hive: Hive, key: &str, name: &str) -> bool {
+    let k = normalize(key);
+    let parts: Vec<&str> = k.split('\\').collect();
+    hive == Hive::CurrentUser
+        && name.is_empty()
+        && matches!(parts.as_slice(), ["appevents", "schemes", "apps", app, event, ".current"]
+            if !app.is_empty() && !event.is_empty())
+}
+
 fn check_key(hive: Hive, key: &str, value: Option<&str>) -> Option<String> {
     let k = normalize(key);
+    if value.is_some_and(|v| is_firewall_rule(hive, key, v) || is_event_sound(hive, key, v)) {
+        return None;
+    }
     let parts: Vec<&str> = k.split('\\').filter(|s| !s.is_empty()).collect();
     if parts.first() != Some(&"software") {
         return Some("Outside the SOFTWARE key".into());
@@ -313,6 +338,43 @@ mod tests {
             key: r"Software\AppDataLow".into(),
         };
         assert!(check(&low, &roots()).is_some());
+    }
+
+    #[test]
+    fn firewall_rules_and_sounds_one_value_at_a_time() {
+        let value = |hive, key: &str, name: &str| {
+            let t = Target::RegValue {
+                hive,
+                view: RegView::Native64,
+                key: key.into(),
+                name: name.into(),
+            };
+            check(&t, &roots()).is_none()
+        };
+        use Hive::{CurrentUser, LocalMachine};
+        assert!(value(LocalMachine, FIREWALL_RULES, "{A1}"));
+        assert!(!value(LocalMachine, FIREWALL_RULES, ""));
+        assert!(!value(CurrentUser, FIREWALL_RULES, "{A1}"));
+        let policy = r"SOFTWARE\Policies\Microsoft\WindowsFirewall\FirewallRules";
+        assert!(!value(LocalMachine, policy, "{A1}"));
+        let up = FIREWALL_RULES.trim_end_matches(r"\FirewallRules");
+        assert!(!value(LocalMachine, up, "x"));
+        let sound = r"AppEvents\Schemes\Apps\Harbor\Ding\.Current";
+        assert!(value(CurrentUser, sound, ""));
+        assert!(!value(CurrentUser, sound, "x"));
+        assert!(!value(LocalMachine, sound, ""));
+        assert!(!value(
+            CurrentUser,
+            r"AppEvents\Schemes\Apps\Harbor\Ding\.Default",
+            ""
+        ));
+        assert!(!value(CurrentUser, r"AppEvents\Schemes\Apps", ""));
+        let whole = Target::RegKey {
+            hive: LocalMachine,
+            view: RegView::Native64,
+            key: FIREWALL_RULES.into(),
+        };
+        assert!(check(&whole, &roots()).is_some());
     }
 
     #[test]

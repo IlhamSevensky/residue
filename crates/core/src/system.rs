@@ -223,6 +223,37 @@ pub struct FontEntry {
     pub file: String,
 }
 
+/// The sound file of one event, under `AppEvents\Schemes\Apps` of the current user.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SoundEntry {
+    /// Full key path under the hive, ending in `.Current`. The file is its default value.
+    pub key: String,
+    /// The app's part of the path; `.Default` for Windows' own events.
+    pub app: String,
+    pub event: String,
+    /// As stored; empty when the event has no sound.
+    pub file: String,
+}
+
+/// One rule of Windows Firewall that is kept on this PC (not by a policy).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FirewallRule {
+    /// The value's name.
+    pub id: String,
+    /// The value: `v2.33|Action=Allow|Active=TRUE|Dir=In|App=C:\x.exe|Name=X|`.
+    pub text: String,
+}
+
+/// What Windows Installer keeps about one product installed for everyone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MsiRecord {
+    /// Full key path under HKLM.
+    pub key: String,
+    /// The product code, upper case with braces.
+    pub code: String,
+    pub name: String,
+}
+
 /// One folder directly inside a folder the scan looks at for leftovers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DirEntry {
@@ -258,6 +289,24 @@ pub trait SystemView {
     fn user_file_types(&self) -> Result<Read<ProgIdEntry>, SourceError>;
     /// Installed fonts (machine and current user).
     fn fonts(&self) -> Result<Read<FontEntry>, SourceError>;
+    /// The current user's sounds for events of Windows and apps.
+    fn sounds(&self) -> Result<Read<SoundEntry>, SourceError> {
+        Ok(Read::default())
+    }
+    /// Windows Firewall rules kept on this PC.
+    fn firewall_rules(&self) -> Result<Read<FirewallRule>, SourceError> {
+        Ok(Read::default())
+    }
+    /// What Windows Installer keeps about products installed for everyone.
+    fn msi_records(&self) -> Result<Vec<MsiRecord>, SourceError> {
+        Ok(Vec::new())
+    }
+    /// Everything besides the installed apps list that can name a folder in the
+    /// Package Cache: product and bundle codes, and folders setups run from. An
+    /// error when any part of it can't be read.
+    fn package_refs(&self) -> Result<Vec<String>, SourceError> {
+        Err(SourceError::new("not known"))
+    }
     /// Folders directly inside `root` (not followed through links).
     fn list_dirs(&self, root: &str) -> Result<Vec<DirEntry>, SourceError>;
     /// What is inside a folder, at any depth, without following links. `None`

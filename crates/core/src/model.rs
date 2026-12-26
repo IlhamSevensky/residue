@@ -129,6 +129,14 @@ pub enum EvidenceKind {
     RecentlyChanged,
     /// A folder that holds no files at all.
     EmptyFolder,
+    /// The list of known apps says whose folder it is.
+    KnownApp,
+    /// What shows that a known app is installed is gone too.
+    KnownAppGone,
+    /// Windows remembers starting a program of this name that no longer exists.
+    RanBefore,
+    /// A cache that its tool makes again when it needs it.
+    CacheOfTool,
     // From here on: why something belongs to one app (see `app::AppRecord`).
     /// The app's own line in Installed apps.
     UninstallEntry,
@@ -167,6 +175,14 @@ pub struct FolderFacts {
     pub complete: bool,
 }
 
+/// Findings that are shown apart from the leftovers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Group {
+    /// The cache of a developer tool that may well still be used.
+    DeveloperCache,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Finding {
     pub id: String,
@@ -191,6 +207,9 @@ pub struct Finding {
     /// What is inside, for folders. A removal checks that it is still the same.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub contents: Option<FolderFacts>,
+    /// Set when it is not a leftover, but listed in a group of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<Group>,
 }
 
 impl Finding {
@@ -215,7 +234,13 @@ impl Finding {
             view_only: None,
             size_bytes: None,
             contents: None,
+            group: None,
         }
+    }
+
+    /// Whether it is a developer tool's cache rather than a leftover.
+    pub fn is_cache(&self) -> bool {
+        self.group == Some(Group::DeveloperCache)
     }
 
     /// Whether it belongs under "View only" after a scan: it surely is a leftover, but
@@ -228,6 +253,7 @@ impl Finding {
     /// Applies the selection rule: only unprotected proof is preselected.
     pub fn settle(mut self) -> Self {
         self.would_preselect = self.class == EvidenceClass::Proof
+            && self.group.is_none()
             && self.protected.is_none()
             && self.view_only.is_none();
         self
@@ -271,7 +297,27 @@ pub struct Report {
 }
 
 impl Report {
+    /// How many leftovers of one class there are, without developer caches.
     pub fn count(&self, class: EvidenceClass) -> usize {
-        self.findings.iter().filter(|f| f.class == class).count()
+        let leftovers = self.findings.iter().filter(|f| f.group.is_none());
+        leftovers.filter(|f| f.class == class).count()
+    }
+
+    /// Why nothing was looked for: without the list of installed apps every app would
+    /// look uninstalled.
+    pub fn stopped(&self) -> Option<&str> {
+        let mut all = self.coverage.iter();
+        let list = all.find(|c| c.source == "uninstall_entries")?;
+        (list.status == CoverageStatus::Skipped)
+            .then_some(list.reason.as_deref().unwrap_or("unknown"))
+    }
+
+    /// Whether running as administrator would let the scan read more.
+    pub fn needs_admin(&self) -> bool {
+        !self.machine.elevated
+            && self
+                .coverage
+                .iter()
+                .any(|c| c.status != CoverageStatus::Read && c.source != "steam_libraries")
     }
 }

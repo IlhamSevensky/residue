@@ -213,27 +213,7 @@ fn main() -> Result<()> {
 
 #[cfg(windows)]
 fn run_scan() -> Result<Report> {
-    use residue_core::history::OwnerHistory;
-    let env = |n: &str| std::env::var(n).ok();
-    // Owner history lives in Residue's own data folder; nothing else is written.
-    let history_path = data_dir()?.join("history.json");
-    let history = std::fs::read_to_string(&history_path)
-        .map(|t| OwnerHistory::from_json(&t))
-        .unwrap_or_default();
-    let config = residue_scan::ScanConfig {
-        roots: residue_winsys::protected_roots(&env),
-        windows_dir: env("SystemRoot"),
-        history,
-        measure: None,
-        recordings: residue_removal::recordings(),
-    };
-    let (mut report, history) =
-        residue_scan::scan_with_history(&residue_winsys::WindowsView::new(), &config);
-    residue_removal::Engine::new().mark_view_only(&mut report, None);
-    std::fs::create_dir_all(data_dir()?)?;
-    std::fs::write(&history_path, serde_json::to_string_pretty(&history)?)
-        .with_context(|| format!("writing {}", history_path.display()))?;
-    Ok(report)
+    residue_removal::full_scan(&|_, _| {}).map_err(anyhow::Error::msg)
 }
 
 #[cfg(not(windows))]
@@ -292,10 +272,11 @@ fn scan(json: bool, out: Option<PathBuf>) -> Result<()> {
         );
     }
     println!();
-    if report.findings.is_empty() {
+    let (caches, leftovers): (Vec<_>, Vec<_>) = report.findings.iter().partition(|f| f.is_cache());
+    if leftovers.is_empty() {
         println!("No leftovers found.");
     }
-    for f in &report.findings {
+    for f in &leftovers {
         // A protected finding can never be selected, so it gets its own label.
         let label = if f.protected.is_some() {
             "Protected"
@@ -314,9 +295,24 @@ fn scan(json: bool, out: Option<PathBuf>) -> Result<()> {
             println!("               - View only: {why}");
         }
     }
+    if !caches.is_empty() {
+        println!("\nDeveloper caches, not leftovers:");
+    }
+    for f in &caches {
+        let size = f.size_bytes.map(residue_scan::summary::format_size);
+        println!(
+            "{:<14} {}  {}",
+            size.unwrap_or_default(),
+            f.app_guess,
+            f.target.display()
+        );
+        println!("               - {}", f.verdict);
+        if let Some(why) = &f.view_only {
+            println!("               - View only: {why}");
+        }
+    }
     let open = |c: EvidenceClass| {
-        report
-            .findings
+        leftovers
             .iter()
             .filter(|f| f.class == c && f.protected.is_none() && !f.only_viewed())
             .count()
@@ -335,6 +331,9 @@ fn scan(json: bool, out: Option<PathBuf>) -> Result<()> {
         open(EvidenceClass::Weak),
         protected
     );
+    if report.needs_admin() {
+        println!("Some locations couldn't be read. Run as administrator for a full scan.");
+    }
     println!("Report: {}", path.display());
     Ok(())
 }

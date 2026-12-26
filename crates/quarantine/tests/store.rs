@@ -245,6 +245,8 @@ fn allow() -> AllowList {
             r"C:\Users\ann\AppData\Local".into(),
             r"C:\ProgramData".into(),
         ],
+        known_nested: [r"C:\ProgramData\Harbor Lane\Notes*".to_string()].into(),
+        caches: vec![r"C:\Users\ann\.kiln\cache".into()],
         menu_roots: vec![r"C:\ProgramData\Microsoft\Windows\Start Menu\Programs".into()],
         shortcut_roots: vec![r"C:\Users\ann\Desktop".into()],
     }
@@ -609,6 +611,58 @@ fn only_listed_places_are_allowed() {
     let task = |p: &str| a.check(&Target::Task { path: p.into() });
     assert!(task(r"\Contoso\Agent").is_ok());
     assert!(task(r"\Microsoft\Windows\Defrag\ScheduledDefrag").is_err());
+}
+
+#[test]
+fn places_with_one_exact_shape() {
+    let folder = |reach: Reach, p: &str| {
+        let a = AllowList { reach, ..allow() };
+        a.check(&Target::Folder { path: p.into() }).is_ok()
+    };
+    let scan = |p: &str| folder(Reach::Scan, p);
+    // A known app inside a maker's folder, and nothing else in there.
+    assert!(scan(r"C:\ProgramData\Harbor Lane\Notes 2"));
+    assert!(!scan(r"C:\ProgramData\Harbor Lane\Mail"));
+    assert!(!scan(r"C:\ProgramData\Harbor Lane\Notes\Data"));
+    assert!(!scan(r"D:\ProgramData\Harbor Lane\Notes"));
+    // The very folder of a developer cache.
+    assert!(scan(r"C:\Users\ann\.kiln\cache"));
+    assert!(!scan(r"C:\Users\ann\.kiln"));
+    assert!(!scan(r"C:\Users\ann\.kiln\cache\a"));
+    // One game's folder in a Steam library.
+    assert!(scan(r"D:\Games\steamapps\common\Tidefall"));
+    assert!(!scan(r"D:\Games\steamapps\common"));
+    assert!(!scan(r"D:\Games\steamapps\common\Tidefall\mods"));
+    assert!(!scan(r"D:\Games\steamapps\workshop"));
+    assert!(!scan(r"D:\Games\common\Tidefall"));
+    for p in [
+        r"C:\ProgramData\Harbor Lane\Notes 2",
+        r"C:\Users\ann\.kiln\cache",
+        r"D:\Games\steamapps\common\Tidefall",
+    ] {
+        assert!(folder(Reach::Restore, p), "{p}");
+        assert!(!folder(Reach::App(vec![]), p), "{p}");
+    }
+    let value = |hive, key: &str, name: &str| {
+        let t = Target::RegValue {
+            hive,
+            view: RegView::Native64,
+            key: key.into(),
+            name: name.into(),
+        };
+        allow().check(&t).is_ok()
+    };
+    use residue_core::protect::FIREWALL_RULES;
+    assert!(value(Hive::LocalMachine, FIREWALL_RULES, "{A1}"));
+    assert!(!value(Hive::LocalMachine, FIREWALL_RULES, ""));
+    assert!(!value(
+        Hive::LocalMachine,
+        r"SYSTEM\CurrentControlSet\Services\SharedAccess",
+        "x"
+    ));
+    let sound = r"AppEvents\Schemes\Apps\Harbor\Ding\.Current";
+    assert!(value(Hive::CurrentUser, sound, ""));
+    assert!(!value(Hive::CurrentUser, sound, "x"));
 }
 
 #[test]

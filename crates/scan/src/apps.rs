@@ -1197,12 +1197,7 @@ fn data_folders(s: &Scan, rec: &mut AppRecord, names: &[String], vendor: &str) {
             contents: s.view.folder_facts(path),
         });
     };
-    let mut places = roots(s);
-    // Where apps installed for one user usually are.
-    if let Some(l) = s.view.env("LOCALAPPDATA") {
-        places.push(format!(r"{l}\Programs"));
-    }
-    for root in places {
+    for root in roots(s) {
         for d in s.view.list_dirs(&root).unwrap_or_default() {
             if d.is_link || is_system_dir(&d.name) || left_alone_by_name(&d.name).is_some() {
                 continue;

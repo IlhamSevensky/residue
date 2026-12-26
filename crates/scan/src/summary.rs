@@ -1,6 +1,7 @@
 //! Groups a report's findings by app for the Results screen, and words for
 //! sizes and item kinds. Pure Rust, so it is tested on any OS.
 
+use residue_core::protect::{is_event_sound, is_firewall_rule};
 use residue_core::{EvidenceClass, Finding, Report, Target};
 
 /// One card on the Results screen.
@@ -21,6 +22,8 @@ pub struct Summary {
     pub groups: Vec<AppGroup>,
     /// Findings a protected rule applies to: listed apart, never selectable.
     pub protected: Vec<usize>,
+    /// Developer caches, biggest first. Not leftovers, so in none of the numbers.
+    pub caches: Vec<usize>,
     /// Bytes of all unprotected folders that could be measured.
     pub total_bytes: u64,
 }
@@ -56,8 +59,13 @@ fn dotted_parent(app: &str) -> Option<String> {
 pub fn summarize(report: &Report) -> Summary {
     let mut groups: Vec<(String, AppGroup)> = Vec::new();
     let mut protected = Vec::new();
+    let mut caches = Vec::new();
     let mut total = 0u64;
     for (i, f) in report.findings.iter().enumerate() {
+        if f.is_cache() {
+            caches.push(i);
+            continue;
+        }
         if f.protected.is_some() {
             protected.push(i);
             continue;
@@ -129,9 +137,11 @@ pub fn summarize(report: &Report) -> Summary {
             .then(b.size_bytes.cmp(&a.size_bytes))
             .then(a.app.to_lowercase().cmp(&b.app.to_lowercase()))
     });
+    caches.sort_by_key(|&i| std::cmp::Reverse(report.findings[i].size_bytes));
     Summary {
         groups,
         protected,
+        caches,
         total_bytes: total,
     }
 }
@@ -154,6 +164,7 @@ pub fn format_size(bytes: u64) -> String {
 /// Short name for what a finding is, for the item's tag.
 pub fn kind_label(f: &Finding) -> &'static str {
     match &f.target {
+        Target::Folder { .. } if f.is_cache() => "Cache",
         Target::Folder { .. } => "Folder",
         Target::File { .. } => "File",
         Target::Shortcut { .. } => "Shortcut",
@@ -165,6 +176,12 @@ pub fn kind_label(f: &Finding) -> &'static str {
         Target::RegValue { key, .. } if key.to_lowercase().ends_with(r"currentversion\fonts") => {
             "Font entry"
         }
+        Target::RegValue {
+            hive, key, name, ..
+        } if is_firewall_rule(*hive, key, name) => "Firewall rule",
+        Target::RegValue {
+            hive, key, name, ..
+        } if is_event_sound(*hive, key, name) => "Windows sound",
         Target::RegValue { .. } => "Startup entry",
         Target::RegKey { key, .. } => {
             let k = key.to_lowercase();
@@ -269,6 +286,37 @@ mod tests {
         assert_eq!(s.groups[0].size_bytes, 1 << 20);
         assert_eq!(s.protected, vec![3]);
         assert_eq!(s.total_bytes, 4 << 20);
+    }
+
+    #[test]
+    fn caches_are_not_leftovers() {
+        let folder = |p: &str| Target::Folder { path: p.into() };
+        let mut report = Report {
+            schema_version: SCHEMA_VERSION,
+            tool_version: "t".into(),
+            channel: residue_core::channel::Channel::Staging,
+            scanned_at: "t".into(),
+            machine: MachineInfo {
+                os: "t".into(),
+                elevated: false,
+            },
+            coverage: vec![],
+            findings: vec![],
+        };
+        for (app, size, cache) in [("Kiln", 5, true), ("Old", 1, false), ("Loom", 9, true)] {
+            let mut x = f(app, EvidenceClass::Weak, folder(app), Some(size), false);
+            x.group = cache.then_some(Group::DeveloperCache);
+            report.findings.push(x);
+        }
+        let s = summarize(&report);
+        assert_eq!(s.caches, [2, 0]);
+        assert_eq!((s.groups.len(), s.total_bytes), (1, 1));
+        assert_eq!(report.count(EvidenceClass::Weak), 1);
+        assert_eq!(kind_label(&report.findings[0]), "Cache");
+        // Never selected, whatever its class.
+        let mut proof = report.findings[0].clone();
+        proof.class = EvidenceClass::Proof;
+        assert!(!proof.settle().would_preselect);
     }
 
     #[test]

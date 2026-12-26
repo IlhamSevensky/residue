@@ -23,17 +23,52 @@ use crate::view::{merge, Entry, Removal};
 
 /// How this PC is scanned, measuring only the folders in `measure` (all when none).
 pub(crate) fn scan_config(measure: Option<Vec<String>>) -> residue_scan::ScanConfig {
-    let history = data_dir()
-        .and_then(|d| fs::read_to_string(d.join("history.json")).ok())
-        .map(|t| OwnerHistory::from_json(&t))
-        .unwrap_or_default();
+    let history = owner_history();
     residue_scan::ScanConfig {
         roots: residue_winsys::protected_roots(&known),
         windows_dir: known("SystemRoot"),
         history,
         measure,
         recordings: recordings(),
+        known: Default::default(),
     }
+}
+
+/// Scans this PC and keeps the owner history for the next scan. An error says why
+/// nothing could be looked for.
+pub fn full_scan(progress: &dyn Fn(f32, &str)) -> Result<Report, String> {
+    let config = scan_config(None);
+    let view = residue_winsys::WindowsView::new();
+    let (mut report, history) = residue_scan::scan_with_progress(&view, &config, progress);
+    if let Some(why) = report.stopped() {
+        return Err(format!(
+            "Windows' list of installed apps couldn't be read ({why}). Without it Residue can't tell what is a leftover, so it stopped. Nothing was changed."
+        ));
+    }
+    Engine::new().mark_view_only(&mut report, None);
+    save_history(&history);
+    Ok(report)
+}
+
+fn save_history(history: &OwnerHistory) {
+    let Some(dir) = data_dir() else { return };
+    let _ = fs::create_dir_all(&dir);
+    if let Ok(text) = serde_json::to_string_pretty(history) {
+        let _ = fs::write(dir.join("history.json"), text);
+    }
+}
+
+/// Which installed app used which folder, as earlier scans saw it.
+pub fn owner_history() -> OwnerHistory {
+    data_dir()
+        .and_then(|d| fs::read_to_string(d.join("history.json")).ok())
+        .map(|t| OwnerHistory::from_json(&t))
+        .unwrap_or_default()
+}
+
+/// Forgets it. The next scan starts a new one.
+pub fn clear_owner_history() {
+    save_history(&OwnerHistory::new());
 }
 
 /// The records of installations that Residue watched.
@@ -78,6 +113,33 @@ fn machine_dir() -> Option<PathBuf> {
     Some(PathBuf::from(folder("ProgramData")?).join(Channel::current().data_dir_name()))
 }
 
+/// Every `Maker\App` folder of the known apps list, at its place on this PC.
+fn known_nested() -> std::sync::Arc<[String]> {
+    use residue_scan::known::{Known, Place};
+    static ALL: std::sync::OnceLock<std::sync::Arc<[String]>> = std::sync::OnceLock::new();
+    ALL.get_or_init(|| {
+        let known = Known::default();
+        let mut out = Vec::new();
+        for (place, inside) in known.nested() {
+            let bases: &[&str] = match place {
+                Place::Local | Place::Programs => &["LOCALAPPDATA"],
+                Place::Roaming => &["APPDATA"],
+                Place::LocalLow => &["LOCALLOW"],
+                Place::ProgramData => &["ProgramData"],
+                Place::ProgramFiles => &["ProgramFiles", "ProgramFiles(x86)"],
+            };
+            for base in bases.iter().filter_map(|b| folder(b)) {
+                out.push(match place {
+                    Place::Programs => format!(r"{base}\Programs\{inside}"),
+                    _ => format!(r"{base}\{inside}"),
+                });
+            }
+        }
+        out.into()
+    })
+    .clone()
+}
+
 fn allow_list() -> AllowList {
     let pick = |names: &[&str]| names.iter().filter_map(|n| folder(n)).collect::<Vec<_>>();
     let mut parents = pick(&[
@@ -88,9 +150,17 @@ fn allow_list() -> AllowList {
         "LOCALAPPDATA",
         "LOCALLOW",
     ]);
+    // Store app data, apps installed for one user, and what setups keep.
     if let Some(local) = folder("LOCALAPPDATA") {
-        parents.push(format!(r"{local}\Packages"));
+        parents.extend(["Packages", "Programs", "Package Cache"].map(|d| format!(r"{local}\{d}")));
     }
+    if let Some(all) = folder("ProgramData") {
+        parents.push(format!(r"{all}\Package Cache"));
+    }
+    let caches = residue_core::caches::CACHES
+        .iter()
+        .filter_map(|c| Some(c.full_path(&folder(c.base.variable())?)))
+        .collect();
     let mut protected = residue_winsys::protected_roots(&known);
     protected
         .never_exact
@@ -106,6 +176,8 @@ fn allow_list() -> AllowList {
         reach: Reach::Scan,
         protected,
         folder_parents: parents,
+        known_nested: known_nested(),
+        caches,
         menu_roots: pick(&["PROGRAMS", "COMMONPROGRAMS"]),
         shortcut_roots: pick(&[
             "PROGRAMS",
@@ -180,13 +252,29 @@ impl Engine {
         for f in report.findings.iter_mut().filter(|f| f.protected.is_none()) {
             let why = match self.guard(&f.target, reach_of(app)) {
                 Err(e) => Some(e.to_string()),
-                Ok(()) => residue_winops::never_moves(&f.target),
+                Ok(()) => self
+                    .on_another_drive(&f.target)
+                    .or_else(|| residue_winops::never_moves(&f.target)),
             };
             if why.is_some() {
                 f.view_only = why;
                 f.would_preselect = false;
             }
         }
+    }
+
+    /// Why a folder can't be moved as a whole: Quarantine is on another drive.
+    fn on_another_drive(&self, target: &Target) -> Option<String> {
+        let Target::Folder { path } = target else {
+            return None;
+        };
+        let store = match self.scope(target) {
+            Scope::User => data_dir(),
+            Scope::Machine => machine_dir(),
+        }?;
+        let drive = |p: &str| p.chars().next().map(|c| c.to_ascii_lowercase());
+        (drive(path) != drive(&store.to_string_lossy()))
+            .then(|| "It is on another drive than Quarantine, so it can only be viewed.".into())
     }
 
     /// Like [`Engine::blocked`], for what the app on a record left behind.
@@ -199,6 +287,9 @@ impl Engine {
         }
         if let Err(e) = self.guard(&f.target, reach_of(app)) {
             return Some(e.to_string());
+        }
+        if let Some(why) = self.on_another_drive(&f.target) {
+            return Some(why);
         }
         match (&f.target, &f.contents) {
             (Target::Folder { .. }, Some(c)) if c.cloud > 0 => {

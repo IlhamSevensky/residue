@@ -18,6 +18,26 @@ pub use programs::{booted_at, processes, running as running_programs};
 #[cfg(windows)]
 pub use windows_view::{folder_facts, WindowsView};
 
+/// A product code as Windows Installer writes it in key names (`00295841239F2164...`),
+/// as the code itself: `{14859200-F932-4612-...}`.
+pub fn unpack_code(packed: &str) -> Option<String> {
+    let p: Vec<char> = packed.to_uppercase().chars().collect();
+    if p.len() != 32 || !p.iter().all(char::is_ascii_hexdigit) {
+        return None;
+    }
+    let back = |r: std::ops::Range<usize>| p[r].iter().rev().collect::<String>();
+    let mut out = format!("{{{}-{}-{}-", back(0..8), back(8..12), back(12..16));
+    for i in (16..32).step_by(2) {
+        if i == 20 {
+            out.push('-');
+        }
+        out.push(p[i + 1]);
+        out.push(p[i]);
+    }
+    out.push('}');
+    Some(out)
+}
+
 /// Protected folders for this machine, from the standard environment variables.
 ///
 /// Milestone 1a uses the environment; the full known-folder list
@@ -81,6 +101,16 @@ pub fn protected_roots(env: &dyn Fn(&str) -> Option<String>) -> ProtectedRoots {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn product_codes() {
+        assert_eq!(
+            unpack_code("009CB3389FA052D9CA75D7DFA5D57549").as_deref(),
+            Some("{833BC900-0AF9-9D25-AC57-7DFD5A5D5794}")
+        );
+        assert_eq!(unpack_code("009CB3389FA0"), None);
+        assert_eq!(unpack_code("zz9CB3389FA052D9CA75D7DFA5D57549"), None);
+    }
 
     #[test]
     fn roots_from_env() {

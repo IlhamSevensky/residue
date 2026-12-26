@@ -52,6 +52,34 @@ pub fn file_name(path: &str) -> &str {
     p.rsplit(['\\', '/']).next().unwrap_or(p)
 }
 
+/// Whether a name fits a pattern where `*` stands for any text, ignoring case.
+pub fn name_fits(pattern: &str, name: &str) -> bool {
+    let (p, n) = (pattern.to_lowercase(), name.to_lowercase());
+    let mut parts = p.split('*');
+    let first = parts.next().unwrap_or("");
+    let Some(mut rest) = n.strip_prefix(first) else {
+        return false;
+    };
+    let mut parts: Vec<&str> = parts.collect();
+    let Some(last) = parts.pop() else {
+        return rest.is_empty();
+    };
+    for part in parts {
+        match rest.find(part) {
+            Some(i) => rest = &rest[i + part.len()..],
+            None => return false,
+        }
+    }
+    rest.ends_with(last)
+}
+
+/// Whether a path fits a pattern, folder by folder: `*` never reaches across a `\`.
+pub fn path_fits(pattern: &str, path: &str) -> bool {
+    let (p, n) = (normalize(pattern), normalize(path));
+    let (p, n): (Vec<&str>, Vec<&str>) = (p.split('\\').collect(), n.split('\\').collect());
+    p.len() == n.len() && p.iter().zip(&n).all(|(a, b)| name_fits(a, b))
+}
+
 /// Expands `%VAR%` with the given lookup. Unknown variables stay as written,
 /// which later makes the path unjudgeable rather than wrong.
 pub fn expand_env(s: &str, lookup: &dyn Fn(&str) -> Option<String>) -> String {
@@ -114,6 +142,19 @@ mod tests {
         assert_eq!(parent(r"C:\a\b.exe").as_deref(), Some(r"C:\a"));
         assert_eq!(parent(r"C:\b.exe").as_deref(), Some(r"C:\"));
         assert_eq!(file_name(r"C:\a\b.exe"), "b.exe");
+    }
+
+    #[test]
+    fn patterns() {
+        assert!(name_fits("Harbor", "harbor"));
+        assert!(!name_fits("Harbor", "Harbor 2"));
+        assert!(name_fits("Harbor*", "Harbor 2"));
+        assert!(name_fits("Har*r*", "Harbor"));
+        assert!(!name_fits("Har*x*", "Harbor"));
+        assert!(name_fits("*2", "Harbor 2"));
+        assert!(!name_fits("ab*ba", "aba"));
+        assert!(path_fits(r"C:\Data\Harbor*", r"c:\data\Harbor 2\"));
+        assert!(!path_fits(r"C:\Data\Harbor*", r"C:\Data\Harbor\Sub"));
     }
 
     #[test]

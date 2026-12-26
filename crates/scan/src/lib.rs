@@ -17,7 +17,11 @@ use residue_core::system::{DriveKind, PathState, ShortcutPlace, SystemView};
 use residue_core::*;
 
 pub mod apps;
+mod caches;
+mod installers;
+pub mod known;
 mod launchers;
+mod links;
 pub mod recorded;
 pub mod review;
 pub mod summary;
@@ -36,6 +40,8 @@ pub struct ScanConfig {
     pub measure: Option<Vec<String>>,
     /// Records of installations that Residue watched.
     pub recordings: Vec<residue_core::app::AppRecord>,
+    /// Which folders belong to which app.
+    pub known: known::Known,
 }
 
 /// Runs every detector and returns the report.
@@ -80,6 +86,12 @@ pub fn scan_with_progress(
         items: config.history.owners.len(),
         reason: None,
     });
+    // Without the list of installed apps every app would look uninstalled.
+    if let Err(e) = &s.inv.uninstall {
+        let e = e.clone();
+        s.cover::<()>("uninstall_entries", Err(&e));
+        return (s.report(), config.history.clone());
+    }
     progress(0.45, "Checking Windows Installer…");
     let msi = s.msi_products();
     s.run_values();
@@ -92,35 +104,47 @@ pub fn scan_with_progress(
     s.open_with();
     s.file_types();
     s.fonts();
+    links::sounds(&mut s);
+    links::firewall(&mut s);
     progress(0.55, "Checking folders…");
     unclaimed::detect(&mut s, progress);
     recorded::detect(&mut s);
-    progress(0.97, "Preparing results…");
+    progress(0.92, "Checking setup files…");
+    installers::package_cache(&mut s, msi.as_ref());
+    installers::records(&mut s, msi.as_ref());
+    progress(0.94, "Checking developer caches…");
+    caches::detect(&mut s);
+    progress(0.99, "Preparing results…");
+    let history = std::mem::take(&mut s.history);
+    (s.report(), history)
+}
 
-    let history = s.history;
-    let mut findings = s.findings;
-    findings.sort_by(|a, b| {
-        a.class
-            .cmp(&b.class)
-            .then(b.score.cmp(&a.score))
-            .then(a.app_guess.cmp(&b.app_guess))
-    });
-    for (i, f) in findings.iter_mut().enumerate() {
-        f.id = format!("f-{:04}", i + 1);
+impl Scan<'_> {
+    /// Sorts and numbers what was found.
+    fn report(self) -> Report {
+        let mut findings = self.findings;
+        findings.sort_by(|a, b| {
+            a.class
+                .cmp(&b.class)
+                .then(b.score.cmp(&a.score))
+                .then(a.app_guess.cmp(&b.app_guess))
+        });
+        for (i, f) in findings.iter_mut().enumerate() {
+            f.id = format!("f-{:04}", i + 1);
+        }
+        Report {
+            schema_version: SCHEMA_VERSION,
+            tool_version: residue_core::channel::version(),
+            channel: residue_core::channel::Channel::current(),
+            scanned_at: residue_core::time::rfc3339(SystemTime::now()),
+            machine: MachineInfo {
+                os: self.view.os_description(),
+                elevated: self.view.is_elevated(),
+            },
+            coverage: self.coverage,
+            findings,
+        }
     }
-    let report = Report {
-        schema_version: SCHEMA_VERSION,
-        tool_version: residue_core::channel::version(),
-        channel: residue_core::channel::Channel::current(),
-        scanned_at: residue_core::time::rfc3339(SystemTime::now()),
-        machine: MachineInfo {
-            os: view.os_description(),
-            elevated: view.is_elevated(),
-        },
-        coverage: s.coverage,
-        findings,
-    };
-    (report, history)
 }
 
 /// Whether a file is surely gone: a full local path on a present fixed drive

@@ -21,7 +21,9 @@ mod helper;
 #[cfg(windows)]
 mod uninstaller;
 #[cfg(windows)]
-pub use engine::{fresh_scan, recordings, Engine, Problem};
+pub use engine::{
+    clear_owner_history, fresh_scan, full_scan, owner_history, recordings, Engine, Problem,
+};
 #[cfg(windows)]
 pub use helper::{run_if_helper, HELPER_ARG};
 #[cfg(windows)]
