@@ -1,15 +1,27 @@
 # Contributing to Residue
 
-This file explains how work flows through the repository and what a change needs
-before it can be released. Start with [`README.md`](README.md),
-[`docs/phase-1.md`](docs/phase-1.md), [`docs/phase-2.md`](docs/phase-2.md) and
-[`docs/phase-3.md`](docs/phase-3.md).
+Thanks for helping. Residue is an early alpha, so what helps most right now is trying
+the test build and [telling us](https://github.com/IlhamSevensky/residue/issues/new/choose)
+where a label was wrong or something didn't work.
+
+- **Reporting a bug or a wrong label:** use the issue forms. Look through an exported
+  report before you attach it; it lists apps and folders on your PC.
+- **Suggesting something bigger:** open an issue first, so nobody builds something that
+  doesn't fit. Residue uninstalls one app at a time and doesn't clean caches or tune
+  Windows; that is on purpose.
+- **Security problems:** see [SECURITY.md](SECURITY.md), not an issue.
+- **Sending code:** fork the repository, branch from `staging`, and open a pull request
+  against `staging`. Checks on a pull request from outside start only after the
+  maintainer has looked at it and approved the run.
+
+The rest of this file is for people who work on the code. Read the
+[README](README.md) and the [docs](docs/README.md) first.
 
 ## Branches and builds
 
 | Branch | Build | Purpose |
 |---|---|---|
-| `staging` | CI artifact `residue-staging-windows` (unsigned `residue-staging.exe`) | Everything lands here first and is tested |
+| `staging` (default until the first release) | CI artifact `residue-staging-windows` (unsigned `residue-staging.exe`) | Everything lands here first and is tested |
 | `main` | GitHub Release `vX.Y.Z` with `residue.exe` attached | Only receives releases merged from `staging` |
 
 Staging and production builds never look alike or share data:
@@ -27,17 +39,15 @@ Only the `Release` workflow builds production, by setting `RESIDUE_CHANNEL=prod`
 Every other build, local ones included, is staging (see
 `crates/core/src/channel.rs`).
 
-Open pull requests against `staging`. Never push to `main` directly. The one
-exception is the security patch rule below.
-
-Branch protection is not available for this private repository on GitHub's free
-plan, so these rules are kept by convention.
+Never push to `main` directly. The one exception is the security patch rule below.
 
 ## Conventions
 
 - **English only**: code, comments, commit messages, documentation and text in the app.
 - **Only `residue-winops` changes the machine**, and only through
   `residue-quarantine`, which writes the undo record first. Scanning stays read-only.
+- **No real people's data** in code, tests, pictures or docs: made-up app and user
+  names only (`C:\Users\Ann`).
 - **Tests that change the machine** use made-up items only, are gated by
   `RESIDUE_PLANT_TESTS=1` and clean up after themselves.
 - **Comments say why**, not what. Each module starts with a short comment on its job.
@@ -50,7 +60,7 @@ plan, so these rules are kept by convention.
 - **Protected rules first.** A new detector runs every finding through
   `protect::check` before it is added.
 - **UI changes** come with a screenshot or mockup in the pull request, for light and
-  dark themes, with Mica on and off.
+  dark themes, with Mica on and off. Use made-up apps, not your own.
 - **Dependencies**: pin exact versions in the workspace `Cargo.toml`, keep
   `Cargo.lock` committed, and prefer the Windows API over a new crate.
 
@@ -105,13 +115,12 @@ Done by the maintainer:
 The version only changes in a release, never for staging-only work. `0.0.0` means
 nothing has been released yet. Versions follow semantic versioning loosely: the
 first release is `0.1.0`, fixes and small features that keep everything compatible
-are patch releases (`0.1.x`), and each new phase is a minor release (`0.2.0` for
-phase 2).
+are patch releases (`0.1.x`), and larger features are minor releases (`0.2.0`).
 
 ## Security patches
 
 The `Security audit` workflow runs `cargo audit` against the RustSec advisory
-database every day and on every push.
+database every day and whenever dependencies change.
 
 - A patch inside the same major version, with no change in behaviour and no code
   change, goes straight to production: bump the dependency and the patch version on
@@ -120,8 +129,3 @@ database every day and on every push.
   with `git checkout staging && git merge --no-ff main`.
 - A new major version, a behaviour change, a code change or failing checks go
   through `staging` like any other change.
-
-## Reporting security issues
-
-Please don't open a public issue for a security problem. Contact the maintainer
-privately through GitHub instead.

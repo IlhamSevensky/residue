@@ -82,8 +82,8 @@ pub fn summarize(report: &Report) -> Summary {
             )),
         }
     }
-    // Fold `OneDrive.Sync.Service` into `OneDrive`, and `Zoom UMX` or
-    // `Pearl Abyss Launcher` into `Zoom` or `Pearl Abyss`, when both are there.
+    // Fold `OneDrive.Sync.Service` into `OneDrive`, and `Quill Sync` or
+    // `Harbor Lane Launcher` into `Quill` or `Harbor Lane`, when both are there.
     let mut i = 0;
     while i < groups.len() {
         let me = groups[i].0.clone();
@@ -355,25 +355,25 @@ mod tests {
         // A longer name that starts with another app's name joins it.
         let mut vendor = report.clone();
         vendor.findings = vec![
-            f("Zoom", EvidenceClass::Weak, key("a"), None, false),
-            f("ZoomUMX", EvidenceClass::Weak, key("b"), None, false),
+            f("Quill", EvidenceClass::Weak, key("a"), None, false),
+            f("QuillSync", EvidenceClass::Weak, key("b"), None, false),
             f(
-                "Pearl Abyss Launcher",
+                "Harbor Lane Launcher",
                 EvidenceClass::Weak,
                 key("c"),
                 None,
                 false,
             ),
-            f("Pearl Abyss", EvidenceClass::Weak, key("d"), None, false),
+            f("Harbor Lane", EvidenceClass::Weak, key("d"), None, false),
             // Short names don't pull others in.
-            f("EA", EvidenceClass::Weak, key("e"), None, false),
-            f("EA Games", EvidenceClass::Weak, key("f"), None, false),
+            f("QA", EvidenceClass::Weak, key("e"), None, false),
+            f("QA Games", EvidenceClass::Weak, key("f"), None, false),
         ];
         let g = summarize(&vendor).groups;
         let names: Vec<&str> = g.iter().map(|x| x.app.as_str()).collect();
         assert_eq!(g.len(), 4, "{names:?}");
         assert!(
-            names.contains(&"Zoom") && names.contains(&"Pearl Abyss"),
+            names.contains(&"Quill") && names.contains(&"Harbor Lane"),
             "{names:?}"
         );
     }

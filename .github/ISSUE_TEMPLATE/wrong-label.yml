@@ -1,0 +1,45 @@
+name: Wrong label
+description: Residue flagged something you still use, or missed a leftover.
+title: "Wrong label: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. An exported report or a screenshot shows apps and folders on your PC, so please remove what you don't want to share.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What happened?
+      options:
+        - It flagged something I still use
+        - It missed something a removed app left behind
+        - The label is too sure or not sure enough
+        - The item is under the wrong app
+    validations:
+      required: true
+  - type: textarea
+    id: item
+    attributes:
+      label: Which app and item?
+      description: The app's name, the item's path or registry key, and its label in Residue.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: How do you know?
+      description: For example, the app is still installed, or you uninstalled it last month.
+  - type: input
+    id: version
+    attributes:
+      label: Residue version
+      description: Shown under About, for example 0.0.0-staging+abc1234.
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 25H2
+    validations:
+      required: true

@@ -9,104 +9,94 @@
   Removed items wait in Quarantine, so you can restore them.
 </p>
 
+> [!WARNING]
+> **Residue is an early alpha.** There is no release yet, only test builds. Removing
+> has been tested on throwaway cloud PCs, not on everyday ones. Scanning
+> changes nothing; before you remove anything that matters, have a backup.
+> See [What has been tested](#what-has-been-tested).
+
 ![Results screen, dark](docs/images/results-dark.png)
 
 | Scan | Results (light) |
 |---|---|
 | ![Scan screen](docs/images/home-dark.png) | ![Results screen, light](docs/images/results-light.png) |
 
-The pictures show a made-up sample report
-([`docs/sample-report.json`](docs/sample-report.json)), not anyone's PC. They
-were taken on a Windows build machine that runs as administrator; on your PC the window has Mica behind it
-on Windows 11 22H2 or later, and the text uses your Windows fonts.
-
 | Apps | After an uninstall |
 |---|---|
 | ![Apps screen](docs/images/apps.png) | ![What an app left behind](docs/images/app-left.png) |
 
-The apps in these two are made up as well.
+<sub>Every app in these pictures is made up.</sub>
 
-## What it finds
+## What it does
 
-Residue gives every item one of three labels, by how sure it is that the item
-is a leftover, and shows the results in a section per label, with one card per
-app. An app with items under two labels gets a
-card in each section, so a card's size and label only speak for its own items.
+Uninstalling an app often leaves things behind: folders, startup entries, services,
+shortcuts and registry entries that point to nothing. Residue
 
-| Label | Meaning | Selected by default |
+- **finds them**, also for apps you removed long ago, and says why it thinks each one
+  is a leftover;
+- **moves them to Quarantine** instead of deleting them, so you can put them back;
+- **uninstalls one app at a time** with the app's own uninstaller, then shows what that
+  app left.
+
+It is not a "PC booster": it doesn't clean caches, tune Windows or promise a faster PC.
+
+## Built to be careful
+
+- **Nothing is deleted right away.** Removed items go to Quarantine. They stay there
+  until you restore them or delete them yourself.
+- **It says how sure it is.** After a scan, only items whose app or file is really gone start
+  selected. Folders and settings never do.
+- **It checks twice.** Every item is checked again right before it moves. One that
+  changed or is in use is skipped, with the reason.
+- **It stays away from Windows.** The Windows folder, system registry keys and parts that
+  many apps share are never offered.
+- **Your data stays on your PC.** Residue has no account, no ads and no telemetry, and
+  sends nothing anywhere.
+
+## What the labels mean
+
+| Label | Meaning | Selected at first |
 |---|---|---|
 | **Safe to remove** | The app or file these point to no longer exists | Yes |
 | **Likely leftovers** | Strong signs these belong to a removed app, such as a folder an app you uninstalled used | No |
 | **Possible leftovers** | No matching installed app was found. Folders may contain saved games or settings | No |
+| **Protected** | Used by Windows or by parts that many apps share. Shown with the reason, never offered | Never |
 
-**Possible leftovers** start folded, and those under 1 MB (or settings only)
-have a folded section of their own. Items used by Windows or by components that
-many apps share (such as CEF, Unity or Unreal Engine) are shown under
-**Protected**, also folded, with the reason, and are never offered. A folder
-that changed in the last 30 days is still listed, marked **Recently changed**.
-
-To tell which folders an installed app uses, Residue reads the installed apps
-list, Steam's and the Epic Games Launcher's lists of installed games, and the
-names of the programs in each installed app's folder.
-
-Residue looks at:
-
-- Startup entries (`Run`, `RunOnce`, Startup folder shortcuts)
-- Entries in Installed apps whose uninstaller and folder are gone
-- Services and scheduled tasks whose program is gone
-- Start menu and desktop shortcuts to programs that are gone
-- App Paths, "Open with", file types, fonts and SharedDLLs entries
-- Leftover folders in Program Files, ProgramData and AppData, data of Store apps
-  that are no longer installed, and old settings keys
-
-Residue also remembers, on your PC only, which app used which folder. When you
-later uninstall that app and the folder stays, it shows up as **Likely leftovers**
-with the app's name.
-
-## Uninstalling an app
-
-The **Apps** screen lists what is installed, whichever way it came: a classic
-installer, Windows Installer, the Microsoft Store, Steam or the Epic Games Launcher.
-Residue starts the app's own uninstaller, waits until it is really done, and then shows
-what it left. It knows what belonged to the app because it wrote that down before the
-uninstall, so nothing here is guessed.
-
-- An app that is still in the installed apps list afterwards counts as not uninstalled,
-  whatever its uninstaller said, and nothing is offered for removal.
-- Data folders and settings are never selected for you.
-- What another installed app also uses is **Protected** and names that app.
-- An app whose uninstaller is missing can be moved to Quarantine and restored.
+Residue looks at startup entries, Installed apps entries, services, scheduled tasks,
+shortcuts, a few kinds of registry entries, and folders in Program Files, ProgramData
+and AppData. [How scanning works](docs/scanning.md) has the full list and the rules.
 
 ## Install
 
 Residue is a single program with no installer. Put it anywhere and run it.
 
-**Requirements:** Windows 11, 64-bit. Windows 10 should work without Mica, but
-has not been tested yet.
+**You need** Windows 11, 64-bit. Windows 10 should work without the see-through
+window background, but nobody has tested it yet.
 
-**Download**
+**Get a test build.** There is no release yet. When there is one, it will be on the
+[Releases](https://github.com/IlhamSevensky/residue/releases) page. Until then:
 
-- **Release** (from version 0.1.0): open
-  [Releases](https://github.com/IlhamSevensky/residue/releases), download
-  `residue.exe`. There is no release yet.
-- **Staging build** (for testing, now): open
-  [Actions → CI](https://github.com/IlhamSevensky/residue/actions/workflows/ci.yml),
-  pick the newest run on `staging`, download the artifact
-  `residue-staging-windows` and extract it. You need access to this repository.
+1. Sign in to GitHub. It only lets signed-in people download test builds.
+2. Open [Actions → CI](https://github.com/IlhamSevensky/residue/actions/workflows/ci.yml?query=branch%3Astaging+is%3Asuccess)
+   and pick the newest run with a green check mark.
+3. Under **Artifacts**, download `residue-staging-windows` and extract it.
+4. Run `residue-staging.exe`. The app calls itself **Residue Staging**, because it is a
+   test build.
 
-**First start:** the program is not code-signed yet, so Windows SmartScreen may
-say it protected your PC. Click **More info**, then **Run anyway**.
+**Windows will warn you.** Residue is not code-signed yet, so SmartScreen may say that
+it protected your PC. If you trust the build, click **More info**, then **Run anyway**.
+If you would rather not, you can [build it yourself](#building).
 
-**Remove Residue:** first restore or delete what is in Quarantine. Then delete the
-program and the folders `%LOCALAPPDATA%\Residue` and `%ProgramData%\Residue` (or
-`Residue Staging` in both places).
+**Remove Residue.** First restore or delete what is in Quarantine. Then delete the
+program and the folders `%LOCALAPPDATA%\Residue Staging` and
+`%ProgramData%\Residue Staging` (just `Residue` in both places for a release).
 
 ## How to use
 
 1. Open Residue and press **Scan**. A scan takes a few seconds to a minute.
 2. To see places a normal user can't read, press **Run as administrator** under
    the Scan button first. Windows asks before it starts. The button is hidden
-   when Residue already runs as administrator, as in the pictures above.
+   when Residue already runs as administrator.
 3. On the Results screen, press **Show details** or **View details** on a card to see
    each item, where it is and why it was flagged. Only **Safe to remove** starts
    selected. A folder can be selected once you have viewed its details. **Ignore this
@@ -128,9 +118,13 @@ program and the folders `%LOCALAPPDATA%\Residue` and `%ProgramData%\Residue` (or
 Reports and Residue's own history are kept in `%LOCALAPPDATA%\Residue`. Nothing
 is sent anywhere.
 
+Test builds use `Residue Staging` in place of `Residue`. An exported report lists apps
+and folders on your PC, so look through it before you share it.
+
 ### Command line
 
-`residue-cli.exe` does the same in a terminal:
+`residue-cli.exe` (`residue-cli-staging.exe` in a test build) does the same in a
+terminal:
 
 ```
 residue-cli scan              # summary; report saved to %LOCALAPPDATA%\Residue\reports
@@ -146,31 +140,25 @@ residue-cli restore <removal> # put a removal back
 residue-cli delete <removal>  # delete it permanently
 ```
 
-## Staging and release builds
+## What has been tested
 
-| | Staging | Release |
+| | Tested | Not yet |
 |---|---|---|
-| Name | Residue Staging | Residue |
-| Files | `residue-staging.exe`, `residue-cli-staging.exe` | `residue.exe`, `residue-cli.exe` |
-| Icon | Scan ring with an amber "S" | Scan ring |
-| Data folder | `%LOCALAPPDATA%\Residue Staging` | `%LOCALAPPDATA%\Residue` |
+| **Scan** | Automatic tests, GitHub's Windows machines, one everyday Windows 11 PC | More everyday PCs, Windows 10 |
+| **Quarantine and restore** | Automatic tests, and 7-Zip, VLC, KeePassXC and WinMerge on a cloud PC: found, moved, restored, deleted | Everyday PCs, the real Windows administrator prompt |
+| **Uninstall one app** | Made-up apps with Inno Setup, Windows Installer and Store packages | Steam and Epic games, an uninstall that needs a restart |
 
-The two never share data, so both can be on the same PC.
+Found something that doesn't work, or an item with the wrong label? Please
+[open an issue](https://github.com/IlhamSevensky/residue/issues/new/choose). Wrong labels
+are the most useful reports of all.
 
-## How it decides
+## Learn more
 
-A path only counts as missing when it is a plain local path on a fixed drive and
-Windows says it does not exist. Anything unreadable, on a removable or network
-drive, or started through a script is never **Safe to remove**.
-
-Some places are never offered, whatever the evidence: the Windows folder, the
-Program Files and profile roots, `SOFTWARE\Microsoft`, `SOFTWARE\Classes` and
-policies, Windows' own scheduled tasks, and a list of system folder names.
-
-The report format and every source are described in
-[docs/phase-1.md](docs/phase-1.md). How removal, Quarantine and restore work is in
-[docs/phase-2.md](docs/phase-2.md), and uninstalling in
-[docs/phase-3.md](docs/phase-3.md).
+- [How scanning works](docs/scanning.md): what is looked at, and what makes an item safe
+- [Removal and Quarantine](docs/removal-and-quarantine.md): how items move and come back
+- [Uninstalling an app](docs/uninstalling.md): how Residue knows that an app is really gone
+- [All docs](docs/README.md)
+- [Changelog](CHANGELOG.md)
 
 ## Building
 
@@ -181,11 +169,10 @@ cargo build --release
 cargo test --workspace
 ```
 
-`residue-core`, `residue-scan` and `residue-quarantine` build and test on any OS; the Windows readers,
-the app and the command line need Windows. The end-to-end test plants registry
-entries, so it only runs with `RESIDUE_PLANT_TESTS=1` (CI sets it on a throwaway
-runner). To look at the Results screen without scanning, run the app with
-`RESIDUE_PREVIEW_REPORT=docs/sample-report.json`.
+`residue-core`, `residue-scan`, `residue-quarantine` and `residue-removal` build and test on
+any OS; a real scan or removal needs Windows. Tests that change the machine only run with
+`RESIDUE_PLANT_TESTS=1`, meant for a throwaway machine. To look at the Results screen
+without scanning, run the app with `RESIDUE_PREVIEW_REPORT=docs/sample-report.json`.
 
 | Crate | What it does |
 |---|---|
@@ -198,8 +185,8 @@ runner). To look at the Results screen without scanning, run the app with
 | `crates/cli` | The command line (`residue-cli.exe`) |
 | `crates/app` | The app (`residue.exe`): Slint UI, Mica, icon |
 
-Branches, releases and the security patch rule are in
-[CONTRIBUTING.md](CONTRIBUTING.md); what changed is in [CHANGELOG.md](CHANGELOG.md).
+Want to help? Start with [CONTRIBUTING.md](CONTRIBUTING.md). For a security problem,
+please follow [SECURITY.md](SECURITY.md) and don't open an issue.
 
 ## Credits
 

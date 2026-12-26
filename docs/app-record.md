@@ -3,9 +3,9 @@
 An app record is the list of files and settings that belong to one app. Two
 features write it, in the same format:
 
-- **Uninstalling an app** (phase 3) records the app right before its uninstaller
+- **[Uninstalling an app](uninstalling.md)** records the app right before its uninstaller
   runs, from the app's own entries. `origin` is `before_uninstall`.
-- **Recording an installation** (phase 4) records what an installer creates.
+- **Recording an installation** (still being built) records what an installer creates.
   `origin` is `install_recording`.
 
 The review after an uninstall reads it: only things on the record can be shown as

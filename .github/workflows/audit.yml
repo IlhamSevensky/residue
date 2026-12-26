@@ -1,7 +1,7 @@
 name: Security audit
 
-# Checks Cargo.lock against the RustSec advisory database. Scheduled runs use the
-# default branch (main); pushes check the branch that was pushed. What to do with a
+# Checks Cargo.lock against the RustSec advisory database. Scheduled runs use this
+# file from the default branch and check main and staging; pushes check the branch that was pushed. What to do with a
 # finding is in CONTRIBUTING.md -> Security patches.
 on:
   schedule:
