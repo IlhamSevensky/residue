@@ -62,6 +62,7 @@ It is not a "PC booster": it doesn't clean caches, tune Windows or promise a fas
 | **Safe to remove** | The app or file these point to no longer exists | Yes |
 | **Likely leftovers** | Strong signs these belong to a removed app, such as a folder an app you uninstalled used | No |
 | **Possible leftovers** | No matching installed app was found. Folders may contain saved games or settings | No |
+| **View only** | Surely a leftover, but Residue could not restore it, such as a scheduled task that belongs to Windows' own account | Never |
 | **Protected** | Used by Windows or by parts that many apps share. Shown with the reason, never offered | Never |
 
 Residue looks at startup entries, Installed apps entries, services, scheduled tasks,

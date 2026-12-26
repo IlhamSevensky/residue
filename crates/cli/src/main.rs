@@ -299,6 +299,8 @@ fn scan(json: bool, out: Option<PathBuf>) -> Result<()> {
         // A protected finding can never be selected, so it gets its own label.
         let label = if f.protected.is_some() {
             "Protected"
+        } else if f.only_viewed() {
+            "View only"
         } else {
             f.class.label()
         };
@@ -308,13 +310,15 @@ fn scan(json: bool, out: Option<PathBuf>) -> Result<()> {
         }
         if let Some(why) = &f.protected {
             println!("               - Protected: {why}");
+        } else if let Some(why) = &f.view_only {
+            println!("               - View only: {why}");
         }
     }
     let open = |c: EvidenceClass| {
         report
             .findings
             .iter()
-            .filter(|f| f.class == c && f.protected.is_none())
+            .filter(|f| f.class == c && f.protected.is_none() && !f.only_viewed())
             .count()
     };
     let protected = report
@@ -322,9 +326,10 @@ fn scan(json: bool, out: Option<PathBuf>) -> Result<()> {
         .iter()
         .filter(|f| f.protected.is_some())
         .count();
+    let viewed = report.findings.iter().filter(|f| f.only_viewed()).count();
     println!();
     println!(
-        "{} safe to remove, {} likely leftovers, {} possible leftovers, {} protected.",
+        "{} safe to remove, {} likely leftovers, {} possible leftovers, {viewed} view only, {} protected.",
         open(EvidenceClass::Proof),
         open(EvidenceClass::Strong),
         open(EvidenceClass::Weak),

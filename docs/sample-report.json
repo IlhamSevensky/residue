@@ -280,6 +280,27 @@
       "size_bytes": null
     },
     {
+      "id": "f-0011",
+      "target": {
+        "kind": "task",
+        "path": "\\Kestrel\\KestrelUpdaterSystem"
+      },
+      "app_guess": "Kestrel Game Launcher",
+      "class": "proof",
+      "score": 95,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Starts C:\\Program Files\\Kestrel\\updater.exe, which no longer exists"
+        }
+      ],
+      "verdict": "Scheduled task for a program that no longer exists. It fails each time it runs.",
+      "protected": null,
+      "view_only": "It belongs to another account, so Residue could not restore it.",
+      "size_bytes": null
+    },
+    {
       "id": "f-0010",
       "target": {
         "kind": "task",

@@ -379,6 +379,19 @@ mod tests {
     }
 
     #[test]
+    fn a_sure_leftover_that_cannot_move_is_only_viewed() {
+        let task = Target::Task {
+            path: r"\Harbor\Up".into(),
+        };
+        let mut x = f("Harbor", EvidenceClass::Proof, task, None, false);
+        assert!(!x.only_viewed());
+        x.view_only = Some("no".into());
+        assert!(x.only_viewed());
+        x.class = EvidenceClass::Weak;
+        assert!(!x.only_viewed());
+    }
+
+    #[test]
     fn words() {
         assert_eq!(format_size(0), "0 B");
         assert_eq!(format_size(18 * 1024), "18 KB");

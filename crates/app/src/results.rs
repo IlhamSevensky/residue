@@ -71,14 +71,24 @@ pub fn show_report(
     // One card per app and label, so a card's label and size only speak for
     // its own items: an app's safe entry and its likely-leftover folder sit
     // in their own sections.
-    const LABEL: [&str; 3] = ["Safe to remove", "Likely leftovers", "Possible leftovers"];
+    const LABEL: [&str; 5] = [
+        "Safe to remove",
+        "Likely leftovers",
+        "Possible leftovers",
+        "Protected",
+        "View only",
+    ];
+    let level = |f: &Finding| match f.only_viewed() {
+        true => 4,
+        false => level(f.class),
+    };
     let mut sized: Vec<(i32, u64, AppCard)> = Vec::new();
     for g in &s.groups {
         let levels: Vec<i32> = {
             let mut v: Vec<i32> = g
                 .items
                 .iter()
-                .map(|&i| level(report.findings[i].class))
+                .map(|&i| level(&report.findings[i]))
                 .collect();
             v.sort();
             v.dedup();
@@ -89,7 +99,7 @@ pub fn show_report(
                 .items
                 .iter()
                 .copied()
-                .filter(|&i| level(report.findings[i].class) == lvl)
+                .filter(|&i| level(&report.findings[i]) == lvl)
                 .collect();
             let items: Vec<Item> = mine
                 .iter()
@@ -183,12 +193,16 @@ pub fn show_report(
         report
             .findings
             .iter()
-            .filter(|f| f.class == c && f.protected.is_none())
+            .filter(|f| f.class == c && f.protected.is_none() && !f.only_viewed())
             .count()
+    };
+    let viewed = match report.findings.iter().filter(|f| f.only_viewed()).count() {
+        0 => String::new(),
+        n => format!(" · {n} view only"),
     };
     app.set_counts(
         format!(
-            "{} safe to remove · {} likely · {} possible · {} protected",
+            "{} safe to remove · {} likely · {} possible{viewed} · {} protected",
             count(EvidenceClass::Proof),
             count(EvidenceClass::Strong),
             count(EvidenceClass::Weak),
@@ -305,7 +319,7 @@ pub fn show_left_items(
         ("Possible leftovers", "These may contain your own files.", 2),
         (
             "View only",
-            "Residue lists these but doesn't remove this kind of item.",
+            "Residue can't remove these. Each one says why.",
             4,
         ),
         ("Protected", "These stay. Each one says why.", 3),
@@ -357,7 +371,7 @@ pub fn show_left_items(
     let open = report
         .findings
         .iter()
-        .filter(|f| f.protected.is_none())
+        .filter(|f| f.protected.is_none() && f.view_only.is_none())
         .count();
     app.set_counts(
         match open {
@@ -391,7 +405,7 @@ fn columns(cards: &[AppCard], n: usize) -> ModelRc<Column> {
 }
 
 /// Splits the app cards by label, in the order Safe to remove, Likely
-/// leftovers, Possible leftovers, Protected. Possible leftovers under 1 MB get
+/// leftovers, Possible leftovers, View only, Protected. Possible leftovers under 1 MB get
 /// a folded section of their own; Possible leftovers and Protected start
 /// folded.
 fn sections(cards: Vec<AppCard>) -> Vec<Section> {
@@ -403,7 +417,7 @@ fn sections(cards: Vec<AppCard>) -> Vec<Section> {
             .cloned()
             .collect()
     };
-    let parts: [(&str, &str, i32, bool, Vec<AppCard>); 5] = [
+    let parts: [(&str, &str, i32, bool, Vec<AppCard>); 6] = [
         (
             "Safe to remove",
             "The app or file these point to no longer exists.",
@@ -431,6 +445,13 @@ fn sections(cards: Vec<AppCard>) -> Vec<Section> {
             2,
             true,
             of(2, Some(true)),
+        ),
+        (
+            "View only",
+            "Residue can't remove these. Each one says why.",
+            4,
+            false,
+            of(4, None),
         ),
         (
             "Protected",

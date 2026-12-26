@@ -11,6 +11,7 @@ is left over gets a label by how strong the evidence is.
 | Safe to remove | `proof` | Yes |
 | Likely leftovers | `strong` | No |
 | Possible leftovers | `weak` | No |
+| View only | `proof`, with `view_only` filled in | Never |
 | Protected | any, with `protected` filled in | Never |
 
 ## Safe to remove
@@ -70,7 +71,7 @@ apps share, such as CEF, Unity or Unreal Engine. They are shown with the reason.
 `file`, `folder`, `shortcut`, `reg_key`, `reg_value`, `service` or `task`), an
 `app_guess`, a `class`, a `score`, `would_preselect`, the `evidence` list, a
 plain-language `verdict`, `protected` (the reason, or null) and, when Residue lists the
-item but doesn't remove its kind, `view_only` (the reason). `coverage` says which
+item but can't remove it, `view_only` (the reason). `coverage` says which
 sources were read, read in part, or skipped and why.
 
 [`sample-report.json`](sample-report.json) is a made-up example. A real report lists

@@ -54,7 +54,7 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   shortcuts were in it was just uninstalled.
 - A scheduled task whose owner Residue couldn't set again is no longer moved, and one that
   was moved before can be restored. Such a task, and a service or task with a saved
-  password, is "View only" and never selected. A restored settings key belongs to the user
+  password, is listed under "View only" and never selected. A restored settings key belongs to the user
   or to Windows again, at every level, when Residue runs as administrator.
 - The reason an item is protected names what holds it: the app, another app of the same
   maker, or the service, task, shortcut or program.

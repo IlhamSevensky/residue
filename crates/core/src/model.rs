@@ -218,6 +218,13 @@ impl Finding {
         }
     }
 
+    /// Whether it belongs under "View only" after a scan: it surely is a leftover, but
+    /// Residue can't move it, so "Safe to remove" would promise too much. Weaker finds
+    /// keep their label, and say on the item that they can only be viewed.
+    pub fn only_viewed(&self) -> bool {
+        self.class == EvidenceClass::Proof && self.protected.is_none() && self.view_only.is_some()
+    }
+
     /// Applies the selection rule: only unprotected proof is preselected.
     pub fn settle(mut self) -> Self {
         self.would_preselect = self.class == EvidenceClass::Proof

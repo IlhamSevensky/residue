@@ -140,6 +140,9 @@ pub mod fake {
             if let Some(why) = &f.protected {
                 return Some(format!("Protected: {why}."));
             }
+            if f.view_only.is_some() {
+                return f.view_only.clone();
+            }
             match &f.target {
                 Target::RegKey { hive, key, .. }
                     if *hive == residue_core::Hive::LocalMachine
