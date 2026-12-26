@@ -27,19 +27,20 @@ Say '2. Safe to remove' 'References to files that no longer exist. These are alr
 
 Say '3. Folders the apps left' 'Folders are never selected by Residue. Each one is opened and looked at first.' 1500
 $opened = @{}
+$pills = @{ strong = 'Likely leftover'; weak = 'Possible leftover' }
 foreach ($f in $folders) {
-  $small = ($f.size_bytes ?? 0) -lt 1MB
   if ($f.class -eq 'weak') {
-    $s = $small ? 'Other possible leftovers' : 'Possible leftovers'
+    $s = ($f.size_bytes ?? 0) -lt 1MB ? 'Other possible leftovers' : 'Possible leftovers'
     if (!$opened[$s]) { Press-Near $s 'Show'; $opened[$s] = $true }
   }
+  # An app with one folder has "View details" on its card; with more, each has its own.
   $same = @($r.findings | Where-Object { !$_.protected -and $_.class -eq $f.class -and $_.app_guess -eq $f.app_guess })
   if ($same.Count -gt 1) {
     $k = "$($f.app_guess)/$($f.class)"
-    if (!$opened[$k]) { Click-At (Into-View { $a = @(All $f.app_guess)[-1]; $y = $a.Current.BoundingRectangle.Top; All 'Show details' | Where-Object { $_.Current.BoundingRectangle.Top -ge $y - 12 } | Sort-Object { $_.Current.BoundingRectangle.Top } | Select-Object -First 1 }); $opened[$k] = $true }
+    if (!$opened[$k]) { Press-Near $f.app_guess 'Show details' -pill $pills[$f.class]; $opened[$k] = $true }
     Press-Near $f.target.path 'View details'
   } else {
-    Click-At (Into-View { $a = @(All $f.app_guess)[-1]; $y = $a.Current.BoundingRectangle.Top; All 'View details' | Where-Object { $_.Current.BoundingRectangle.Top -ge $y - 12 } | Sort-Object { $_.Current.BoundingRectangle.Top } | Select-Object -First 1 })
+    Press-Near $f.app_guess 'View details' -pill $pills[$f.class]
   }
   Await 'Select for removal' | Out-Null
   $shown = [bool](All $f.target.path).Count
@@ -76,15 +77,7 @@ Say 'Compared with before' ($diff.Count ? "$($diff.Count) of $($moved.Count) ite
 Say '6. Move them again, then delete for good' 'This time the leftovers of the four removed apps are deleted permanently.' 1000
 Press-Fixed 'Leftovers'
 Wait 1000
-foreach ($app in $mine | Where-Object { (Show-Target $_.target) -in $names } | ForEach-Object app_guess | Select-Object -Unique) {
-  $label = "Select $app"
-  for ($n = @(All $label).Count - 1; $n -ge 0; $n--) {
-    $e = Into-View { @(All $label)[$n] }
-    $on = $false; $t = $null
-    if ($e.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$t)) { $on = $t.Current.ToggleState -eq 'On' }
-    if (!$on) { Click-At $e }
-  }
-}
+Tick-All @($mine | Where-Object { (Show-Target $_.target) -in $names } | ForEach-Object { "Select $($_.app_guess)" } | Select-Object -Unique)
 Move-Them '6'
 $second = @(Quarantined | Where-Object state -eq 'moved')
 Press-Fixed 'View Quarantine'

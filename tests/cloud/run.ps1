@@ -127,6 +127,11 @@ try {
   $bad = @(Offered $r | Where-Object { $_.target.kind -eq 'folder' } | Where-Object { $p = $_.target.path; $alive | Where-Object { "$_\".StartsWith("$p\", 'OrdinalIgnoreCase') } })
   Check "No folder with any installed app inside is offered ($($alive.Count) apps checked)" (!$bad.Count) (List $bad)
 
+  foreach ($k in (Get-ChildItem HKCU:\Software).PSChildName) {
+    if ($gone | Where-Object { $k -match $_.match }) {
+      if (!(Offered $r | Where-Object { $_.target.key -eq "Software\$k" })) { Note "Not offered yet: the settings key HKCU\Software\$k of a removed app" }
+    }
+  }
   $mine = @(Offered $r | Where-Object { $f = $_; $gone | Where-Object { Belongs $f $_ } })
   $others = @(Offered $r | Where-Object { $_ -notin $mine })
   Note "Also offered, from the machine itself: $(List $others)"

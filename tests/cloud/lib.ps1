@@ -171,20 +171,31 @@ function Wheel($n) {
   for ($i = 0; $i -lt [Math]::Abs($n); $i++) { [W]::mouse_event(0x0800, 0, 0, [uint32]([int64](120 * [Math]::Sign($n)) -band 0xffffffffL), [IntPtr]::Zero); Wait 45 }
   Wait 350
 }
+# What the list shows now, to notice that scrolling has reached an end.
+function Seen { @($win.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { "$($_.Current.Name)@$([int]$_.Current.BoundingRectangle.Top)" }) -join '|' }
+function To-Top { for ($i = 0; $i -lt 20; $i++) { $s = Seen; Wheel 12; if ((Seen) -eq $s) { return } } }
 # Scrolls until the element can be pressed: below the title bar, above the strip.
-function Into-View($get) {
-  $last = $null
-  for ($i = 0; $i -lt 60; $i++) {
+# The app only reports what is on the screen, so an element that isn't there yet
+# is looked for from the top down.
+function Into-View($get, $what = 'the element') {
+  $last = $null; $restarted = $false
+  for ($i = 0; $i -lt 120; $i++) {
     $e = & $get
-    if (!$e) { throw 'the element went away while scrolling' }
+    if (!$e) {
+      $s = Seen; Wheel -5; $last = $null
+      if ((Seen) -eq $s) {
+        if ($restarted) { Shot 'not-found'; throw "$what is nowhere in the list" }
+        To-Top; $restarted = $true
+      }
+      continue
+    }
     $r = $e.Current.BoundingRectangle
     if ($r.Top -ge $CAP + 70 -and $r.Bottom -le $H0 - 90) { return $e }
-    $d = $r.Bottom -gt $H0 - 90 ? -1 : 1
-    if ($null -ne $last -and [Math]::Abs($last - $r.Top) -lt 1 -and $i -gt 3) { return $e }   # the end of the list
+    if ($null -ne $last -and [Math]::Abs($last - $r.Top) -lt 1) { return $e }   # the end of the list
     $last = $r.Top
-    Wheel ($d * [Math]::Max(1, [Math]::Min(6, [int]([Math]::Abs($r.Top - 450) / 130))))
+    Wheel (($r.Bottom -gt $H0 - 90 ? -1 : 1) * [Math]::Max(1, [Math]::Min(5, [int]([Math]::Abs($r.Top - 450) / 130))))
   }
-  $e
+  throw "couldn't scroll to $what"
 }
 function Click-At($e, $hold = 60) {
   $b = $e.Current.BoundingRectangle
@@ -195,17 +206,35 @@ function Click-At($e, $hold = 60) {
 }
 function Press($name, $hold = 60, $pick = { param($a) $a[0] }) {
   Await $name | Out-Null
-  Click-At (Into-View { & $pick (All $name) }) $hold
+  Click-At (Into-View { & $pick (All $name) } "'$name'") $hold
 }
 # For dialogs, the side bar and the strip at the bottom, which never scroll.
 function Press-Fixed($name) { Click-At (Await $name)[0] }
-# The button called $button that belongs to the row or card showing $near.
-function Press-Near($near, $button) {
-  Await $near | Out-Null
+# The button called $button in the row or card that shows the text $near, at most
+# $below px under it, and next to the label $pill when several cards share a name.
+function Press-Near($near, $button, $below = 100, $pill = $null) {
   $get = {
-    $a = (All $near)[0]; if (!$a) { return }
-    $y = $a.Current.BoundingRectangle.Top
-    All $button | Where-Object { $_.Current.BoundingRectangle.Top -ge $y - 12 } | Sort-Object { $_.Current.BoundingRectangle.Top } | Select-Object -First 1
+    $tops = @(All $near | ForEach-Object { $_.Current.BoundingRectangle.Top })
+    $pills = @($pill ? (All $pill | ForEach-Object { $_.Current.BoundingRectangle.Top }) : @())
+    foreach ($b in All $button) {
+      $y = $b.Current.BoundingRectangle.Top
+      if (($tops | Where-Object { $y - $_ -ge -15 -and $y - $_ -le $below }) -and (!$pill -or ($pills | Where-Object { [Math]::Abs($y - $_) -le 25 }))) { return $b }
+    }
   }
-  Click-At (Into-View $get)
+  Click-At (Into-View $get "'$button' for $near")
+}
+# Goes through the whole list once and ticks every box with one of these names.
+function Tick-All($labels) {
+  To-Top
+  for ($i = 0; $i -lt 60; $i++) {
+    foreach ($l in $labels) {
+      foreach ($e in All $l) {
+        $r = $e.Current.BoundingRectangle; $t = $null
+        if ($r.Top -lt $CAP + 40 -or $r.Bottom -gt $H0 - 60) { continue }
+        if ($e.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$t) -and $t.Current.ToggleState -ne 'On') { Click-At $e }
+      }
+    }
+    $s = Seen; Wheel -4
+    if ((Seen) -eq $s) { return }
+  }
 }
