@@ -1,4 +1,4 @@
-//! Weak findings ("Your call"): folders and keys that nothing on the machine
+//! Weak findings ("Possible leftovers"): folders and keys that nothing on the machine
 //! claims any more.
 //!
 //! The alive inventory is every path and name that installed apps, services,
@@ -510,7 +510,7 @@ fn folders(s: &mut Scan, alive: &Alive) {
             let mut score = 30;
             let mut class = EvidenceClass::Weak;
             let mut app_guess = d.name.clone();
-            let mut verdict = "Folder that no installed app seems to use. It may belong to an app you removed, or to a portable app you still use, so check before removing it.".to_string();
+            let mut verdict = "No installed app seems to use this folder. It might belong to an app you removed, or to a portable app you still use.".to_string();
             if let Some(o) = s
                 .config
                 .history
@@ -527,16 +527,13 @@ fn folders(s: &mut Scan, alive: &Alive) {
                         o.app, o.last_seen
                     ),
                 });
-                verdict = format!(
-                    "Folder that {} used. That app is no longer installed, so this is most likely what it left behind.",
-                    o.app
-                );
+                verdict = format!("Used by {}, which is no longer installed.", o.app);
             }
             if let Some(days) = d.idle_days.filter(|d| *d >= IDLE_DAYS) {
                 score += 20;
                 evidence.push(Evidence {
                     kind: EvidenceKind::Untouched,
-                    detail: format!("Nothing directly in it has changed for {days} days"),
+                    detail: format!("Nothing directly inside has changed in {days} days"),
                 });
             }
             if let Some(days) = d.idle_days.filter(|d| *d < RECENT_DAYS) {
@@ -647,9 +644,9 @@ fn store_packages(s: &mut Scan) {
             50,
             vec![Evidence {
                 kind: EvidenceKind::PackageNotInstalled,
-                detail: "Data of a Store app that is not installed for you any more".into(),
+                detail: "The Store app is no longer installed for you".into(),
             }],
-            "Settings and data a Store app left behind. If you install the app again it starts fresh.".into(),
+            "Data from a Store app that is no longer installed. Removing it resets the app if you reinstall it.".into(),
         );
         f.size_bytes = s.view.dir_size(&d.path);
         // windows_ie_ac_001 and the like: Windows' own app containers.
@@ -704,7 +701,7 @@ fn user_keys(s: &mut Scan, alive: &Alive) {
                 kind: EvidenceKind::Unclaimed,
                 detail: "No installed app or publisher has this name".into(),
             }],
-            "Your settings for a program that no longer seems to be installed. Removing it only loses those settings.".into(),
+            "Settings for a program that no longer seems to be installed.".into(),
         );
         let why = left_alone_by_name(&k);
         s.add_with(f, why);

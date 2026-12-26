@@ -10,7 +10,7 @@ use residue_core::{EvidenceClass, Report};
 #[derive(Parser)]
 #[command(
     name = "residue",
-    about = "Finds what old apps left behind on Windows. Read-only: nothing is changed."
+    about = "Finds files and settings left behind by removed Windows apps. Doesn't change anything."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -150,7 +150,7 @@ fn scan(json: bool, out: Option<PathBuf>) -> Result<()> {
         .count();
     println!();
     println!(
-        "{} safe to remove, {} likely leftovers, {} possible leftovers, {} protected. Nothing was changed.",
+        "{} safe to remove, {} likely leftovers, {} possible leftovers, {} protected.",
         open(EvidenceClass::Proof),
         open(EvidenceClass::Strong),
         open(EvidenceClass::Weak),

@@ -160,7 +160,7 @@ pub fn kind_label(f: &Finding) -> &'static str {
         Target::Service { .. } => "Service",
         Target::Task { .. } => "Scheduled task",
         Target::RegValue { key, .. } if key.to_lowercase().ends_with("shareddlls") => {
-            "Shared file count"
+            "Shared DLL entry"
         }
         Target::RegValue { key, .. } if key.to_lowercase().ends_with(r"currentversion\fonts") => {
             "Font entry"
@@ -171,13 +171,13 @@ pub fn kind_label(f: &Finding) -> &'static str {
             if k.contains(r"\uninstall\") {
                 "Installed apps entry"
             } else if k.contains(r"\app paths\") {
-                "App path"
+                "App Paths entry"
             } else if k.contains(r"\classes\applications\") {
-                "Open with entry"
+                "\"Open with\" entry"
             } else if k.contains(r"\classes\") {
                 "File type"
             } else {
-                "Settings"
+                "Registry settings"
             }
         }
     }

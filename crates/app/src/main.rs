@@ -120,7 +120,7 @@ fn show_report(app: &MainWindow, report: &Report) {
                 .map(|&l| LABEL[l as usize])
                 .collect();
             if !others.is_empty() {
-                sub.push_str(&format!(" · more under {}", others.join(", ")));
+                sub.push_str(&format!(" · Also in {}", others.join(", ")));
             }
             let recent = mine.iter().any(|&i| {
                 report.findings[i]
@@ -146,7 +146,7 @@ fn show_report(app: &MainWindow, report: &Report) {
                     size: if bytes > 0 {
                         format_size(bytes).into()
                     } else {
-                        SharedString::from("No files")
+                        SharedString::from("0 bytes")
                     },
                     level: lvl,
                     items: ModelRc::new(VecModel::from(items)),
@@ -168,7 +168,7 @@ fn show_report(app: &MainWindow, report: &Report) {
             })
             .collect();
         cards.push(AppCard {
-            app: "Protected".into(),
+            app: "Protected items".into(),
             ini: "PR".into(),
             tint: Color::from_rgb_u8(0x52, 0x52, 0x5b),
             sub: "Used by Windows or shared components".into(),
@@ -187,7 +187,7 @@ fn show_report(app: &MainWindow, report: &Report) {
     };
     app.set_counts(
         format!(
-            "{} safe to remove · {} likely leftovers · {} possible leftovers · {} protected. Nothing was changed.",
+            "{} safe to remove · {} likely · {} possible · {} protected",
             count(EvidenceClass::Proof),
             count(EvidenceClass::Strong),
             count(EvidenceClass::Weak),
@@ -249,8 +249,8 @@ fn sections(cards: Vec<AppCard>) -> Vec<Section> {
             of(2, Some(false)),
         ),
         (
-            "Small possible leftovers",
-            "Each under 1 MB, or settings only.",
+            "Other possible leftovers",
+            "Under 1 MB each, or registry settings only.",
             2,
             true,
             of(2, Some(true)),
@@ -394,7 +394,7 @@ fn main() -> Result<(), slint::PlatformError> {
                             app.set_screen(2);
                         }
                         Err(e) => {
-                            app.set_scan_where(format!("The scan stopped: {e}").into());
+                            app.set_scan_where(format!("The scan couldn't finish: {e}").into());
                         }
                     }
                 });
@@ -420,7 +420,7 @@ fn main() -> Result<(), slint::PlatformError> {
             };
             let stamp = residue_core::time::file_stamp(std::time::SystemTime::now());
             let Some(folder) = data_dir().map(|d| d.join("reports")) else {
-                app.set_notice("Could not save the report: LOCALAPPDATA is not set".into());
+                app.set_notice("Couldn't save the report: LOCALAPPDATA is not set".into());
                 return;
             };
             // The suggested folder has to exist for the dialog to start in it.
@@ -439,7 +439,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     app.set_notice(format!("Report saved to {}", path.display()).into());
                     win::show_in_explorer(&path);
                 }
-                Err(e) => app.set_notice(format!("Could not save the report: {e}").into()),
+                Err(e) => app.set_notice(format!("Couldn't save the report: {e}").into()),
             }
         });
     }
