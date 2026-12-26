@@ -133,7 +133,7 @@ fn parts(line: &str) -> Result<(String, String), OpError> {
         return if Path::new(&program).is_file() {
             Ok((program, args))
         } else {
-            Err(OpError::Missing)
+            Err(OpError::Refused("Its uninstaller no longer exists.".into()))
         };
     }
     // A bare name such as MsiExec.exe: only Windows' own programs. Windows itself

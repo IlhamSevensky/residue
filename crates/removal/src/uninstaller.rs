@@ -9,7 +9,7 @@ use residue_core::app::*;
 use residue_core::history::OwnerHistory;
 use residue_core::paths::is_within;
 use residue_core::system::SystemView;
-use residue_core::{Finding, Target};
+use residue_core::{EvidenceKind, Finding, Target};
 use residue_quarantine::OpError;
 use residue_scan::apps::{self, AppList};
 use residue_scan::review;
@@ -46,12 +46,19 @@ impl Uninstaller {
     /// Reads what belongs to the app. Changes nothing.
     pub fn before(&self, app: &InstalledApp) -> Before {
         let mut record = apps::record_app(&self.view, &scan_config(None), app);
-        // An earlier recording of its installation knows more.
-        if let Some(old) = self
-            .records
-            .load(&app.identity.id)
-            .filter(|r| !r.installs.is_empty())
-        {
+        // A recording of its installation knows more, also after a first try to
+        // uninstall it was saved over that recording.
+        if let Some(mut old) = self.records.load(&app.identity.id) {
+            if old.origin != RecordOrigin::InstallRecording {
+                old.items.retain(|i| {
+                    let seen = [
+                        EvidenceKind::CreatedDuringInstall,
+                        EvidenceKind::LinkedDuringInstall,
+                        EvidenceKind::AppearedDuringInstall,
+                    ];
+                    i.evidence.iter().any(|e| seen.contains(&e.kind))
+                });
+            }
             record.take_over(old);
         }
         let mut running: Vec<String> = Vec::new();
@@ -78,7 +85,7 @@ impl Uninstaller {
             .apps
             .iter()
             .find(|a| a.identity.id == seen.identity.id)
-            .ok_or(OpError::Missing)?;
+            .ok_or_else(|| OpError::Refused("It is no longer among the installed apps.".into()))?;
         if now.way != seen.way {
             return Err(OpError::Refused(
                 "Its uninstall command changed since you opened it. Open it again.".into(),
@@ -167,7 +174,9 @@ impl Uninstaller {
                 Ok(self.watch_list(&record.app, stop))
             }
             (UninstallWay::Command(c), _) => launch::command(c, &follow).map(ended),
-            (UninstallWay::Missing, _) => Err(OpError::Missing),
+            (UninstallWay::Missing, _) => {
+                Err(OpError::Refused("Its uninstaller is missing.".into()))
+            }
         }
     }
 

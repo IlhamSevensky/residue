@@ -7,6 +7,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use residue_core::app::*;
@@ -16,6 +17,9 @@ use winreg::RegKey;
 
 const UNINSTALL: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
 const RW64: u32 = KEY_ALL_ACCESS | KEY_WOW64_64KEY;
+
+/// Residue lets one removal work at a time, and so do these tests.
+static REMOVING: Mutex<()> = Mutex::new(());
 
 fn planted() -> bool {
     std::env::var("RESIDUE_PLANT_TESTS").is_ok_and(|v| v == "1")
@@ -136,8 +140,8 @@ impl Drop for Cleanup {
 }
 
 /// Answers questions whose title holds some words, like the person at the desk
-/// would, until dropped: the first with the first button, and so on. Through UI
-/// Automation, because the kinds of questions share nothing else.
+/// would, until dropped: the first with the first button, and so on. With the
+/// mouse, because a question that isn't in front ignores a mere message.
 struct Answer {
     script: Child,
     log: PathBuf,
@@ -147,34 +151,35 @@ fn answer(title: &str, buttons: &[&str]) -> Answer {
     let log = work(&format!("answers-{}", title.replace(' ', "-"))).join("log.txt");
     let script = format!(
         r#"Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Desk {{
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
+}}'
 $A = [System.Windows.Automation.AutomationElement]
 $T = [System.Windows.Automation.TreeScope]
 $buttons = @({})
 $seen = @()
+$one = New-Object System.Threading.Mutex $false, 'ResidueTestMouse'
 while ($true) {{
   foreach ($w in $A::RootElement.FindAll($T::Children, [System.Windows.Automation.Condition]::TrueCondition)) {{
     $h = $w.Current.NativeWindowHandle
     if ($w.Current.Name -notlike '*{title}*' -or $seen -contains $h -or $seen.Count -ge $buttons.Count) {{ continue }}
-    $c = New-Object System.Windows.Automation.PropertyCondition ($A::ControlTypeProperty), ([System.Windows.Automation.ControlType]::Button)
+    $c = New-Object System.Windows.Automation.PropertyCondition ($A::ClassNameProperty), "Button"
     $all = $w.FindAll($T::Descendants, $c)
     "window '$($w.Current.Name)' has: $(($all | ForEach-Object {{ $_.Current.Name }}) -join ', ')" | Add-Content '{}'
     $b = $all | Where-Object {{ $_.Current.Name -eq $buttons[$seen.Count] }} | Select-Object -First 1
-    $tries++
-    if (!$b -and $tries -eq 6) {{
-      Add-Type -AssemblyName System.Drawing, System.Windows.Forms
-      $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-      $p = New-Object System.Drawing.Bitmap $s.Width, $s.Height
-      [System.Drawing.Graphics]::FromImage($p).CopyFromScreen(0, 0, 0, 0, $p.Size)
-      $m = New-Object System.IO.MemoryStream
-      $p.Save($m, [System.Drawing.Imaging.ImageFormat]::Png)
-      "SHOT-BEGIN $h" | Add-Content '{}'
-      $x = [Convert]::ToBase64String($m.ToArray())
-      for ($i = 0; $i -lt $x.Length; $i += 3000) {{ "SHOT " + $x.Substring($i, [Math]::Min(3000, $x.Length - $i)) | Add-Content '{}' }}
-      "SHOT-END $h" | Add-Content '{}'
-      foreach ($e in $w.FindAll($T::Subtree, [System.Windows.Automation.Condition]::TrueCondition)) {{ "  $($e.Current.ControlType.ProgrammaticName) '$($e.Current.Name)' $($e.Current.ClassName)" | Add-Content '{}' }}
-    }}
     if ($b) {{
-      $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+      # On top of everything, and one question at a time: there is one mouse.
+      [void]$one.WaitOne()
+      [void][Desk]::SetWindowPos([IntPtr]$h, [IntPtr](-1), 0, 0, 0, 0, 0x43)
+      Start-Sleep -Milliseconds 300
+      $r = $b.Current.BoundingRectangle
+      [void][Desk]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
+      [Desk]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+      [Desk]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+      Start-Sleep -Milliseconds 300
+      $one.ReleaseMutex()
       "pressed $($b.Current.Name)" | Add-Content '{}'
       $seen += $h
     }}
@@ -186,10 +191,6 @@ while ($true) {{
             .map(|b| format!("'{b}'"))
             .collect::<Vec<_>>()
             .join(","),
-        log.display(),
-        log.display(),
-        log.display(),
-        log.display(),
         log.display(),
         log.display(),
     );
@@ -318,6 +319,7 @@ Name: "{{commonprograms}}\Quillbarn"; Filename: "{{app}}\quillbarn.exe"
     let id = "HKLM:64:Quillbarn_is1";
     let mut args = vec!["remove", report];
     args.extend(&ids);
+    let _alone = REMOVING.lock().unwrap_or_else(|e| e.into_inner());
     // Without the app's record these are not for Residue to remove.
     assert_ne!(residue(&args).0, Some(0));
     args.extend(["--app", id]);
@@ -543,7 +545,7 @@ fn an_app_without_its_uninstaller_is_removed_and_comes_back() {
         &format!(r#""{}\uninstall.exe""#, app.display()),
     );
     let (_, text) = residue(&["uninstall", "Fernwick"]);
-    assert!(text.contains("Uninstaller is missing"), "{text}");
+    assert!(text.contains("uninstaller is missing"), "{text}");
     assert!(listed("Fernwick"));
     let report = dir.join("left.json");
     let report = report.to_str().unwrap();
@@ -558,6 +560,7 @@ fn an_app_without_its_uninstaller_is_removed_and_comes_back() {
     assert!(listed("Fernwick"), "nothing is removed before it is picked");
     let left = findings(Path::new(report));
     assert_eq!(left.len(), 3, "{left:?}");
+    let alone = REMOVING.lock().unwrap_or_else(|e| e.into_inner());
     for by_helper in [false, true] {
         let mut args = vec!["remove", report, "--app", "HKLM:64:Fernwick"];
         args.extend(left.iter().map(|(id, _, _)| id.as_str()));
@@ -574,6 +577,8 @@ fn an_app_without_its_uninstaller_is_removed_and_comes_back() {
         assert_eq!(residue(&back).0, Some(0));
         assert!(app.join("fernwick.exe").exists() && listed("Fernwick") && has_settings(key));
     }
+
+    drop(alone);
 
     // Two editions in one folder: when one goes, the folder stays the other's.
     fs::create_dir_all(&twin).unwrap();

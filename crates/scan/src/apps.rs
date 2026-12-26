@@ -609,6 +609,12 @@ pub fn record_app(view: &dyn SystemView, config: &ScanConfig, app: &InstalledApp
 /// Other apps that use something on a record, by name.
 pub(crate) fn users_of(others: &crate::unclaimed::Alive, i: &RecordItem) -> Vec<String> {
     let claim = match &i.target {
+        // Windows gives each Store app a data folder that is only its own.
+        Target::Folder { path }
+            if parent(path).is_some_and(|p| file_name(&p).eq_ignore_ascii_case("packages")) =>
+        {
+            None
+        }
         Target::Folder { path } => others.claim(Some(path), file_name(path)),
         // Settings: software\vendor\app or software\app.
         Target::RegKey { key, .. } if is_settings(key) => others.claim(None, file_name(key)),
