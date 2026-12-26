@@ -450,7 +450,11 @@ impl SystemView for WindowsView {
         if all.is_empty() {
             return Err(SourceError::new("could not list the running programs"));
         }
-        Ok(all)
+        // Residue itself running says nothing about the folders it looks at.
+        let me = std::env::current_exe()
+            .map(|p| p.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+        Ok(all.into_iter().filter(|p| p.to_lowercase() != me).collect())
     }
 
     fn remembered_programs(&self) -> Vec<String> {

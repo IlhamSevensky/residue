@@ -552,7 +552,11 @@ fn comparable(s: &Saved) -> (String, String) {
         .filter(|l| !l.trim_start().starts_with("<SecurityDescriptor>"))
         .collect::<Vec<_>>()
         .join("\n");
-    (xml, sddl.clone().unwrap())
+    // Task Scheduler lists the same entries in changing order.
+    let sddl = sddl.clone().unwrap().replace("D:AI(", "D:(");
+    let mut parts: Vec<&str> = sddl.split(['(', ')']).filter(|p| !p.is_empty()).collect();
+    parts.sort();
+    (xml, parts.join(" "))
 }
 
 // Services

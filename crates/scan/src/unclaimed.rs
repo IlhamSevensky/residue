@@ -566,7 +566,7 @@ fn folders(s: &mut Scan, alive: &Alive) {
                 score += 20;
                 evidence.push(Evidence {
                     kind: EvidenceKind::Untouched,
-                    detail: format!("Nothing inside has changed in {days} days"),
+                    detail: format!("Not changed in {days} days"),
                 });
             }
             if let Some(days) = idle_days.filter(|d| *d < RECENT_DAYS) {
