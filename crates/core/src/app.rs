@@ -110,6 +110,32 @@ pub struct AppRecord {
     /// Sources that could not be read, in plain words. Empty when all were.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub not_read: Vec<String>,
+    /// New during the installation, but not seen being made by it. Kept apart so
+    /// that nobody takes them for the app's own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unconfirmed: Vec<RecordItem>,
+    /// The recorded installations and updates, oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub installs: Vec<InstallNote>,
+    /// Programs in the recorded folders. For an app that is not in Installed
+    /// apps, they tell whether it is still there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub programs: Vec<String>,
+}
+
+/// One recorded installation or update.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InstallNote {
+    /// RFC 3339.
+    pub started_at: String,
+    pub finished_at: String,
+    /// File name of the setup program, when one was chosen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setup: Option<String>,
+    #[serde(default)]
+    pub version: String,
+    /// False when something could not be seen; `not_read` says what.
+    pub complete: bool,
 }
 
 impl AppRecord {
@@ -123,6 +149,9 @@ impl AppRecord {
             state: RecordState::Installed,
             items: Vec::new(),
             not_read: Vec::new(),
+            unconfirmed: Vec::new(),
+            installs: Vec::new(),
+            programs: Vec::new(),
         }
     }
 
@@ -164,6 +193,23 @@ impl AppRecord {
     pub fn take_over(&mut self, earlier: AppRecord) {
         for i in earlier.items {
             self.add(i);
+        }
+        for i in earlier.unconfirmed {
+            if !self.has(&i.target) && !self.unconfirmed.contains(&i) {
+                self.unconfirmed.push(i);
+            }
+        }
+        for n in earlier.installs {
+            if !self.installs.contains(&n) {
+                self.installs.push(n);
+            }
+        }
+        self.installs
+            .sort_by(|a, b| a.started_at.cmp(&b.started_at));
+        for p in earlier.programs {
+            if !self.programs.contains(&p) {
+                self.programs.push(p);
+            }
         }
     }
 

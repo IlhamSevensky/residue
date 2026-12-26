@@ -253,10 +253,6 @@ struct Decoder {
     /// Names by kernel object: a rename or a relative key only gives the object.
     files: HashMap<u64, String>,
     keys: HashMap<u64, String>,
-    #[cfg(feature = "probe")]
-    seen: HashMap<(GUID, u16), u64>,
-    #[cfg(feature = "probe")]
-    unnamed: u64,
 }
 
 impl Decoder {
@@ -267,18 +263,12 @@ impl Decoder {
             layouts: HashMap::new(),
             files: HashMap::new(),
             keys: HashMap::new(),
-            #[cfg(feature = "probe")]
-            seen: HashMap::new(),
-            #[cfg(feature = "probe")]
-            unnamed: 0,
         }
     }
 
     fn take(&mut self, r: &EVENT_RECORD) {
         let h = &r.EventHeader;
         let (provider, id, pid) = (h.ProviderId, h.EventDescriptor.Id, h.ProcessId);
-        #[cfg(feature = "probe")]
-        self.probe(r);
         let wanted = match provider {
             PROCESS => matches!(id, 1 | 2),
             FILE => matches!(id, 12 | 26 | 27 | 30),
@@ -368,65 +358,23 @@ impl Decoder {
         }
         let relative = f.text("RelativeName").unwrap_or_default();
         let base = f.text("BaseName").unwrap_or_default();
-        let full = if relative.starts_with('\\') {
-            relative.to_string()
-        } else if !base.is_empty() {
-            format!(r"{base}\{relative}")
-        } else if let Some(b) = f.number("BaseObject").and_then(|b| self.keys.get(&b)) {
-            format!(r"{b}\{relative}")
-        } else {
-            #[cfg(feature = "probe")]
-            {
-                self.unnamed += 1;
-            }
-            return None;
+        let made = id == 1 && f.number("Disposition") == Some(1);
+        let known = f.number("BaseObject").and_then(|b| self.keys.get(&b));
+        let full = match (relative.starts_with('\\'), base.is_empty(), known) {
+            (true, ..) => relative.to_string(),
+            (false, false, _) => format!(r"{base}\{relative}"),
+            (false, true, Some(b)) => format!(r"{b}\{relative}"),
+            // The program opened the key above before anyone listened.
+            (false, true, None) if made => self.names.guess(relative)?,
+            _ => return None,
         };
         let full = full.trim_end_matches('\\').to_string();
         if self.keys.len() > MAX_NAMES {
             self.keys.clear();
         }
-        let made = id == 1 && f.number("Disposition") == Some(1);
         let key = if made { self.names.key(&full) } else { None };
         self.keys.insert(object, full);
         key.map(|key| Change::KeyCreated { key })
-    }
-
-    #[cfg(feature = "probe")]
-    fn probe(&mut self, r: &EVENT_RECORD) {
-        let h = &r.EventHeader;
-        let n = self
-            .seen
-            .entry((h.ProviderId, h.EventDescriptor.Id))
-            .or_default();
-        *n += 1;
-        if *n <= 3 {
-            let id = h.EventDescriptor.Id;
-            let v = h.EventDescriptor.Version;
-            let p = h.ProviderId.data1;
-            if let Some(f) = self.fields(r) {
-                let shown: Vec<String> = f
-                    .layout
-                    .iter()
-                    .zip(&f.values)
-                    .map(|((n, _), v)| format!("{n}={v:?}"))
-                    .collect();
-                eprintln!(
-                    "RAW {p:08x} {id} v{v} pid {}: {}",
-                    h.ProcessId,
-                    shown.join(" ")
-                );
-            }
-        }
-    }
-}
-
-#[cfg(feature = "probe")]
-impl Drop for Decoder {
-    fn drop(&mut self) {
-        for ((p, id), n) in &self.seen {
-            eprintln!("COUNT {:08x} {id}: {n}", p.data1);
-        }
-        eprintln!("UNNAMED keys: {}", self.unnamed);
     }
 }
 
@@ -591,6 +539,31 @@ impl Names {
             (head.eq_ignore_ascii_case(device) && rest.starts_with('\\'))
                 .then(|| format!("{drive}{rest}"))
         })
+    }
+
+    /// The full name of a new key of which only the end is known: programs keep
+    /// the top of a hive open, so the end starts with `Software`.
+    fn guess(&self, relative: &str) -> Option<String> {
+        use winreg::enums::*;
+        let (first, _) = relative.split_once('\\')?;
+        if !first.eq_ignore_ascii_case("software") {
+            return None;
+        }
+        let there = |hive, path: &str| {
+            winreg::RegKey::predef(hive)
+                .open_subkey_with_flags(path, KEY_QUERY_VALUE | KEY_WOW64_64KEY)
+                .is_ok()
+        };
+        let person = format!(r"{}\{relative}", self.user);
+        match (
+            there(HKEY_LOCAL_MACHINE, relative),
+            !self.user.is_empty() && there(HKEY_USERS, &person),
+        ) {
+            (true, false) => Some(format!(r"\REGISTRY\MACHINE\{relative}")),
+            (false, true) => Some(format!(r"\REGISTRY\USER\{person}")),
+            // In both or in none: nobody can say.
+            _ => None,
+        }
     }
 
     /// Keys of the machine and of the person who records; nobody else's.

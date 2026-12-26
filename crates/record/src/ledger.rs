@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use residue_core::paths::{file_name, is_within, normalize, parent};
 use residue_core::trace::{Change, Event, Key};
+use serde::{Deserialize, Serialize};
 
 /// More than this many separate things are not kept; the recording then says
 /// that it is incomplete.
@@ -15,7 +16,7 @@ const MAX_THINGS: usize = 200_000;
 
 /// One process, from its start to its end. Windows uses process numbers again,
 /// so everything refers to the place in this list instead.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Proc {
     pub pid: u32,
     pub parent: Option<usize>,
@@ -27,7 +28,7 @@ pub struct Proc {
 }
 
 /// A file or folder that was not there before.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Made {
     pub path: String,
     pub folder: bool,
@@ -37,18 +38,19 @@ pub struct Made {
     pub moved: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MadeKey {
     pub key: Key,
     pub by: usize,
 }
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ledger {
     pub procs: Vec<Proc>,
     /// Process number to its place in `procs`, for the ones that run now.
     live: BTreeMap<u32, usize>,
     paths: BTreeMap<String, Made>,
+    #[serde(with = "as_list")]
     keys: BTreeMap<Key, MadeKey>,
     /// Set when there was more than fits.
     pub overflow: bool,
@@ -73,6 +75,20 @@ pub struct Crew {
     /// Windows Installer's own processes, when another program used them too, so
     /// it can't be said whose work it was.
     pub shared: BTreeSet<usize>,
+}
+
+/// JSON only takes text as a map's key, so the keys are written as a list.
+mod as_list {
+    use super::*;
+    use serde::{Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(m: &BTreeMap<Key, MadeKey>, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_seq(m.values())
+    }
+    pub fn deserialize<'d, D: Deserializer<'d>>(d: D) -> Result<BTreeMap<Key, MadeKey>, D::Error> {
+        let list = Vec::<MadeKey>::deserialize(d)?;
+        Ok(list.into_iter().map(|m| (lower_key(&m.key), m)).collect())
+    }
 }
 
 fn lower_key(k: &Key) -> Key {
@@ -122,6 +138,28 @@ impl Ledger {
             .get(&pid)
             .copied()
             .or_else(|| self.procs.iter().rposition(|p| p.pid == pid))
+    }
+
+    /// The first process with this number that started during the recording.
+    pub fn first_new(&self, pid: u32) -> Option<usize> {
+        self.procs.iter().position(|p| p.pid == pid && !p.before)
+    }
+
+    /// How many separate things are known, to notice a change.
+    pub fn count(&self) -> usize {
+        self.paths.len() + self.keys.len()
+    }
+
+    /// Whether the setup, or something it started, still runs. An app that the
+    /// setup installed doesn't count: people leave it open.
+    pub fn anyone_running(&self, trail: &Trail) -> bool {
+        self.crew(trail).ours.iter().any(|&i| {
+            let p = &self.procs[i];
+            let installed = self
+                .maker_of(&p.image)
+                .is_some_and(|m| !normalize(&m.path).contains(r"\temp\"));
+            !p.ended && !p.before && !installed && !is_msiexec_service(p, &self.procs)
+        })
     }
 
     fn who(&mut self, pid: u32) -> usize {
@@ -324,7 +362,12 @@ impl Ledger {
                     && self
                         .maker_of(&p.image)
                         .is_some_and(|m| ours.contains(&m.by));
-                if started_by_us || just_installed {
+                // A setup that starts itself again as administrator.
+                let same_program = !self.is_windows(p, trail)
+                    && ours
+                        .iter()
+                        .any(|&o| self.procs[o].image.eq_ignore_ascii_case(&p.image));
+                if started_by_us || just_installed || same_program {
                     ours.insert(i);
                 }
             }
@@ -374,6 +417,14 @@ impl Ledger {
                 && !ours.contains(&i)
         })
     }
+}
+
+fn is_msiexec_service(p: &Proc, all: &[Proc]) -> bool {
+    is_msiexec(&p.image)
+        && p.parent.is_some_and(|q| {
+            let up = file_name(&all[q].image);
+            up.eq_ignore_ascii_case("services.exe") || up.eq_ignore_ascii_case("msiexec.exe")
+        })
 }
 
 fn is_msiexec(image: &str) -> bool {

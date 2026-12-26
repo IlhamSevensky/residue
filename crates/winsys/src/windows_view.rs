@@ -184,6 +184,7 @@ impl SystemView for WindowsView {
                     key: shown_path(view, hive, &format!(r"{UNINSTALL_KEY}\{name}")),
                     key_name: name.clone(),
                     display_name: get_string(&k, "DisplayName"),
+                    display_version: get_string(&k, "DisplayVersion"),
                     publisher: get_string(&k, "Publisher"),
                     install_location: get_string(&k, "InstallLocation"),
                     uninstall_string: get_string(&k, "UninstallString"),
@@ -478,6 +479,15 @@ impl SystemView for WindowsView {
             return None;
         }
         std::fs::read_to_string(path).ok()
+    }
+
+    fn key_exists(&self, hive: Hive, key: &str) -> Option<bool> {
+        // The path is the real one, WOW6432Node included, so no other view.
+        match root(hive).open_subkey_with_flags(key, KEY_QUERY_VALUE | KEY_WOW64_64KEY) {
+            Ok(_) => Some(true),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Some(false),
+            Err(_) => None,
+        }
     }
 
     fn store_families(&self) -> Result<Vec<String>, SourceError> {

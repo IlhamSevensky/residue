@@ -138,6 +138,9 @@ pub enum EvidenceKind {
     NamedAfterApp,
     /// Seen while the app's installer ran.
     CreatedDuringInstall,
+    /// New during an installation, but not seen being made by it. Never enough
+    /// to call something the app's.
+    AppearedDuringInstall,
     /// The app was uninstalled and left it behind.
     LeftByUninstall,
 }

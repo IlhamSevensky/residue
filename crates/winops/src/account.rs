@@ -38,6 +38,12 @@ fn sid_of(process: windows::Win32::Foundation::HANDLE) -> Result<String, OpError
     }
 }
 
+/// The account this program runs in, as Windows' own identifier.
+pub fn own_sid() -> Result<String, OpError> {
+    // SAFETY: a pseudo handle that needs no closing.
+    sid_of(unsafe { GetCurrentProcess() })
+}
+
 /// Whether this program runs in the account of the person at the desktop. With
 /// "Run as administrator" and another account's password it does not, and then
 /// `HKCU` and AppData are not theirs. True when there is no desktop to compare to.

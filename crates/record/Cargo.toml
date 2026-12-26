@@ -10,3 +10,8 @@ publish.workspace = true
 residue-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+residue-quarantine.workspace = true
+residue-winops.workspace = true
+residue-winsys.workspace = true

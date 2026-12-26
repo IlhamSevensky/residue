@@ -83,6 +83,7 @@ pub struct UninstallEntry {
     /// The key's own name (often a product code GUID for MSI).
     pub key_name: String,
     pub display_name: String,
+    pub display_version: String,
     pub publisher: String,
     pub install_location: String,
     pub uninstall_string: String,
@@ -253,6 +254,11 @@ pub trait SystemView {
     }
     /// A small text file's contents (launcher manifests), or None.
     fn read_text(&self, _path: &str) -> Option<String> {
+        None
+    }
+    /// Whether a key exists, by its path as Registry Editor shows it. `None`
+    /// when that can't be told.
+    fn key_exists(&self, _hive: Hive, _key: &str) -> Option<bool> {
         None
     }
     /// Product codes registered with Windows Installer, upper case with braces.

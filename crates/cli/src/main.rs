@@ -1,6 +1,8 @@
 //! `residue`: the command line for Residue.
 
 #[cfg(windows)]
+mod record;
+#[cfg(windows)]
 mod remove;
 
 use std::path::PathBuf;
@@ -30,6 +32,38 @@ enum Command {
         /// Where to write the report. Default: %LOCALAPPDATA%\Residue\reports\scan-<time>.json (Residue Staging for staging builds)
         #[arg(long)]
         out: Option<PathBuf>,
+    },
+    /// Record what an installation adds to this PC.
+    #[cfg(windows)]
+    Record {
+        /// The setup program or package. Leave it out to install in another way,
+        /// such as with a game launcher.
+        setup: Option<PathBuf>,
+        /// Don't ask for administrator permission. Residue then only compares
+        /// before and after, and can't tell which program made what.
+        #[arg(long)]
+        without_admin: bool,
+        /// Finish a recording that was interrupted.
+        #[arg(long, conflicts_with_all = ["setup", "discard"])]
+        finish: bool,
+        /// Forget a recording that was interrupted.
+        #[arg(long, conflicts_with = "setup")]
+        discard: bool,
+        #[arg(long, hide = true, allow_hyphen_values = true)]
+        args: Option<String>,
+        #[arg(long, hide = true)]
+        until_done: bool,
+        #[arg(long, hide = true)]
+        use_helper: bool,
+    },
+    /// List the recorded apps and what was recorded.
+    #[cfg(windows)]
+    Recordings,
+    /// Delete the recording of an app. The app itself isn't changed.
+    #[cfg(windows)]
+    Forget {
+        /// The id that `residue recordings` shows in brackets.
+        id: String,
     },
     /// Move items from a scan report to quarantine.
     #[cfg(windows)]
@@ -70,11 +104,44 @@ fn main() -> Result<()> {
     if let Some(code) = residue_removal::run_if_helper() {
         std::process::exit(code);
     }
+    #[cfg(windows)]
+    if let Some(code) = residue_record::run_if_recorder() {
+        std::process::exit(code);
+    }
     // Staging builds show their channel and commit, e.g. 0.1.0-staging+abc1234.
     let version: &'static str = Box::leak(residue_core::channel::version().into_boxed_str());
     let cli = Cli::from_arg_matches(&Cli::command().version(version).get_matches())?;
     match cli.command {
         Command::Scan { json, out } => scan(json, out),
+        #[cfg(windows)]
+        Command::Record { finish: true, .. } => record::finish(),
+        #[cfg(windows)]
+        Command::Record { discard: true, .. } => {
+            residue_record::Recorder::discard_interrupted();
+            Ok(())
+        }
+        #[cfg(windows)]
+        Command::Record {
+            setup,
+            without_admin,
+            args,
+            until_done,
+            use_helper,
+            ..
+        } => record::record(record::Options {
+            setup,
+            args,
+            listen: match (without_admin, use_helper) {
+                (true, _) => residue_record::Listen::No,
+                (false, true) => residue_record::Listen::WithHelper,
+                (false, false) => residue_record::Listen::Yes,
+            },
+            until_done,
+        }),
+        #[cfg(windows)]
+        Command::Recordings => record::list(),
+        #[cfg(windows)]
+        Command::Forget { id } => record::forget(&id),
         #[cfg(windows)]
         Command::Remove {
             report,

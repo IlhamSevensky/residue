@@ -3794,6 +3794,7 @@ dependencies = [
  "anyhow",
  "clap",
  "residue-core",
+ "residue-record",
  "residue-removal",
  "residue-scan",
  "residue-winsys",
@@ -3824,6 +3825,9 @@ name = "residue-record"
 version = "0.0.0"
 dependencies = [
  "residue-core",
+ "residue-quarantine",
+ "residue-winops",
+ "residue-winsys",
  "serde",
  "serde_json",
 ]
@@ -3864,7 +3868,6 @@ name = "residue-winsys"
 version = "0.0.0"
 dependencies = [
  "residue-core",
- "serde_json",
  "windows 0.101.0",
  "winreg",
 ]

@@ -9,6 +9,7 @@
 pub mod account;
 pub mod fsops;
 pub mod inuse;
+pub mod launch;
 pub mod machine;
 pub mod pipe;
 pub mod regops;

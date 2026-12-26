@@ -27,10 +27,3 @@ windows = { workspace = true, features = [
     "Win32_System_Variant",
     "Win32_System_TaskScheduler",
 ] }
-
-[features]
-# Prints Windows' raw events, for working on the trace. Never in a build.
-probe = []
-
-[dev-dependencies]
-serde_json.workspace = true

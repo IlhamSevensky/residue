@@ -12,7 +12,7 @@ pub mod trace;
 #[cfg(windows)]
 mod windows_view;
 #[cfg(windows)]
-pub use programs::running as running_programs;
+pub use programs::{booted_at, processes, running as running_programs};
 #[cfg(windows)]
 pub use windows_view::{folder_facts, WindowsView};
 
