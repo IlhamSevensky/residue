@@ -132,6 +132,6 @@ mod tests {
     #[test]
     fn this_machine_can_be_read() {
         assert!(packages().is_ok());
-        assert!(msi_files("{00000000-0000-0000-0000-000000000000}").is_empty());
+        assert!(msi_files("{6B1A44E0-6E1D-4D0C-9B6E-6B0C0D0E5AFF}").is_empty());
     }
 }

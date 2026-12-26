@@ -555,3 +555,31 @@ fn a_scan_knows_the_owner_and_never_offers_a_recording_as_proof() {
     let both = [recordings[0].clone(), other];
     assert!(about(&t.pc, &both, "Zq81").is_none());
 }
+
+#[test]
+fn the_review_after_an_uninstall_does_not_trust_a_recording_alone() {
+    let mut t = Tape::start(Pc::default());
+    t.aurora("1.0")
+        .dir(SETUP, &format!(r"{DATA}\Zq81"))
+        .key(SETUP, Hive::LocalMachine, r"Software\Zq83");
+    t.pc.starts("Tray", &format!(r"{PF}\Aurora\tray.exe"));
+    let mut r = t.end(true, None).records[0].clone();
+    r.state = RecordState::Gone {
+        without_uninstaller: false,
+    };
+    let left = |pc: &Pc| residue_scan::review::leftovers(pc, &config(vec![]), &r);
+    assert!(left(&t.pc).is_empty(), "it is still installed");
+    t.pc.drop_app("Aurora");
+    let found = left(&t.pc);
+    assert_eq!(found.len(), 4, "{found:#?}");
+    for f in &found {
+        let own = f.target.display().ends_with(r"Program Files\Aurora");
+        // Its own line in Installed apps named that folder.
+        let named = f
+            .evidence
+            .iter()
+            .any(|e| e.kind == EvidenceKind::InstallFolder);
+        assert!(own || !named);
+        assert_eq!(f.class == EvidenceClass::Proof, named, "{f:#?}");
+    }
+}
