@@ -432,6 +432,12 @@ fn the_package_cache_only_when_nothing_names_a_folder() {
     assert!(of(&r, &at(5)).unwrap().protected.is_some());
     assert!(of(&r, &at(6)).unwrap().protected.is_some());
 
+    // The setup of an installed app can keep a part that nothing else names.
+    fake.uninstall[0].version = "4.0".into();
+    let r = scan(&fake, &config());
+    let why = of(&r, &at(3)).unwrap().protected.as_ref();
+    assert!(why.unwrap().contains("same version"));
+
     // When one of the places that can name a folder can't be read, nothing is certain.
     fake.refs = None;
     let r = scan(&fake, &config());

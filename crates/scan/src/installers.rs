@@ -28,6 +28,12 @@ fn code_of(name: &str) -> Option<String> {
     (hex && version).then(|| code.to_lowercase())
 }
 
+/// `1.2.3` of `{...}v1.2.3`.
+fn version_of(name: &str) -> Option<String> {
+    let v = name.get(38..)?.strip_prefix(['v', 'V'])?;
+    (!v.is_empty()).then(|| v.to_lowercase())
+}
+
 /// Folders in the Package Cache that are empty, or whose code nothing on this PC
 /// names any more. One that only might be needed is shown as protected; one that is
 /// needed isn't shown.
@@ -58,9 +64,11 @@ pub(crate) fn package_cache(s: &mut Scan, msi: Option<&HashSet<String>>) {
         );
     };
     let mut named: Vec<String> = msi.iter().map(|c| c.to_lowercase()).collect();
+    let mut versions = HashSet::new();
     match &s.inv.uninstall {
         Ok(r) if r.errors.is_empty() => {
             for e in &r.items {
+                versions.insert(e.version.trim().to_lowercase());
                 for text in [
                     &e.key_name,
                     &e.uninstall_string,
@@ -134,6 +142,13 @@ pub(crate) fn package_cache(s: &mut Scan, msi: Option<&HashSet<String>>) {
             None
         } else if code.is_none() {
             Some("Residue can't tell which app these setup files are for".to_string())
+        } else if version_of(&d.name).is_some_and(|v| versions.contains(&v)) {
+            // A setup can keep files that Windows Installer doesn't know of, such as a
+            // part that a newer version replaced.
+            Some(
+                "An installed app has the same version, so these may be its setup files"
+                    .to_string(),
+            )
         } else if d.idle_days.is_none_or(|n| n < 1) {
             Some("It changed today, so a setup may still be using it".to_string())
         } else {

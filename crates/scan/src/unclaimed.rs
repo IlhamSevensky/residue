@@ -1049,10 +1049,11 @@ fn unclaimed_folder(
                 kind: EvidenceKind::KnownApp,
                 detail: format!("Known apps that use a folder in it: {names}"),
             });
-            if let [one] = apps.names.as_slice() {
-                app_guess = one.clone();
-            }
             if apps.all_gone && !is_recent(days) {
+                // Only then is the maker's whole folder that one app's.
+                if let [one] = apps.names.as_slice() {
+                    app_guess = one.clone();
+                }
                 class = EvidenceClass::Strong;
                 score = 60;
                 evidence.extend(apps.signs);

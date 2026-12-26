@@ -299,6 +299,13 @@ fn scan(p: &Planted) -> (String, Vec<serde_json::Value>) {
                 .is_some_and(|n| rules.iter().any(|r| r == n))
     };
     let all = r["findings"].as_array().unwrap();
+    let maker = p.maker.to_string_lossy().to_lowercase();
+    for f in all {
+        let path = f["target"]["path"].as_str().unwrap_or_default();
+        if path.to_lowercase().starts_with(&maker) {
+            println!("in the maker's folder: {f:#}");
+        }
+    }
     (out, all.iter().filter(is_mine).cloned().collect())
 }
 
