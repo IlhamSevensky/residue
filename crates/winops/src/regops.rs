@@ -327,7 +327,18 @@ fn fill_key(k: &Key, view: REG_SAM_FLAGS, saved: &KeySnapshot) -> Result<(), OpE
 }
 
 fn set_sddl(k: &Key, sddl: &str) -> Result<(), OpError> {
-    let d = Descriptor::parse(sddl)?;
+    // Without asking for it (AR), Windows drops the mark that the entries were
+    // inherited (AI).
+    let text = match sddl.split_once("D:") {
+        Some((head, dacl)) => match dacl.split_once('(') {
+            Some((flags, aces)) if flags.contains("AI") && !flags.contains("AR") => {
+                format!("{head}D:{}({aces}", flags.replace("AI", "ARAI"))
+            }
+            _ => sddl.to_string(),
+        },
+        None => sddl.to_string(),
+    };
+    let d = Descriptor::parse(&text)?;
     // SAFETY: an empty sub key name opens the same key again with more rights.
     let mut again = HKEY::default();
     check(unsafe {

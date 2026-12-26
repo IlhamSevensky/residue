@@ -526,19 +526,6 @@ fn check_now(fresh: &Report, p: &Picked, strict: bool) -> Result<(), OpError> {
     Ok(())
 }
 
-/// What points to something goes before the thing itself, folders last.
-fn in_order(mut picked: Vec<Picked>) -> Vec<Picked> {
-    picked.sort_by_key(|p| match p.target {
-        Target::Task { .. } => 0,
-        Target::Service { .. } => 1,
-        Target::RegValue { .. } => 2,
-        Target::Shortcut { .. } | Target::File { .. } => 3,
-        Target::RegKey { .. } => 4,
-        Target::Folder { .. } => 5,
-    });
-    picked
-}
-
 /// Debug builds end at the step named in `RESIDUE_CRASH_AT`, as a power cut
 /// would, so tests can look at what is left. Release builds have none of this.
 fn crash_for_test(step: Step) {

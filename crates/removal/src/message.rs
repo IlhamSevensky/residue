@@ -1,6 +1,7 @@
 //! What the app and its administrator helper say to each other, one JSON text
 //! per line.
 
+use residue_core::Target;
 use residue_quarantine::{Manifest, OpError, Picked};
 use serde::{Deserialize, Serialize};
 
@@ -82,6 +83,19 @@ pub struct Outcome {
     pub records: Vec<Manifest>,
     /// Items that never reached a record, with the reason.
     pub refused: Vec<(Picked, OpError)>,
+}
+
+/// What points to something goes before the thing itself, folders last.
+pub fn in_order(mut picked: Vec<Picked>) -> Vec<Picked> {
+    picked.sort_by_key(|p| match p.target {
+        Target::Task { .. } => 0,
+        Target::Service { .. } => 1,
+        Target::RegValue { .. } => 2,
+        Target::Shortcut { .. } | Target::File { .. } => 3,
+        Target::RegKey { .. } => 4,
+        Target::Folder { .. } => 5,
+    });
+    picked
 }
 
 #[cfg(test)]

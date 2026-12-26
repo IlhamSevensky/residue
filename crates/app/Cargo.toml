@@ -1,6 +1,6 @@
 [package]
 name = "residue-app"
-description = "The Residue app: Scan and Results screens in Slint."
+description = "The Residue app: scan, results, removal and Quarantine in Slint."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,6 +13,7 @@ path = "src/main.rs"
 [dependencies]
 residue-core.workspace = true
 residue-scan.workspace = true
+residue-removal.workspace = true
 serde_json.workspace = true
 slint = { version = "=1.19.1", features = ["raw-window-handle-06", "unstable-winit-030"] }
 raw-window-handle = "=0.6.2"
@@ -23,6 +24,8 @@ residue-winsys.workspace = true
 windows = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_System_Com",
+    "Win32_System_SystemInformation",
+    "Win32_System_Time",
     "Win32_UI_Shell",
     "Win32_UI_Shell_Common",
 ] }

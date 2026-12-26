@@ -19,12 +19,13 @@ fn env(n: &str) -> PathBuf {
     PathBuf::from(std::env::var(n).unwrap())
 }
 
+// Named unlike the entries above, which would otherwise claim them.
 fn user_folder() -> PathBuf {
-    env("LOCALAPPDATA").join("ResidueRemovalQxData")
+    env("LOCALAPPDATA").join("ZqPlumeData")
 }
 
 fn machine_folder() -> PathBuf {
-    env("ProgramData").join("ResidueRemovalQxShared")
+    env("ProgramData").join("ZqPlumeShared")
 }
 
 fn sh(cmd: &str, args: &[&str]) -> Output {
@@ -120,7 +121,10 @@ fn scan(name: &str) -> (String, Vec<(String, String)>) {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|f| f["target"].to_string().contains("ResidueRemovalQx"))
+        .filter(|f| {
+            let t = f["target"].to_string();
+            t.contains("ResidueRemovalQx") || t.contains("ZqPlume")
+        })
         .map(|f| (f["id"].as_str().unwrap().into(), f["target"].to_string()))
         .collect();
     (out, mine)
@@ -211,7 +215,7 @@ fn leftovers_are_removed_restored_and_deleted() {
             .map(|(id, _)| id.clone())
             .unwrap()
     };
-    let (data, shared) = (pick("QxData"), pick("QxShared"));
+    let (data, shared) = (pick("ZqPlumeData"), pick("ZqPlumeShared"));
     let (code, text) = residue(&["remove", &report, &data, &shared, "--use-helper"], None);
     assert_ne!(code, Some(0));
     assert!(text.contains("It changed since the scan"), "{text}");
@@ -234,7 +238,7 @@ fn leftovers_are_removed_restored_and_deleted() {
         let (report, mine) = scan("crash");
         let id = mine
             .iter()
-            .find(|(_, t)| t.contains("QxData"))
+            .find(|(_, t)| t.contains("ZqPlumeData"))
             .map(|(id, _)| id.clone())
             .unwrap();
         assert_eq!(residue(&["remove", &report, &id], Some(at)).0, Some(99));

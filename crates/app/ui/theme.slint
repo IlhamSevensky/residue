@@ -1,0 +1,180 @@
+// Colors, settings and small parts that every screen shares.
+
+export global Ui {
+    in-out property <bool> dark: true;
+    // Follows "Animation effects" in Windows settings.
+    in property <bool> motion: true;
+    in property <bool> mica: true;
+    in property <bool> staging: true;
+    in property <string> app-name: "Residue Staging";
+    in property <string> version;
+    in property <bool> elevated;
+}
+
+export global P {
+    // Colors from the final Bold mockup.
+    out property <color> tx: Ui.dark ? #ffffff : #1a1a1a;
+    out property <color> tx2: Ui.dark ? #c8c8c8 : #555555;
+    out property <color> act: Ui.dark ? #5eead4 : #0a5c55;
+    out property <color> ac: Ui.dark ? #2dd4bf : #0f766e;
+    out property <color> onac: Ui.dark ? #0b0b0b : #ffffff;
+    out property <color> sf: Ui.dark ? #ffffff0e : #ffffffb8;
+    out property <color> sf2: Ui.dark ? #ffffff17 : #ffffff;
+    out property <color> ln: Ui.dark ? #ffffff17 : #00000014;
+    // Card hover, Windows 11 style: a slightly lighter fill and a clearer edge.
+    out property <color> sf-hover: Ui.dark ? #ffffff15 : #ffffffe6;
+    out property <color> ln-hover: Ui.dark ? #ffffff24 : #00000021;
+    // With Mica the window stays clear so Windows draws the backdrop; without
+    // it (Windows 10, or Mica refused) the window has its own fill.
+    out property <color> win: Ui.mica ? #00000000 : (Ui.dark ? #202020 : #f3f3f3);
+    out property <color> dlg: Ui.dark ? #2b2b2bc0 : #fafafac8;
+    out property <color> scrim: Ui.dark ? #00000080 : #00000038;
+    out property <color> hib: Ui.dark ? #2dd4bf29 : #0f766e1f;
+    out property <color> hit: Ui.dark ? #5eead4 : #0a5c55;
+    out property <color> mdb: Ui.dark ? #fbbf2429 : #b453091f;
+    out property <color> mdt: Ui.dark ? #fcd34d : #92400e;
+    // Quarantine has a tone of its own, and red is only for what can't be undone.
+    out property <color> qt: Ui.dark ? #c4b5fd : #5b21b6;
+    out property <color> qb: Ui.dark ? #a78bfa29 : #6d28d91a;
+    out property <color> bad: Ui.dark ? #fca5a5 : #b42318;
+    out property <color> badb: Ui.dark ? #f8717138 : #b4231824;
+    out property <color> lob: Ui.dark ? #ffffff14 : #0000000f;
+    out property <color> lot: Ui.dark ? #d4d4d8 : #404040;
+    out property <duration> t-color: Ui.motion ? 300ms : 0ms;
+}
+
+export component Pill inherits Rectangle {
+    in property <int> level;
+    in property <string> text;
+    border-radius: self.height / 2;
+    background: level == 0 ? P.hib : level == 1 ? P.mdb : P.lob;
+    animate background { duration: 300ms; enabled: Ui.motion; }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        padding-top: 3px;
+        padding-bottom: 3px;
+        Text {
+            text: root.text;
+            font-size: 12px;
+            font-weight: 600;
+            color: root.level == 0 ? P.hit : root.level == 1 ? P.mdt : P.lot;
+        }
+    }
+}
+
+export component GhostButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    opacity: root.enabled ? 1 : 0.5;
+    border-radius: self.height / 2;
+    border-width: 1px;
+    border-color: P.ln;
+    background: ta.has-hover ? P.sf2 : P.sf;
+    animate background { duration: 150ms; enabled: Ui.motion; }
+    min-height: 34px;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        Text {
+            text: root.text;
+            font-size: 13px;
+            color: P.tx;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+// The one main action of a screen or dialog.
+export component PrimaryButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    min-height: 44px;
+    border-radius: self.height / 2;
+    background: !root.enabled ? P.lob : ta.has-hover ? P.act : P.ac;
+    animate background { duration: 150ms; enabled: Ui.motion; }
+    HorizontalLayout {
+        padding-left: 24px;
+        padding-right: 24px;
+        Text {
+            text: root.text;
+            font-size: 15px;
+            font-weight: 700;
+            color: root.enabled ? P.onac : P.tx2;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+// 0 not selected, 1 some of it, 2 all of it.
+export component CheckBox inherits Rectangle {
+    in property <int> state;
+    in property <string> label;
+    callback clicked();
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.state == 2;
+    accessible-action-default => { root.clicked(); }
+    width: 36px;
+    height: 36px;
+    Rectangle {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        border-width: root.state == 0 ? 2px : 0px;
+        border-color: ta.has-hover ? P.tx : P.tx2;
+        background: root.state == 0 ? transparent : P.ac;
+        animate background { duration: 120ms; enabled: Ui.motion; }
+        if root.state == 2: Path {
+            width: 12px;
+            height: 9px;
+            commands: "M 1 5 L 4.5 8.5 L 11 1.5";
+            viewbox-width: 12;
+            viewbox-height: 9.5;
+            stroke: P.onac;
+            stroke-width: 2px;
+        }
+        if root.state == 1: Rectangle {
+            width: 10px;
+            height: 2px;
+            background: P.onac;
+        }
+    }
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+// A line of information with room for buttons at its end.
+export component Bar inherits Rectangle {
+    in property <bool> warn;
+    border-radius: 12px;
+    background: root.warn ? P.mdb : P.sf;
+    border-width: root.warn ? 0px : 1px;
+    border-color: P.ln;
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 12px;
+        @children
+    }
+}

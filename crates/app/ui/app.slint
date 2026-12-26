@@ -1,7 +1,10 @@
-// Residue: the Scan and Results screens (Option B "Bold").
-// Phase 1 is read-only: the app shows what it found and changes nothing.
+// Residue's window: Scan and Results (Option B "Bold"), and the places for the
+// removal screens in removal.slint.
 
 import { AboutSlint, Palette, ScrollView } from "std-widgets.slint";
+import { Ui, P, Pill, GhostButton, PrimaryButton, CheckBox, Bar } from "theme.slint";
+import { Pick, DetailsDialog, ReviewDialog, ConflictDialog, ProgressView, ResultView, QuarantineView, Details, ReviewRow, WorkRow, SkippedRow, QuarantineEntry, Conflict } from "removal.slint";
+export { Ui, P, Pick, Details, ReviewRow, WorkRow, SkippedRow, QuarantineEntry, Conflict }
 
 export struct Item {
     kind: string,
@@ -9,9 +12,16 @@ export struct Item {
     reason: string,
     size: string,
     level: int, // 0 Safe to remove, 1 Likely leftovers, 2 Possible leftovers, 3 Protected
+    // Number of the finding, for selecting and viewing it.
+    id: int,
+    // Folders have details of their own to view.
+    folder: bool,
+    // Why it can't be removed; empty when it can.
+    blocked: string,
 }
 
 export struct AppCard {
+    id: int,
     app: string,
     ini: string,
     tint: color,
@@ -43,94 +53,18 @@ export struct Section {
     cols4: [Column],
 }
 
-export global Ui {
-    in-out property <bool> dark: true;
-    // Follows "Animation effects" in Windows settings.
-    in property <bool> motion: true;
-    in property <bool> mica: true;
-    in property <bool> staging: true;
-    in property <string> app-name: "Residue Staging";
-    in property <string> version;
-    in property <bool> elevated;
-}
-
-export global P {
-    // Colors from the final Bold mockup.
-    out property <color> tx: Ui.dark ? #ffffff : #1a1a1a;
-    out property <color> tx2: Ui.dark ? #c8c8c8 : #555555;
-    out property <color> act: Ui.dark ? #5eead4 : #0a5c55;
-    out property <color> ac: Ui.dark ? #2dd4bf : #0f766e;
-    out property <color> onac: Ui.dark ? #0b0b0b : #ffffff;
-    out property <color> sf: Ui.dark ? #ffffff0e : #ffffffb8;
-    out property <color> sf2: Ui.dark ? #ffffff17 : #ffffff;
-    out property <color> ln: Ui.dark ? #ffffff17 : #00000014;
-    // Card hover, Windows 11 style: a slightly lighter fill and a clearer edge.
-    out property <color> sf-hover: Ui.dark ? #ffffff15 : #ffffffe6;
-    out property <color> ln-hover: Ui.dark ? #ffffff24 : #00000021;
-    // With Mica the window stays clear so Windows draws the backdrop; without
-    // it (Windows 10, or Mica refused) the window has its own fill.
-    out property <color> win: Ui.mica ? #00000000 : (Ui.dark ? #202020 : #f3f3f3);
-    out property <color> dlg: Ui.dark ? #2b2b2bc0 : #fafafac8;
-    out property <color> scrim: Ui.dark ? #00000080 : #00000038;
-    out property <color> hib: Ui.dark ? #2dd4bf29 : #0f766e1f;
-    out property <color> hit: Ui.dark ? #5eead4 : #0a5c55;
-    out property <color> mdb: Ui.dark ? #fbbf2429 : #b453091f;
-    out property <color> mdt: Ui.dark ? #fcd34d : #92400e;
-    out property <color> lob: Ui.dark ? #ffffff14 : #0000000f;
-    out property <color> lot: Ui.dark ? #d4d4d8 : #404040;
-    out property <duration> t-color: Ui.motion ? 300ms : 0ms;
-}
-
-component Pill inherits Rectangle {
-    in property <int> level;
-    in property <string> text;
-    border-radius: self.height / 2;
-    background: level == 0 ? P.hib : level == 1 ? P.mdb : P.lob;
-    animate background { duration: 300ms; enabled: Ui.motion; }
-    HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
-        padding-top: 3px;
-        padding-bottom: 3px;
-        Text {
-            text: root.text;
-            font-size: 12px;
-            font-weight: 600;
-            color: root.level == 0 ? P.hit : root.level == 1 ? P.mdt : P.lot;
-        }
-    }
-}
-
-component GhostButton inherits Rectangle {
-    in property <string> text;
-    callback clicked();
-    border-radius: self.height / 2;
-    border-width: 1px;
-    border-color: P.ln;
-    background: ta.has-hover ? P.sf2 : P.sf;
-    animate background { duration: 150ms; enabled: Ui.motion; }
-    min-height: 34px;
-    HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 16px;
-        Text {
-            text: root.text;
-            font-size: 13px;
-            color: P.tx;
-            vertical-alignment: center;
-        }
-    }
-    ta := TouchArea {
-        clicked => { root.clicked(); }
-    }
-}
-
 component RailButton inherits Rectangle {
     in property <string> label;
     in property <string> glyph;
     in property <bool> on;
+    in property <color> tone: P.ac;
+    in property <int> badge;
     callback clicked();
-    width: 76px;
+    accessible-role: tab;
+    accessible-label: root.label;
+    accessible-item-selected: root.on;
+    accessible-action-default => { root.clicked(); }
+    width: 80px;
     height: 64px;
     border-radius: 14px;
     background: on ? P.sf2 : ta.has-hover ? P.sf : transparent;
@@ -143,13 +77,27 @@ component RailButton inherits Rectangle {
             font-family: "Segoe Fluent Icons";
             font-size: 20px;
             horizontal-alignment: center;
-            color: root.on ? P.ac : P.tx2;
+            color: root.on ? root.tone : P.tx2;
         }
         Text {
             text: root.label;
             font-size: 11px;
             horizontal-alignment: center;
             color: root.on ? P.tx : P.tx2;
+        }
+    }
+    if root.badge > 0: Rectangle {
+        x: 46px;
+        y: 5px;
+        width: max(18px, count.preferred-width + 10px);
+        height: 18px;
+        border-radius: 9px;
+        background: root.tone;
+        count := Text {
+            text: root.badge > 99 ? "99+" : root.badge;
+            font-size: 11px;
+            font-weight: 700;
+            color: Ui.dark ? #0b0b0b : #ffffff;
         }
     }
     ta := TouchArea {
@@ -162,13 +110,17 @@ component Card inherits Rectangle {
     in property <int> index;
     in property <bool> shown;
     in-out property <bool> open;
+    property <bool> can: Pick.card-can[root.data.id];
+    property <bool> picked: self.can && Pick.card-on[root.data.id] > 0;
+    // A card with one folder goes straight to that folder's details.
+    property <bool> direct: root.data.items.length == 1 && root.data.items[0].folder && root.data.level < 3;
 
     border-radius: 18px;
     // Hover only changes fill and edge, like Windows 11 cards. No shadow: a
     // shadow under a see-through card shows through it as a grey haze on Mica.
     background: ta.has-hover ? P.sf-hover : P.sf;
-    border-width: 1px;
-    border-color: ta.has-hover ? P.ln-hover : P.ln;
+    border-width: root.picked ? 2px : 1px;
+    border-color: root.picked ? P.ac : ta.has-hover ? P.ln-hover : P.ln;
     animate background, border-color { duration: 150ms; easing: ease-out; enabled: Ui.motion; }
 
     // Staggered rise: fade and grow in, one card after another (first 12 only).
@@ -217,6 +169,14 @@ component Card inherits Rectangle {
                     overflow: elide;
                 }
             }
+            if root.can: VerticalLayout {
+                alignment: center;
+                CheckBox {
+                    state: Pick.card-on[root.data.id];
+                    label: "Select " + root.data.app;
+                    clicked => { Pick.toggle-card(root.data.id); }
+                }
+            }
         }
         HorizontalLayout {
             spacing: 12px;
@@ -239,8 +199,10 @@ component Card inherits Rectangle {
             VerticalLayout {
                 alignment: center;
                 GhostButton {
-                    text: root.open ? "Hide details" : "Show details";
-                    clicked => { root.open = !root.open; }
+                    text: root.direct ? "View details" : root.open ? "Hide details" : "Show details";
+                    clicked => {
+                        if root.direct { Pick.view(root.data.items[0].id); } else { root.open = !root.open; }
+                    }
                 }
             }
         }
@@ -280,11 +242,36 @@ component Card inherits Rectangle {
                         wrap: word-wrap;
                         min-width: 0px;
                     }
+                    if it.blocked != "": Text {
+                        text: it.blocked;
+                        font-size: 12px;
+                        color: P.mdt;
+                        wrap: word-wrap;
+                        min-width: 0px;
+                    }
                 }
-                Text {
-                    text: it.size;
-                    font-size: 12px;
-                    color: P.tx2;
+                VerticalLayout {
+                    alignment: start;
+                    spacing: 6px;
+                    Text {
+                        text: it.size;
+                        font-size: 12px;
+                        color: P.tx2;
+                        horizontal-alignment: right;
+                    }
+                    if it.folder && it.level < 3: GhostButton {
+                        text: "View details";
+                        clicked => { Pick.view(it.id); }
+                    }
+                }
+                if root.can && root.data.items.length > 1: VerticalLayout {
+                    alignment: start;
+                    if Pick.can[it.id] == 2: CheckBox {
+                        state: Pick.on[it.id];
+                        label: "Select " + it.path;
+                        clicked => { Pick.toggle(it.id); }
+                    }
+                    if Pick.can[it.id] != 2: Rectangle { width: 36px; }
                 }
             }
         }
@@ -359,6 +346,28 @@ component SectionView inherits VerticalLayout {
     }
 }
 
+// Shown when a crash or power cut stopped the last removal.
+component InterruptedBar inherits Bar {
+    in property <string> text;
+    callback restore();
+    callback dismiss();
+    warn: true;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: 2px;
+        Text { text: "The last removal was interrupted"; font-size: 15px; font-weight: 600; color: P.tx; wrap: word-wrap; min-width: 0px; }
+        Text { text: root.text; font-size: 13px; color: P.tx; wrap: word-wrap; min-width: 0px; }
+    }
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            spacing: 10px;
+            GhostButton { text: "Restore"; clicked => { root.restore(); } }
+            GhostButton { text: "Dismiss"; clicked => { root.dismiss(); } }
+        }
+    }
+}
+
 export component MainWindow inherits Window {
     title: Ui.app-name;
     icon: Ui.staging ? @image-url("../assets/residue-staging-256.png") : @image-url("../assets/residue-256.png");
@@ -373,7 +382,8 @@ export component MainWindow inherits Window {
     default-font-family: "Segoe UI Variable Text";
 
     in property <[Section]> sections;
-    in-out property <int> screen: 0; // 0 home, 1 scanning, 2 results
+    // 0 home, 1 scanning, 2 results, 3 removing, 4 removal complete, 5 Quarantine
+    in-out property <int> screen: 0;
     in property <float> progress;
     in property <string> scan-where;
     in property <float> total-mb;
@@ -382,6 +392,62 @@ export component MainWindow inherits Window {
     in property <string> notice;
     in property <string> data-folder;
     in-out property <bool> dialog;
+
+    // Results
+    in property <bool> has-results;
+    in property <string> selected;
+    in property <string> review-button: "Review 0 items";
+    in property <bool> can-review;
+    // Set when the last removal was interrupted.
+    in property <string> interrupted;
+    // Set when the scan is about another account than the person's own.
+    in property <string> account-note;
+    in property <string> ignored-note;
+    // Removal
+    in-out property <bool> details-open;
+    in property <Details> details;
+    in-out property <bool> review-open;
+    in property <[ReviewRow]> review-rows;
+    in property <string> review-heading;
+    in property <string> review-admin;
+    in property <string> review-space;
+    in property <[WorkRow]> work-rows;
+    in property <string> work-heading;
+    in property <string> work-note;
+    in property <int> work-done;
+    in property <bool> work-can-stop;
+    in property <bool> work-stopping;
+    in property <string> result-heading;
+    in property <string> result-big;
+    in property <string> result-note;
+    in property <[SkippedRow]> result-skipped;
+    in property <string> result-skipped-title;
+    in property <bool> result-can-retry;
+    in property <bool> result-can-undo;
+    // Quarantine
+    in property <[QuarantineEntry]> quarantine;
+    in property <string> quarantine-total: "Empty";
+    in property <int> quarantine-count;
+    in-out property <bool> conflict-open;
+    in property <Conflict> conflict;
+
+    callback review();
+    callback details-ignore();
+    callback details-open-folder();
+    callback start-removal();
+    callback stop-removal();
+    callback retry-removal();
+    callback undo-removal();
+    callback show-leftovers();
+    callback show-quarantine();
+    callback restore-item(int, int);
+    callback restore-removal(int);
+    callback delete-removal(int);
+    callback open-quarantined(int);
+    callback open-conflict-copy();
+    callback interrupted-restore();
+    callback interrupted-dismiss();
+    callback stop-ignoring();
 
     callback start-scan();
     callback restart();
@@ -428,7 +494,7 @@ export component MainWindow inherits Window {
                 RailButton {
                     label: "Scan";
                     glyph: "\u{E721}";
-                    on: root.screen != 2;
+                    on: root.screen < 2;
                     clicked => { root.restart(); }
                 }
             }
@@ -437,7 +503,19 @@ export component MainWindow inherits Window {
                 RailButton {
                     label: "Leftovers";
                     glyph: "\u{E74D}";
-                    on: root.screen == 2;
+                    on: root.screen >= 2 && root.screen <= 4;
+                    clicked => { root.show-leftovers(); }
+                }
+            }
+            HorizontalLayout {
+                alignment: center;
+                RailButton {
+                    label: "Quarantine";
+                    glyph: "\u{E7B8}";
+                    tone: P.qt;
+                    badge: root.quarantine-count;
+                    on: root.screen == 5;
+                    clicked => { root.show-quarantine(); }
                 }
             }
             Rectangle { vertical-stretch: 1; }
@@ -462,6 +540,15 @@ export component MainWindow inherits Window {
                 animate opacity { duration: 300ms; enabled: Ui.motion; }
                 alignment: center;
                 spacing: 28px;
+                if root.interrupted != "": HorizontalLayout {
+                    padding-left: 24px;
+                    padding-right: 40px;
+                    InterruptedBar {
+                        text: root.interrupted;
+                        restore => { root.interrupted-restore(); }
+                        dismiss => { root.interrupted-dismiss(); }
+                    }
+                }
                 VerticalLayout {
                     spacing: 10px;
                     Text {
@@ -615,6 +702,13 @@ export component MainWindow inherits Window {
                                 color: P.tx2;
                                 wrap: word-wrap;
                             }
+                            Text {
+                                text: root.selected;
+                                font-size: 15px;
+                                font-weight: 600;
+                                color: P.tx;
+                                wrap: word-wrap;
+                            }
                             if root.notice != "": Text {
                                 text: root.notice;
                                 font-size: 13px;
@@ -624,54 +718,40 @@ export component MainWindow inherits Window {
                         }
                         VerticalLayout {
                             alignment: end;
-                            Rectangle {
-                                height: 48px;
-                                width: 200px;
-                                border-radius: 24px;
-                                background: export-ta.has-hover ? P.act : P.ac;
-                                animate background { duration: 150ms; enabled: Ui.motion; }
-                                Text {
+                            spacing: 10px;
+                            PrimaryButton {
+                                text: root.review-button;
+                                enabled: root.can-review;
+                                clicked => { root.review(); }
+                            }
+                            HorizontalLayout {
+                                alignment: center;
+                                GhostButton {
                                     text: "Export report";
-                                    font-size: 15px;
-                                    font-weight: 700;
-                                    color: P.onac;
-                                }
-                                export-ta := TouchArea {
                                     clicked => { root.export-report(); }
                                 }
                             }
                         }
                     }
-                    // Phase 1 only looks; say so where the results are.
-                    Rectangle {
-                        border-radius: 12px;
-                        background: P.sf;
-                        border-width: 1px;
-                        border-color: P.ln;
-                        HorizontalLayout {
-                            padding: 14px;
-                            spacing: 12px;
-                            Text {
-                                text: "\u{E946}";
-                                font-family: "Segoe Fluent Icons";
-                                font-size: 16px;
-                                color: P.act;
-                                vertical-alignment: center;
-                            }
-                            Text {
-                                horizontal-stretch: 1;
-                                text: "This alpha version only scans. Removing items will be available in a later version.";
-                                font-size: 13px;
-                                color: P.tx;
-                                wrap: word-wrap;
-                                vertical-alignment: center;
-                            }
-                        }
+                    if root.interrupted != "": InterruptedBar {
+                        text: root.interrupted;
+                        restore => { root.interrupted-restore(); }
+                        dismiss => { root.interrupted-dismiss(); }
+                    }
+                    if root.account-note != "": Bar {
+                        warn: true;
+                        Text { horizontal-stretch: 1; text: root.account-note; font-size: 13px; color: P.tx; wrap: word-wrap; min-width: 0px; }
                     }
                     for sec in root.sections: SectionView {
                         data: sec;
                         columns: sv.columns;
                         shown: root.cards-in;
+                    }
+                    if root.ignored-note != "": HorizontalLayout {
+                        alignment: start;
+                        spacing: 12px;
+                        Text { text: root.ignored-note; font-size: 13px; color: P.tx2; vertical-alignment: center; }
+                        GhostButton { text: "Show again"; clicked => { root.stop-ignoring(); } }
                     }
                 }
               }
@@ -704,7 +784,61 @@ export component MainWindow inherits Window {
                   }
               }
             }
+
+            if root.screen == 3: ProgressView {
+                rows: root.work-rows;
+                heading: root.work-heading;
+                note: root.work-note;
+                finished: root.work-done;
+                can-stop: root.work-can-stop;
+                stopping: root.work-stopping;
+                stop => { root.stop-removal(); }
+            }
+            if root.screen == 4: ResultView {
+                heading: root.result-heading;
+                big: root.result-big;
+                note: root.result-note;
+                skipped: root.result-skipped;
+                skipped-title: root.result-skipped-title;
+                can-retry: root.result-can-retry;
+                can-undo: root.result-can-undo;
+                retry => { root.retry-removal(); }
+                undo => { root.undo-removal(); }
+                quarantine => { root.show-quarantine(); }
+                back => { root.show-leftovers(); }
+            }
+            if root.screen == 5: QuarantineView {
+                entries: root.quarantine;
+                total: root.quarantine-total;
+                notice: root.notice;
+                restore(e, n) => { root.restore-item(e, n); }
+                restore-all(e) => { root.restore-removal(e); }
+                delete(e) => { root.delete-removal(e); }
+                open-folder(e) => { root.open-quarantined(e); }
+            }
         }
+    }
+
+    if root.details-open: DetailsDialog {
+        data: root.details;
+        dismiss => { root.details-open = false; }
+        add => { Pick.toggle(root.details.id); root.details-open = false; }
+        drop => { Pick.toggle(root.details.id); root.details-open = false; }
+        ignore => { root.details-open = false; root.details-ignore(); }
+        open-folder => { root.details-open-folder(); }
+    }
+    if root.review-open: ReviewDialog {
+        rows: root.review-rows;
+        heading: root.review-heading;
+        admin-note: root.review-admin;
+        space-note: root.review-space;
+        dismiss => { root.review-open = false; }
+        go => { root.review-open = false; root.start-removal(); }
+    }
+    if root.conflict-open: ConflictDialog {
+        data: root.conflict;
+        dismiss => { root.conflict-open = false; }
+        open-copy => { root.open-conflict-copy(); }
     }
 
     // About: a dialog over a blurred window, the Acrylic stand-in.
@@ -751,7 +885,7 @@ export component MainWindow inherits Window {
                     }
                 }
                 Text {
-                    text: "Finds files and settings left behind by removed apps. This alpha version doesn't change anything.";
+                    text: "Finds files and settings left behind by removed apps. Items you remove wait in Quarantine until you restore or delete them.";
                     font-size: 14px;
                     color: P.tx2;
                     wrap: word-wrap;
