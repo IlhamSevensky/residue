@@ -500,7 +500,11 @@ export component MainWindow inherits Window {
     callback run-as-admin();
 
     // Standard widgets (scroll bars, the Slint badge) follow the app's theme.
+    property <bool> dark: Ui.dark;
     init => {
+        Palette.color-scheme = Ui.dark ? ColorScheme.dark : ColorScheme.light;
+    }
+    changed dark => {
         Palette.color-scheme = Ui.dark ? ColorScheme.dark : ColorScheme.light;
     }
 

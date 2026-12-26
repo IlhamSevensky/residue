@@ -117,7 +117,7 @@ try {
   Press 'Uninstall Orbitcast Recorder'
   Start-Sleep 12
   Shot '3-ask'
-  Press 'Uninstall'
+  Press 'Uninstall' -last
   Start-Sleep 1
   Shot '4-uninstalling'
   Find 'Back to apps' | Out-Null
@@ -140,7 +140,7 @@ try {
   Shot '9-later'
   Press 'Uninstall Quillmark'
   Start-Sleep 12
-  Press 'Uninstall'
+  Press 'Uninstall' -last
   Find 'Try again' | Out-Null
   Shot '10-failed'
   Expect 'Quillmark' 'True True True True'
