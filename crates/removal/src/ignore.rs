@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
+use residue_core::keep::{self, Kept};
 use residue_core::Target;
 use serde::{Deserialize, Serialize};
 
@@ -21,23 +22,32 @@ pub struct IgnoreList {
     pub items: Vec<Ignored>,
     #[serde(skip)]
     path: PathBuf,
+    /// Something holds the file, so what is in it must not be written over.
+    #[serde(skip)]
+    held: bool,
 }
 
 impl IgnoreList {
+    fn parse(text: &[u8]) -> Option<Self> {
+        serde_json::from_slice::<IgnoreList>(text)
+            .ok()
+            .filter(|l| l.version == IGNORE_VERSION)
+    }
+
     /// Reads the list. A missing or unreadable one is empty: then more is shown,
     /// never less.
     pub fn load(path: &Path) -> Self {
-        let mut list = std::fs::read(path)
-            .ok()
-            .and_then(|b| serde_json::from_slice::<IgnoreList>(&b).ok())
-            .filter(|l| l.version == IGNORE_VERSION)
-            .unwrap_or(IgnoreList {
-                version: IGNORE_VERSION,
-                items: Vec::new(),
-                path: PathBuf::new(),
-            });
-        list.path = path.to_path_buf();
-        list
+        let (list, held) = match keep::read(path, Self::parse) {
+            Kept::Good(l) => (Some(l), false),
+            Kept::Busy(_) => (None, true),
+            Kept::Missing | Kept::Damaged => (None, false),
+        };
+        IgnoreList {
+            version: IGNORE_VERSION,
+            items: list.map(|l| l.items).unwrap_or_default(),
+            path: path.to_path_buf(),
+            held,
+        }
     }
 
     pub fn contains(&self, t: &Target) -> bool {
@@ -61,12 +71,14 @@ impl IgnoreList {
     }
 
     fn save(&self) -> std::io::Result<()> {
-        if let Some(dir) = self.path.parent() {
-            std::fs::create_dir_all(dir)?;
+        if self.held {
+            return Err(std::io::Error::other(
+                "The list is open in another program. Try again.",
+            ));
         }
-        let temp = self.path.with_extension("tmp");
-        std::fs::write(&temp, serde_json::to_vec_pretty(self)?)?;
-        std::fs::rename(&temp, &self.path)
+        keep::write(&self.path, &serde_json::to_vec_pretty(self)?, |b| {
+            Self::parse(b).is_some()
+        })
     }
 }
 
@@ -88,8 +100,10 @@ mod tests {
         assert_eq!(l.items.len(), 1);
         l.remove(&t).unwrap();
         assert!(!IgnoreList::load(&path).contains(&t));
+        // A damaged list costs only the last change.
         std::fs::write(&path, "nonsense").unwrap();
+        assert_eq!(IgnoreList::load(&path).items.len(), 1);
+        keep::forget(&path).unwrap();
         assert!(IgnoreList::load(&path).items.is_empty());
-        std::fs::remove_file(&path).unwrap();
     }
 }

@@ -21,15 +21,17 @@ mod helper;
 #[cfg(windows)]
 pub mod own;
 #[cfg(windows)]
+pub mod session;
+#[cfg(windows)]
 mod uninstaller;
 #[cfg(windows)]
 pub use engine::{
     clear_owner_history, data_dir, fresh_scan, full_scan, owner_history, recordings, Engine,
-    Problem,
+    NoScan, Problem,
 };
 #[cfg(windows)]
 pub use helper::{run_if_helper, HELPER_ARG};
 #[cfg(windows)]
 pub use uninstaller::Uninstaller;
 
-pub use residue_quarantine::{Item, Manifest, OpError, Picked, Scope, State};
+pub use residue_quarantine::{Ended, Item, Manifest, OpError, Picked, Scope, State};

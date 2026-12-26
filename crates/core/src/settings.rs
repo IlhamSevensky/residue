@@ -5,6 +5,7 @@ use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
+use crate::keep;
 use crate::release::{Newest, Version};
 use crate::time::{rfc3339, seconds_between};
 
@@ -24,6 +25,9 @@ pub struct Settings {
     /// The newest version at the last look.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub newest: Option<Newest>,
+    /// When the graphics card last failed to draw the window.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drawing_failed_at: Option<String>,
     /// The version put off with Later, and when.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub later: Option<(Version, String)>,
@@ -36,33 +40,43 @@ impl Default for Settings {
             start_as_admin: true,
             checked_at: None,
             newest: None,
+            drawing_failed_at: None,
             later: None,
         }
     }
 }
 
-/// Whether less than a day has passed since `then`. A time in the future, from a
+/// Whether less than `days` have passed since `then`. A time in the future, from a
 /// clock that was wrong, doesn't count.
+fn within(days: u32, then: &str, now: SystemTime) -> bool {
+    let time = (DAY * days).as_secs() as i64;
+    seconds_between(then, now).is_some_and(|s| (0..time).contains(&s))
+}
+
 fn within_a_day(then: &str, now: SystemTime) -> bool {
-    seconds_between(then, now).is_some_and(|s| (0..DAY.as_secs() as i64).contains(&s))
+    within(1, then, now)
 }
 
 impl Settings {
     /// The defaults when there is no file, or one that can't be read.
     pub fn load(dir: &Path) -> Self {
-        std::fs::read_to_string(dir.join(FILE))
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default()
+        keep::read(&dir.join(FILE), Self::parse).or_new()
+    }
+
+    fn parse(text: &[u8]) -> Option<Self> {
+        serde_json::from_slice(text).ok()
     }
 
     pub fn save(&self, dir: &Path) -> std::io::Result<()> {
-        std::fs::create_dir_all(dir)?;
         let text = serde_json::to_vec_pretty(self)?;
-        // A file that is written halfway would lose the choices.
-        let new = dir.join(format!("{FILE}.new"));
-        std::fs::write(&new, text)?;
-        std::fs::rename(new, dir.join(FILE))
+        keep::write(&dir.join(FILE), &text, |b| Self::parse(b).is_some())
+    }
+
+    /// Whether to draw without the graphics card: for a week after it failed. By then
+    /// the driver may work again.
+    pub fn draw_simply(&self, now: SystemTime) -> bool {
+        let failed = self.drawing_failed_at.as_deref();
+        failed.is_some_and(|t| within(7, t, now))
     }
 
     /// Whether it is time to look for a new version without being asked.
@@ -153,5 +167,15 @@ mod tests {
         std::fs::write(dir.join(FILE), r#"{"later":null,"new thing":1}"#).unwrap();
         assert_eq!(Settings::load(&dir), Settings::default());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn simple_drawing_lasts_a_week() {
+        let at = |days: u64| SystemTime::UNIX_EPOCH + DAY * (20_000 + days as u32);
+        let mut s = Settings::default();
+        assert!(!s.draw_simply(at(0)));
+        s.drawing_failed_at = Some(rfc3339(at(0)));
+        assert!(s.draw_simply(at(0)) && s.draw_simply(at(6)));
+        assert!(!s.draw_simply(at(8)));
     }
 }

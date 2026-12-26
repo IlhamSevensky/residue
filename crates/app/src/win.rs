@@ -74,7 +74,7 @@ mod ffi {
 }
 
 #[cfg(windows)]
-fn hwnd<T: ComponentHandle>(app: &T) -> Option<isize> {
+pub fn hwnd<T: ComponentHandle>(app: &T) -> Option<isize> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     let handle = app.window().window_handle();
     match handle.window_handle().ok()?.as_raw() {

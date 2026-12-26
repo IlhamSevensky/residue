@@ -298,31 +298,42 @@ impl Store<'_> {
         !done && !item.state.held() && !is_gone(&kept)
     }
 
-    /// Deletes what is left of removals that were restored, deleted or never got
-    /// anywhere, and makes room again for the next record. It can take a while.
-    pub fn tidy(&self) {
-        for batch in self.batches() {
-            if self.look(&batch).is_some() {
-                continue;
-            }
-            let Err(e) = self.drop_batch(&batch) else {
-                continue;
-            };
+    /// Removals that were restored, deleted or never got anywhere, and of which
+    /// something is left.
+    pub fn left_over(&self) -> Vec<String> {
+        let mut all = self.batches();
+        all.retain(|b| self.look(b).is_none());
+        all
+    }
+
+    /// Deletes one of [`Store::left_over`], and makes room again for the next record.
+    /// It can take a while.
+    pub fn tidy(&self, batch: &str) {
+        if self.look(batch).is_some() {
+            return;
+        }
+        if let Err(e) = self.drop_batch(batch) {
             // It is shown from now on, so a person can see to it.
-            if let Ok(mut m) = self.load(&batch) {
-                let why = format!("Some files could not be deleted. {e}");
-                m.ended = Some(Ended::Failed(why));
+            if let Ok(mut m) = self.load(batch) {
+                m.ended = Some(Ended::Failed(format!(
+                    "Some files could not be deleted. {e}"
+                )));
                 let _ = self.save(&m);
             }
         }
-        if !self.batches().is_empty() {
-            let _ = self.keep_spare();
-        }
+        let _ = self.keep_spare();
     }
 
     /// Looks at what an interrupted removal or restore left behind and writes down
     /// what really happened to each item. Moves nothing.
     pub fn settle(&self, batch: &str) -> Result<Manifest, OpError> {
+        let m = self.settled(batch)?;
+        self.save(&m)?;
+        Ok(m)
+    }
+
+    /// The record as [`Store::settle`] would write it down. Changes nothing.
+    pub fn settled(&self, batch: &str) -> Result<Manifest, OpError> {
         let mut m = self.load(batch)?;
         let untouched = || Some("Not changed: the removal was interrupted.".to_string());
         for i in 0..m.items.len() {
@@ -350,7 +361,6 @@ impl Store<'_> {
                 _ => {}
             }
         }
-        self.save(&m)?;
         Ok(m)
     }
 
@@ -590,6 +600,55 @@ impl Store<'_> {
 
     fn has_items(&self, batch: &str) -> bool {
         fs::read_dir(self.dir(batch).join("items")).is_ok_and(|mut d| d.next().is_some())
+    }
+
+    /// Copies what is kept of a removal to a folder of the person's choice, for one
+    /// whose record can't be used. Every item gets a folder with its number. Links are
+    /// not followed. Returns how many files were copied, and what could not be.
+    pub fn copy_out(&self, batch: &str, to: &Path) -> Result<(u64, Vec<PathBuf>), OpError> {
+        if !valid_batch(batch) {
+            return Err(OpError::Refused("Not a quarantine entry.".into()));
+        }
+        let from = self.dir(batch);
+        // A new folder: nothing that is there already is written over.
+        let mut out = to.join(format!("Residue {batch}"));
+        for n in 2.. {
+            match fs::create_dir(&out) {
+                Ok(()) => break,
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists && n < 100 => {
+                    out = to.join(format!("Residue {batch} ({n})"));
+                }
+                Err(e) => return Err(io_err(e)),
+            }
+        }
+        let (mut files, mut left) = (0, Vec::new());
+        let mut stack = vec![(from.join("items"), out)];
+        while let Some((from, to)) = stack.pop() {
+            let entries = match fs::read_dir(&from) {
+                Ok(e) => e,
+                Err(_) => {
+                    left.push(from);
+                    continue;
+                }
+            };
+            for e in entries.flatten() {
+                let (from, to) = (e.path(), to.join(e.file_name()));
+                let copied = match e.file_type() {
+                    Ok(t) if t.is_dir() => fs::create_dir(&to).map(|()| {
+                        stack.push((from.clone(), to));
+                    }),
+                    Ok(t) if t.is_file() => fs::copy(&from, &to).map(|_| files += 1),
+                    Ok(_) => Err(io::ErrorKind::Unsupported.into()),
+                    Err(e) => Err(e),
+                };
+                match copied.map_err(io_err) {
+                    Ok(()) => {}
+                    Err(OpError::Full) => return Err(OpError::Full),
+                    Err(_) => left.push(from),
+                }
+            }
+        }
+        Ok((files, left))
     }
 
     /// Deletes a removal whose record can't be used any more, with all it holds.

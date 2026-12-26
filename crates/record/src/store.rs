@@ -5,6 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use residue_core::app::AppRecord;
+use residue_core::keep::{self, Kept};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 use crate::baseline::Baseline;
@@ -44,12 +45,7 @@ pub struct Files {
 }
 
 fn write_whole(path: &Path, value: &impl Serialize) -> io::Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let temp = path.with_extension("tmp");
-    std::fs::write(&temp, serde_json::to_vec(value)?)?;
-    std::fs::rename(&temp, path)
+    keep::replace(path, &serde_json::to_vec(value)?)
 }
 
 fn read<T: DeserializeOwned>(path: &Path) -> Option<T> {
@@ -85,8 +81,8 @@ impl Files {
 
     /// Forgets the running recording.
     pub fn end(&self) {
-        for f in ["active.json", "seen.json", "active.tmp", "seen.tmp"] {
-            let _ = std::fs::remove_file(self.running(f));
+        for f in ["active.json", "seen.json"] {
+            let _ = keep::forget(&self.running(f));
         }
     }
 
@@ -118,17 +114,17 @@ impl Files {
     /// Saves a record. What an earlier one of the same app knew stays.
     pub fn save(&self, mut r: AppRecord) -> io::Result<()> {
         let path = self.apps().join(AppRecord::file_name(&r.app.id));
-        let old = std::fs::read_to_string(&path)
-            .ok()
-            .and_then(|t| AppRecord::from_json(&t));
-        if let Some(old) = old {
-            r.take_over(old);
+        let parse = |b: &[u8]| AppRecord::from_json(std::str::from_utf8(b).ok()?);
+        match keep::read(&path, parse) {
+            Kept::Good(old) => r.take_over(old),
+            Kept::Busy(e) => return Err(e),
+            Kept::Missing | Kept::Damaged => {}
         }
-        write_whole(&path, &r)
+        keep::write(&path, &serde_json::to_vec(&r)?, |b| parse(b).is_some())
     }
 
     /// Deletes a record. Nothing the app made is touched.
     pub fn delete(&self, id: &str) -> io::Result<()> {
-        std::fs::remove_file(self.apps().join(AppRecord::file_name(id)))
+        keep::forget(&self.apps().join(AppRecord::file_name(id)))
     }
 }

@@ -346,6 +346,8 @@ fn forget_own_part(
     }
     fsops::delete_tree(&dir.join("quarantine"))?;
     if !keep {
+        // This window's own file is in there.
+        crate::session::end();
         fsops::delete_tree(&dir)?;
     }
     Ok(())

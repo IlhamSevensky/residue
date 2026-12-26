@@ -11,6 +11,7 @@ pub mod account;
 pub mod fsops;
 pub mod inuse;
 pub mod launch;
+pub mod life;
 pub mod machine;
 pub mod net;
 pub mod own;

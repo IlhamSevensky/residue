@@ -1,12 +1,14 @@
 //! What the window needs from the removal engine: the real one on Windows, and a
 //! made-up one elsewhere, so the screens can be worked on and tested anywhere.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use residue_core::app::AppRecord;
 use residue_core::history::OwnerHistory;
 use residue_core::{Finding, Target};
-use residue_removal::{Entry, OpError, Outcome, Picked, Removal, Scope, Watch};
+use residue_removal::{
+    Entry, Manifest, OpError, Outcome, Picked, Removal, Scope, Unfinished, Watch,
+};
 
 /// What could not be restored: which item, and why.
 #[derive(Debug, Clone)]
@@ -33,6 +35,17 @@ pub trait Desk {
     fn delete(&self, r: &Removal, watch: &dyn Watch) -> Result<(), OpError>;
     fn discard(&self, scope: Scope, batch: &str, watch: &dyn Watch) -> Result<(), OpError>;
     fn settle(&self, r: &Removal, watch: &dyn Watch) -> Result<(), OpError>;
+    /// How a removal, or a restore of it, was cut off, if it was.
+    fn unfinished(&self, r: &Removal) -> Option<Unfinished>;
+    /// What really happened to the items of a record that broke off.
+    fn settled(&self, m: &Manifest) -> Option<Manifest>;
+    fn needs_tidying(&self) -> bool;
+    /// Finishes deletions that were cut off.
+    fn tidy(&self);
+    /// Copies the files of a removal whose record can't be used.
+    fn save_copy(&self, scope: Scope, batch: &str, to: &Path) -> Result<(u64, usize), OpError>;
+    /// Letter of the drive that holds this record.
+    fn drive_of(&self, m: &Manifest) -> Option<char>;
     fn ignore_path(&self) -> Option<PathBuf>;
     /// Which installed app used which folder, as earlier scans saw it.
     fn history(&self) -> OwnerHistory;
@@ -92,6 +105,26 @@ impl Desk for residue_removal::Engine {
     fn settle(&self, r: &Removal, watch: &dyn Watch) -> Result<(), OpError> {
         self.settle(r, watch)
     }
+    fn unfinished(&self, r: &Removal) -> Option<Unfinished> {
+        self.unfinished(r)
+    }
+    fn settled(&self, m: &Manifest) -> Option<Manifest> {
+        self.settled(m)
+    }
+    fn needs_tidying(&self) -> bool {
+        self.needs_tidying()
+    }
+    fn tidy(&self) {
+        self.tidy();
+    }
+    fn save_copy(&self, scope: Scope, batch: &str, to: &Path) -> Result<(u64, usize), OpError> {
+        self.save_copy(scope, batch, to)
+    }
+    fn drive_of(&self, m: &Manifest) -> Option<char> {
+        let folder = self.folder_of(m)?;
+        let letter = folder.to_string_lossy().chars().next()?;
+        Some(letter.to_ascii_uppercase())
+    }
     fn ignore_path(&self) -> Option<PathBuf> {
         self.ignore_path()
     }
@@ -120,7 +153,7 @@ pub mod fake {
     //! "Back" finds something at its old place.
 
     use super::*;
-    use residue_removal::{Item, Manifest, Phase, State};
+    use residue_removal::{Ended, Item, Phase, State};
     use std::sync::Mutex;
     use std::time::Duration;
 
@@ -136,6 +169,53 @@ pub mod fake {
         } else {
             Scope::Machine
         }
+    }
+
+    /// A removal of 14 items, or a restore of 12, that broke off.
+    fn cut_off(restoring: bool) -> Removal {
+        let (all, done) = if restoring { (12, 8) } else { (14, 5) };
+        let item = |n: u32| Item {
+            n,
+            state: match (restoring, n <= done) {
+                (true, true) => State::Restored,
+                (true, false) | (false, true) => State::Moved,
+                (false, false) => State::Skipped,
+            },
+            target: Target::Folder {
+                path: format!(r"C:\Users\sam\AppData\Local\Tidepool\part {n}").into(),
+            },
+            app: "Tidepool Player".into(),
+            class: residue_core::EvidenceClass::Proof,
+            size_bytes: Some(31_000_000),
+            saved_sha256: None,
+            note: None,
+        };
+        let created_at = residue_core::time::rfc3339(std::time::SystemTime::now());
+        Removal {
+            group: "cut".into(),
+            created_at: created_at.clone(),
+            records: vec![Manifest {
+                manifest_version: 2,
+                ended: Some(if restoring {
+                    Ended::Closed
+                } else {
+                    Ended::Shutdown
+                }),
+                wanted: (done + 1..=all).filter(|_| restoring).collect(),
+                batch: "cut".into(),
+                group: "cut".into(),
+                tool_version: String::new(),
+                channel: residue_core::channel::Channel::Staging,
+                scope: Scope::User,
+                created_at,
+                items: (1..=all).map(item).collect(),
+            }],
+        }
+    }
+
+    /// A made-up situation, from the environment.
+    fn set(name: &str) -> Option<String> {
+        std::env::var(name).ok()
     }
 
     pub fn pause() {
@@ -171,13 +251,33 @@ pub mod fake {
             std::env::var_os("RESIDUE_PREVIEW_OTHER").is_none()
         }
         fn list(&self) -> Vec<Entry> {
-            HELD.lock()
-                .unwrap()
-                .iter()
-                .rev()
-                .cloned()
-                .map(Entry::Removal)
-                .collect()
+            static ONCE: std::sync::Once = std::sync::Once::new();
+            ONCE.call_once(|| {
+                if let Some(what) = set("RESIDUE_PREVIEW_CUT") {
+                    HELD.lock().unwrap().push(cut_off(what == "restore"));
+                }
+            });
+            let held = HELD.lock().unwrap();
+            let made = held.iter().rev().cloned().map(Entry::Removal);
+            let damaged = |why: &str, newer| Entry::Damaged {
+                scope: Scope::User,
+                batch: "20261226-194205-7f3a".into(),
+                folder: PathBuf::new(),
+                why: why.into(),
+                newer,
+            };
+            let odd = match set("RESIDUE_PREVIEW_DAMAGED").as_deref() {
+                Some("newer") => Some(damaged(
+                    "Made by a newer version of Residue. Update Residue to restore it.",
+                    true,
+                )),
+                Some(_) => Some(damaged(
+                    "The record of this removal was changed outside Residue.",
+                    false,
+                )),
+                None => None,
+            };
+            made.chain(odd).collect()
         }
         fn remove(&self, _: Option<&AppRecord>, picked: Vec<Picked>, watch: &dyn Watch) -> Outcome {
             watch.phase(Phase::Checking);
@@ -198,7 +298,9 @@ pub mod fake {
                 }
                 watch.phase(Phase::Working);
                 let mut m = Manifest {
-                    manifest_version: 1,
+                    manifest_version: 2,
+                    ended: None,
+                    wanted: Vec::new(),
                     batch: format!("{group}{s:?}"),
                     group: group.clone(),
                     tool_version: String::new(),
@@ -221,7 +323,11 @@ pub mod fake {
                         .collect(),
                 };
                 for i in 0..m.items.len() {
-                    if watch.stop() {
+                    let full = set("RESIDUE_PREVIEW_FULL")
+                        .and_then(|n| n.parse().ok())
+                        .is_some_and(|n: usize| i >= n);
+                    if full || watch.stop() {
+                        m.ended = Some(if full { Ended::Full } else { watch.why() });
                         m.items[i].state = State::Skipped;
                         m.items[i].note = Some("Stopped before this item.".into());
                         continue;
@@ -229,6 +335,9 @@ pub mod fake {
                     m.items[i].state = State::Moving;
                     watch.progress(&m);
                     pause();
+                    if i > 0 && set("RESIDUE_PREVIEW_OOPS").is_some() {
+                        panic!("a made-up error");
+                    }
                     if m.items[i].app.contains("Busy") {
                         m.items[i].state = State::Skipped;
                         m.items[i].note =
@@ -259,17 +368,29 @@ pub mod fake {
             &self,
             r: &Removal,
             which: Option<&[(Scope, u32)]>,
-            _: &dyn Watch,
+            watch: &dyn Watch,
         ) -> Vec<Trouble> {
-            pause();
             let mut held = HELD.lock().unwrap();
             let mut out = Vec::new();
             for mine in held.iter_mut().filter(|h| h.group == r.group) {
                 for m in &mut mine.records {
-                    for i in m.items.iter_mut().filter(|i| i.state.held()) {
-                        if which.is_some_and(|w| !w.contains(&(m.scope, i.n))) {
+                    let scope = m.scope;
+                    let asked = |n: u32| which.is_none_or(|w| w.contains(&(scope, n)));
+                    m.ended = None;
+                    m.wanted = m.held().map(|i| i.n).filter(|n| asked(*n)).collect();
+                    for at in 0..m.items.len() {
+                        let n = m.items[at].n;
+                        if !m.wanted.contains(&n) {
                             continue;
                         }
+                        if watch.stop() {
+                            m.ended = Some(watch.why());
+                            break;
+                        }
+                        watch.progress(m);
+                        pause();
+                        m.wanted.retain(|w| *w != n);
+                        let i = &mut m.items[at];
                         if i.app.contains("Back") {
                             out.push(Trouble {
                                 scope: m.scope,
@@ -292,8 +413,36 @@ pub mod fake {
         fn discard(&self, _: Scope, _: &str, _: &dyn Watch) -> Result<(), OpError> {
             Ok(())
         }
-        fn settle(&self, _: &Removal, _: &dyn Watch) -> Result<(), OpError> {
+        fn settle(&self, r: &Removal, _: &dyn Watch) -> Result<(), OpError> {
+            for h in HELD.lock().unwrap().iter_mut() {
+                for m in h.records.iter_mut().filter(|_| h.group == r.group) {
+                    m.ended = None;
+                    m.wanted.clear();
+                }
+            }
             Ok(())
+        }
+        fn unfinished(&self, r: &Removal) -> Option<Unfinished> {
+            r.unfinished(|m| Some(m.clone()), |_| false)
+        }
+        fn settled(&self, m: &Manifest) -> Option<Manifest> {
+            let mut m = m.clone();
+            for i in m.items.iter_mut().filter(|i| i.state == State::Moving) {
+                i.state = State::Skipped;
+            }
+            Some(m)
+        }
+        fn needs_tidying(&self) -> bool {
+            set("RESIDUE_PREVIEW_TIDY").is_some()
+        }
+        fn tidy(&self) {
+            pause();
+        }
+        fn save_copy(&self, _: Scope, _: &str, _: &Path) -> Result<(u64, usize), OpError> {
+            Ok((12, 0))
+        }
+        fn drive_of(&self, _: &Manifest) -> Option<char> {
+            Some('C')
         }
         fn ignore_path(&self) -> Option<PathBuf> {
             Some(std::env::temp_dir().join(format!("residue-preview-{}.json", std::process::id())))

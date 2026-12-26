@@ -1,7 +1,7 @@
 //! Residue's own setup: the small window that installs, updates and uninstalls, and
 //! the same questions over the main window when Residue is asked to remove itself.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -147,7 +147,8 @@ fn work<T: Pages>(
         until,
     };
     std::thread::spawn(move || {
-        let result = job(&live);
+        let result = crate::life::guard_work("setup", || job(&live))
+            .unwrap_or_else(|| Err(crate::life::broken()));
         let stopped = live.stop.load(Ordering::SeqCst);
         let _ = live.window.upgrade_in_event_loop(move |w| match result {
             Ok(()) => done(&w),
@@ -388,7 +389,7 @@ pub fn retry(app: &crate::MainWindow) {
 }
 
 /// The setup window, from start to end.
-pub fn run(removing: bool) -> Result<(), slint::PlatformError> {
+pub fn run(removing: bool, shown: &Cell<bool>) -> Result<(), slint::PlatformError> {
     let w = SetupWindow::new()?;
     let dark = win::apps_use_dark().unwrap_or(true);
     let ui = w.global::<Ui>();
@@ -437,6 +438,7 @@ pub fn run(removing: bool) -> Result<(), slint::PlatformError> {
         _ => slint::CloseRequestResponse::HideWindow,
     });
     w.show()?;
+    shown.set(true);
     let weak = w.as_weak();
     slint::Timer::single_shot(std::time::Duration::from_millis(50), move || {
         if let Some(w) = weak.upgrade() {

@@ -223,7 +223,7 @@ fn main() -> Result<()> {
 
 #[cfg(windows)]
 fn run_scan() -> Result<Report> {
-    residue_removal::full_scan(&|_, _| {}).map_err(anyhow::Error::msg)
+    residue_removal::full_scan(&|_, _| {}).map_err(anyhow::Error::new)
 }
 
 #[cfg(not(windows))]

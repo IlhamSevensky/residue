@@ -71,6 +71,17 @@ pub fn uptime() -> u64 {
     unsafe { windows::Win32::System::SystemInformation::GetTickCount64() / 1000 }
 }
 
+/// Windows' version, such as `10.0.26100`.
+pub fn windows_version() -> String {
+    let key = winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE)
+        .open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+    let read = |name: &str| -> String {
+        let k = key.as_ref().ok();
+        k.and_then(|k| k.get_value(name).ok()).unwrap_or_default()
+    };
+    format!("10.0.{}", read("CurrentBuildNumber"))
+}
+
 /// When this PC was last started.
 pub fn started() -> std::time::SystemTime {
     let now = std::time::SystemTime::now();

@@ -619,7 +619,9 @@ fn a_restore_cut_at_any_point_can_be_finished() {
         if (at, nth) == (Some(RestoreDone), 3) {
             // Everything is back; only the folder is left over.
             assert!(store.list().is_empty());
-            store.tidy();
+            for b in store.left_over() {
+                store.tidy(&b);
+            }
             assert!(!store.root.join(&m.batch).exists());
             assert_eq!(ops.state(), before);
             continue;
@@ -826,7 +828,9 @@ fn files_that_the_record_can_not_explain_are_kept() {
             m.items[0].saved_sha256 = None;
         }
         rewind(&store, &seals, &m);
-        store.tidy();
+        for b in store.left_over() {
+            store.tidy(&b);
+        }
         let list = store.list();
         assert!(matches!(list.as_slice(), [Listed::Batch(_)]), "{list:?}");
         let m = store.settle(&m.batch).unwrap();

@@ -54,29 +54,46 @@ impl Removal {
         self.records.iter().any(Manifest::interrupted)
     }
 
-    /// Whether, and how, this removal or a restore of it was cut off. The caller says
-    /// whether Windows has started since, for one that ended without a word.
-    pub fn unfinished(&self, restarted: impl Fn(&Manifest) -> bool) -> Option<Unfinished> {
-        let cut = self.records.iter().find(|m| {
-            m.interrupted() || matches!(m.ended, Some(Ended::Closed | Ended::Shutdown))
-        })?;
+    /// Whether, and how, this removal or a restore of it was cut off. `settled` says
+    /// what really happened to a half, and `restarted` whether Windows has started since,
+    /// for one that ended without a word.
+    pub fn unfinished(
+        &self,
+        settled: impl Fn(&Manifest) -> Option<Manifest>,
+        restarted: impl Fn(&Manifest) -> bool,
+    ) -> Option<Unfinished> {
+        let cut = self.records.iter().find(|m| was_cut(m))?;
         let why = match &cut.ended {
             Some(e) if !cut.interrupted() => e.clone(),
             _ if restarted(cut) => Ended::Shutdown,
             _ => Ended::Closed,
         };
         let restoring = !cut.wanted.is_empty();
-        let items = || self.records.iter().flat_map(|m| &m.items);
-        let done = items().filter(|i| match i.state {
-            State::Restored => restoring,
-            s => !restoring && s.held(),
-        });
+        let now: Vec<Manifest> = self
+            .records
+            .iter()
+            .map(|m| settled(m).unwrap_or_else(|| m.clone()))
+            .collect();
+        let items = || now.iter().flat_map(|m| &m.items);
+        let (mut done, mut all) = (0, 0);
+        for i in items().filter(|i| i.state != State::Deleted) {
+            all += 1;
+            done += usize::from(if restoring {
+                i.state == State::Restored
+            } else {
+                i.state.held()
+            });
+        }
         Some(Unfinished {
             restoring,
             why,
-            done: done.count(),
-            all: items().filter(|i| i.state != State::Deleted).count(),
+            done,
+            all,
         })
+    }
+
+    pub fn was_cut(&self) -> bool {
+        self.records.iter().any(was_cut)
     }
 
     /// The items that a restore which was cut off still has to bring back.
@@ -95,6 +112,12 @@ impl Removal {
     pub fn days_old(&self, now: std::time::SystemTime) -> u32 {
         residue_core::time::days_since(&self.created_at, now).unwrap_or(0)
     }
+}
+
+/// Whether a removal, or a restore of it, ended before its last item without the person
+/// having been told.
+fn was_cut(m: &Manifest) -> bool {
+    m.interrupted() || matches!(m.ended, Some(Ended::Closed | Ended::Shutdown))
 }
 
 /// Joins the two stores' lists, newest first, damaged records last.
