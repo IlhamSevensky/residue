@@ -3798,7 +3798,6 @@ dependencies = [
  "residue-scan",
  "residue-winsys",
  "serde_json",
- "windows 0.101.0",
  "winreg",
 ]
 
