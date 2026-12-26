@@ -352,7 +352,7 @@ fn picked_now() -> Vec<Finding> {
     })
 }
 
-fn kind_of(t: &Target) -> &'static str {
+pub fn kind_of(t: &Target) -> &'static str {
     kind_label(&Finding::new(
         t.clone(),
         String::new(),
@@ -558,7 +558,7 @@ fn finished(app: &MainWindow, out: Outcome, stopped: bool) {
 }
 
 /// `Today, 19:42` or `26 Dec 2026, 19:42`.
-fn when(rfc3339: &str) -> String {
+pub fn when(rfc3339: &str) -> String {
     const MONTHS: [&str; 12] = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ];

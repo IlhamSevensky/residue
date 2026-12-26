@@ -1,0 +1,512 @@
+// Recording an installation: the recorded apps, the running recording and what
+// it found. Follows the mockup for install recording.
+
+import { ScrollView } from "std-widgets.slint";
+import { Ui, P, Pill, GhostButton, PrimaryButton, Bar } from "theme.slint";
+import { Badge, Title, Body, PathText, Dialog, Middle, Eyebrow, Big } from "removal.slint";
+
+export struct RecordedApp {
+    title: string,
+    ini: string,
+    tint: color,
+    when: string,
+    count: string,
+    // Set when the recording could not see everything.
+    note: string,
+    state: int, // 0 installed, 1 no longer installed, 2 can't tell
+}
+
+export struct RecordedItem {
+    kind: string,
+    path: string,
+    why: string,
+    size: string,
+}
+
+// What the recording screens show and do. The rest of the window only opens
+// them, so they stay apart from the scan.
+export global Rec {
+    // 0 recorded apps, 1 getting ready, 2 recording, 3 result
+    in-out property <int> view;
+    in property <[RecordedApp]> apps;
+    in property <string> notice;
+
+    in-out property <bool> start-open;
+    // Asked after Windows' administrator question was answered with no.
+    in-out property <bool> no-permission-open;
+    // Closing the window while something is being recorded.
+    in-out property <bool> leaving-open;
+
+    in property <string> step;
+    in property <int> busy; // 0 can't tell, 1 the setup runs, 2 it has finished
+    in property <string> setup;
+    in property <int> found;
+    in property <bool> listening;
+    // Between Finish and the result.
+    in property <bool> ending;
+
+    in property <string> result-big;
+    in property <string> result-text;
+    in property <string> result-note;
+    in property <string> unsure-title;
+    in property <string> unsure-text;
+    in property <bool> has-result;
+
+    in-out property <bool> items-open;
+    in property <RecordedApp> item-app;
+    in property <[RecordedItem]> items;
+    in property <[RecordedItem]> unsure;
+    in property <string> item-notes;
+
+    // A recording that was never finished.
+    in property <string> unfinished;
+
+    callback choose-setup();
+    callback other-way();
+    callback ask-again();
+    callback record-anyway();
+    callback finish();
+    callback discard();
+    callback view-items(int);
+    callback view-result();
+    callback delete-recording();
+    callback finish-unfinished();
+    callback discard-unfinished();
+    callback leave(bool); // whether to finish first
+}
+
+component StatePill inherits Pill {
+    in property <int> state;
+    level: root.state == 0 ? 0 : root.state == 1 ? 1 : 3;
+    text: root.state == 0 ? "Installed" : root.state == 1 ? "No longer installed" : "Can't tell";
+}
+
+component RecordedCard inherits Rectangle {
+    in property <RecordedApp> data;
+    callback view();
+    border-radius: 18px;
+    background: ta.has-hover ? P.sf-hover : P.sf;
+    border-width: 1px;
+    border-color: ta.has-hover ? P.ln-hover : P.ln;
+    animate background, border-color { duration: 150ms; easing: ease-out; enabled: Ui.motion; }
+    ta := TouchArea { }
+    VerticalLayout {
+        padding: 18px;
+        spacing: 14px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 14px;
+            Badge { ini: root.data.ini; tint: root.data.tint; }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                Text { text: root.data.title; font-size: 17px; font-weight: 600; color: P.tx; overflow: elide; }
+                Text { text: root.data.when; font-size: 12px; color: P.tx2; overflow: elide; }
+            }
+        }
+        if root.data.note != "": Text {
+            text: root.data.note;
+            font-size: 12px;
+            color: P.mdt;
+            wrap: word-wrap;
+            min-width: 0px;
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            Text { text: root.data.count; font-size: 15px; font-weight: 600; color: P.tx; vertical-alignment: center; }
+            VerticalLayout {
+                alignment: center;
+                StatePill { state: root.data.state; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            GhostButton { text: "View items"; clicked => { root.view(); } }
+        }
+    }
+}
+
+component UnfinishedBar inherits Bar {
+    warn: true;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: 2px;
+        Text { text: "A recording wasn't finished"; font-size: 15px; font-weight: 600; color: P.tx; wrap: word-wrap; min-width: 0px; }
+        Text { text: Rec.unfinished; font-size: 13px; color: P.tx; wrap: word-wrap; min-width: 0px; }
+    }
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            spacing: 10px;
+            GhostButton { text: "Finish recording"; clicked => { Rec.finish-unfinished(); } }
+            GhostButton { text: "Discard"; clicked => { Rec.discard-unfinished(); } }
+        }
+    }
+}
+
+component FirstTime inherits Rectangle {
+    property <bool> pulse;
+    Timer {
+        interval: 800ms;
+        running: Ui.motion;
+        triggered => { root.pulse = !root.pulse; }
+    }
+    VerticalLayout {
+        alignment: center;
+        spacing: 24px;
+        padding-right: 24px;
+        if Rec.unfinished != "": HorizontalLayout {
+            padding-left: 24px;
+            padding-right: 16px;
+            UnfinishedBar { }
+        }
+        VerticalLayout {
+            spacing: 10px;
+            Eyebrow { text: "Record an installation"; horizontal-alignment: center; }
+            Text {
+                text: "Know what an app adds\nto this PC";
+                font-family: "Segoe UI Variable Display";
+                font-size: 40px;
+                font-weight: 700;
+                color: P.tx;
+                horizontal-alignment: center;
+            }
+            HorizontalLayout {
+                alignment: center;
+                Text {
+                    width: min(560px, root.width - 48px);
+                    text: "Residue writes down the files and settings an installer creates, so nothing has to be guessed when you remove the app later.";
+                    font-size: 16px;
+                    color: P.tx2;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 180px;
+                height: 180px;
+                border-radius: 90px;
+                accessible-role: button;
+                accessible-label: "Record";
+                accessible-action-default => { Rec.start-open = true; }
+                background: @radial-gradient(circle, #99f6e4 0%, #2dd4bf 40%, #0f766e 100%);
+                drop-shadow-color: root.pulse ? #2dd4bf90 : #2dd4bf30;
+                drop-shadow-blur: root.pulse ? 48px : 16px;
+                animate drop-shadow-color, drop-shadow-blur { duration: 800ms; easing: ease-in-out; enabled: Ui.motion; }
+                Text {
+                    text: "Record";
+                    font-family: "Segoe UI Variable Display";
+                    font-size: 26px;
+                    font-weight: 700;
+                    color: #0d0a1c;
+                }
+                TouchArea { clicked => { Rec.start-open = true; } }
+            }
+        }
+        Text {
+            text: Rec.notice != "" ? Rec.notice : "Recordings stay on this PC.";
+            font-size: 13px;
+            color: Rec.notice != "" ? P.act : P.tx2;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+component RecordedList inherits VerticalLayout {
+    sv := ScrollView {
+        property <int> columns: self.visible-width >= 1400px ? 3 : self.visible-width >= 860px ? 2 : 1;
+        property <length> room: self.visible-width - 56px;
+        property <length> card: (self.room - 14px * (self.columns - 1)) / self.columns;
+        content-width: self.visible-width;
+        VerticalLayout {
+            width: sv.visible-width;
+            alignment: start;
+            padding-top: 20px;
+            padding-left: 16px;
+            padding-right: 40px;
+            padding-bottom: 24px;
+            spacing: 22px;
+            if Rec.unfinished != "": UnfinishedBar { }
+            HorizontalLayout {
+                spacing: 24px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 6px;
+                    Eyebrow { text: "Recorded apps"; }
+                    Big { text: Rec.apps.length == 1 ? "1 app" : Rec.apps.length + " apps"; }
+                    Body { text: "Residue knows what these apps added to this PC."; }
+                    if Rec.notice != "": Text { text: Rec.notice; font-size: 13px; color: P.act; wrap: word-wrap; min-width: 0px; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    PrimaryButton { text: "Record an installation"; clicked => { Rec.start-open = true; } }
+                }
+            }
+            // Cards are dealt left to right into the columns.
+            HorizontalLayout {
+                spacing: 14px;
+                for col in sv.columns: VerticalLayout {
+                    width: sv.card;
+                    alignment: start;
+                    for a[n] in Rec.apps: VerticalLayout {
+                        if Math.mod(n, sv.columns) == col: VerticalLayout {
+                            padding-bottom: 14px;
+                            RecordedCard {
+                                data: a;
+                                view => { Rec.view-items(n); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component Working inherits Rectangle {
+    in property <bool> recording;
+    VerticalLayout {
+        alignment: center;
+        spacing: 24px;
+        padding-right: 24px;
+        Eyebrow { text: "Recording"; horizontal-alignment: center; }
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 180px;
+                height: 180px;
+                border-radius: 90px;
+                property <angle> turn;
+                Timer {
+                    interval: 33ms;
+                    running: Ui.motion && !(root.recording && Rec.busy == 2 && !Rec.ending);
+                    triggered => { parent.turn = Math.mod(parent.turn / 1deg + 4, 360) * 1deg; }
+                }
+                background: root.recording && Rec.busy == 2 && !Rec.ending ? @radial-gradient(circle, P.ac 0%, P.ac 100%) : @conic-gradient(from self.turn, P.ac 0deg, P.ac 80deg, P.sf2 80deg, P.sf2 360deg);
+                Rectangle {
+                    width: 160px;
+                    height: 160px;
+                    border-radius: 80px;
+                    background: Ui.dark ? #262626 : #f1f1f1;
+                    if root.recording: VerticalLayout {
+                        alignment: center;
+                        Text { text: Rec.listening || Rec.found > 0 ? Rec.found : "–"; font-family: "Segoe UI Variable Display"; font-size: 38px; font-weight: 700; color: P.tx; horizontal-alignment: center; }
+                        Text { text: Rec.found == 1 ? "change" : "changes"; font-size: 13px; color: P.tx2; horizontal-alignment: center; }
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            spacing: 8px;
+            Text {
+                text: !root.recording || Rec.ending ? Rec.step : Rec.busy == 2 ? "Setup has finished" : Rec.busy == 1 ? Rec.setup + " is running" : "Install the app now";
+                font-family: "Segoe UI Variable Display";
+                font-size: 28px;
+                font-weight: 700;
+                color: P.tx;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+            HorizontalLayout {
+                alignment: center;
+                Text {
+                    width: min(560px, root.width - 48px);
+                    text: !root.recording || Rec.ending ? "This can take a moment." : Rec.busy == 2 ? "Open the app once before you finish to also record the folders it creates on first start." : Rec.listening ? "Install the app as usual. Residue is recording." : "Install the app as usual. Residue compares this PC when you finish.";
+                    font-size: 15px;
+                    color: P.tx2;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        if root.recording: VerticalLayout {
+            spacing: 14px;
+            HorizontalLayout {
+                alignment: center;
+                spacing: 10px;
+                PrimaryButton { text: "Finish recording"; enabled: !Rec.ending; clicked => { Rec.finish(); } }
+                VerticalLayout {
+                    alignment: center;
+                    GhostButton { text: "Discard"; enabled: !Rec.ending; clicked => { Rec.discard(); } }
+                }
+            }
+            Text {
+                text: "Avoid installing other apps until you finish.";
+                font-size: 13px;
+                color: P.tx2;
+                horizontal-alignment: center;
+            }
+        }
+    }
+}
+
+component Result inherits Rectangle {
+    Middle {
+        width: root.width;
+        height: root.height;
+        VerticalLayout {
+            spacing: 4px;
+            Eyebrow { text: Rec.has-result ? "Recording saved" : "Nothing recorded"; }
+            Big { text: Rec.result-big; }
+            Body { text: Rec.result-text; }
+        }
+        if Rec.unsure-title != "": Bar {
+            warn: true;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                Text { text: Rec.unsure-title; font-size: 15px; font-weight: 600; color: P.tx; wrap: word-wrap; min-width: 0px; }
+                Text { text: Rec.unsure-text; font-size: 13px; color: P.tx; wrap: word-wrap; min-width: 0px; }
+            }
+        }
+        if Rec.result-note != "": Body { text: Rec.result-note; font-size: 13px; }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 10px;
+            if Rec.has-result: PrimaryButton { text: "View items"; clicked => { Rec.view-result(); } }
+            VerticalLayout {
+                alignment: center;
+                GhostButton { text: "Back to recorded apps"; clicked => { Rec.view = 0; } }
+            }
+        }
+    }
+}
+
+export component RecordView inherits Rectangle {
+    if Rec.view == 0 && Rec.apps.length == 0: FirstTime { width: root.width; height: root.height; }
+    if Rec.view == 0 && Rec.apps.length > 0: RecordedList { width: root.width; height: root.height; }
+    if Rec.view == 1 || Rec.view == 2: Working { width: root.width; height: root.height; recording: Rec.view == 2; }
+    if Rec.view == 3: Result { width: root.width; height: root.height; }
+}
+
+component StartDialog inherits Dialog {
+    label: "Record an installation";
+    dismiss => { Rec.start-open = false; }
+    Title { text: "Record an installation"; }
+    Body { text: "Choose the setup file and install as usual. Press Finish when you are done."; }
+    Bar {
+        Text {
+            text: "\u{EA18}";
+            font-family: "Segoe Fluent Icons";
+            font-size: 16px;
+            color: P.act;
+            vertical-alignment: center;
+        }
+        Body {
+            horizontal-stretch: 1;
+            font-size: 13px;
+            text: Ui.elevated ? "Residue sees which program creates each file, and doesn't change anything while it records." : "Windows asks for administrator permission once, so Residue can see which program creates each file. Residue doesn't change anything while it records.";
+        }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        GhostButton { text: "Cancel"; clicked => { Rec.start-open = false; } }
+        GhostButton { text: "Install another way"; clicked => { Rec.start-open = false; Rec.other-way(); } }
+        PrimaryButton { text: "Choose setup file"; clicked => { Rec.start-open = false; Rec.choose-setup(); } }
+    }
+}
+
+component NoPermissionDialog inherits Dialog {
+    label: "Record without permission?";
+    dismiss => { Rec.no-permission-open = false; }
+    Title { text: "Record without permission?"; }
+    Body { text: "Residue can still compare this PC before and after the installation. It can't tell which program created each item, so fewer items can be confirmed."; }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        GhostButton { text: "Cancel"; clicked => { Rec.no-permission-open = false; } }
+        GhostButton { text: "Ask again"; clicked => { Rec.no-permission-open = false; Rec.ask-again(); } }
+        PrimaryButton { text: "Record anyway"; clicked => { Rec.no-permission-open = false; Rec.record-anyway(); } }
+    }
+}
+
+component LeavingDialog inherits Dialog {
+    label: "Finish the recording first?";
+    dismiss => { Rec.leaving-open = false; }
+    Title { text: "Finish the recording first?"; }
+    Body { text: "Residue is still recording an installation. If you discard it, nothing is saved. The app you installed isn't changed."; }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        GhostButton { text: "Keep recording"; clicked => { Rec.leaving-open = false; } }
+        GhostButton { text: "Discard and close"; clicked => { Rec.leaving-open = false; Rec.leave(false); } }
+        PrimaryButton { text: "Finish recording"; clicked => { Rec.leaving-open = false; Rec.leave(true); } }
+    }
+}
+
+component ItemRows inherits VerticalLayout {
+    in property <[RecordedItem]> rows;
+    for r in root.rows: VerticalLayout {
+        Rectangle { height: 1px; background: P.ln; }
+        HorizontalLayout {
+            padding-top: 9px;
+            padding-bottom: 9px;
+            spacing: 12px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text { text: r.kind; font-size: 14px; font-weight: 600; color: P.tx; }
+                    Text { horizontal-stretch: 1; text: r.why; font-size: 12px; color: P.tx2; vertical-alignment: center; wrap: word-wrap; min-width: 0px; }
+                }
+                PathText { text: r.path; }
+            }
+            Text { text: r.size; font-size: 12px; color: P.tx2; }
+        }
+    }
+}
+
+component ItemsDialog inherits Dialog {
+    wanted: 720px;
+    label: Rec.item-app.title;
+    dismiss => { Rec.items-open = false; }
+    HorizontalLayout {
+        spacing: 14px;
+        Badge { ini: Rec.item-app.ini; tint: Rec.item-app.tint; }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Title { text: Rec.item-app.title; }
+            Text { text: Rec.item-app.when; font-size: 12px; color: P.tx2; overflow: elide; }
+        }
+        VerticalLayout {
+            alignment: center;
+            StatePill { state: Rec.item-app.state; }
+        }
+    }
+    if Rec.item-notes != "": Body { text: Rec.item-notes; font-size: 13px; color: P.mdt; }
+    list := ScrollView {
+        content-width: self.visible-width;
+        preferred-height: min(box.preferred-height, 400px);
+        min-height: 60px;
+        box := VerticalLayout {
+            width: list.visible-width;
+            alignment: start;
+            padding-right: 14px;
+            spacing: 14px;
+            ItemRows { rows: Rec.items; }
+            if Rec.unsure.length > 0: VerticalLayout {
+                spacing: 6px;
+                Text { text: "Not confirmed"; font-size: 15px; font-weight: 600; color: P.tx; }
+                Body { text: "New during the installation, but not treated as part of this app."; font-size: 13px; }
+                ItemRows { rows: Rec.unsure; }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        GhostButton { text: "Delete recording"; clicked => { Rec.items-open = false; Rec.delete-recording(); } }
+        PrimaryButton { text: "Close"; clicked => { Rec.items-open = false; } }
+    }
+}
+
+export component RecordDialogs inherits Rectangle {
+    if Rec.start-open: StartDialog { width: root.width; height: root.height; }
+    if Rec.no-permission-open: NoPermissionDialog { width: root.width; height: root.height; }
+    if Rec.items-open: ItemsDialog { width: root.width; height: root.height; }
+    if Rec.leaving-open: LeavingDialog { width: root.width; height: root.height; }
+}

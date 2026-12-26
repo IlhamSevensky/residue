@@ -4,7 +4,8 @@
 import { AboutSlint, Palette, ScrollView } from "std-widgets.slint";
 import { Ui, P, Pill, GhostButton, PrimaryButton, CheckBox, Bar } from "theme.slint";
 import { Pick, DetailsDialog, ReviewDialog, ConflictDialog, ProgressView, ResultView, QuarantineView, Details, ReviewRow, WorkRow, SkippedRow, QuarantineEntry, Conflict } from "removal.slint";
-export { Ui, P, Pick, Details, ReviewRow, WorkRow, SkippedRow, QuarantineEntry, Conflict }
+import { Rec, RecordView, RecordDialogs, RecordedApp, RecordedItem } from "record.slint";
+export { Ui, P, Pick, Rec, RecordedApp, RecordedItem, Details, ReviewRow, WorkRow, SkippedRow, QuarantineEntry, Conflict }
 
 export struct Item {
     kind: string,
@@ -382,7 +383,7 @@ export component MainWindow inherits Window {
     default-font-family: "Segoe UI Variable Text";
 
     in property <[Section]> sections;
-    // 0 home, 1 scanning, 2 results, 3 removing, 4 removal complete, 5 Quarantine
+    // 0 home, 1 scanning, 2 results, 3 removing, 4 removal complete, 5 Quarantine, 20 Record
     in-out property <int> screen: 0;
     in property <float> progress;
     in property <string> scan-where;
@@ -443,6 +444,7 @@ export component MainWindow inherits Window {
     callback undo-removal();
     callback show-leftovers();
     callback show-quarantine();
+    callback show-record();
     callback restore-item(int, int);
     callback restore-removal(int);
     callback delete-removal(int);
@@ -508,6 +510,15 @@ export component MainWindow inherits Window {
                     glyph: "\u{E74D}";
                     on: root.screen >= 2 && root.screen <= 4;
                     clicked => { root.show-leftovers(); }
+                }
+            }
+            HorizontalLayout {
+                alignment: center;
+                RailButton {
+                    label: Rec.view == 2 ? "Recording" : "Record";
+                    glyph: "\u{E7C8}";
+                    on: root.screen == 20;
+                    clicked => { root.show-record(); }
                 }
             }
             HorizontalLayout {
@@ -846,6 +857,7 @@ export component MainWindow inherits Window {
                 delete(e) => { root.delete-removal(e); }
                 open-folder(e) => { root.open-quarantined(e); }
             }
+            if root.screen == 20: RecordView { width: parent.width; height: parent.height; }
         }
     }
 
@@ -870,6 +882,8 @@ export component MainWindow inherits Window {
         dismiss => { root.conflict-open = false; }
         open-copy => { root.open-conflict-copy(); }
     }
+
+    RecordDialogs { width: root.width; height: root.height; }
 
     // About: a dialog over a blurred window, the Acrylic stand-in.
     if root.dialog: Rectangle {

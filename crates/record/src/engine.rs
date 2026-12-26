@@ -26,6 +26,7 @@ use crate::baseline;
 use crate::ledger::Ledger;
 use crate::recording::{self, Input, Interruption, Output};
 use crate::store::{Active, Files, Seen, ACTIVE_VERSION};
+use crate::{Listen, Status, Step};
 
 pub const RECORDER_ARG: &str = "--install-recorder";
 const STOP: &str = "stop";
@@ -209,36 +210,6 @@ impl Ear {
             Ear::Own { stop, .. } => stop.store(true, std::sync::atomic::Ordering::SeqCst),
         }
     }
-}
-
-/// Whether to find out who makes what.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Listen {
-    /// Only compare before and after. Nobody is asked for permission.
-    No,
-    Yes,
-    /// Uses the administrator helper even when it isn't needed, to test it.
-    WithHelper,
-}
-
-/// What is being done while a recording starts or ends.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Step {
-    Looking,
-    AskingForAdmin,
-    StartingSetup,
-    Comparing,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Status {
-    /// Whether the setup, or something it started, still runs. `None` when that
-    /// can't be told.
-    pub busy: Option<bool>,
-    /// Files, folders and keys seen so far.
-    pub found: usize,
-    /// Whether Residue can see which program makes what.
-    pub listening: bool,
 }
 
 pub struct Recorder {

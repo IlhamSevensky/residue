@@ -93,7 +93,7 @@ component Shield inherits Text {
     accessible-label: "Needs administrator permission";
 }
 
-component Badge inherits Rectangle {
+export component Badge inherits Rectangle {
     in property <string> ini;
     in property <color> tint;
     width: 44px;
@@ -108,7 +108,7 @@ component Badge inherits Rectangle {
     }
 }
 
-component Title inherits Text {
+export component Title inherits Text {
     font-family: "Segoe UI Variable Display";
     font-size: 22px;
     font-weight: 700;
@@ -117,14 +117,14 @@ component Title inherits Text {
     min-width: 0px;
 }
 
-component Body inherits Text {
+export component Body inherits Text {
     font-size: 14px;
     color: P.tx2;
     wrap: word-wrap;
     min-width: 0px;
 }
 
-component PathText inherits Text {
+export component PathText inherits Text {
     font-family: "Cascadia Mono";
     font-size: 12px;
     color: P.tx2;
@@ -133,7 +133,7 @@ component PathText inherits Text {
 }
 
 // The dialog surface: Acrylic over a dimmed window.
-component Dialog inherits Rectangle {
+export component Dialog inherits Rectangle {
     in property <length> wanted: 640px;
     in property <string> label;
     callback dismiss();
@@ -358,7 +358,7 @@ export component ConflictDialog inherits Dialog {
 }
 
 // A column in the middle of the window for progress and result.
-component Middle inherits HorizontalLayout {
+export component Middle inherits HorizontalLayout {
     alignment: center;
     VerticalLayout {
         width: min(640px, root.width - 48px);
@@ -370,14 +370,14 @@ component Middle inherits HorizontalLayout {
     }
 }
 
-component Eyebrow inherits Text {
+export component Eyebrow inherits Text {
     font-size: 13px;
     font-weight: 600;
     letter-spacing: 1px;
     color: P.act;
 }
 
-component Big inherits Text {
+export component Big inherits Text {
     font-family: "Segoe UI Variable Display";
     font-size: 56px;
     font-weight: 700;

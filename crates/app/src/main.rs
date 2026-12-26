@@ -12,8 +12,10 @@ use residue_core::Report;
 use slint::ComponentHandle;
 
 mod desk;
+mod recording;
 mod removal;
 mod results;
+mod tape;
 mod win;
 
 /// %LOCALAPPDATA%\Residue (or Residue Staging): reports and owner history.
@@ -106,6 +108,10 @@ fn main() -> Result<(), slint::PlatformError> {
     // Started by Windows as administrator for one job: no window then.
     #[cfg(windows)]
     if let Some(code) = residue_removal::run_if_helper() {
+        std::process::exit(code);
+    }
+    #[cfg(windows)]
+    if let Some(code) = residue_record::run_if_recorder() {
         std::process::exit(code);
     }
     // OpenGL (FemtoVG) in an opaque window: Windows draws Mica behind it.
@@ -217,12 +223,14 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
     app.on_run_as_admin(|| {
-        if win::relaunch_as_admin() {
+        // A recording would end with this window.
+        if !recording::is_on() && win::relaunch_as_admin() {
             let _ = slint::quit_event_loop();
         }
     });
 
     removal::connect(&app);
+    recording::connect(&app);
 
     // For screenshots and UI work: show a saved report instead of scanning.
     if let Some(path) = std::env::var_os("RESIDUE_PREVIEW_REPORT") {
