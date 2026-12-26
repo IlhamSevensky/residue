@@ -45,6 +45,15 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   Installer and drive types.
 - `residue scan` command with a summary and a JSON report. Protected findings are
   labelled Protected with the reason, and not counted as safe to remove.
+- The Residue app (Slint, Option B "Bold"): a Scan screen with the big scan
+  button and "Run as administrator", a progress ring with what is being read, and
+  a Results screen with one card per app (Safe to remove, Check first, Your call),
+  the items behind each card, what they take up, and a separate "Left alone"
+  card for protected items. Export report saves the JSON and shows it in File
+  Explorer. Mica on Windows 11, the Windows light or dark theme, Windows 11 style
+  card hover, and no animations when Windows turns them off. About shows the
+  version, the data folder and the Slint attribution.
+- App icon: the scan ring. Staging builds carry an amber "S" badge.
 - Branch and release rules (CONTRIBUTING.md), a Release workflow that tags and
   publishes `residue.exe`, a daily `cargo audit` check, and `whats-new.json` for
   the in-app "What's new".

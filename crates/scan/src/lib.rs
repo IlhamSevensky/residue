@@ -16,6 +16,7 @@ use residue_core::protect::{self, ProtectedRoots};
 use residue_core::system::{DriveKind, PathState, ShortcutPlace, SystemView};
 use residue_core::*;
 
+pub mod summary;
 mod unclaimed;
 
 /// Settings for one scan.
@@ -39,13 +40,34 @@ pub fn scan_with_history(
     view: &dyn SystemView,
     config: &ScanConfig,
 ) -> (Report, residue_core::history::OwnerHistory) {
+    scan_with_progress(view, config, &|_, _| {})
+}
+
+/// Like [`scan_with_history`], and tells `progress` how far it is (0.0 to 1.0)
+/// and what it is reading, in words for the scan screen.
+pub fn scan_with_progress(
+    view: &dyn SystemView,
+    config: &ScanConfig,
+    progress: &dyn Fn(f32, &str),
+) -> (Report, residue_core::history::OwnerHistory) {
     // Every source is read once; the detectors and the alive inventory share it.
+    progress(0.02, "Reading startup entries…");
+    let run = view.run_values();
+    progress(0.06, "Reading installed apps…");
+    let uninstall = view.uninstall_entries();
+    progress(0.12, "Checking services…");
+    let services = view.services();
+    progress(0.18, "Checking Start menu and desktop shortcuts…");
+    let shortcuts = view.shortcuts();
+    progress(0.30, "Checking scheduled tasks…");
+    let tasks = view.tasks();
+    progress(0.40, "Reading the registry…");
     let inv = Inventory {
-        run: view.run_values(),
-        uninstall: view.uninstall_entries(),
-        services: view.services(),
-        shortcuts: view.shortcuts(),
-        tasks: view.tasks(),
+        run,
+        uninstall,
+        services,
+        shortcuts,
+        tasks,
         app_paths: view.app_paths(),
         shared: view.shared_dlls(),
         open_with: view.open_with(),
@@ -66,6 +88,7 @@ pub fn scan_with_history(
         items: config.history.owners.len(),
         reason: None,
     });
+    progress(0.45, "Checking Windows Installer…");
     let msi = s.msi_products();
     s.run_values();
     s.uninstall_entries(msi.as_ref());
@@ -75,7 +98,9 @@ pub fn scan_with_history(
     s.app_paths();
     s.shared_dlls();
     s.open_with();
+    progress(0.55, "Looking for leftover folders…");
     unclaimed::detect(&mut s);
+    progress(0.97, "Grouping by app…");
 
     let history = s.history;
     let mut findings = s.findings;

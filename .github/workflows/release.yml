@@ -39,9 +39,12 @@ jobs:
           VERSION: ${{ steps.v.outputs.version }}
         run: |
           cargo test --workspace --locked
-          cargo build --release --locked -p residue-cli
+          cargo build --release --locked -p residue-cli -p residue-app
           # A prod build must call itself Residue with the plain version.
           [ "$(./target/release/residue.exe --version | tr -d '\r')" = "residue $VERSION" ]
+          mkdir -p dist
+          cp target/release/residue-app.exe dist/residue.exe
+          cp target/release/residue.exe dist/residue-cli.exe
       - if: steps.v.outputs.skip == 'false'
         name: Publish release
         env:
@@ -52,5 +55,5 @@ jobs:
             /^## \[/ { if (on) exit; if (index($0, "[" v "]")) { on = 1; next } }
             on { print }' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "Residue $VERSION" > notes.md
-          gh release create "v$VERSION" target/release/residue.exe \
+          gh release create "v$VERSION" dist/residue.exe dist/residue-cli.exe \
             --target "$GITHUB_SHA" --title "Residue $VERSION" --notes-file notes.md

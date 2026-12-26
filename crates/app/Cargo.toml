@@ -1,0 +1,25 @@
+[package]
+name = "residue-app"
+description = "The Residue app: Scan and Results screens in Slint."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "residue-app"
+path = "src/main.rs"
+
+[dependencies]
+residue-core.workspace = true
+residue-scan.workspace = true
+serde_json.workspace = true
+slint = { version = "=1.19.1", features = ["raw-window-handle-06", "unstable-winit-030"] }
+raw-window-handle = "=0.6.2"
+
+[target.'cfg(windows)'.dependencies]
+residue-winsys.workspace = true
+
+[build-dependencies]
+slint-build = "=1.19.1"
+winresource = "=0.1.34"

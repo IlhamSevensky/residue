@@ -40,6 +40,9 @@ More sources (file types, fonts) are planned; see [docs/phase-1.md](docs/phase-1
 
 ## Usage
 
+`residue.exe` is the app: press Scan, then look through the cards. Nothing is
+changed. `residue-cli.exe` does the same scan from a terminal:
+
 ```
 residue scan              # summary, report saved to %LOCALAPPDATA%\Residue\reports
                           # (Residue Staging for staging builds)
@@ -71,7 +74,8 @@ runs with `RESIDUE_PLANT_TESTS=1` (CI sets it on a throwaway runner).
 | `crates/core` | Report model, path and command-line parsing, protected rules |
 | `crates/scan` | The detectors; work against a `SystemView` so they can be tested anywhere |
 | `crates/winsys` | `SystemView` for real Windows: registry, services, Windows Installer, drives |
-| `crates/cli` | The `residue` command |
+| `crates/cli` | The command line (`residue-cli.exe`) |
+| `crates/app` | The app (`residue.exe`): Slint UI, Mica, icon |
 
 ## Branches and releases
 

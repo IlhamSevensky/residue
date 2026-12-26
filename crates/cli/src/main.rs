@@ -48,7 +48,7 @@ fn run_scan() -> Result<Report> {
     let history_path = data_dir()?.join("history.json");
     let history = std::fs::read_to_string(&history_path)
         .map(|t| OwnerHistory::from_json(&t))
-        .unwrap_or_else(|_| OwnerHistory::new());
+        .unwrap_or_default();
     let config = residue_scan::ScanConfig {
         roots: residue_winsys::protected_roots(&env),
         windows_dir: env("SystemRoot"),

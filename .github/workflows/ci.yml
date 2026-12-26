@@ -39,18 +39,19 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
-      - run: cargo build --release --locked -p residue-cli
+      - run: cargo build --release --locked -p residue-cli -p residue-app
       - name: Scan the runner
         shell: pwsh
         run: |
-          Copy-Item target/release/residue.exe residue-staging.exe
-          ./residue-staging.exe --version
-          ./residue-staging.exe scan --out scan-report.json
-          $f = Get-Item residue-staging.exe
-          "residue-staging.exe: {0:N2} MB" -f ($f.Length / 1MB) | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/residue-app.exe dist/residue-staging.exe
+          Copy-Item target/release/residue.exe dist/residue-cli-staging.exe
+          ./dist/residue-cli-staging.exe --version
+          ./dist/residue-cli-staging.exe scan --out dist/scan-report.json
+          foreach ($f in Get-ChildItem dist/*.exe) {
+            "{0}: {1:N2} MB" -f $f.Name, ($f.Length / 1MB) | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: residue-staging-windows
-          path: |
-            residue-staging.exe
-            scan-report.json
+          path: dist/

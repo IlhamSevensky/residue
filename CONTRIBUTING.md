@@ -16,9 +16,10 @@ Staging and production builds never look alike or share data:
 | | Staging | Production |
 |---|---|---|
 | Name | Residue Staging | Residue |
-| Program | `residue-staging.exe` | `residue.exe` |
+| App | `residue-staging.exe` | `residue.exe` |
+| Command line | `residue-cli-staging.exe` | `residue-cli.exe` |
 | Version shown | `0.1.0-staging+abc1234` | `0.1.0` |
-| Icon (from phase 1b) | Residue icon with an amber staging badge | Residue icon |
+| Icon | Scan ring with an amber "S" badge | Scan ring |
 | Data folder | `%LOCALAPPDATA%\Residue Staging` | `%LOCALAPPDATA%\Residue` |
 
 Only the `Release` workflow builds production, by setting `RESIDUE_CHANNEL=prod`.
@@ -60,6 +61,10 @@ means, or removes a field, bumps that number in the same commit and is listed in
 `CHANGELOG.md`. Adding a new optional field does not.
 
 ## Testing a change
+
+To look at the Results screen without scanning (for example on Linux, or for
+screenshots), point the app at a saved report:
+`RESIDUE_PREVIEW_REPORT=path/to/scan.json cargo run -p residue-app`.
 
 `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`
 and `cargo test --workspace` must pass. CI runs them on Linux (core and scan) and

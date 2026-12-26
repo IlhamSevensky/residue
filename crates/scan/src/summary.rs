@@ -1,0 +1,227 @@
+//! Groups a report's findings by app for the Results screen, and words for
+//! sizes and item kinds. Pure Rust, so it is tested on any OS.
+
+use residue_core::{EvidenceClass, Finding, Report, Target};
+
+/// One card on the Results screen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppGroup {
+    pub app: String,
+    /// The strongest class among the group's items.
+    pub class: EvidenceClass,
+    /// Bytes of the folders that could be measured.
+    pub size_bytes: u64,
+    /// Indexes into `report.findings`, strongest first.
+    pub items: Vec<usize>,
+}
+
+/// Everything the Results screen shows.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Summary {
+    pub groups: Vec<AppGroup>,
+    /// Findings a protected rule applies to: listed apart, never selectable.
+    pub protected: Vec<usize>,
+    /// Bytes of all unprotected folders that could be measured.
+    pub total_bytes: u64,
+}
+
+fn group_key(app: &str) -> String {
+    app.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+pub fn summarize(report: &Report) -> Summary {
+    let mut groups: Vec<(String, AppGroup)> = Vec::new();
+    let mut protected = Vec::new();
+    let mut total = 0u64;
+    for (i, f) in report.findings.iter().enumerate() {
+        if f.protected.is_some() {
+            protected.push(i);
+            continue;
+        }
+        let size = f.size_bytes.unwrap_or(0);
+        total += size;
+        let key = group_key(&f.app_guess);
+        match groups.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, g)) => {
+                g.items.push(i);
+                g.size_bytes += size;
+                g.class = g.class.min(f.class);
+            }
+            None => groups.push((
+                key,
+                AppGroup {
+                    app: f.app_guess.clone(),
+                    class: f.class,
+                    size_bytes: size,
+                    items: vec![i],
+                },
+            )),
+        }
+    }
+    let mut groups: Vec<AppGroup> = groups.into_iter().map(|(_, g)| g).collect();
+    for g in &mut groups {
+        g.items.sort_by_key(|&i| {
+            (
+                report.findings[i].class,
+                std::cmp::Reverse(report.findings[i].score),
+            )
+        });
+    }
+    groups.sort_by(|a, b| {
+        a.class
+            .cmp(&b.class)
+            .then(b.size_bytes.cmp(&a.size_bytes))
+            .then(a.app.to_lowercase().cmp(&b.app.to_lowercase()))
+    });
+    Summary {
+        groups,
+        protected,
+        total_bytes: total,
+    }
+}
+
+/// "412 MB", "1.1 GB", "18 KB", "0 B".
+pub fn format_size(bytes: u64) -> String {
+    const KB: f64 = 1024.0;
+    let b = bytes as f64;
+    if b >= KB * KB * KB {
+        format!("{:.1} GB", b / (KB * KB * KB))
+    } else if b >= KB * KB {
+        format!("{:.0} MB", b / (KB * KB))
+    } else if b >= KB {
+        format!("{:.0} KB", b / KB)
+    } else {
+        format!("{bytes} B")
+    }
+}
+
+/// Short name for what a finding is, for the item's tag.
+pub fn kind_label(f: &Finding) -> &'static str {
+    match &f.target {
+        Target::Folder { .. } => "Folder",
+        Target::File { .. } => "File",
+        Target::Shortcut { .. } => "Shortcut",
+        Target::Service { .. } => "Service",
+        Target::Task { .. } => "Scheduled task",
+        Target::RegValue { key, .. } if key.to_lowercase().ends_with("shareddlls") => {
+            "Shared file count"
+        }
+        Target::RegValue { .. } => "Startup entry",
+        Target::RegKey { key, .. } => {
+            let k = key.to_lowercase();
+            if k.contains(r"\uninstall\") {
+                "Installed apps entry"
+            } else if k.contains(r"\app paths\") {
+                "App path"
+            } else if k.contains(r"\classes\applications\") {
+                "Open with entry"
+            } else {
+                "Settings"
+            }
+        }
+    }
+}
+
+/// Up to two letters for the card's badge: "Bluefin Photo Editor" gives "BP".
+pub fn initials(app: &str) -> String {
+    let words: Vec<&str> = app
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
+    let s: String = match words.as_slice() {
+        [] => "?".into(),
+        [one] => one.chars().take(2).collect(),
+        [a, b, ..] => a.chars().take(1).chain(b.chars().take(1)).collect(),
+    };
+    s.to_uppercase()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use residue_core::*;
+
+    fn f(
+        app: &str,
+        class: EvidenceClass,
+        target: Target,
+        size: Option<u64>,
+        protected: bool,
+    ) -> Finding {
+        let mut x = Finding::new(target, app.into(), class, 50, vec![], String::new());
+        x.size_bytes = size;
+        x.protected = protected.then(|| "x".into());
+        x.settle()
+    }
+
+    #[test]
+    fn groups_by_app_strongest_first() {
+        let folder = |p: &str| Target::Folder { path: p.into() };
+        let report = Report {
+            schema_version: SCHEMA_VERSION,
+            tool_version: "t".into(),
+            channel: residue_core::channel::Channel::Staging,
+            scanned_at: "t".into(),
+            machine: MachineInfo {
+                os: "t".into(),
+                elevated: false,
+            },
+            coverage: vec![],
+            findings: vec![
+                f(
+                    "Old Editor",
+                    EvidenceClass::Weak,
+                    folder(r"C:\a"),
+                    Some(3 << 20),
+                    false,
+                ),
+                f(
+                    "Harbor VPN",
+                    EvidenceClass::Proof,
+                    Target::Service { name: "h".into() },
+                    None,
+                    false,
+                ),
+                f(
+                    "harbor vpn",
+                    EvidenceClass::Weak,
+                    folder(r"C:\b"),
+                    Some(1 << 20),
+                    false,
+                ),
+                f(
+                    "Windows thing",
+                    EvidenceClass::Proof,
+                    Target::Task {
+                        path: r"\Microsoft\x".into(),
+                    },
+                    None,
+                    true,
+                ),
+            ],
+        };
+        let s = summarize(&report);
+        assert_eq!(s.groups.len(), 2);
+        assert_eq!(s.groups[0].app, "Harbor VPN");
+        assert_eq!(s.groups[0].class, EvidenceClass::Proof);
+        assert_eq!(s.groups[0].items, vec![1, 2]);
+        assert_eq!(s.groups[0].size_bytes, 1 << 20);
+        assert_eq!(s.protected, vec![3]);
+        assert_eq!(s.total_bytes, 4 << 20);
+    }
+
+    #[test]
+    fn words() {
+        assert_eq!(format_size(0), "0 B");
+        assert_eq!(format_size(18 * 1024), "18 KB");
+        assert_eq!(format_size(412 * 1024 * 1024), "412 MB");
+        assert_eq!(format_size(1_181_116_006), "1.1 GB");
+        assert_eq!(initials("Bluefin Photo Editor"), "BP");
+        assert_eq!(initials("Vendor.Gone"), "VG");
+        assert_eq!(initials("dbg"), "DB");
+        assert_eq!(initials(""), "?");
+    }
+}

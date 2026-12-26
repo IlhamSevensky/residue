@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 /// Bump when the meaning of a field changes (see CONTRIBUTING.md, Format versions).
 pub const HISTORY_VERSION: u32 = 1;
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OwnerHistory {
     pub version: u32,
     pub owners: Vec<Owned>,
@@ -24,6 +24,12 @@ pub struct Owned {
     pub app: String,
     /// Date (YYYY-MM-DD) the app was last seen installed while using the folder.
     pub last_seen: String,
+}
+
+impl Default for OwnerHistory {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl OwnerHistory {
