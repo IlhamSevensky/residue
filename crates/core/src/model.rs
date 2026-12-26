@@ -128,6 +128,9 @@ pub enum EvidenceKind {
     OwnerUninstalled,
     /// Something in it changed recently, so an app may still use it.
     RecentlyChanged,
+    /// Something on this PC has a name that begins with the same letters. Another app,
+    /// most likely.
+    SimilarName,
     /// A folder that holds no files at all.
     EmptyFolder,
     /// The list of known apps says whose folder it is.

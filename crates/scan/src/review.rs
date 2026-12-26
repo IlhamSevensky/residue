@@ -9,7 +9,7 @@ use residue_core::*;
 
 use crate::apps::{
     any_installed, empty_menu_folders, empty_parents, guests, is_settings, list, programs_of,
-    shared_by_name, why_used,
+    shared_by_name, similar_to, why_used,
 };
 use crate::unclaimed::alive;
 use crate::{Inventory, Scan, ScanConfig};
@@ -332,6 +332,14 @@ fn finding(
             },
         );
     }
+    let used = why_used(others, i);
+    // Told apart by its name alone, so the person decides.
+    let similar = similar_to(others, i).filter(|_| used.is_none());
+    let class = match similar {
+        Some(_) if class == EvidenceClass::Proof => EvidenceClass::Strong,
+        _ => class,
+    };
+    evidence.extend(similar);
     let score = if class == EvidenceClass::Proof {
         95
     } else {
@@ -348,7 +356,7 @@ fn finding(
     f.size_bytes = contents.as_ref().filter(|c| c.complete).map(|c| c.bytes);
     f.contents = contents;
     // Who uses it now counts, not who did when the record was made.
-    f.protected = protect::check(&f.target, &s.config.roots).or_else(|| why_used(others, i));
+    f.protected = protect::check(&f.target, &s.config.roots).or(used);
     Some(f.settle())
 }
 

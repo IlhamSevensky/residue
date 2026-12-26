@@ -16,6 +16,97 @@ const SUFFIXES: [&str; 10] = [
     "limited",
 ];
 
+/// A name as its letters and digits, and where its words end: at a space or sign, where
+/// a capital starts a new word, and between letters and digits. So "Zephyr" is a word of
+/// "Zephyr Note", "zephyr-note" and "ZephyrNote", but not of "Zephyrnote".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Name {
+    key: String,
+    ends: Vec<usize>,
+    /// Nothing in it tells its words apart: all lowercase, without spaces or signs.
+    plain: bool,
+}
+
+/// How much two names have in common.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Likeness {
+    /// The same letters: "GitHubDesktop" and "GitHub Desktop".
+    Same,
+    /// One begins with all the words of the other.
+    Words,
+    /// One begins with the other's letters, in the middle of a word.
+    Letters,
+    Different,
+}
+
+impl Name {
+    pub fn of(text: &str) -> Self {
+        let all: Vec<char> = text.chars().collect();
+        let mut n = Name {
+            key: String::new(),
+            ends: Vec::new(),
+            plain: all.iter().all(|c| c.is_lowercase()),
+        };
+        // Neither a capital nor a small letter: writing without words apart.
+        let no_case = |c: char| c.is_alphabetic() && !c.is_lowercase() && !c.is_uppercase();
+        for (i, c) in all.iter().copied().enumerate() {
+            if !c.is_alphanumeric() {
+                n.end_word();
+                continue;
+            }
+            let next_is_small = all.get(i + 1).is_some_and(|n| n.is_lowercase());
+            let before = i.checked_sub(1).map(|b| all[b]);
+            let starts = before.is_some_and(|b| {
+                b.is_alphanumeric()
+                    && ((b.is_lowercase() && c.is_uppercase())
+                        || (b.is_uppercase() && c.is_uppercase() && next_is_small)
+                        || b.is_numeric() != c.is_numeric()
+                        || no_case(b)
+                        || no_case(c))
+            });
+            if starts {
+                n.end_word();
+            }
+            n.key.extend(c.to_lowercase());
+        }
+        n
+    }
+
+    fn end_word(&mut self) {
+        let at = self.key.len();
+        if at > 0 && self.ends.last() != Some(&at) {
+            self.ends.push(at);
+        }
+    }
+
+    /// Its letters and digits, in lowercase.
+    pub fn key(&self) -> &str {
+        &self.key
+    }
+
+    pub fn is_plain(&self) -> bool {
+        self.plain
+    }
+
+    pub fn likeness(&self, other: &Name) -> Likeness {
+        if self.key == other.key {
+            return Likeness::Same;
+        }
+        let (short, long) = if self.key.len() < other.key.len() {
+            (self, other)
+        } else {
+            (other, self)
+        };
+        if short.key.is_empty() || !long.key.starts_with(&short.key) {
+            Likeness::Different
+        } else if long.ends.contains(&short.key.len()) {
+            Likeness::Words
+        } else {
+            Likeness::Letters
+        }
+    }
+}
+
 /// Removes trailing versions, architecture tags, `(...)`/`[...]` parts and `(R)`/`(TM)`.
 pub fn clean_app_name(name: &str) -> String {
     let mut s = name
@@ -189,6 +280,46 @@ pub fn name_from_path(path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn whole_words_only() {
+        let like = |a: &str, b: &str| {
+            let (a, b) = (Name::of(a), Name::of(b));
+            assert_eq!(a.likeness(&b), b.likeness(&a));
+            a.likeness(&b)
+        };
+        for (a, b) in [
+            ("GitHubDesktop", "GitHub Desktop"),
+            ("obs-studio", "OBS Studio"),
+            ("ZEPHYR", "zephyr"),
+        ] {
+            assert_eq!(like(a, b), Likeness::Same, "{a} {b}");
+        }
+        for (a, b) in [
+            ("Zephyr", "Zephyr Note"),
+            ("Zephyr", "ZephyrNote"),
+            ("zephyr", "zephyr-note"),
+            ("Zephyr", "zephyr2"),
+            ("GitHub", "GitHubDesktop"),
+            ("VS", "VSCode"),
+            ("Zephyrnote", "zephyrnote-updater"),
+            // Writing without spaces between words: better too much than too little.
+            ("微信", "微信输入法"),
+        ] {
+            assert_eq!(like(a, b), Likeness::Words, "{a} {b}");
+        }
+        for (a, b) in [
+            ("Zephyr", "Zephyrnote"),
+            ("Zephyr", "zephyrnote-updater"),
+            ("Orbit", "Orbital Systems"),
+        ] {
+            assert_eq!(like(a, b), Likeness::Letters, "{a} {b}");
+        }
+        assert_eq!(like("Orbit", "Tarnwick"), Likeness::Different);
+        assert_eq!(like("", "Tarnwick"), Likeness::Different);
+        assert!(Name::of("zephyrnote").is_plain());
+        assert!(!Name::of("Zephyrnote").is_plain());
+    }
+
     use super::*;
 
     #[test]

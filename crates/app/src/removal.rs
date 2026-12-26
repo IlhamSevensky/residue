@@ -532,7 +532,7 @@ fn details_of(id: usize, f: &Finding, blocked: Option<&String>, only_cache: bool
     let mut no = Vec::new();
     for e in &f.evidence {
         match e.kind {
-            EvidenceKind::RecentlyChanged => no.push(e.detail.clone()),
+            EvidenceKind::RecentlyChanged | EvidenceKind::SimilarName => no.push(e.detail.clone()),
             _ => yes.push(e.detail.clone()),
         }
     }
