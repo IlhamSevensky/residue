@@ -27,7 +27,7 @@ impl EvidenceClass {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Hive {
     #[serde(rename = "HKLM")]
     LocalMachine,

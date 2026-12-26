@@ -3855,6 +3855,7 @@ name = "residue-winsys"
 version = "0.0.0"
 dependencies = [
  "residue-core",
+ "serde_json",
  "windows 0.101.0",
  "winreg",
 ]
