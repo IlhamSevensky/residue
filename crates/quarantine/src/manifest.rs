@@ -139,6 +139,9 @@ pub enum Saved {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeySnapshot {
     pub name: String,
+    /// The key's class, which nearly no key has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub class: Option<String>,
     /// Owner, group and permissions, as an SDDL string.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sddl: Option<String>,

@@ -3831,6 +3831,7 @@ version = "0.0.0"
 dependencies = [
  "residue-core",
  "residue-quarantine",
+ "windows 0.101.0",
 ]
 
 [[package]]

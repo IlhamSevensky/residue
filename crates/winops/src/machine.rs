@@ -1,0 +1,219 @@
+//! The quarantine for things every user shares: a folder only administrators can
+//! change, and fingerprints of its records in a key only they can write.
+
+use std::path::Path;
+
+use residue_core::channel::Channel;
+use residue_quarantine::{OpError, Seal};
+use windows::core::{PCWSTR, PWSTR};
+use windows::Win32::Foundation::{LocalFree, HLOCAL};
+use windows::Win32::Security::Authorization::*;
+use windows::Win32::Security::*;
+use windows::Win32::Storage::FileSystem::*;
+
+use crate::{check, from_win, regops, wide, Handle};
+
+/// Administrators and Windows change it, everyone can read it, nothing is
+/// inherited from ProgramData (where any user may write).
+const LOCKED: &str = "O:BAG:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)";
+
+/// A security descriptor made from text.
+pub(crate) struct Descriptor(PSECURITY_DESCRIPTOR);
+
+impl Descriptor {
+    pub fn parse(sddl: &str) -> Result<Self, OpError> {
+        let w = wide(sddl);
+        let mut sd = PSECURITY_DESCRIPTOR::default();
+        // SAFETY: `w` is zero-terminated; Windows allocates the result.
+        unsafe {
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                PCWSTR(w.as_ptr()),
+                SDDL_REVISION_1,
+                &mut sd,
+                None,
+            )
+        }
+        .map_err(from_win)?;
+        Ok(Descriptor(sd))
+    }
+
+    pub fn as_ptr(&self) -> PSECURITY_DESCRIPTOR {
+        self.0
+    }
+}
+
+impl Drop for Descriptor {
+    fn drop(&mut self) {
+        // SAFETY: allocated by Windows with LocalAlloc, freed once.
+        unsafe { LocalFree(Some(HLOCAL(self.0 .0))) };
+    }
+}
+
+/// A descriptor as text.
+///
+/// # Safety
+/// `sd` must point to a valid security descriptor.
+pub(crate) unsafe fn sddl_of(
+    sd: PSECURITY_DESCRIPTOR,
+    what: OBJECT_SECURITY_INFORMATION,
+) -> Result<String, OpError> {
+    let mut text = PWSTR::null();
+    unsafe {
+        ConvertSecurityDescriptorToStringSecurityDescriptorW(
+            sd,
+            SDDL_REVISION_1,
+            what,
+            &mut text,
+            None,
+        )
+        .map_err(from_win)?;
+        let s = String::from_utf16_lossy(text.as_wide());
+        LocalFree(Some(HLOCAL(text.0.cast())));
+        Ok(s)
+    }
+}
+
+/// Owner, group and permissions of a file or folder.
+pub fn path_sddl(path: &Path) -> Result<String, OpError> {
+    let w = wide(path);
+    let what = OWNER_SECURITY_INFORMATION | GROUP_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION;
+    // SAFETY: strings and out pointers live through the calls; the descriptor is
+    // freed once.
+    unsafe {
+        let h = Handle(
+            CreateFileW(
+                PCWSTR(w.as_ptr()),
+                READ_CONTROL.0,
+                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                None,
+                OPEN_EXISTING,
+                FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+                None,
+            )
+            .map_err(from_win)?,
+        );
+        let mut sd = PSECURITY_DESCRIPTOR::default();
+        check(GetSecurityInfo(
+            h.0,
+            SE_FILE_OBJECT,
+            what,
+            None,
+            None,
+            None,
+            None,
+            Some(&mut sd),
+        ))?;
+        sddl_of(Descriptor(sd).as_ptr(), what)
+    }
+}
+
+/// Makes the locked folder `base` when it is missing. A folder that is already
+/// there with other permissions was not made by Residue and is refused.
+pub fn lock_down(base: &Path) -> Result<(), OpError> {
+    let d = Descriptor::parse(LOCKED)?;
+    let sa = SECURITY_ATTRIBUTES {
+        nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: d.as_ptr().0,
+        bInheritHandle: false.into(),
+    };
+    let w = wide(base);
+    // SAFETY: the descriptor and the path outlive the call.
+    match unsafe { CreateDirectoryW(PCWSTR(w.as_ptr()), Some(&sa)) }.map_err(from_win) {
+        Ok(()) | Err(OpError::Exists) => {}
+        Err(e) => return Err(e),
+    }
+    let real = std::fs::symlink_metadata(base)
+        .map(|m| {
+            use std::os::windows::fs::MetadataExt;
+            m.is_dir() && m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 == 0
+        })
+        .unwrap_or(false);
+    if real && is_locked(&path_sddl(base)?) {
+        Ok(())
+    } else {
+        Err(OpError::Refused(
+            "Residue's quarantine folder was changed by something else.".into(),
+        ))
+    }
+}
+
+/// Owned by administrators or Windows, protected from ProgramData's permissions,
+/// and with no entry beyond the three Residue sets.
+fn is_locked(sddl: &str) -> bool {
+    let Some((head, dacl)) = sddl.split_once("D:") else {
+        return false;
+    };
+    let Some((flags, aces)) = dacl.split_once('(') else {
+        return false;
+    };
+    let ours = ["A;OICI;FA;;;SY", "A;OICI;FA;;;BA", "A;OICI;0x1200a9;;;BU"];
+    (head.starts_with("O:BA") || head.starts_with("O:SY"))
+        && flags.contains('P')
+        && aces
+            .split(['(', ')'])
+            .filter(|a| !a.is_empty())
+            .all(|a| ours.contains(&a))
+}
+
+/// Fingerprints of the machine quarantine's records.
+#[derive(Debug, Clone)]
+pub struct RegistrySeal {
+    pub key: String,
+}
+
+impl RegistrySeal {
+    pub fn current() -> Self {
+        RegistrySeal {
+            key: format!(r"SOFTWARE\{}\Seals", Channel::current().data_dir_name()),
+        }
+    }
+
+    fn read(&self, batch: &str) -> String {
+        regops::read_text(&self.key, batch).unwrap_or_default()
+    }
+}
+
+impl Seal for RegistrySeal {
+    fn prepare(&self, batch: &str, new: &str) -> Result<(), OpError> {
+        let old = self.read(batch);
+        let old = old.split(';').next_back().unwrap_or_default();
+        regops::write_text(&self.key, batch, format!("{old};{new}").trim_matches(';'))
+    }
+
+    fn settle(&self, batch: &str, new: &str) -> Result<(), OpError> {
+        regops::write_text(&self.key, batch, new)
+    }
+
+    fn accepts(&self, batch: &str, digest: &str) -> bool {
+        self.read(batch).split(';').any(|d| d == digest)
+    }
+
+    fn forget(&self, batch: &str) {
+        use residue_core::{Hive, RegView};
+        let (hive, view) = (Hive::LocalMachine, RegView::Native64);
+        if let Ok(v) = regops::read_value(hive, view, &self.key, batch) {
+            let _ = regops::remove_value(hive, view, &self.key, batch, &v);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_our_own_permissions_count_as_locked() {
+        assert!(is_locked(LOCKED));
+        assert!(is_locked(
+            "O:SYG:SYD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)"
+        ));
+        for bad in [
+            "O:BAG:BAD:AI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)",
+            "O:BUG:BAD:PAI(A;OICI;FA;;;SY)",
+            "O:BAG:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BU)",
+            "O:BAG:BA",
+        ] {
+            assert!(!is_locked(bad), "{bad}");
+        }
+    }
+}

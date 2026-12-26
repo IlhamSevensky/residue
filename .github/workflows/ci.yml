@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, staging]
+    branches: [main, staging, 'wip/**']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -21,8 +21,8 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
-      - run: cargo clippy -p residue-core -p residue-scan --all-targets --locked -- -D warnings
-      - run: cargo test -p residue-core -p residue-scan --locked
+      - run: cargo clippy -p residue-core -p residue-scan -p residue-quarantine --all-targets --locked -- -D warnings
+      - run: cargo test -p residue-core -p residue-scan -p residue-quarantine --locked
 
   windows:
     name: Full build and tests (Windows)
