@@ -1,7 +1,7 @@
 # The cloud test: real apps on a throwaway Windows machine, removed the way
 # people remove them, then cleaned up with the real Residue app on video.
 # See docs/cloud-tests.md. Never run this on a PC you care about.
-param([string]$Dist = 'dist', [string]$Out = 'cloud-out', [ValidateSet('all', 'remove', 'uninstall')][string]$Part = 'all')
+param([string]$Dist = 'dist', [string]$Out = 'cloud-out', [ValidateSet('all', 'remove', 'uninstall', 'record')][string]$Part = 'all')
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'This test installs and removes apps. It only runs on a GitHub runner.' }
 $here = $PSScriptRoot
@@ -87,9 +87,10 @@ try {
     Start-App $gui
   }
 
-  if ($Part -ne 'uninstall') { . "$here\part-remove.ps1" }
+  if ($Part -in 'all', 'remove') { . "$here\part-remove.ps1" }
   if ($Part -eq 'all') { foreach ($a in $gone) { Install $a; Use-Once $a } }
-  if ($Part -ne 'remove') { . "$here\part-uninstall.ps1" }
+  if ($Part -in 'all', 'uninstall') { . "$here\part-uninstall.ps1"; Stop-Recording; Stop-Process -Id $app.Id -Force; Wait 500 }
+  if ($Part -in 'all', 'record') { . "$here\part-record.ps1" }
 } catch {
   Check 'The test ran to its end' $false "$_ at $($_.InvocationInfo.PositionMessage -replace '\s+', ' ')"
   try { Shot 'where-it-stopped' } catch {}

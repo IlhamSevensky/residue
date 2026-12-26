@@ -13,7 +13,9 @@ $script:quiet = @((Get-Process).Id)
 Say 'Uninstall apps from Residue' 'Real apps on a throwaway Windows PC in the cloud. Each has a different kind of installer.' 3000
 
 foreach ($a in $gone) {
-  $id = @($known | Where-Object { $_.identity.name -match $a.match })[0].identity
+  # WinMerge also installs a small Store package for the Explorer menu, with a line
+  # of its own. The app itself is the one from its installer.
+  $id = @($known | Where-Object { $_.identity.name -match $a.match -and $_.identity.id -like 'HK*' })[0].identity
   Say $a.name "Kind of installer: $($a.installer)." 600
   Press-Fixed 'Apps'
   Await 'Search apps' | Out-Null
@@ -22,7 +24,9 @@ foreach ($a in $gone) {
   [System.Windows.Forms.SendKeys]::SendWait('^a')
   [System.Windows.Forms.SendKeys]::SendWait(($id.name -split ' ')[0])
   Wait 900
-  $row = @(Names | Where-Object { $_ -match '^Uninstall .' -and $_ -match $a.match })[0]
+  $stale = @(Names | Where-Object { $_ -like '*You can still review what it left*' })
+  Check "Before $($a.name): Apps doesn't ask to review what was already moved" (!$stale.Count) ($stale -join '; ')
+  $row = @(Names | Where-Object { $_ -eq "Uninstall $($id.name)" })[0]
   if (!$row) { Shot "no-row-$($a.id)"; throw "no Uninstall button for $($a.name); there is: $(@(Names) -join ' | ')" }
   Press-Fixed $row
   Await 'Personal files' 40 | Out-Null
@@ -30,11 +34,13 @@ foreach ($a in $gone) {
   Wait 1500; Shot "u-$($a.id)-1-ask"
   Click-At (@(All 'Uninstall' | Sort-Object { $_.Current.BoundingRectangle.Bottom })[-1])
   Say "$($a.name): its own uninstaller" 'Residue starts it and waits. It asks its own questions, as always.' 300
-  $asked = @(Answer-Uninstaller { [bool]@(All 'Back to apps').Count })
+  $asked = @(Answer-Windows { [bool]@(All 'Back to apps').Count })
   Wait 1200
   Check "$($a.name) was uninstalled from Residue" (!@(Entry $a).Count) "$($a.installer); its uninstaller asked $($asked.Count) times: $($asked -join ' | ')"
   Shot "u-$($a.id)-2-left"
 
+  $rest = @(& $cli apps --json | ConvertFrom-Json -Depth 20 | Where-Object { $_.identity.name -match $a.match })
+  Check "$($a.name): no part of it is still listed as an installed app" (!$rest.Count) (($rest | ForEach-Object { "$($_.identity.name) ($($_.identity.source))" }) -join '; ')
   $file = "$Out\left-$($a.id).json"
   & $cli leftovers $id.id --out $file | Out-Null
   $L = [pscustomobject]@{ findings = @() }

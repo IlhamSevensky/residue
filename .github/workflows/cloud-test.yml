@@ -13,7 +13,7 @@ on:
       part:
         description: 'What to test'
         type: choice
-        options: [all, remove, uninstall]
+        options: [all, remove, uninstall, record]
         default: all
 
 permissions:
@@ -44,7 +44,7 @@ jobs:
     name: Real apps (Windows)
     needs: scripts
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 32
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,7 +61,7 @@ jobs:
           gh run download $run --name residue-staging-windows --dir dist
       - name: Test
         shell: pwsh
-        timeout-minutes: 18
+        timeout-minutes: 25
         env:
           PART: ${{ inputs.part }}
         run: ./tests/cloud/run.ps1 -Dist dist -Out cloud-out -Part $env:PART

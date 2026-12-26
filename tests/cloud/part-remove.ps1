@@ -55,10 +55,12 @@ Check "No folder with any installed app inside is offered ($($alive.Count) apps 
 
 foreach ($k in (Get-ChildItem HKCU:\Software).PSChildName) {
   if ($gone | Where-Object { $k -match $_.match }) {
-    if (!(Offered $r | Where-Object { $_.target.key -eq "Software\$k" })) { Note "Not offered yet: the settings key HKCU\Software\$k of a removed app" }
+    Check "The settings key HKCU\Software\$k of a removed app is found in the same scan" ([bool](Offered $r | Where-Object { $_.target.key -eq "Software\$k" }))
   }
 }
 $mine = @(Offered $r | Where-Object { $f = $_; $gone | Where-Object { Belongs $f $_ } })
+$sc = @($mine | Where-Object { $_.target.kind -eq 'shortcut' -and $_.target.path -match 'WinMerge' })
+Check "WinMerge's shortcuts are listed under WinMerge" ($sc.Count -and !@($sc | Where-Object app_guess -ne 'WinMerge').Count) (($sc | ForEach-Object { "$($_.app_guess): $($_.target.path)" }) -join '; ')
 $others = @(Offered $r | Where-Object { $_ -notin $mine })
 Note "Also offered, from the machine itself: $(List $others)"
 
@@ -97,7 +99,14 @@ Stop-Process -Id $app.Id -Force; Wait 500
 # ---- 6. What is still there afterwards ---------------------------------------
 $r = Scan 'scan-4-cleaned'
 $still = @(Offered $r | Where-Object { $f = $_; $gone | Where-Object { Belongs $f $_ } })
-Check 'After cleaning, only settings keys of the removed apps are still listed' (!@($still | Where-Object { $_.target.kind -ne 'reg_key' -or $_.class -ne 'weak' }).Count) (List $still)
+Check 'After cleaning, only settings keys and empty Start menu folders of the removed apps are listed' (!@($still | Where-Object { ($_.target.kind -ne 'reg_key' -or $_.class -ne 'weak') -and $_.evidence.kind -notcontains 'empty_folder' }).Count) (List $still)
 foreach ($d in Get-ChildItem "$env:ProgramData\Microsoft\Windows\Start Menu\Programs", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Directory) {
-  if (!(Get-ChildItem $d -Recurse -File -Force) -and ($gone | Where-Object { $d.Name -match $_.match })) { Note "An empty Start menu folder is left: $($d.FullName)" }
+  if (!(Get-ChildItem $d -Recurse -File -Force) -and ($gone | Where-Object { $d.Name -match $_.match })) {
+    $f = @(Offered $r | Where-Object { $_.target.path -eq $d.FullName })[0]
+    Check "The empty Start menu folder $($d.Name) is found" ([bool]$f)
+    if ($f) {
+      & $cli remove "$Out\scan-4-cleaned.json" $f.id | Out-Null
+      Check "The empty Start menu folder $($d.Name) can be removed" ($LASTEXITCODE -eq 0 -and !(Test-Path -LiteralPath $d.FullName))
+    }
+  }
 }

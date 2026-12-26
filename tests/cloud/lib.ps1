@@ -315,10 +315,11 @@ function Choose-Folders($folders, $all, $shot) {
 }
 
 # ---- Other programs' windows --------------------------------------------------
-# Answers the windows of an app's own uninstaller the way a person would, until
-# $done says so. Only real buttons count: not the X in a title bar.
-function Answer-Uninstaller($done, $seconds = 120) {
-  $order = 'Yes', 'Uninstall', 'Next', 'OK', 'Finish', 'Close'
+# Answers the windows of an app's own installer or uninstaller the way a person
+# would, until $done says so. Only real buttons count: not the X in a title bar.
+# It never agrees to licence terms, so an installer that asks for that gets stuck.
+function Answer-Windows($done, $seconds = 120) {
+  $order = 'Yes', 'Uninstall', 'Install', 'Next', 'OK', 'Finish', 'Close'
   $end = [Environment]::TickCount64 + $seconds * 1000; $asked = @()
   while ([Environment]::TickCount64 -lt $end) {
     if (& $done) { return $asked }
@@ -335,8 +336,8 @@ function Answer-Uninstaller($done, $seconds = 120) {
         [W]::SetForegroundWindow($h) | Out-Null
         Wait 1300
         $asked += "$($w.Current.Name): $($pick.Current.Name -replace '&', '')"
-        Write-Host "  uninstaller asks, $($asked[-1])"
-        Shot "uninstaller-$($w.Current.Name -replace '\W+', '-')-$($asked.Count)"
+        Write-Host "  it asks, $($asked[-1])"
+        Shot "asks-$($w.Current.Name -replace '\W+', '-')-$($asked.Count)"
         Click-At $pick
         Wait 600
         break
@@ -344,6 +345,6 @@ function Answer-Uninstaller($done, $seconds = 120) {
     }
     Wait 250
   }
-  Shot 'uninstaller-stuck'
-  throw "the uninstaller did not finish; answered: $($asked -join ' | ')"
+  Shot 'asks-stuck'
+  throw "it did not finish; answered: $($asked -join ' | ')"
 }

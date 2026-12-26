@@ -15,9 +15,9 @@ gh workflow run cloud-test.yml --ref staging
 GitHub shows the button for workflows that are on the repository's default branch; the
 command works either way. It tests the newest green `staging` build from CI, so nothing
 is compiled. Add `-f ci_run=<id>` to test the build of another CI run, and
-`-f part=remove` or `-f part=uninstall` to run only half of it.
+`-f part=remove`, `-f part=uninstall` or `-f part=record` to run one part.
 
-Each half takes about 6 minutes on a Windows machine. In a private repository those count
+Each part takes about 5 minutes on a Windows machine. In a private repository those count
 against the account's monthly allowance for GitHub Actions, so run it when it answers a
 question, not on every change.
 
@@ -45,6 +45,11 @@ Then, on a second video, the four apps are installed again and uninstalled from
 Residue's **Apps** screen. The script answers their own uninstallers (Yes, Next,
 Uninstall, OK), as a person would. What they left goes to Quarantine, and Undo is
 tried once. A document put in WinMerge's program folder has to stay.
+
+On a third video, Residue records an installation of 7-Zip, and the record is compared
+with the folders that are really new. VLC, KeePassXC and WinMerge are recorded with the
+command line and silent installers, because the script never agrees to licence terms on a
+screen. After they are uninstalled, a scan has to know their folders from the recording.
 
 An item counts as restored when its contents, dates, settings and permissions are the
 same. For scheduled tasks and services, which Windows writes down again itself, every
