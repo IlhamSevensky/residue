@@ -78,7 +78,8 @@ another app or person or was there before, or an app called gone that is still t
 
 The setup file is in Downloads, as on a real PC. Some apps have more than one row:
 `"record": false` installs without a recording, as before Residue was there, and `"without"`
-first removes another app of the same maker. `"break"` names a folder that is deleted by
+first removes another app of the same maker. `"holder"` names an installed app that has to be given
+as the reason why folders stay. `"break"` names a folder that is deleted by
 hand at the end: what started programs in it has to go and come back the same, or be
 refused and stay.
 
