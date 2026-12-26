@@ -29,6 +29,8 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   `\Microsoft` are shown but protected.
 - App Paths entries and SharedDLLs counters that point to files that are gone.
   SharedDLLs counters for files in the Windows folder are shown but protected.
+- App record format, version 1 (see `docs/app-record.md`): what belongs to one app,
+  shared by uninstalling an app and recording an installation.
 - Removal with undo (see `docs/phase-2.md`): selected items move to Quarantine and
   can be restored one by one or all at once. The undo record is written before an
   item is touched, every item is checked again right before it moves, and an

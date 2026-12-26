@@ -57,8 +57,9 @@ plan, so these rules are kept by convention.
 
 There is no database. In its place, every file format Residue writes has a
 version number: the scan report (`schema_version` in `residue-core`), the owner
-history (`HISTORY_VERSION`), the quarantine records (`MANIFEST_VERSION`) and the
-list of ignored items (`IGNORE_VERSION`). Any change that alters what an existing field
+history (`HISTORY_VERSION`), the quarantine records (`MANIFEST_VERSION`), the
+list of ignored items (`IGNORE_VERSION`) and the app records
+(`APP_RECORD_VERSION`, see [`docs/app-record.md`](docs/app-record.md)). Any change that alters what an existing field
 means, or removes a field, bumps that number in the same commit and is listed in
 `CHANGELOG.md`. Adding a new optional field does not.
 
