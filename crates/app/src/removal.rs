@@ -16,7 +16,7 @@ use residue_removal::{
 use residue_scan::summary::{format_size, initials, kind_label};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel, Weak};
 
-use crate::desk::{desk, Trouble};
+use crate::desk::{desk, Desk, Trouble};
 use crate::results::{plural, show_report, tint};
 use crate::{
     win, Conflict, Details, MainWindow, Pick, QuarantineEntry, QuarantineItem, ReviewRow,
@@ -96,7 +96,7 @@ fn refresh(app: &MainWindow) {
             Entry::Damaged { .. } => Vec::new(),
         })
         .collect();
-    show_quarantine(app, &entries);
+    show_quarantine(app, desk.as_ref(), &entries);
     let interrupted = entries.iter().find_map(|e| match e {
         Entry::Removal(r) if r.interrupted() => Some(r),
         _ => None,
@@ -573,7 +573,7 @@ fn when(rfc3339: &str) -> String {
     format!("{d} {month} {y}, {h:02}:{min:02}")
 }
 
-fn entry_row(e: &Entry) -> QuarantineEntry {
+fn entry_row(desk: &dyn Desk, e: &Entry) -> QuarantineEntry {
     let r = match e {
         Entry::Removal(r) => r,
         Entry::Damaged { scope, why, .. } => {
@@ -615,7 +615,7 @@ fn entry_row(e: &Entry) -> QuarantineEntry {
         admin: r.records.iter().any(|m| {
             m.items
                 .iter()
-                .any(|i| i.state.held() && desk().asks_for_admin(&i.target))
+                .any(|i| i.state.held() && desk.asks_for_admin(&i.target))
         }),
         items: ModelRc::new(VecModel::from(
             r.held()
@@ -630,7 +630,7 @@ fn entry_row(e: &Entry) -> QuarantineEntry {
     }
 }
 
-fn show_quarantine(app: &MainWindow, entries: &[Entry]) {
+fn show_quarantine(app: &MainWindow, desk: &dyn Desk, entries: &[Entry]) {
     let removals = || {
         entries.iter().filter_map(|e| match e {
             Entry::Removal(r) => Some(r),
@@ -648,8 +648,19 @@ fn show_quarantine(app: &MainWindow, entries: &[Entry]) {
         }
         .into(),
     );
+    app.set_quarantine_hint(
+        match (entries.len(), bytes) {
+            (0, _) => "Quarantine is empty. Removed items appear here so you can restore them.",
+            (_, 0) => "You can restore these items at any time.",
+            _ => "Items here still use disk space. Restore them, or delete them permanently to free it.",
+        }
+        .into(),
+    );
     app.set_quarantine(ModelRc::new(VecModel::from(
-        entries.iter().map(entry_row).collect::<Vec<_>>(),
+        entries
+            .iter()
+            .map(|e| entry_row(desk, e))
+            .collect::<Vec<_>>(),
     )));
 }
 

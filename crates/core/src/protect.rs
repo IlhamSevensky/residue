@@ -1,5 +1,5 @@
 //! Protected rules. A protected finding is shown with its reason but can never
-//! be selected. Phase 2 runs the same checks again right before removal.
+//! be selected. The same checks run again right before a removal and a restore.
 
 use crate::model::{Hive, Target};
 use crate::paths::{is_judgeable, is_within, normalize};
@@ -162,10 +162,10 @@ fn check_key(hive: Hive, key: &str, value: Option<&str>) -> Option<String> {
         None if NEVER_KEYS.contains(top) || HKCU_NEVER_KEYS.contains(top) => {
             Some(format!("Shared key ({top})"))
         }
-        // A whole vendor key is only offered for the current user; machine-wide
-        // vendor keys are left to phase 2 rules.
+        // A whole vendor key is only offered for the current user; a machine-wide
+        // one can belong to every user of the PC.
         None if rest.len() < 2 && hive != Hive::CurrentUser => {
-            Some("A top-level vendor key; checked by phase 2 rules".into())
+            Some("A settings key for all users".into())
         }
         None => None,
     }

@@ -633,8 +633,8 @@ component EntryCard inherits Rectangle {
 export component QuarantineView inherits VerticalLayout {
     in property <[QuarantineEntry]> entries;
     in property <string> total;
+    in property <string> hint;
     in property <string> notice;
-    in property <bool> busy;
     callback restore(int, int);
     callback restore-all(int);
     callback delete(int);
@@ -660,7 +660,7 @@ export component QuarantineView inherits VerticalLayout {
                     color: P.tx;
                 }
                 Text {
-                    text: root.entries.length == 0 ? "Quarantine is empty. Removed items appear here so you can restore them." : "Items here still use disk space. Restore them, or delete them permanently to free it.";
+                    text: root.hint;
                     font-size: 15px;
                     color: P.tx2;
                     wrap: word-wrap;

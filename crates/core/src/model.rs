@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 pub const SCHEMA_VERSION: u32 = 1;
 
-/// How strong the evidence is. Only `Proof` is ever preselected (phase 2).
+/// How strong the evidence is. Only `Proof` is ever preselected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EvidenceClass {
@@ -154,7 +154,7 @@ pub struct Finding {
     pub app_guess: String,
     pub class: EvidenceClass,
     pub score: u8,
-    /// Whether phase 2 would select it by default.
+    /// Whether it starts selected.
     pub would_preselect: bool,
     pub evidence: Vec<Evidence>,
     /// What it is and what breaks if it is removed, in plain words.

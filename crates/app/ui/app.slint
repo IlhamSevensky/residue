@@ -427,6 +427,7 @@ export component MainWindow inherits Window {
     // Quarantine
     in property <[QuarantineEntry]> quarantine;
     in property <string> quarantine-total: "Empty";
+    in property <string> quarantine-hint;
     in property <int> quarantine-count;
     in-out property <bool> conflict-open;
     in property <Conflict> conflict;
@@ -810,6 +811,7 @@ export component MainWindow inherits Window {
             if root.screen == 5: QuarantineView {
                 entries: root.quarantine;
                 total: root.quarantine-total;
+                hint: root.quarantine-hint;
                 notice: root.notice;
                 restore(e, n) => { root.restore-item(e, n); }
                 restore-all(e) => { root.restore-removal(e); }

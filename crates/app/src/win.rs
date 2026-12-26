@@ -204,7 +204,7 @@ pub fn apps_use_dark() -> Option<bool> {
 
 #[cfg(not(windows))]
 pub fn apps_use_dark() -> Option<bool> {
-    None
+    std::env::var_os("RESIDUE_PREVIEW_LIGHT").map(|_| false)
 }
 
 /// Starts this program again as administrator (Windows asks first). Returns
