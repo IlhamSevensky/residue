@@ -12,8 +12,8 @@ use residue_core::release::{self, Newest, Version};
 use residue_quarantine::{OpError, Scope};
 use residue_winops::own::{self, delete_when_free, Held as HeldFile};
 pub use residue_winops::own::{
-    another_is_open, free_space, has_machine_part, installed, is_running_in, load_only_windows_own,
-    mark_open, place_in, usual_place, Installed, Open, Place,
+    another_is_open, free_space, has_machine_part, installed, is_running_in, load_from_windows,
+    load_only_windows_own, mark_open, place_in, usual_place, Installed, Open, Place,
 };
 pub use residue_winops::rights::{
     can_ask, open, open_program, restart_as_admin, run_if_opening, start_again,

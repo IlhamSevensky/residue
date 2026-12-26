@@ -14,14 +14,46 @@ these states, each written to disk and flushed:
 | `pending` | Not touched yet |
 | `moving` | Its undo record is written; it may or may not be gone. Only seen after a crash |
 | `moved` | In Quarantine |
-| `partial` | A crash left a registry key half removed; restoring fills in the rest |
+| `partial` | A crash left a registry key half removed or half restored; restoring fills in the rest |
 | `skipped` | Stayed where it was; `note` says why |
+| `restoring` | On its way back; it may or may not be there. Only seen after a crash |
 | `restored` | Back in its original place |
 | `deleted` | Deleted permanently |
 
-After a crash or power cut the app says that the last removal was interrupted.
-Nothing continues by itself. For an item that was `moving`, Residue looks at the
-machine to see what really happened.
+Both directions follow it. A restore marks an item `restoring` first. The copy in
+Quarantine goes only when the item is back **and on disk**: Windows keeps registry changes
+in memory for a while, so Residue asks for them to be written (`RegFlushKey`) before it
+lets go of the copy.
+
+## When something gets in the way
+
+- **A crash, a power cut or a restart.** The next start says what was interrupted and how
+  many items are where. For an item that was `moving` or `restoring`, Residue looks at the
+  machine to see what really happened. Nothing continues by itself: **Restore** puts back
+  what was moved, **Continue** goes on with a restore and only with the items it was asked
+  for (`wanted` in the record).
+- **Closing the window, or Windows shutting down.** The item at hand is finished, then
+  Residue closes. The others stay where they are. Windows shows "Finishing one item so it
+  can be restored" while it waits. `ended` in the record keeps the reason.
+- **A full drive.** The removal stops, and what was moved stays restorable. Each store
+  keeps a spare file of 1 MB (`spare`). It is given up for the record when there is no
+  other room, so an item is never left without one, and deleting from Quarantine works on
+  a full drive too. The spare file is made again when there is room.
+- **Another program holds the record**, as antivirus and backup programs do for a moment.
+  Residue tries for two seconds. Then the removal stops, and the result says what was
+  really moved.
+- **Files that the record doesn't explain** are never deleted. The removal is shown with
+  what is in it.
+- **An error inside Residue** ends the job, not the window. What was moved is read from the
+  record. A report without file names is saved in `reports` in the data folder and sent to
+  nobody.
+
+A deletion that was cut off is finished in the background at the next start.
+
+A removal whose record is missing or was changed can't be restored: Residue would have to
+trust it about where things belong. **Save a copy** copies its files to a folder of the
+person's choice, and says how many couldn't be read. A record of a newer Residue is left
+alone, without a way to delete it, and an older setup doesn't install while there is one.
 
 ## What is checked right before a removal
 
@@ -78,10 +110,12 @@ items\1\key.reg        the same for Registry Editor (or task.xml, service.reg)
 items\2\Old App\       a folder that was moved
 ```
 
-`manifest_version` is 1. The manifest holds the SHA-256 of every `saved.json`. For
+`manifest_version` is 2. Version 1 had no `restoring`, `ended` and `wanted`; it is still
+read and restored. The manifest holds the SHA-256 of every `saved.json`. For
 the administrators' store, the SHA-256 of the manifest itself is kept in
 `HKLM\SOFTWARE\Residue\Seals`, so a record that was changed or planted by another
-program is shown but never restored.
+program is shown but never restored. The seal takes the new manifest before it is written
+and lets go of the old one afterwards, so the one on disk always has a seal.
 
 After 30 days in Quarantine the app shows a reminder. It never deletes by itself.
 
@@ -101,11 +135,16 @@ desktop, it leaves that person's own items alone and says so.
 ## Tests
 
 - `crates/quarantine/tests` stops a removal at every step and checks that everything
-  can be restored; it runs on any OS.
+  can be restored; the same for a restore, a full drive and a record that another
+  program holds. It runs on any OS.
 - `crates/winops/tests` checks what Windows really does (open files, running
-  programs, links, permissions, odd registry values, tasks, services).
+  programs, links, permissions, odd registry values, tasks, services). `interruptions.rs`
+  copies what is on a virtual drive at every step, as a power cut would leave it, and
+  fills one up at every step.
+- `crates/app/tests/window.rs` opens the app, closes it in the middle of a restore, ends
+  the Windows session in another, and reads what the next start says.
 - `crates/cli/tests/removal.rs` runs the real program and its helper: scan, remove,
   restore, delete, a conflict, a change after the scan, and crashes in the middle.
 
-The last two change the machine, so they only use made-up items and only run with
+All but the first change the machine, so they only use made-up items and only run with
 `RESIDUE_PLANT_TESTS=1`.

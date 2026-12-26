@@ -23,6 +23,18 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   day, which can be switched off, or with Check now. Installing starts only after Update,
   and only a file whose size and SHA-256 match is installed. Settings are kept in
   `settings.json`.
+- Quarantine keeps every item through a power cut, a full drive or a record that another
+  program holds, also in the middle of a restore: registry changes are on disk before a
+  copy goes, and files that the record doesn't explain are never deleted. Record version 2
+  (new state `restoring`, new fields `ended` and `wanted`; version 1 still works).
+- Residue finishes the item at hand when it is closed or when Windows shuts down, and the
+  next start says how many items are where. A restore that was interrupted can go on.
+- Residue opens once for each person. A second start brings the window forward.
+- "Save a copy" for a removal whose record can't be used. Removals made by a newer version
+  can't be deleted by an older one.
+- A message instead of a silent end when Windows has no memory left for a scan, when the
+  graphics driver fails or when something breaks inside Residue. Reports about such errors
+  hold no file names and stay on the PC (`reports` in the data folder).
 - "What's new" in About, and for a new version before it is installed.
 - The details of a folder show how much of it is cache, settings and sign-in data,
   personal files and other data (new optional report field `contents.inside`), with a

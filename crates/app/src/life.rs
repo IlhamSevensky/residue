@@ -214,9 +214,26 @@ pub fn end(result: Option<Result<(), slint::PlatformError>>, shown: bool) -> boo
     wait_for_work(Duration::from_secs(120));
     // An error inside Residue was written down; without one it is the graphics card.
     let graphics = result.is_some();
-    if graphics {
-        let now = residue_core::time::rfc3339(std::time::SystemTime::now());
-        updates::change(|s| s.drawing_failed_at = Some(now));
+    if let Some(Err(e)) = result {
+        eprintln!("{e}");
+        #[cfg(windows)]
+        session::broke("the window", &e.to_string(), "drawing");
+        let now = std::time::SystemTime::now();
+        #[cfg(windows)]
+        let simply = updates::settings().draw_simply(now);
+        let failed_at = residue_core::time::rfc3339(now);
+        updates::change(|s| s.drawing_failed_at = Some(failed_at));
+        // It can draw without the graphics card, so nobody has to do anything.
+        #[cfg(windows)]
+        if !simply {
+            session::end();
+            let args = std::env::args().skip(1);
+            let again = std::env::current_exe()
+                .and_then(|me| std::process::Command::new(me).args(args).spawn());
+            if again.is_ok() {
+                return false;
+            }
+        }
     }
     let text = match (shown, graphics, busy) {
         (false, ..) => "Residue can't open its window.\n\nThe graphics driver isn't responding. Restart the PC or update the driver, then try again. Nothing on this PC was changed.",

@@ -20,7 +20,7 @@ use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::LibraryLoader::{
-    SetDefaultDllDirectories, SetDllDirectoryW, LOAD_LIBRARY_SEARCH_SYSTEM32,
+    LoadLibraryExW, SetDefaultDllDirectories, SetDllDirectoryW, LOAD_LIBRARY_SEARCH_SYSTEM32,
 };
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows::Win32::System::Threading::*;
@@ -81,6 +81,13 @@ pub fn load_only_windows_own(alone: bool) {
             let _ = SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
         }
     }
+}
+
+/// Loads one of Windows' own DLLs, for code that expects it to be there already.
+pub fn load_from_windows(name: &str) {
+    let w = wide(name);
+    // SAFETY: a zero-terminated name; the DLL stays for as long as the program runs.
+    let _ = unsafe { LoadLibraryExW(PCWSTR(w.as_ptr()), None, LOAD_LIBRARY_SEARCH_SYSTEM32) };
 }
 
 /// A program file that nobody can write to, rename or replace while this exists.
@@ -659,9 +666,13 @@ fn target_of(at: &Path) -> Option<String> {
 
 /// Asks every Residue that runs from this folder to close, and waits a little.
 fn close(dir: &str, spare: &[u32], stop: &dyn Fn() -> bool) -> Result<(), OpError> {
+    // An update's own setup runs from its folder in there.
+    let update = Path::new(dir).join(UPDATE);
     let running = || -> Vec<u32> {
+        let setups = inuse::processes_inside(&update.to_string_lossy());
         inuse::processes_inside(dir)
             .into_iter()
+            .filter(|p| !setups.contains(p))
             .filter(|p| !spare.contains(p) && *p != std::process::id())
             .collect()
     };

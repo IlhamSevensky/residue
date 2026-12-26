@@ -179,6 +179,10 @@ fn choose_renderer() -> Result<(), slint::PlatformError> {
     #[cfg(windows)]
     {
         let simply = updates::settings().draw_simply(std::time::SystemTime::now());
+        if !simply {
+            // Windows picks a pixel format for OpenGL only when this is there.
+            own::load_from_windows("opengl32.dll");
+        }
         slint::BackendSelector::new()
             .backend_name("winit".into())
             .renderer_name(if simply { "software" } else { "femtovg" }.into())
