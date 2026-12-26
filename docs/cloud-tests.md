@@ -12,8 +12,8 @@ It is started by hand only: **Actions > Cloud test > Run workflow**, or
 gh workflow run cloud-test.yml --ref staging
 ```
 
-GitHub shows the button for workflows that are on the repository's default branch; the
-command works either way. It tests the newest green `staging` build from CI, so nothing
+GitHub shows the button only for workflows on the default branch, `main`, which gets this
+one with the first release. Until then, use the command. It tests the newest green `staging` build from CI, so nothing
 is compiled. Add `-f ci_run=<id>` to test the build of another CI run, and
 `-f part=remove`, `-f part=uninstall` or `-f part=record` to run one part.
 
