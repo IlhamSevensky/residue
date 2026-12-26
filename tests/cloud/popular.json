@@ -12,7 +12,7 @@
     { "id": "qbittorrent", "name": "qBittorrent", "winget": "qBittorrent.qBittorrent", "match": "qbittorrent", "main": "^qBittorrent", "run": ["C:\\Program Files\\qBittorrent\\qbittorrent.exe"] },
     { "id": "inkscape", "name": "Inkscape", "winget": "Inkscape.Inkscape", "match": "inkscape", "main": "^Inkscape", "run": ["C:\\Program Files\\Inkscape\\bin\\inkscape.exe"] },
     { "id": "sharex", "name": "ShareX", "winget": "ShareX.ShareX", "match": "sharex", "main": "^ShareX", "run": ["C:\\Program Files\\ShareX\\ShareX.exe"] },
-    { "id": "githubdesktop", "name": "GitHub Desktop", "winget": "GitHub.GitHubDesktop", "match": "github ?-?desktop", "main": "^GitHub Desktop", "type": "exe", "run": ["%LOCALAPPDATA%\\GitHubDesktop\\GitHubDesktop.exe"] },
+    { "id": "githubdesktop", "name": "GitHub Desktop", "holder": "GitHub CLI", "winget": "GitHub.GitHubDesktop", "match": "github ?-?desktop", "main": "^GitHub Desktop", "type": "exe", "run": ["%LOCALAPPDATA%\\GitHubDesktop\\GitHubDesktop.exe"] },
     { "id": "githubdesktop-alone", "name": "GitHub Desktop (without GitHub CLI)", "without": "^GitHub CLI", "winget": "GitHub.GitHubDesktop", "match": "github ?-?desktop", "main": "^GitHub Desktop", "type": "exe", "run": ["%LOCALAPPDATA%\\GitHubDesktop\\GitHubDesktop.exe"] },
     { "id": "vscodium", "name": "VSCodium", "winget": "VSCodium.VSCodium", "match": "vscodium|codium", "main": "^VSCodium", "scope": "user", "run": ["%LOCALAPPDATA%\\Programs\\VSCodium\\VSCodium.exe"] },
     { "id": "vscodium-unrecorded", "name": "VSCodium (not recorded)", "record": false, "winget": "VSCodium.VSCodium", "match": "vscodium|codium", "main": "^VSCodium", "scope": "user", "run": ["%LOCALAPPDATA%\\Programs\\VSCodium\\VSCodium.exe"] },

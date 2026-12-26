@@ -244,15 +244,20 @@ try {
   if (Test-Path $review) { $L = Read-Report $review }
   # Its own folders held back as someone else's. With a recording Residue knows the
   # setup file. Without one it may hold them back, but has to name that file.
-  $foreign = { param($report) @($report.findings | Where-Object { $_.protected -match '^Used by (another app|.+ in Downloads)' -and (Mine (Show-Target $_.target)) }) }
+  $foreign = { param($report) @($report.findings | Where-Object { $_.protected -match '^(Used|May be used) by ' -and (Mine (Show-Target $_.target)) }) }
   $held = & $foreign $L
   $leaf = Split-Path $setup.file -Leaf
   if ($a.record -eq $false) {
-    $dumb = @($held | Where-Object { $_.protected -notlike "*$leaf*" })
+    $dumb = @($held | Where-Object { $_.protected -match 'by another app' })
     Check 'What is held back because of the setup file names that file' (!$dumb.Count) (($held | ForEach-Object { "$(Show-Target $_.target): $($_.protected)" }) -join '; ')
   } else {
-    Check 'None of its own folders is held back as used by another app' (!$held.Count) (($held | ForEach-Object { "$(Show-Target $_.target): $($_.protected)" }) -join '; ')
+    # Held for an app that is installed, such as one of the same maker, is right, as long
+    # as the reason says who. The setup file or "another app" is no reason.
+    $dumb = @($held | Where-Object { $_.protected -match 'by another app' -or $_.protected -like "*$leaf*" })
+    Check 'What is held back says who holds it' (!$dumb.Count) (($held | ForEach-Object { "$(Show-Target $_.target): $($_.protected)" }) -join '; ')
+    if ($a.holder) { Check "Its folders are held for $($a.holder)" ($held.Count -and @($held | Where-Object { $_.protected -like "*$($a.holder)*" }).Count -eq $held.Count) (($held | ForEach-Object { $_.protected } | Select-Object -Unique) -join '; ') }
   }
+  $held = @($held | Where-Object { $_.protected -like "*$leaf*" -or $_.protected -match 'by another app' })
   if ($held.Count) {
     # What could be that other app: programs running now or started before.
     $could = @(Get-Process | ForEach-Object Path | Where-Object { $_ }) + @(foreach ($k in 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache', 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store') { (Get-Item $k -ErrorAction SilentlyContinue)?.GetValueNames() -replace '\.(FriendlyAppName|ApplicationCompany)$', '' })
@@ -263,7 +268,7 @@ try {
     $again = Test-Path "$Out\left-2.json"
     $L2 = $again ? (Read-Report "$Out\left-2.json") : $L
     $row.notes += "held back: $(($held | ForEach-Object { Show-Target $_.target }) -join '; '). After deleting the setup file $leaf`: $($again ? (& $foreign $L2).Count : 'not checked') held back"
-    if ($a.record -eq $false) { Check 'After deleting the setup file nothing is held back' ($again -and !(& $foreign $L2).Count) ((& $foreign $L2 | ForEach-Object { Show-Target $_.target }) -join '; ') }
+    if ($a.record -eq $false) { Check 'After deleting the setup file it holds nothing back' ($again -and !@(& $foreign $L2 | Where-Object { $_.protected -like "*$leaf*" }).Count) ((& $foreign $L2 | ForEach-Object { Show-Target $_.target }) -join '; ') }
     if ($again) { $review = "$Out\left-2.json"; $L = $L2 }
   }
   $offer = @(Offered $L)
@@ -337,8 +342,8 @@ try {
     Close-App
     Remove-Item -LiteralPath $a.break -Recurse -Force
     $scan3 = Scan 'scan-3-folder-deleted'
-    $dead = @(Offered $scan3 | Where-Object { $_.target.kind -in 'task', 'service' -and (Mine (Show-Target $_.target)) })
-    Check "With $($a.break) deleted, what started programs in it is offered" ($dead.Count -eq $had.Count) "$($dead.Count) of $($had.Count): $($had -join '; ')"
+    $dead = @(Shown $scan3 | Where-Object { $_.target.kind -in 'task', 'service' -and (Mine (Show-Target $_.target)) })
+    Check "With $($a.break) deleted, what started programs in it is listed" ($dead.Count -eq $had.Count) "$($dead.Count) of $($had.Count): $($had -join '; ')"
     if ($dead.Count) {
       $prints = @{}; foreach ($f in $dead) { $prints[(Show-Target $f.target)] = Get-Print $f.target }
       $ids = @($dead.id)
@@ -350,6 +355,8 @@ try {
           $moved = [bool]($said -split "`n" | Where-Object { $_ -like 'Moved*' -and $_.Contains($n) })
           if ($moved -eq ($null -ne (Get-Print $f.target))) { $f }
         })
+      $odd = @($dead | Where-Object { [bool]$_.view_only -ne ($null -ne (Get-Print $_.target)) -or ($_.view_only -and $_.would_preselect) })
+      Check 'What it refuses is View only and not selected, the rest moved' (!$odd.Count) (($dead | ForEach-Object { "$(Show-Target $_.target): $($_.view_only ? "View only, $($_.view_only)" : 'offered')$($_.would_preselect ? ', selected' : '')" }) -join '; ')
       Check 'What it says it moved or skipped is true' (!$lied.Count) (($lied | ForEach-Object { Show-Target $_.target }) -join '; ')
       if ($said -match 'In quarantine as (\S+)') { $back = (& $cli restore $Matches[1] 2>&1) -join ' ' }
       $diff = @($dead | Where-Object { (Get-Print $_.target) -cne $prints[(Show-Target $_.target)] })
