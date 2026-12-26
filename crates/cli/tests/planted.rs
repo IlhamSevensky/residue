@@ -18,12 +18,18 @@ const KEPT_ENTRY: &str = "ResidueTestKept";
 
 struct Cleanup;
 
+fn start_menu_link() -> std::path::PathBuf {
+    std::path::PathBuf::from(std::env::var("APPDATA").unwrap())
+        .join(r"Microsoft\Windows\Start Menu\Programs\Residue Test Gone.lnk")
+}
+
 impl Drop for Cleanup {
     fn drop(&mut self) {
         let hkcu = RegKey::predef(HKEY_CURRENT_USER);
         if let Ok(k) = hkcu.open_subkey_with_flags(RUN, KEY_SET_VALUE) {
             let _ = k.delete_value(RUN_NAME);
         }
+        let _ = std::fs::remove_file(start_menu_link());
         for e in [ENTRY, KEPT_ENTRY] {
             let _ = hkcu.delete_subkey_all(format!(r"{UNINSTALL}\{e}"));
         }
@@ -73,6 +79,22 @@ fn planted_leftovers_are_found() {
     .unwrap();
     kept.set_value("InstallLocation", &kept_dir.display().to_string())
         .unwrap();
+
+    // A Start menu shortcut to a program that is gone, made the way installers do.
+    let link = start_menu_link();
+    let ps = format!(
+        "$s = (New-Object -ComObject WScript.Shell).CreateShortcut('{}'); $s.TargetPath = '{}\\app.exe'; $s.Save()",
+        link.display(),
+        missing_dir
+    );
+    let made = Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &ps])
+        .status()
+        .unwrap();
+    assert!(
+        made.success() && link.exists(),
+        "could not make the test shortcut"
+    );
 
     let out = std::env::temp_dir().join("residue-planted-report.json");
     let status = Command::new(env!("CARGO_BIN_EXE_residue"))

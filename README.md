@@ -31,8 +31,9 @@ unreadable path or a removable or network drive never counts as proof.
 - `Run` and `RunOnce` values (HKLM 64-bit, HKLM 32-bit, HKCU)
 - Uninstall entries, including Windows Installer products
 - Services (drivers are skipped)
+- Shortcuts in the Start menu, on the desktop and in Startup folders
 
-More sources (shortcuts, scheduled tasks, file associations, App Paths, leftover
+More sources (scheduled tasks, file associations, App Paths, leftover
 folders) are planned; see [docs/phase-1.md](docs/phase-1.md).
 
 ## Usage

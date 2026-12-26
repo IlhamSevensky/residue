@@ -1,17 +1,18 @@
 //! The scan: reads sources through a [`SystemView`], runs the detectors and
 //! builds the [`Report`]. Read-only: nothing on the machine is changed.
 //!
-//! Milestone 1a, first slice: proof detectors for startup (Run/RunOnce) values,
-//! Uninstall entries and services.
+//! Milestone 1a: proof detectors for startup (Run/RunOnce) values, Uninstall
+//! entries, services and shortcuts (Start menu, desktop, Startup folders).
 
 use std::collections::HashSet;
 use std::time::SystemTime;
 
 use residue_core::cmdline::{resolve, CmdTarget};
 use residue_core::names::{clean_app_name, name_from_path};
+use residue_core::paths::expand_env;
 use residue_core::paths::{file_name, is_judgeable, is_within};
 use residue_core::protect::{self, ProtectedRoots};
-use residue_core::system::{DriveKind, PathState, SystemView};
+use residue_core::system::{DriveKind, PathState, ShortcutPlace, SystemView};
 use residue_core::*;
 
 /// Settings for one scan.
@@ -34,6 +35,7 @@ pub fn scan(view: &dyn SystemView, config: &ScanConfig) -> Report {
     s.run_values();
     s.uninstall_entries(msi.as_ref());
     s.services();
+    s.shortcuts(msi.as_ref());
 
     let mut findings = s.findings;
     findings.sort_by(|a, b| {
@@ -322,6 +324,63 @@ impl Scan<'_> {
             let extra = self
                 .in_windows_dir(&binary)
                 .then(|| "Points into the Windows folder; may be a Windows feature".to_string());
+            self.add_with(f, extra);
+        }
+    }
+
+    /// Shortcuts whose target file is gone, or whose Windows Installer product
+    /// is no longer registered.
+    fn shortcuts(&mut self, msi: Option<&HashSet<String>>) {
+        let read = self.view.shortcuts();
+        self.cover("shortcuts", read.as_ref());
+        let Ok(read) = read else { return };
+        for sc in read.items {
+            let app = name_from_path(&sc.path);
+            let (evidence, pointed) = if let Some(code) = &sc.msi_product {
+                let code = code.to_uppercase();
+                match msi {
+                    Some(set) if code.len() == 38 && !set.contains(&code) => (
+                        Evidence {
+                            kind: EvidenceKind::MsiProductNotRegistered,
+                            detail: format!("Windows Installer no longer knows product {code}"),
+                        },
+                        None,
+                    ),
+                    _ => continue,
+                }
+            } else {
+                let raw = sc.target.trim().trim_matches('"');
+                let target = expand_env(raw, &|n| self.view.env(n));
+                // Unknown variables stay as %NAME%: then the path can't be judged.
+                if raw.is_empty() || target.contains('%') || !gone(self.view, raw, &target) {
+                    continue;
+                }
+                (
+                    Evidence {
+                        kind: EvidenceKind::TargetMissing,
+                        detail: format!("Opens {target}, which no longer exists"),
+                    },
+                    Some(target),
+                )
+            };
+            let verdict = match sc.place {
+                ShortcutPlace::Startup => "Startup shortcut to a program that no longer exists. Removing it only stops a failed start when you sign in.",
+                ShortcutPlace::Desktop => "Desktop shortcut to a program that no longer exists. Removing it only removes the dead shortcut.",
+                ShortcutPlace::StartMenu => "Start menu shortcut to a program that no longer exists. Removing it only removes the dead shortcut.",
+            };
+            let f = Finding::new(
+                Target::Shortcut {
+                    path: sc.path.clone(),
+                },
+                app,
+                EvidenceClass::Proof,
+                95,
+                vec![evidence],
+                verdict.into(),
+            );
+            let extra = pointed
+                .filter(|t| self.in_windows_dir(t))
+                .map(|_| "Points into the Windows folder; may be a Windows feature".to_string());
             self.add_with(f, extra);
         }
     }

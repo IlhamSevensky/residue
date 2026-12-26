@@ -14,6 +14,7 @@ struct Fake {
     run: Vec<RunValue>,
     uninstall: Vec<UninstallEntry>,
     services: Vec<ServiceEntry>,
+    shortcuts: Vec<ShortcutEntry>,
     msi: Option<Vec<String>>,
 }
 
@@ -73,6 +74,9 @@ impl SystemView for Fake {
     }
     fn services(&self) -> Result<Read<ServiceEntry>, SourceError> {
         Ok(Read::ok(self.services.clone()))
+    }
+    fn shortcuts(&self) -> Result<Read<ShortcutEntry>, SourceError> {
+        Ok(Read::ok(self.shortcuts.clone()))
     }
     fn msi_product_codes(&self) -> Result<Vec<String>, SourceError> {
         self.msi
@@ -263,4 +267,108 @@ fn report_serializes_to_the_documented_shape() {
     assert_eq!(v["findings"][0]["class"], "proof");
     assert_eq!(v["findings"][0]["target"]["kind"], "reg_value");
     assert_eq!(v["findings"][0]["target"]["hive"], "HKCU");
+}
+
+fn lnk(path: &str, place: ShortcutPlace, target: &str, msi: Option<&str>) -> ShortcutEntry {
+    ShortcutEntry {
+        path: path.into(),
+        place,
+        target: target.into(),
+        msi_product: msi.map(Into::into),
+    }
+}
+
+#[test]
+fn shortcuts() {
+    let start = r"C:\ProgramData\Microsoft\Windows\Start Menu\Programs";
+    let mut f = Fake::new()
+        .exists(r"C:\Program Files\Kept\kept.exe")
+        .exists(r"C:\Program Files (x86)\Old32\app.exe");
+    f.msi = Some(vec!["{11111111-1111-1111-1111-111111111111}".into()]);
+    f.shortcuts = vec![
+        // Target gone: proof.
+        lnk(
+            &format!(r"{start}\Gone App.lnk"),
+            ShortcutPlace::StartMenu,
+            r"C:\Program Files\Gone\gone.exe",
+            None,
+        ),
+        // Target exists: nothing.
+        lnk(
+            &format!(r"{start}\Kept.lnk"),
+            ShortcutPlace::StartMenu,
+            r"C:\Program Files\Kept\kept.exe",
+            None,
+        ),
+        // %ProgramFiles% target that lives in the x86 folder: nothing.
+        lnk(
+            r"C:\Users\Ann\Desktop\Old32.lnk",
+            ShortcutPlace::Desktop,
+            r"%ProgramFiles%\Old32\app.exe",
+            None,
+        ),
+        // Not a file (Control Panel item): nothing.
+        lnk(
+            r"C:\Users\Ann\Desktop\Printers.lnk",
+            ShortcutPlace::Desktop,
+            "",
+            None,
+        ),
+        // Unknown variable or removable drive: can't judge.
+        lnk(
+            r"C:\Users\Ann\Desktop\Var.lnk",
+            ShortcutPlace::Desktop,
+            r"%NOPE%\x.exe",
+            None,
+        ),
+        lnk(
+            r"C:\Users\Ann\Desktop\Usb.lnk",
+            ShortcutPlace::Desktop,
+            r"E:\tool.exe",
+            None,
+        ),
+        // Startup shortcut to a gone program: proof with the startup verdict.
+        lnk(
+            r"C:\Users\Ann\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\Tray.lnk",
+            ShortcutPlace::Startup,
+            r"D:\Tools\tray.exe",
+            None,
+        ),
+        // Advertised shortcuts: registered product gives nothing, unknown product is proof.
+        lnk(
+            &format!(r"{start}\Registered.lnk"),
+            ShortcutPlace::StartMenu,
+            "",
+            Some("{11111111-1111-1111-1111-111111111111}"),
+        ),
+        lnk(
+            &format!(r"{start}\Unregistered.lnk"),
+            ShortcutPlace::StartMenu,
+            "",
+            Some("{22222222-2222-2222-2222-222222222222}"),
+        ),
+        // Into the Windows folder: shown but protected.
+        lnk(
+            &format!(r"{start}\Old Feature.lnk"),
+            ShortcutPlace::StartMenu,
+            r"C:\Windows\oldfeature.exe",
+            None,
+        ),
+    ];
+    let r = scan(&f, &config());
+    let names: Vec<&str> = r.findings.iter().map(|x| x.app_guess.as_str()).collect();
+    assert_eq!(r.findings.len(), 4, "{names:?}");
+    for want in ["Gone App", "Tray", "Unregistered", "Old Feature"] {
+        assert!(names.contains(&want), "{want} missing from {names:?}");
+    }
+    let tray = r.findings.iter().find(|x| x.app_guess == "Tray").unwrap();
+    assert!(tray.verdict.starts_with("Startup shortcut"));
+    assert!(tray.would_preselect);
+    let old = r
+        .findings
+        .iter()
+        .find(|x| x.app_guess == "Old Feature")
+        .unwrap();
+    assert!(old.protected.is_some());
+    assert!(!old.would_preselect);
 }

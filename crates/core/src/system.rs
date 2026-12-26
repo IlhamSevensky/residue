@@ -103,6 +103,29 @@ pub struct ServiceEntry {
     pub is_driver: bool,
 }
 
+/// Where a shortcut was found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShortcutPlace {
+    StartMenu,
+    Desktop,
+    /// A Startup folder: the shortcut runs at sign-in.
+    Startup,
+}
+
+/// One `.lnk` file in the Start menu, on the desktop or in a Startup folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShortcutEntry {
+    /// Full path of the `.lnk` file.
+    pub path: String,
+    pub place: ShortcutPlace,
+    /// Target as stored, before environment variables are expanded. Empty for
+    /// shortcuts to things that are not files (Control Panel items, web pages).
+    pub target: String,
+    /// Product code of a Windows Installer advertised shortcut, which has no
+    /// plain target.
+    pub msi_product: Option<String>,
+}
+
 /// Everything the scan needs from the machine. All methods are read-only.
 pub trait SystemView {
     fn path_state(&self, path: &str) -> PathState;
@@ -112,6 +135,9 @@ pub trait SystemView {
     fn run_values(&self) -> Result<Read<RunValue>, SourceError>;
     fn uninstall_entries(&self) -> Result<Read<UninstallEntry>, SourceError>;
     fn services(&self) -> Result<Read<ServiceEntry>, SourceError>;
+    /// Shortcuts in the Start menu, on the desktop and in Startup folders
+    /// (current user and all users).
+    fn shortcuts(&self) -> Result<Read<ShortcutEntry>, SourceError>;
     /// Product codes registered with Windows Installer, upper case with braces.
     fn msi_product_codes(&self) -> Result<Vec<String>, SourceError>;
     fn os_description(&self) -> String;

@@ -21,6 +21,9 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
 - Detectors for broken `Run`/`RunOnce` values, uninstall entries whose
   uninstaller and install folder are both gone, Windows Installer entries whose
   product is no longer registered, and services whose program is gone.
+- Shortcut detector: Start menu, desktop and Startup folder shortcuts (current
+  user and all users) whose target is gone, or whose Windows Installer product is
+  no longer registered. Folder links and junctions are not followed.
 - Windows readers for the registry (64-bit and 32-bit views), services, Windows
   Installer and drive types.
 - `residue scan` command with a summary and a JSON report.
