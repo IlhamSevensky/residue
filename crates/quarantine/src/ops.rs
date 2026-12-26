@@ -1,6 +1,7 @@
 //! What the store needs from the machine.
 
 use std::fmt;
+use std::io::Write;
 use std::path::Path;
 
 use residue_core::Target;
@@ -19,6 +20,8 @@ pub enum OpError {
     Missing,
     /// This process may not change it.
     AccessDenied,
+    /// No space left on the drive.
+    Full,
     /// A safety rule says no; the reason in plain words.
     Refused(String),
     Io(String),
@@ -41,6 +44,7 @@ impl fmt::Display for OpError {
             ),
             OpError::Missing => write!(f, "The item no longer exists."),
             OpError::AccessDenied => write!(f, "Windows denied access."),
+            OpError::Full => write!(f, "The drive is full."),
             OpError::Refused(why) | OpError::Io(why) => write!(f, "{why}"),
         }
     }
@@ -57,7 +61,7 @@ pub trait Ops {
     /// On an error the item must be untouched.
     fn take(&self, target: &Target, saved: &Saved, slot: &Path) -> Result<(), OpError>;
     /// Puts the item back. Must never overwrite: something at the original place
-    /// is [`OpError::Exists`]. With `fill`, a half removed key is completed.
+    /// is [`OpError::Exists`]. With `fill`, what is half there is completed.
     fn put_back(
         &self,
         target: &Target,
@@ -65,17 +69,31 @@ pub trait Ops {
         slot: &Path,
         fill: bool,
     ) -> Result<(), OpError>;
+    /// Makes Windows write a restored item to disk now, so that a power cut can't take
+    /// it back once its copy is gone.
+    fn flush(&self, target: &Target) -> Result<(), OpError>;
     /// Whether the item is at its original place.
     fn present(&self, target: &Target) -> Result<bool, OpError>;
     /// Deletes a folder inside quarantine, without following links.
     fn delete_tree(&self, path: &Path) -> Result<(), OpError>;
+    /// Writes a file of the record, all the way to the disk.
+    fn write(&self, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+        let mut f = std::fs::File::create(path)?;
+        f.write_all(bytes)?;
+        f.sync_all()
+    }
+    /// Puts a new record in place of the old one.
+    fn replace(&self, new: &Path, old: &Path) -> std::io::Result<()> {
+        std::fs::rename(new, old)
+    }
 }
 
 /// Keeps a fingerprint of each record where only administrators can write, so an
 /// elevated restore can tell a real record from a planted one.
 pub trait Seal {
-    /// Accepts `new` as well as what was accepted before, until [`Seal::settle`].
-    fn prepare(&self, batch: &str, new: &str) -> Result<(), OpError>;
+    /// Accepts `new` as well as `now`, the fingerprint of the record that is really on
+    /// disk, until [`Seal::settle`]. Older ones are forgotten.
+    fn prepare(&self, batch: &str, now: Option<&str>, new: &str) -> Result<(), OpError>;
     /// From now on only `new` is accepted.
     fn settle(&self, batch: &str, new: &str) -> Result<(), OpError>;
     fn accepts(&self, batch: &str, digest: &str) -> bool;
@@ -86,7 +104,7 @@ pub trait Seal {
 pub struct NoSeal;
 
 impl Seal for NoSeal {
-    fn prepare(&self, _: &str, _: &str) -> Result<(), OpError> {
+    fn prepare(&self, _: &str, _: Option<&str>, _: &str) -> Result<(), OpError> {
         Ok(())
     }
     fn settle(&self, _: &str, _: &str) -> Result<(), OpError> {

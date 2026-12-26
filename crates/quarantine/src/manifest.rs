@@ -6,7 +6,8 @@ use residue_core::{EvidenceClass, Finding, FolderFacts, Target};
 use serde::{Deserialize, Serialize};
 
 /// Bump when the meaning of a field changes (see CONTRIBUTING.md, Format versions).
-pub const MANIFEST_VERSION: u32 = 1;
+/// Version 2 added [`State::Restoring`]; records of version 1 are read as they are.
+pub const MANIFEST_VERSION: u32 = 2;
 
 /// Whose store a removal is recorded in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -28,8 +29,11 @@ pub enum State {
     Moving,
     /// In quarantine.
     Moved,
-    /// A crash left a registry key half removed. Restoring fills in what is missing.
+    /// A crash left it half removed or half restored. Restoring fills in what is
+    /// missing.
     Partial,
+    /// On its way back; it may or may not be there already. Only seen after a crash.
+    Restoring,
     /// Stayed where it was; `note` says why.
     Skipped,
     /// Back in its original place.
@@ -41,7 +45,10 @@ pub enum State {
 impl State {
     /// Whether quarantine still holds something for this item.
     pub fn held(self) -> bool {
-        matches!(self, State::Moving | State::Moved | State::Partial)
+        matches!(
+            self,
+            State::Moving | State::Moved | State::Partial | State::Restoring
+        )
     }
 }
 
@@ -63,6 +70,22 @@ pub struct Item {
     pub note: Option<String>,
 }
 
+/// Why a removal or a restore ended before its last item.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Ended {
+    /// The person stopped it.
+    Asked,
+    /// The window was closed.
+    Closed,
+    /// Windows shut down, restarted or signed the person out.
+    Shutdown,
+    /// No space left on the drive.
+    Full,
+    /// Something went wrong, in plain words.
+    Failed(String),
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Manifest {
     pub manifest_version: u32,
@@ -74,6 +97,12 @@ pub struct Manifest {
     pub channel: Channel,
     pub scope: Scope,
     pub created_at: String,
+    /// Why the last removal or restore of these items stopped early.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<Ended>,
+    /// The items a restore that hasn't finished was asked to bring back.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wanted: Vec<u32>,
     pub items: Vec<Item>,
 }
 
@@ -87,11 +116,20 @@ impl Manifest {
         self.held().filter_map(|i| i.size_bytes).sum()
     }
 
-    /// Whether a crash or power cut stopped this removal before it finished.
+    /// Whether a crash or power cut stopped this removal, or a restore of it, in the
+    /// middle, so the record doesn't say what really happened.
     pub fn interrupted(&self) -> bool {
         self.items
             .iter()
-            .any(|i| matches!(i.state, State::Pending | State::Moving))
+            .any(|i| matches!(i.state, State::Pending | State::Moving | State::Restoring))
+    }
+
+    /// The items a restore that stopped early still has to bring back.
+    pub fn to_restore(&self) -> Vec<u32> {
+        self.held()
+            .filter(|i| self.wanted.contains(&i.n))
+            .map(|i| i.n)
+            .collect()
     }
 }
 
