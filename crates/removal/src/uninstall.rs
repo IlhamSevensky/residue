@@ -97,18 +97,9 @@ impl Records {
     }
 
     pub fn save(&self, r: &AppRecord) -> io::Result<()> {
-        fs::create_dir_all(&self.dir)?;
-        let path = self.dir.join(AppRecord::file_name(&r.app.id));
         // Whole or not at all: a half-written record would be lost knowledge.
-        let new = path.with_extension("new");
-        let text = serde_json::to_string_pretty(r).map_err(io::Error::other)?;
-        {
-            use std::io::Write;
-            let mut f = fs::File::create(&new)?;
-            f.write_all(text.as_bytes())?;
-            f.sync_all()?;
-        }
-        fs::rename(&new, &path)
+        let path = self.dir.join(AppRecord::file_name(&r.app.id));
+        residue_core::keep::replace(&path, &serde_json::to_vec_pretty(r)?)
     }
 
     pub fn load(&self, id: &str) -> Option<AppRecord> {

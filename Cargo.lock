@@ -3777,9 +3777,11 @@ version = "0.0.0"
 dependencies = [
  "raw-window-handle",
  "residue-core",
+ "residue-quarantine",
  "residue-record",
  "residue-removal",
  "residue-scan",
+ "residue-winops",
  "residue-winsys",
  "serde",
  "serde_json",
@@ -3802,6 +3804,7 @@ dependencies = [
  "residue-scan",
  "residue-winsys",
  "serde_json",
+ "windows 0.101.0",
  "winreg",
 ]
 

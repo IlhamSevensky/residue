@@ -174,6 +174,7 @@ residue-cli delete <removal>  # delete it permanently
 | **Quarantine and restore** | Automatic tests, and 7-Zip, VLC, KeePassXC and WinMerge on a cloud PC: found, moved, restored, deleted | Everyday PCs, the real Windows administrator prompt |
 | **Uninstall one app** | Made-up apps with Inno Setup, Windows Installer and Store packages | Steam and Epic games, an uninstall that needs a restart |
 | **Residue's own setup** | Install, update from a made-up release, going back after an error, uninstall and a second drive, on GitHub's Windows machines | Everyday PCs, a real release, the real Windows administrator prompt |
+| **Interruptions** | Power cuts, full drives and a restore cut off at every step on virtual drives, closing and a second start, on GitHub's Windows machines | A real power cut, a graphics driver that fails, sleep during a removal |
 | **Record an installation** | Made-up Inno Setup, Windows Installer and copied apps on GitHub's Windows machines | Real apps, the real Windows administrator prompt, a restart in the middle |
 
 Found something that doesn't work, or an item with the wrong label? Please

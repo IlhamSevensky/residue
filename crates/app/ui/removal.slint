@@ -88,6 +88,8 @@ export struct QuarantineEntry {
     reminder: string,
     // Set when the record can't be used any more.
     damaged: string,
+    // Made by a newer Residue: nothing can be done with it here, and nothing is wrong.
+    newer: bool,
     admin: bool,
     items: [QuarantineItem],
 }
@@ -576,6 +578,10 @@ export component ResultView inherits Rectangle {
     in property <string> skipped-title;
     in property <bool> can-retry;
     in property <bool> can-undo;
+    in property <string> stop-title;
+    in property <string> stop-text;
+    in property <bool> full;
+    callback storage();
     callback retry();
     callback undo();
     callback quarantine();
@@ -588,6 +594,20 @@ export component ResultView inherits Rectangle {
             Eyebrow { text: root.heading; }
             Big { text: root.big; }
             Body { text: root.note; }
+        }
+        if root.stop-title != "": Bar {
+            warn: true;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 2px;
+                Text { text: root.stop-title; font-size: 15px; font-weight: 600; color: P.tx; wrap: word-wrap; min-width: 0px; }
+                Text { text: root.stop-text; font-size: 13px; color: P.tx; wrap: word-wrap; min-width: 0px; }
+            }
+            if root.can-retry: VerticalLayout {
+                alignment: center;
+                GhostButton { text: "Try again"; clicked => { root.retry(); } }
+            }
         }
         if root.skipped.length > 0: Bar {
             warn: true;
@@ -612,7 +632,7 @@ export component ResultView inherits Rectangle {
                     }
                 }
             }
-            if root.can-retry: VerticalLayout {
+            if root.can-retry && root.stop-title == "": VerticalLayout {
                 alignment: center;
                 GhostButton { text: "Try again"; clicked => { root.retry(); } }
             }
@@ -622,6 +642,7 @@ export component ResultView inherits Rectangle {
             spacing: 10px;
             PrimaryButton { text: "View Quarantine"; clicked => { root.quarantine(); } }
             if root.can-undo: GhostButton { text: "Undo"; clicked => { root.undo(); } }
+            if root.full: GhostButton { text: "Storage settings"; clicked => { root.storage(); } }
             GhostButton { text: "Back to leftovers"; clicked => { root.back(); } }
         }
     }
@@ -673,6 +694,7 @@ component EntryCard inherits Rectangle {
     callback restore-all();
     callback delete();
     callback open-folder();
+    callback save-copy();
     property <bool> open: root.data.items.length <= 6;
     border-radius: 18px;
     background: P.sf;
@@ -694,24 +716,29 @@ component EntryCard inherits Rectangle {
                 }
                 Body { text: root.data.apps; font-size: 12px; }
             }
-            if !root.narrow: VerticalLayout {
+            if !root.narrow && root.data.damaged == "": VerticalLayout {
                 alignment: center;
                 buttons := HorizontalLayout {
                     spacing: 10px;
-                    if root.data.damaged == "": GhostButton { text: "Restore all"; clicked => { root.restore-all(); } }
-                    if root.data.damaged != "": GhostButton { text: "Open folder"; clicked => { root.open-folder(); } }
+                    GhostButton { text: "Restore all"; clicked => { root.restore-all(); } }
                     HoldButton { text: "Hold to delete permanently"; done => { root.delete(); } }
                 }
             }
         }
-        if root.narrow: HorizontalLayout {
+        if root.narrow && root.data.damaged == "": HorizontalLayout {
             alignment: start;
             spacing: 10px;
-            if root.data.damaged == "": GhostButton { text: "Restore all"; clicked => { root.restore-all(); } }
-            if root.data.damaged != "": GhostButton { text: "Open folder"; clicked => { root.open-folder(); } }
+            GhostButton { text: "Restore all"; clicked => { root.restore-all(); } }
             HoldButton { text: "Hold to delete permanently"; done => { root.delete(); } }
         }
         if root.data.damaged != "": Bar { warn: true; Body { horizontal-stretch: 1; text: root.data.damaged; color: P.tx; } }
+        if root.data.damaged != "" && !root.data.newer: HorizontalLayout {
+            alignment: start;
+            spacing: 10px;
+            GhostButton { text: "Save a copy…"; clicked => { root.save-copy(); } }
+            GhostButton { text: "Open folder"; clicked => { root.open-folder(); } }
+            HoldButton { text: "Hold to delete permanently"; done => { root.delete(); } }
+        }
         if root.data.reminder != "": Bar { warn: true; Body { horizontal-stretch: 1; text: root.data.reminder; color: P.tx; } }
         if root.data.items.length > 6: HorizontalLayout {
             alignment: start;
@@ -756,6 +783,7 @@ export component QuarantineView inherits VerticalLayout {
     callback restore-all(int);
     callback delete(int);
     callback open-folder(int);
+    callback save-copy(int);
     sv := ScrollView {
         content-width: self.visible-width;
         VerticalLayout {
@@ -791,6 +819,7 @@ export component QuarantineView inherits VerticalLayout {
                 restore-all => { root.restore-all(i); }
                 delete => { root.delete(i); }
                 open-folder => { root.open-folder(i); }
+                save-copy => { root.save-copy(i); }
             }
         }
     }

@@ -60,6 +60,11 @@ Never push to `main` directly. The one exception is the security patch rule belo
   translated.
 - **Tests that change the machine** use made-up items only, are gated by
   `RESIDUE_PLANT_TESTS=1` and clean up after themselves.
+- **Threads of the app go through `life::guard`**, or `guard_work` when they change the PC,
+  so an error in one doesn't take the window along and nothing ends in the middle of an
+  item.
+- **Small files of our own** (settings, history, lists) are read and written with
+  `residue_core::keep`, which never leaves half a file.
 - **Comments say why**, not what. Each module starts with a short comment on its job.
 - **Rules live in one place.** Detectors work against the `SystemView` trait in
   `residue-core`, so they can be tested on any OS with a fake machine. Only
@@ -95,7 +100,9 @@ To look at the Results screen without scanning (for example on Linux, or for
 screenshots), point the app at a saved report:
 `RESIDUE_PREVIEW_REPORT=path/to/scan.json cargo run -p residue-app`. Outside
 Windows the removal and Quarantine screens then work on made-up results and move
-nothing, and the Apps screens show made-up apps.
+nothing, and the Apps screens show made-up apps. `crates/app/src/desk.rs` and
+`crates/app/src/own.rs` list more `RESIDUE_PREVIEW_…` variables for rare situations, such
+as a full drive or an interrupted restore.
 
 Tests that uninstall something only use apps the test made itself, on a machine that is
 thrown away afterwards. Never point one at a real app.

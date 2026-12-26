@@ -20,7 +20,7 @@ use slint::{ComponentHandle, ModelRc, VecModel, Weak};
 use crate::removal::{kind_of, when};
 use crate::results::{plural, tint};
 use crate::tape::{self, Tape};
-use crate::{win, MainWindow, Rec, RecordedApp, RecordedItem};
+use crate::{life, win, MainWindow, Rec, RecordedApp, RecordedItem};
 
 /// The Record screen's number in the window.
 const SCREEN: i32 = 20;
@@ -174,7 +174,22 @@ fn start(app: &MainWindow, setup: Option<PathBuf>, listen: bool) {
     say(app, "");
     r.set_view(1);
     let weak = app.as_weak();
-    std::thread::spawn(move || run(&weak, setup, listen, &rx));
+    std::thread::spawn(move || {
+        let _awake = life::stay_awake();
+        if life::guard("recording", || run(&weak, setup, listen, &rx)).is_some() {
+            return;
+        }
+        let _ = weak.upgrade_in_event_loop(|app| {
+            with(|s| s.tape = None);
+            rec(&app).set_ending(false);
+            rec(&app).set_view(0);
+            show_unfinished(&app);
+            life::tell(
+                &app,
+                "The recording stopped. What was written down until then is kept.",
+            );
+        });
+    });
 }
 
 /// The recording from its start to its end, on its own thread.
@@ -479,7 +494,8 @@ pub fn connect(app: &MainWindow) {
         say(app, "");
         let weak = app.as_weak();
         std::thread::spawn(move || {
-            let result = tape::finish_unfinished();
+            let result = life::guard("recording", tape::finish_unfinished)
+                .unwrap_or_else(|| Err(life::broken()));
             let list = tape::recorded();
             let _ = weak.upgrade_in_event_loop(move |app| ended(&app, Some(result), list));
         });

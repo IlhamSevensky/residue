@@ -5,14 +5,14 @@ use std::cell::RefCell;
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::SystemTime;
 
 use residue_core::app::AppRecord;
 use residue_core::{EvidenceClass, EvidenceKind, Finding, FolderFacts, Report, Target};
 use residue_removal::{
-    in_order, Entry, IgnoreList, Manifest, OpError, Outcome, Phase, Picked, Removal, Scope,
-    State as Moved, Watch, REMIND_AFTER_DAYS,
+    in_order, Ended, Entry, IgnoreList, Manifest, OpError, Outcome, Phase, Picked, Removal, Scope,
+    State as Moved, Unfinished, Watch, REMIND_AFTER_DAYS,
 };
 use residue_scan::summary::{format_size, initials, kind_label};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel, Weak};
@@ -20,7 +20,7 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel, Weak};
 use crate::desk::{desk, Desk, Trouble};
 use crate::results::{plural, show_left_items, show_report, tint};
 use crate::{
-    win, Conflict, Details, InsideRow, MainWindow, Pick, QuarantineEntry, QuarantineItem,
+    life, win, Conflict, Details, InsideRow, MainWindow, Pick, QuarantineEntry, QuarantineItem,
     ReviewRow, SkippedRow, WorkRow,
 };
 
@@ -59,6 +59,8 @@ struct State {
     skipped: Vec<Picked>,
     last_group: Option<String>,
     conflict_copy: Option<PathBuf>,
+    /// How many items of the restore at hand are back, and how many were asked for.
+    progress: (usize, usize),
 }
 
 thread_local! {
@@ -70,6 +72,32 @@ static BUSY: AtomicBool = AtomicBool::new(false);
 /// Whether something is being moved right now.
 pub fn is_busy() -> bool {
     BUSY.load(Ordering::SeqCst)
+}
+
+/// Why the job at hand should end after its item, once something asked for that.
+static STOP: Mutex<Option<Ended>> = Mutex::new(None);
+
+fn stop() -> MutexGuard<'static, Option<Ended>> {
+    STOP.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Ends the job at hand after its item. The first reason counts.
+pub fn ask_to_stop(why: Ended) {
+    stop().get_or_insert(why);
+}
+
+/// What the job at hand is, for someone who closes the window in the middle of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Doing {
+    Moving,
+    Restoring,
+    Deleting,
+}
+
+static DOING: Mutex<Option<Doing>> = Mutex::new(None);
+
+fn doing() -> MutexGuard<'static, Option<Doing>> {
+    DOING.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 fn with<T>(f: impl FnOnce(&mut State) -> T) -> T {
@@ -228,11 +256,23 @@ fn refresh(app: &MainWindow) {
     let ignored = ignore_list();
     let held = held(&entries);
     show_quarantine(app, desk.as_ref(), &entries);
-    let interrupted = entries.iter().find_map(|e| match e {
-        Entry::Removal(r) if r.interrupted() => Some(r),
-        _ => None,
-    });
-    app.set_interrupted(interrupted.map(interrupted_text).unwrap_or_default().into());
+    let cut = cut_off(&entries).and_then(|r| desk.unfinished(r));
+    app.set_interrupted_title(
+        match &cut {
+            Some(u) if u.restoring => "The last restore was interrupted",
+            _ => "The last removal was interrupted",
+        }
+        .into(),
+    );
+    app.set_interrupted_action(
+        match &cut {
+            Some(u) if u.restoring && u.done < u.all => "Continue",
+            Some(u) if !u.restoring && u.done > 0 => "Restore",
+            _ => "",
+        }
+        .into(),
+    );
+    app.set_interrupted(cut.as_ref().map(cut_text).unwrap_or_default().into());
     app.set_account_note(if desk.is_own_account() {
         SharedString::new()
     } else {
@@ -324,18 +364,52 @@ fn picks_of(s: &State, f: &Finding) -> Vec<Picked> {
     }
 }
 
-fn interrupted_text(r: &Removal) -> String {
-    let all = r.records.iter().map(|m| m.items.len()).sum();
-    let moved = r
-        .records
-        .iter()
-        .flat_map(|m| &m.items)
-        .filter(|i| matches!(i.state, Moved::Moved | Moved::Partial))
-        .count();
-    format!(
-        "It stopped after {moved} of {}. Restore puts back everything it moved.",
-        plural(all, "item", "items")
-    )
+fn cut_off(entries: &[Entry]) -> Option<&Removal> {
+    entries.iter().find_map(|e| match e {
+        Entry::Removal(r) if r.was_cut() => Some(r),
+        _ => None,
+    })
+}
+
+/// Whether something was being moved when Residue ended the last time.
+pub fn was_cut_off() -> bool {
+    with(|s| cut_off(&s.entries).is_some())
+}
+
+/// `Windows restarted before it finished. 5 of 14 items are in Quarantine. The other 9
+/// weren't changed.`
+fn cut_text(u: &Unfinished) -> String {
+    let why = match &u.why {
+        Ended::Shutdown => "Windows restarted before it finished.".to_string(),
+        Ended::Failed(why) => why.clone(),
+        _ => "Residue was closed before it finished.".to_string(),
+    };
+    let rest = u.all - u.done;
+    let what = match (u.restoring, u.done, rest) {
+        (false, 0, _) => "No items were changed.".to_string(),
+        (false, 1, 0) => "The item is in Quarantine.".to_string(),
+        (false, n, 0) => format!("All {n} items are in Quarantine."),
+        (false, n, 1) => format!(
+            "{n} of {} items are in Quarantine. The other one wasn't changed.",
+            u.all
+        ),
+        (false, n, r) => format!(
+            "{n} of {} items are in Quarantine. The other {r} weren't changed.",
+            u.all
+        ),
+        (true, _, 0) => "Everything is back in its place.".to_string(),
+        (true, 0, 1) => "The item is still in Quarantine.".to_string(),
+        (true, 0, r) => format!("All {r} items are still in Quarantine."),
+        (true, n, 1) => format!(
+            "{n} of {} items are back. The other one is still in Quarantine.",
+            u.all
+        ),
+        (true, n, r) => format!(
+            "{n} of {} items are back. The other {r} are still in Quarantine.",
+            u.all
+        ),
+    };
+    format!("{why} {what}")
 }
 
 /// 0 view only, 1 view it first, 2 can be selected.
@@ -458,7 +532,7 @@ fn details_of(id: usize, f: &Finding, blocked: Option<&String>, only_cache: bool
     let mut no = Vec::new();
     for e in &f.evidence {
         match e.kind {
-            EvidenceKind::RecentlyChanged => no.push(e.detail.clone()),
+            EvidenceKind::RecentlyChanged | EvidenceKind::SimilarName => no.push(e.detail.clone()),
             _ => yes.push(e.detail.clone()),
         }
     }
@@ -686,7 +760,8 @@ fn review(app: &MainWindow) {
 struct Live {
     app: Weak<MainWindow>,
     targets: Arc<Vec<Target>>,
-    stop: Arc<AtomicBool>,
+    /// The records so far, for when the removal can't give an answer any more.
+    records: Mutex<Vec<Manifest>>,
 }
 
 impl Watch for Live {
@@ -702,6 +777,11 @@ impl Watch for Live {
     }
 
     fn progress(&self, m: &Manifest) {
+        {
+            let mut all = self.records.lock().unwrap_or_else(|e| e.into_inner());
+            all.retain(|r| r.batch != m.batch);
+            all.push(m.clone());
+        }
         let changes: Vec<(usize, i32)> = m
             .items
             .iter()
@@ -718,12 +798,17 @@ impl Watch for Live {
                     rows.set_row_data(row, r);
                 }
             }
-            app.set_work_done(rows.iter().filter(|r| r.state >= 2).count() as i32);
+            let done = rows.iter().filter(|r| r.state >= 2).count();
+            app.set_work_done(done as i32);
+            show_closing(&app, Doing::Moving, done, rows.row_count());
         });
     }
 
     fn stop(&self) -> bool {
-        self.stop.load(Ordering::SeqCst)
+        stop().is_some()
+    }
+    fn why(&self) -> Ended {
+        stop().clone().unwrap_or(Ended::Asked)
     }
 }
 
@@ -736,7 +821,7 @@ fn row_state(s: Moved) -> i32 {
     }
 }
 
-fn start(app: &MainWindow, picked: Vec<Picked>, stop: &Arc<AtomicBool>) {
+fn start(app: &MainWindow, picked: Vec<Picked>) {
     // The order they are moved in, so the list fills from the top.
     let desk_now = desk();
     let mut picked = in_order(picked);
@@ -744,7 +829,7 @@ fn start(app: &MainWindow, picked: Vec<Picked>, stop: &Arc<AtomicBool>) {
     if picked.is_empty() || BUSY.swap(true, Ordering::SeqCst) {
         return;
     }
-    stop.store(false, Ordering::SeqCst);
+    begin(Doing::Moving);
     let rows: Vec<WorkRow> = picked
         .iter()
         .map(|p| WorkRow {
@@ -764,21 +849,90 @@ fn start(app: &MainWindow, picked: Vec<Picked>, stop: &Arc<AtomicBool>) {
     let live = Live {
         app: app.as_weak(),
         targets: Arc::new(picked.iter().map(|p| p.target.clone()).collect()),
-        stop: stop.clone(),
+        records: Mutex::default(),
     };
     let of = with(|s| s.left.as_ref().map(|l| l.record.clone()));
     std::thread::spawn(move || {
-        let out = desk().remove(of.as_ref(), picked, &live);
-        let stopped = live.stop();
+        let all = picked.clone();
+        let out = life::guard_work("removal", || desk().remove(of.as_ref(), picked, &live));
+        // After an error inside Residue the records so far say what was moved.
+        let broke = out.is_none();
+        let out = out.unwrap_or_else(|| after_an_error(all, &live));
         let _ = live.app.upgrade_in_event_loop(move |app| {
-            BUSY.store(false, Ordering::SeqCst);
-            finished(&app, out, stopped);
+            if over(&app) {
+                return;
+            }
+            finished(&app, out);
+            if broke {
+                life::tell(
+                    &app,
+                    "The removal stopped. What was moved is in Quarantine and can be restored.",
+                );
+            }
         });
     });
 }
 
-fn finished(app: &MainWindow, out: Outcome, stopped: bool) {
+/// What became of a removal that broke off with an error inside Residue.
+fn after_an_error(picked: Vec<Picked>, live: &Live) -> Outcome {
+    let records = std::mem::take(&mut *live.records.lock().unwrap_or_else(|e| e.into_inner()));
+    let records: Vec<Manifest> = records
+        .into_iter()
+        .map(|m| desk().settled(&m).unwrap_or(m))
+        .map(|mut m| {
+            let why = "Something went wrong inside Residue.";
+            m.ended.get_or_insert(Ended::Failed(why.into()));
+            m
+        })
+        .collect();
+    let known = |p: &Picked| {
+        let mut items = records.iter().flat_map(|m| &m.items);
+        items.any(|i| i.target == p.target)
+    };
+    let why = OpError::Refused(BEFORE.into());
+    Outcome {
+        group: records.first().map(|m| m.group.clone()).unwrap_or_default(),
+        refused: picked
+            .into_iter()
+            .filter(|p| !known(p))
+            .map(|p| (p, why.clone()))
+            .collect(),
+        records,
+    }
+}
+
+/// Starts to follow a job. The caller has set [`BUSY`].
+fn begin(what: Doing) {
+    *stop() = None;
+    *doing() = Some(what);
+}
+
+/// The job is over. Returns whether the window closes now, because it waited for that.
+fn over(app: &MainWindow) -> bool {
+    BUSY.store(false, Ordering::SeqCst);
+    *doing() = None;
+    if app.get_closing_open() {
+        let _ = app.hide();
+        let _ = slint::quit_event_loop();
+        return true;
+    }
+    false
+}
+
+/// Drive letter of Quarantine, for the message that it is full.
+fn full_drive(m: &Manifest) -> String {
+    match desk().drive_of(m) {
+        Some(letter) => format!("Drive {letter} is full"),
+        None => "The drive is full".into(),
+    }
+}
+
+/// The reason of an item that was never tried, as the store writes it down.
+const BEFORE: &str = "Stopped before this item.";
+
+fn finished(app: &MainWindow, out: Outcome) {
     let items = || out.records.iter().flat_map(|m| &m.items);
+    let end = out.records.iter().find_map(|m| Some((m, m.ended.clone()?)));
     let moved = items().filter(|i| i.state.held()).count();
     let bytes: u64 = out.records.iter().map(Manifest::held_bytes).sum();
     let mut skipped: Vec<(Picked, String)> = out
@@ -795,10 +949,45 @@ fn finished(app: &MainWindow, out: Outcome, stopped: bool) {
     });
     for i in items().filter(|i| !i.state.held()) {
         if let Some(p) = picked.iter().find(|p| p.target == i.target) {
-            skipped.push((p.clone(), i.note.clone().unwrap_or_default()));
+            skipped.push((p.clone(), i.note.clone().unwrap_or_else(|| BEFORE.into())));
         }
     }
-    app.set_result_heading(if stopped {
+    let again: Vec<Picked> = skipped.iter().map(|(p, _)| p.clone()).collect();
+    // Nothing was even started when there was no room for the first record.
+    let no_room = out.refused.iter().any(|(_, why)| *why == OpError::Full);
+    let full = no_room || matches!(end, Some((_, Ended::Full)));
+    let waiting = skipped.iter().filter(|(_, why)| why == BEFORE).count();
+    let rest = match skipped.len() {
+        0 => String::new(),
+        1 if moved > 0 => "The other item wasn't changed.".to_string(),
+        n if moved > 0 => format!("The other {n} items weren't changed."),
+        _ => "Nothing on this PC was changed.".to_string(),
+    };
+    let (title, text) = match &end {
+        _ if full => (
+            end.as_ref()
+                .map_or("The drive is full".into(), |(m, _)| full_drive(m)),
+            if moved > 0 {
+                format!("{rest} Free up some space, then try again.")
+            } else {
+                "Free up some space, then try again.".into()
+            },
+        ),
+        Some((_, Ended::Failed(why))) => (
+            "Residue couldn't go on".to_string(),
+            format!("{why} {rest}"),
+        ),
+        _ => Default::default(),
+    };
+    if !title.is_empty() {
+        // One reason for all of them is enough.
+        skipped.retain(|(_, why)| why != BEFORE && *why != OpError::Full.to_string());
+    }
+    let untried = waiting > 0 || full;
+    app.set_result_stop_title(title.into());
+    app.set_result_stop_text(text.into());
+    app.set_result_full(full);
+    app.set_result_heading(if end.is_some() || full {
         "Removal stopped".into()
     } else {
         "Removal complete".into()
@@ -806,6 +995,8 @@ fn finished(app: &MainWindow, out: Outcome, stopped: bool) {
     app.set_result_big(format!("{moved} moved").into());
     app.set_result_note(if moved == 0 {
         "No items were changed.".into()
+    } else if full {
+        "They are in Quarantine and can be restored.".into()
     } else {
         space_note(bytes).into()
     });
@@ -822,10 +1013,10 @@ fn finished(app: &MainWindow, out: Outcome, stopped: bool) {
             })
             .collect::<Vec<_>>(),
     )));
-    app.set_result_can_retry(!skipped.is_empty());
+    app.set_result_can_retry(untried || !skipped.is_empty());
     app.set_result_can_undo(moved > 0);
     with(|s| {
-        s.skipped = skipped.into_iter().map(|(p, _)| p).collect();
+        s.skipped = again;
         s.last_group = (moved > 0).then(|| out.group.clone());
     });
     refresh(app);
@@ -857,17 +1048,43 @@ pub fn when(rfc3339: &str) -> String {
     format!("{}, {h:02}:{min:02}", day(y, m, d))
 }
 
+/// The time in a removal's name, `20261226-194205-7f3a`, as [`when`] shows it.
+fn when_of(batch: &str) -> String {
+    let n = |a: usize, b: usize| batch.get(a..b).unwrap_or_default();
+    let (y, m, d) = (n(0, 4), n(4, 6), n(6, 8));
+    let (h, min, s) = (n(9, 11), n(11, 13), n(13, 15));
+    when(&format!("{y}-{m}-{d}T{h}:{min}:{s}Z"))
+}
+
 fn entry_row(desk: &dyn Desk, e: &Entry) -> QuarantineEntry {
     let r = match e {
         Entry::Removal(r) => r,
-        Entry::Damaged { scope, why, .. } => {
+        Entry::Damaged {
+            scope,
+            why,
+            batch,
+            newer,
+            ..
+        } => {
             return QuarantineEntry {
-                title: "Can't be restored".into(),
-                damaged: format!(
-                    "{why} Residue won't use it. You can open the folder and take files out."
-                )
+                title: when_of(batch).into(),
+                apps: if *newer {
+                    "Can't be restored with this version"
+                } else {
+                    "Can't be restored automatically"
+                }
                 .into(),
-                admin: *scope == Scope::Machine,
+                damaged: if *newer {
+                    why.into()
+                } else {
+                    format!(
+                        "{}, so Residue can't tell where everything belongs. The files are still here. Save a copy before you delete them.",
+                        why.trim_end_matches('.')
+                    )
+                    .into()
+                },
+                newer: *newer,
+                admin: *scope == Scope::Machine && !*newer,
                 ..Default::default()
             }
         }
@@ -884,8 +1101,8 @@ fn entry_row(desk: &dyn Desk, e: &Entry) -> QuarantineEntry {
         names.push_str(&format!(" and {more} more"));
     }
     let days = r.days_old(SystemTime::now());
-    let reminder = if r.interrupted() {
-        interrupted_text(r)
+    let reminder = if let Some(u) = desk.unfinished(r) {
+        cut_text(&u)
     } else if days >= REMIND_AFTER_DAYS {
         format!("In Quarantine for {days} days. If you haven't needed these items, you can delete them permanently.")
     } else {
@@ -893,6 +1110,7 @@ fn entry_row(desk: &dyn Desk, e: &Entry) -> QuarantineEntry {
     };
     QuarantineEntry {
         title: when(&r.created_at).into(),
+        newer: false,
         apps: names.into(),
         reminder: reminder.into(),
         damaged: SharedString::new(),
@@ -927,6 +1145,7 @@ fn show_quarantine(app: &MainWindow, desk: &dyn Desk, entries: &[Entry]) {
     app.set_quarantine_total(
         match (entries.len(), bytes) {
             (0, _) => "Empty".to_string(),
+            (n, 0) if count == 0 => plural(n, "removal", "removals"),
             (_, 0) => "0 bytes".to_string(),
             _ => format_size(bytes),
         }
@@ -935,6 +1154,7 @@ fn show_quarantine(app: &MainWindow, desk: &dyn Desk, entries: &[Entry]) {
     app.set_quarantine_hint(
         match (entries.len(), bytes) {
             (0, _) => "Quarantine is empty. Removed items appear here so you can restore them.",
+            (_, 0) if count == 0 => "Residue can't put these files back by itself.",
             (_, 0) => "You can restore these items at any time.",
             _ => "Items here still use disk space. Restore them, or delete them permanently to free it.",
         }
@@ -948,21 +1168,52 @@ fn show_quarantine(app: &MainWindow, desk: &dyn Desk, entries: &[Entry]) {
     )));
 }
 
-/// Follows a restore or deletion; only the permission question is worth a word.
-struct Note(Weak<MainWindow>);
+/// Follows a restore or deletion.
+struct Note {
+    app: Weak<MainWindow>,
+    /// How many items were asked for.
+    all: usize,
+    /// For each record, how many of its items were back before, and are now.
+    back: Mutex<Vec<(String, usize, usize)>>,
+}
 impl Watch for Note {
     fn phase(&self, p: Phase) {
         if p == Phase::AskingForAdmin {
-            let _ = self.0.upgrade_in_event_loop(|app| {
+            let _ = self.app.upgrade_in_event_loop(|app| {
                 app.set_notice("Waiting for administrator permission…".into())
             });
         }
+    }
+    fn progress(&self, m: &Manifest) {
+        let restored = m.items.iter().filter(|i| i.state == Moved::Restored);
+        let now = restored.count();
+        let done = {
+            let mut back = self.back.lock().unwrap_or_else(|e| e.into_inner());
+            match back.iter_mut().find(|(batch, ..)| *batch == m.batch) {
+                Some((.., last)) => *last = now,
+                None => back.push((m.batch.clone(), now, now)),
+            }
+            back.iter().map(|(_, first, last)| last - first).sum()
+        };
+        let all = self.all;
+        let _ = self.app.upgrade_in_event_loop(move |app| {
+            with(|s| s.progress = (done, all));
+            show_closing(&app, Doing::Restoring, done, all);
+        });
+    }
+    fn stop(&self) -> bool {
+        stop().is_some()
+    }
+    fn why(&self) -> Ended {
+        stop().clone().unwrap_or(Ended::Asked)
     }
 }
 
 /// Runs `job` on a thread, then `after` in the window.
 fn run<T: Send + 'static>(
     app: &MainWindow,
+    what: Doing,
+    all: usize,
     saying: &str,
     job: impl FnOnce(&Note) -> T + Send + 'static,
     after: impl FnOnce(&MainWindow, T) + Send + 'static,
@@ -970,15 +1221,30 @@ fn run<T: Send + 'static>(
     if BUSY.swap(true, Ordering::SeqCst) {
         return;
     }
+    begin(what);
     app.set_notice(saying.into());
-    let note = Note(app.as_weak());
+    with(|s| s.progress = (0, all));
+    let note = Note {
+        app: app.as_weak(),
+        all,
+        back: Mutex::default(),
+    };
     std::thread::spawn(move || {
-        let result = job(&note);
-        let _ = note.0.upgrade_in_event_loop(move |app| {
-            BUSY.store(false, Ordering::SeqCst);
+        let kind = match what {
+            Doing::Deleting => "deletion",
+            _ => "restore",
+        };
+        let result = life::guard_work(kind, || job(&note));
+        let _ = note.app.upgrade_in_event_loop(move |app| {
+            if over(&app) {
+                return;
+            }
             app.set_notice(SharedString::new());
             refresh(&app);
-            after(&app, result);
+            match result {
+                Some(r) => after(&app, r),
+                None => life::tell(&app, "What isn't back in its place is still in Quarantine."),
+            }
             crate::apps::look_again(&app);
         });
     });
@@ -994,10 +1260,14 @@ fn restore(app: &MainWindow, r: Removal, which: Option<Vec<(Scope, u32)>>) {
         .map(|(_, i)| i.app.clone());
     run(
         app,
+        Doing::Restoring,
+        count,
         "Restoring…",
         move |note| desk().restore(&mine, which.as_deref(), note),
         move |app, troubles| {
-            if troubles.is_empty() {
+            if app.get_interrupted() != "" {
+                // It stopped early, and the bar says so.
+            } else if troubles.is_empty() {
                 app.set_notice(
                     match only {
                         Some(name) => format!("{name} was restored to its original location."),
@@ -1014,6 +1284,88 @@ fn restore(app: &MainWindow, r: Removal, which: Option<Vec<(Scope, u32)>>) {
             } else {
                 show_conflict(app, &r, &troubles);
             }
+        },
+    );
+}
+
+/// Keeps the dialog up to date that shows while the window waits to close.
+fn show_closing(app: &MainWindow, what: Doing, done: usize, all: usize) {
+    if !app.get_closing_open() {
+        return;
+    }
+    let left = all.saturating_sub(done + 1);
+    app.set_closing_text(closing_text(what, left).into());
+    app.set_closing_note(
+        match what {
+            _ if all < 2 => String::new(),
+            Doing::Moving => format!("{done} of {all} items moved"),
+            Doing::Restoring => format!("{done} of {all} items restored"),
+            Doing::Deleting => String::new(),
+        }
+        .into(),
+    );
+    app.set_closing_share(done as f32 / all.max(1) as f32);
+}
+
+fn closing_text(what: Doing, left: usize) -> String {
+    match (what, left) {
+        (Doing::Moving, 0) => "Residue closes by itself when this item is in Quarantine.".into(),
+        (Doing::Moving, 1) => "Residue closes by itself when this item is in Quarantine. The other one stays where it is.".into(),
+        (Doing::Moving, n) => format!("Residue closes by itself when this item is in Quarantine. The other {n} stay where they are."),
+        (Doing::Restoring, 0) => "Residue closes by itself when this item is back in its place.".into(),
+        (Doing::Restoring, 1) => "Residue closes by itself when this item is back in its place. The other one stays in Quarantine, and you can restore it later.".into(),
+        (Doing::Restoring, n) => format!("Residue closes by itself when this item is back in its place. The other {n} stay in Quarantine, and you can restore them later."),
+        (Doing::Deleting, _) => "Residue closes by itself when these items are deleted. That can take a moment.".into(),
+    }
+}
+
+/// Finishes deletions that were cut off, without anyone waiting for it.
+pub fn tidy(app: &MainWindow) {
+    if !desk().needs_tidying() {
+        return;
+    }
+    app.set_tidy_note("Finishing an earlier deletion…".into());
+    let weak = app.as_weak();
+    std::thread::spawn(move || {
+        life::guard_work("tidying up", || desk().tidy());
+        let _ = weak.upgrade_in_event_loop(|app| {
+            app.set_tidy_note(SharedString::new());
+            if !is_busy() {
+                refresh(&app);
+            }
+        });
+    });
+}
+
+fn save_copy(app: &MainWindow, scope: Scope, batch: String) {
+    let start = crate::data_dir().unwrap_or_default();
+    let Some(to) = win::ask_folder(app, &start) else {
+        return;
+    };
+    let shown = to.clone();
+    run(
+        app,
+        Doing::Deleting,
+        0,
+        "Saving a copy…",
+        move |_| desk().save_copy(scope, &batch, &to),
+        move |app, r| {
+            let note = match r {
+                Ok((0, _)) => "There were no files to copy.".to_string(),
+                Ok((n, 0)) => format!(
+                    "{} copied to {}.",
+                    plural(n as usize, "file", "files"),
+                    shown.display()
+                ),
+                Ok((n, left)) => format!(
+                    "{} copied to {}. {} couldn't be read and stayed in Quarantine.",
+                    plural(n as usize, "file", "files"),
+                    shown.display(),
+                    plural(left, "file", "files")
+                ),
+                Err(e) => format!("Couldn't save a copy. {e}"),
+            };
+            app.set_notice(note.into());
         },
     );
 }
@@ -1068,7 +1420,6 @@ fn problem(app: &MainWindow, what: &str, r: Result<(), OpError>, done: &str) {
 
 /// Connects the window's buttons.
 pub fn connect(app: &MainWindow) {
-    let stop = Arc::new(AtomicBool::new(false));
     macro_rules! on {
         ($obj:expr, $set:ident, |$app:ident $(, $arg:ident)*| $body:expr) => {{
             let weak = app.as_weak();
@@ -1118,22 +1469,27 @@ pub fn connect(app: &MainWindow) {
             win::open_folder(path.as_ref());
         }
     });
-    {
-        let stop = stop.clone();
-        on!(app, on_start_removal, |app| {
-            start(app, picked_now(), &stop)
-        });
-    }
-    {
-        let stop = stop.clone();
-        on!(app, on_retry_removal, |app| {
-            let again = with(|s| s.skipped.clone());
-            start(app, again, &stop)
-        });
-    }
+    on!(app, on_start_removal, |app| start(app, picked_now()));
+    on!(app, on_retry_removal, |app| {
+        let again = with(|s| s.skipped.clone());
+        start(app, again)
+    });
     on!(app, on_stop_removal, |app| {
-        stop.store(true, Ordering::SeqCst);
+        ask_to_stop(Ended::Asked);
         app.set_work_stopping(true)
+    });
+    on!(app, on_keep_going, |app| {
+        *stop() = None;
+        app.set_closing_open(false)
+    });
+    on!(app, on_save_copy, |app, e| {
+        let of = with(|s| match s.entries.get(e as usize) {
+            Some(Entry::Damaged { scope, batch, .. }) => Some((*scope, batch.clone())),
+            _ => None,
+        });
+        if let Some((scope, batch)) = of {
+            save_copy(app, scope, batch);
+        }
     });
     on!(app, on_undo_removal, |app| {
         let last = with(|s| {
@@ -1194,6 +1550,8 @@ pub fn connect(app: &MainWindow) {
         };
         run(
             app,
+            Doing::Deleting,
+            0,
             "Deleting…",
             move |note| match &entry {
                 Entry::Removal(r) => desk().delete(r, note),
@@ -1229,23 +1587,23 @@ pub fn connect(app: &MainWindow) {
             win::open_folder(&p);
         }
     });
-    let interrupted = || {
-        with(|s| {
-            s.entries.iter().find_map(|e| match e {
-                Entry::Removal(r) if r.interrupted() => Some(r.clone()),
-                _ => None,
-            })
-        })
-    };
+    let interrupted = || with(|s| cut_off(&s.entries).cloned());
     on!(app, on_interrupted_restore, |app| {
         if let Some(r) = interrupted() {
-            restore(app, r, None);
+            // A restore goes on with what it was asked for, and nothing else.
+            let left = r.to_restore();
+            // There it shows how far it is; the other screens don't.
+            app.set_screen(5);
+            app.set_interrupted(SharedString::new());
+            restore(app, r, (!left.is_empty()).then_some(left));
         }
     });
     on!(app, on_interrupted_dismiss, |app| {
         if let Some(r) = interrupted() {
             run(
                 app,
+                Doing::Restoring,
+                0,
                 "",
                 move |note| desk().settle(&r, note),
                 |app, r| problem(app, "Couldn't update the record.", r, ""),
@@ -1255,14 +1613,34 @@ pub fn connect(app: &MainWindow) {
     refresh(app);
 }
 
-/// Whether the window has to stay for now. Closing it in the middle would leave
-/// the rest undone, so the removal stops after the item at hand.
+/// Whether the window has to stay for now. Closing it in the middle of an item would
+/// leave that one undone, so the job stops after it and the window closes then.
 pub fn keeps_open(app: &MainWindow) -> bool {
-    let busy = is_busy() && app.get_screen() == 3;
-    if busy {
-        app.invoke_stop_removal();
+    let what = *doing();
+    let Some(what) = what.filter(|_| is_busy()) else {
+        return false;
+    };
+    if !app.get_closing_open() {
+        ask_to_stop(Ended::Closed);
+        app.set_closing_keep(
+            match what {
+                Doing::Moving => "Keep moving",
+                Doing::Restoring => "Keep restoring",
+                Doing::Deleting => "",
+            }
+            .into(),
+        );
+        app.set_closing_open(true);
+        let (done, all) = match what {
+            Doing::Moving => (
+                app.get_work_done() as usize,
+                app.get_work_rows().row_count(),
+            ),
+            _ => with(|s| s.progress),
+        };
+        show_closing(app, what, done, all);
     }
-    busy
+    true
 }
 
 #[cfg(all(test, not(windows)))]

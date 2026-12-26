@@ -83,7 +83,8 @@ time it is opened it offers to finish or discard the recording. Finishing compar
 before and after, and uses what was seen up to the interruption. The record then says
 that it isn't complete.
 
-Only one recording runs at a time. Another installation in the meantime is told apart
+Only one recording runs at a time for each person. When one was ended by force, Windows
+may still be listening for it; Residue stops that the next time it starts. Another installation in the meantime is told apart
 by its processes. When both use Windows Installer that can't be done, and what
 Windows Installer made is confirmed only when it has the app's name.
 

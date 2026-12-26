@@ -9,6 +9,7 @@ export { AppRow, Ask, Ending }
 export { Ui, P, Pick, Rec, RecordedApp, RecordedItem, Details, InsideRow, ReviewRow, WorkRow, SkippedRow, QuarantineEntry, Conflict }
 import { About, AboutDialogs, News, NewsPart, Remembered } from "about.slint";
 export { About, News, NewsPart, Remembered }
+import { ClosingDialog, OopsDialog, MemoryView } from "life.slint";
 import { Setup, SetupWindow, RemoveDialog } from "setup.slint";
 export { Setup, SetupWindow }
 import { Rec, RecordView, RecordDialogs, RecordedApp, RecordedItem } from "record.slint";
@@ -365,23 +366,26 @@ component SectionView inherits VerticalLayout {
     }
 }
 
-// Shown when a crash or power cut stopped the last removal.
-component InterruptedBar inherits Bar {
+// What the last run has to tell: a removal, a restore or Residue itself was cut off.
+component NewsBar inherits Bar {
+    in property <string> title;
     in property <string> text;
-    callback restore();
+    in property <string> action;
+    callback act();
     callback dismiss();
     warn: true;
     VerticalLayout {
         horizontal-stretch: 1;
+        alignment: center;
         spacing: 2px;
-        Text { text: "The last removal was interrupted"; font-size: 15px; font-weight: 600; color: P.tx; wrap: word-wrap; min-width: 0px; }
+        Text { text: root.title; font-size: 15px; font-weight: 600; color: P.tx; wrap: word-wrap; min-width: 0px; }
         Text { text: root.text; font-size: 13px; color: P.tx; wrap: word-wrap; min-width: 0px; }
     }
     VerticalLayout {
         alignment: center;
         HorizontalLayout {
             spacing: 10px;
-            GhostButton { text: "Restore"; clicked => { root.restore(); } }
+            if root.action != "": GhostButton { text: root.action; clicked => { root.act(); } }
             GhostButton { text: "Dismiss"; clicked => { root.dismiss(); } }
         }
     }
@@ -402,7 +406,7 @@ export component MainWindow inherits Window {
 
     in property <[Section]> sections;
     // 0 home, 1 scanning, 2 results, 3 removing, 4 removal complete, 5 Quarantine,
-    // 6 installed apps, 7 uninstalling, 8 how the uninstall ended,
+    // 6 installed apps, 7 uninstalling, 8 how the uninstall ended, 9 no memory to scan,
     // 20 record an installation
     in-out property <int> screen: 0;
     in property <float> progress;
@@ -457,8 +461,28 @@ export component MainWindow inherits Window {
     in property <string> selected;
     in property <string> review-button: "Review 0 items";
     in property <bool> can-review;
-    // Set when the last removal was interrupted.
+    // Set when the last removal, or a restore, was interrupted.
     in property <string> interrupted;
+    in property <string> interrupted-title;
+    in property <string> interrupted-action;
+    // Set when Residue itself didn't close by itself the last time.
+    in-out property <string> crashed;
+    in property <bool> crashed-report;
+    callback show-report();
+    // An error inside Residue while the window is open.
+    in-out property <bool> oops-open;
+    in property <string> oops-text;
+    in property <string> oops-report;
+    // The window was asked to close while an item is on its way.
+    in-out property <bool> closing-open;
+    in property <string> closing-text;
+    in property <string> closing-note;
+    in property <float> closing-share;
+    // What the button that takes it back says; none when it can't be taken back.
+    in property <string> closing-keep;
+    callback keep-going();
+    // Shown while an earlier deletion is finished in the background.
+    in property <string> tidy-note;
     // Set when the scan is about another account than the person's own.
     in property <string> account-note;
     // Set when a scan without administrator rights could not read everything.
@@ -487,6 +511,11 @@ export component MainWindow inherits Window {
     in property <string> result-note;
     in property <[SkippedRow]> result-skipped;
     in property <string> result-skipped-title;
+    // Why it ended early, when something stopped it.
+    in property <string> result-stop-title;
+    in property <string> result-stop-text;
+    in property <bool> result-full;
+    callback open-storage();
     in property <bool> result-can-retry;
     in property <bool> result-can-undo;
     // Quarantine
@@ -514,6 +543,7 @@ export component MainWindow inherits Window {
     callback delete-removal(int);
     callback open-quarantined(int);
     callback open-conflict-copy();
+    callback save-copy(int);
     callback interrupted-restore();
     callback interrupted-dismiss();
     callback stop-ignoring();
@@ -567,7 +597,7 @@ export component MainWindow inherits Window {
                 RailButton {
                     label: "Scan";
                     glyph: "\u{E721}";
-                    on: root.screen < 2;
+                    on: root.screen < 2 || root.screen == 9;
                     clicked => { root.restart(); }
                 }
             }
@@ -637,10 +667,23 @@ export component MainWindow inherits Window {
                 if root.interrupted != "": HorizontalLayout {
                     padding-left: 24px;
                     padding-right: 40px;
-                    InterruptedBar {
+                    NewsBar {
+                        title: root.interrupted-title;
                         text: root.interrupted;
-                        restore => { root.interrupted-restore(); }
+                        action: root.interrupted-action;
+                        act => { root.interrupted-restore(); }
                         dismiss => { root.interrupted-dismiss(); }
+                    }
+                }
+                if root.crashed != "": HorizontalLayout {
+                    padding-left: 24px;
+                    padding-right: 40px;
+                    NewsBar {
+                        title: "Residue closed unexpectedly";
+                        text: root.crashed;
+                        action: root.crashed-report ? "Show report" : "";
+                        act => { root.show-report(); }
+                        dismiss => { root.crashed = ""; }
                     }
                 }
                 if About.new-version != "": HorizontalLayout {
@@ -726,6 +769,12 @@ export component MainWindow inherits Window {
                             clicked => { root.start-scan(); }
                         }
                     }
+                }
+                if root.tidy-note != "": Text {
+                    text: root.tidy-note;
+                    font-size: 13px;
+                    color: P.tx2;
+                    horizontal-alignment: center;
                 }
                 if !Ui.elevated: HorizontalLayout {
                     padding-left: 24px;
@@ -897,9 +946,11 @@ export component MainWindow inherits Window {
                             Text { text: root.freed-note; font-size: 13px; color: P.tx; wrap: word-wrap; min-width: 0px; }
                         }
                     }
-                    if root.interrupted != "": InterruptedBar {
+                    if root.interrupted != "": NewsBar {
+                        title: root.interrupted-title;
                         text: root.interrupted;
-                        restore => { root.interrupted-restore(); }
+                        action: root.interrupted-action;
+                        act => { root.interrupted-restore(); }
                         dismiss => { root.interrupted-dismiss(); }
                     }
                     if root.account-note != "": Bar {
@@ -994,6 +1045,10 @@ export component MainWindow inherits Window {
                 note: root.result-note;
                 skipped: root.result-skipped;
                 skipped-title: root.result-skipped-title;
+                stop-title: root.result-stop-title;
+                stop-text: root.result-stop-text;
+                full: root.result-full;
+                storage => { root.open-storage(); }
                 can-retry: root.result-can-retry;
                 can-undo: root.result-can-undo;
                 retry => { root.retry-removal(); }
@@ -1010,6 +1065,7 @@ export component MainWindow inherits Window {
                 restore-all(e) => { root.restore-removal(e); }
                 delete(e) => { root.delete-removal(e); }
                 open-folder(e) => { root.open-quarantined(e); }
+                save-copy(e) => { root.save-copy(e); }
             }
             if root.screen == 6: AppsView {
                 rows: root.app-rows;
@@ -1038,6 +1094,10 @@ export component MainWindow inherits Window {
                 back => { root.back-to-apps(); }
                 retry => { root.retry-uninstall(); }
                 force => { root.force-uninstall(); }
+            }
+            if root.screen == 9: MemoryView {
+                again => { root.start-scan(); }
+                back => { root.screen = 0; }
             }
             if root.screen == 20: RecordView { width: parent.width; height: parent.height; }
         }
@@ -1078,4 +1138,18 @@ export component MainWindow inherits Window {
     AboutDialogs { width: root.width; height: root.height; }
 
     if root.removing-open: RemoveDialog { width: root.width; height: root.height; }
+
+    if root.closing-open: ClosingDialog {
+        text: root.closing-text;
+        note: root.closing-note;
+        share: root.closing-share;
+        keep: root.closing-keep;
+        keep-going => { root.keep-going(); }
+    }
+    if root.oops-open: OopsDialog {
+        text: root.oops-text;
+        has-report: root.oops-report != "";
+        report => { root.show-report(); }
+        close => { root.oops-open = false; }
+    }
 }

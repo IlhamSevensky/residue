@@ -35,6 +35,10 @@ fn main() {
         println!("cargo:rustc-link-arg-bins=/DELAYLOAD:{dll}.dll");
     }
     println!("cargo:rustc-link-arg-bins=delayimp.lib");
+    // Started from a USB stick or a shared folder, Windows keeps a copy of the program,
+    // so it doesn't break when the stick is pulled out or the network is gone.
+    println!("cargo:rustc-link-arg-bins=/SWAPRUN:CD");
+    println!("cargo:rustc-link-arg-bins=/SWAPRUN:NET");
     // Not every build needs every one of them.
     println!("cargo:rustc-link-arg-bins=/IGNORE:4199");
 }

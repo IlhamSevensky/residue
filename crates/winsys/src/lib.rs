@@ -16,6 +16,7 @@ mod windows_view;
 #[cfg(windows)]
 pub use programs::{
     booted_at, processes, restarted_since, running as running_programs, started, uptime,
+    windows_version,
 };
 #[cfg(windows)]
 pub use windows_view::{folder_facts, WindowsView};

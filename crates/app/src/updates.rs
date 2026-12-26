@@ -19,7 +19,7 @@ pub fn settings() -> Settings {
 
 /// Changes the kept choices. When they can't be written the choice holds until
 /// Residue closes.
-fn change(f: impl FnOnce(&mut Settings)) -> Settings {
+pub fn change(f: impl FnOnce(&mut Settings)) -> Settings {
     let mut s = settings();
     f(&mut s);
     if let Some(d) = crate::data_dir() {
@@ -58,7 +58,8 @@ fn look(app: &MainWindow, asked: bool) {
     about.set_checking(true);
     let weak = app.as_weak();
     std::thread::spawn(move || {
-        let found = own::look();
+        let found = crate::life::guard("looking for updates", own::look)
+            .unwrap_or_else(|| Err(crate::life::broken()));
         let _ = weak.upgrade_in_event_loop(move |app| {
             let about = app.global::<About>();
             about.set_checking(false);
@@ -112,7 +113,8 @@ fn show_coming(app: &MainWindow) {
     };
     let weak = app.as_weak();
     std::thread::spawn(move || {
-        let news = own::news_of(&newest);
+        let news = crate::life::guard("reading what is new", || own::news_of(&newest))
+            .unwrap_or_else(|| Err(crate::life::broken()));
         let _ = weak.upgrade_in_event_loop(move |app| {
             let about = app.global::<About>();
             match news {

@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use residue_core::app::AppRecord;
 use residue_core::channel::Channel;
 use residue_core::history::OwnerHistory;
+use residue_core::keep::{self, Kept};
 use residue_core::{Finding, Report, Target};
 use residue_quarantine::{
     same_folder, scope_of, still_found, valid_batch, AllowList, Ended, Hooks, Manifest, NoSeal,
@@ -20,7 +21,7 @@ use residue_winops::{inuse, WindowsOps};
 use crate::helper::command_line;
 use crate::message::*;
 use crate::own;
-use crate::view::{merge, Entry, Removal};
+use crate::view::{merge, Entry, Removal, Unfinished};
 
 /// How this PC is scanned, measuring only the folders in `measure` (all when none).
 pub(crate) fn scan_config(measure: Option<Vec<String>>) -> residue_scan::ScanConfig {
@@ -35,41 +36,100 @@ pub(crate) fn scan_config(measure: Option<Vec<String>>) -> residue_scan::ScanCon
     }
 }
 
+/// Why a scan came to nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NoScan {
+    /// Windows had nearly no memory left to give.
+    Memory,
+    Other(String),
+}
+
+impl std::fmt::Display for NoScan {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            NoScan::Memory => write!(
+                f,
+                "Windows has no memory left for the scan. Close some apps, then scan again. Nothing on this PC was changed."
+            ),
+            NoScan::Other(why) => write!(f, "{why}"),
+        }
+    }
+}
+
+impl std::error::Error for NoScan {}
+
+/// When Windows can give less than this, a scan stops. Rust ends the program when it
+/// gets no memory, and nothing can catch that afterwards.
+const ENOUGH_MEMORY: u64 = 300 * 1024 * 1024;
+
+fn memory_is_low() -> bool {
+    let for_test = cfg!(debug_assertions) && std::env::var_os("RESIDUE_LOW_MEMORY").is_some();
+    for_test || residue_winops::life::memory_left() < ENOUGH_MEMORY
+}
+
 /// Scans this PC and keeps the owner history for the next scan. An error says why
 /// nothing could be looked for.
-pub fn full_scan(progress: &dyn Fn(f32, &str)) -> Result<Report, String> {
+pub fn full_scan(progress: &dyn Fn(f32, &str)) -> Result<Report, NoScan> {
+    struct Low;
+    let watched = |done: f32, what: &str| {
+        if memory_is_low() {
+            // Straight out of whatever the scan is doing, without counting as an error.
+            std::panic::resume_unwind(Box::new(Low));
+        }
+        progress(done, what);
+    };
+    let scan = std::panic::AssertUnwindSafe(|| scan_all(&watched));
+    std::panic::catch_unwind(scan).unwrap_or_else(|e| {
+        if e.is::<Low>() {
+            Err(NoScan::Memory)
+        } else {
+            std::panic::resume_unwind(e)
+        }
+    })
+}
+
+fn scan_all(progress: &dyn Fn(f32, &str)) -> Result<Report, NoScan> {
+    // Something may hold the history file just now. Without it a scan still works, but
+    // what it learns must not take the place of what is in there.
+    let may_save = history_path()
+        .is_none_or(|p| !matches!(keep::read(&p, OwnerHistory::parse), Kept::Busy(_)));
     let config = scan_config(None);
     let view = residue_winsys::WindowsView::new();
     let (mut report, history) = residue_scan::scan_with_progress(&view, &config, progress);
     if let Some(why) = report.stopped() {
-        return Err(format!(
+        return Err(NoScan::Other(format!(
             "Windows' list of installed apps couldn't be read ({why}). Without it Residue can't tell what is a leftover, so it stopped. Nothing was changed."
-        ));
+        )));
     }
     Engine::new().mark_view_only(&mut report, None);
-    save_history(&history);
+    if may_save {
+        save_history(&history);
+    }
     Ok(report)
 }
 
+fn history_path() -> Option<PathBuf> {
+    data_dir().map(|d| d.join("history.json"))
+}
+
 fn save_history(history: &OwnerHistory) {
-    let Some(dir) = data_dir() else { return };
-    let _ = fs::create_dir_all(&dir);
-    if let Ok(text) = serde_json::to_string_pretty(history) {
-        let _ = fs::write(dir.join("history.json"), text);
+    if let (Some(path), Ok(text)) = (history_path(), serde_json::to_vec_pretty(history)) {
+        let _ = keep::write(&path, &text, |b| OwnerHistory::parse(b).is_some());
     }
 }
 
 /// Which installed app used which folder, as earlier scans saw it.
 pub fn owner_history() -> OwnerHistory {
-    data_dir()
-        .and_then(|d| fs::read_to_string(d.join("history.json")).ok())
-        .map(|t| OwnerHistory::from_json(&t))
+    history_path()
+        .map(|p| keep::read(&p, OwnerHistory::parse).or_new())
         .unwrap_or_default()
 }
 
 /// Forgets it. The next scan starts a new one.
 pub fn clear_owner_history() {
-    save_history(&OwnerHistory::new());
+    if let Some(p) = history_path() {
+        let _ = keep::forget(&p);
+    }
 }
 
 /// The records of installations that Residue watched.
@@ -353,6 +413,9 @@ impl Engine {
                 self.guard(t, reach.clone())
             },
         };
+        // Threads of this program take turns; another program is told to wait.
+        static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _turn = change.then(|| TURN.lock().unwrap_or_else(|e| e.into_inner()));
         let _busy = if change {
             Some(lock(&store.root)?)
         } else {
@@ -382,7 +445,7 @@ impl Engine {
                     verify: &|p| check_now(fresh, p, strict),
                     progress: &|m| watch.progress(m),
                     stop: &|| watch.stop().then(|| watch.why()),
-                    step: &|s| crash_for_test(s),
+                    step: &|s| step_for_test(s),
                 },
             )
         })
@@ -467,25 +530,67 @@ impl Engine {
         merge(lists)
     }
 
-    /// Finishes deletions that were cut off, and removes what is left of removals that
-    /// are done with. It can take a while. Asks nobody for anything.
-    pub fn tidy(&self) {
+    /// What is left of removals that are done with, where this program may change it.
+    fn left_over(&self) -> Vec<(Scope, String)> {
+        let mut out = Vec::new();
         for scope in [Scope::User, Scope::Machine] {
             let may = match scope {
-                Scope::User => self.own_account && data_dir().is_some_and(|d| d.is_dir()),
-                Scope::Machine => self.elevated && machine_dir().is_some_and(|d| d.is_dir()),
+                Scope::User => self.own_account,
+                Scope::Machine => self.elevated,
             };
-            if may {
-                let _ = self.with_store(scope, true, Reach::Restore, |s| {
-                    s.tidy();
-                    Ok(())
-                });
-            }
+            let found = self.with_store(scope, false, Reach::Restore, |s| Ok(s.left_over()));
+            out.extend(
+                found
+                    .unwrap_or_default()
+                    .into_iter()
+                    .filter(|_| may)
+                    .map(|b| (scope, b)),
+            );
+        }
+        out
+    }
+
+    pub fn needs_tidying(&self) -> bool {
+        !self.left_over().is_empty()
+    }
+
+    /// Finishes deletions that were cut off. It can take a while, so the quarantine is
+    /// free again between two of them.
+    pub fn tidy(&self) {
+        for (scope, batch) in self.left_over() {
+            let _ = self.with_store(scope, true, Reach::Restore, |s| {
+                s.tidy(&batch);
+                Ok(())
+            });
         }
     }
 
+    /// How a removal, or a restore of it, was cut off. Changes nothing.
+    pub fn unfinished(&self, r: &Removal) -> Option<Unfinished> {
+        r.unfinished(|m| self.settled(m), |m| self.restarted_since(m))
+    }
+
+    /// What really happened to the items of a record that broke off.
+    pub fn settled(&self, m: &Manifest) -> Option<Manifest> {
+        self.with_store(m.scope, false, Reach::Restore, |s| s.settled(&m.batch))
+            .ok()
+    }
+
+    /// Copies the files of a removal whose record can't be used to `to`. Returns how
+    /// many there are, and how many could not be copied.
+    pub fn save_copy(
+        &self,
+        scope: Scope,
+        batch: &str,
+        to: &std::path::Path,
+    ) -> Result<(u64, usize), OpError> {
+        self.with_store(scope, false, Reach::Restore, |s| {
+            s.copy_out(batch, to).map(|(n, left)| (n, left.len()))
+        })
+    }
+
     /// Whether Windows has started again since this record was last written.
-    pub fn restarted_since(&self, m: &Manifest) -> bool {
+    fn restarted_since(&self, m: &Manifest) -> bool {
         let written = self
             .folder_of(m)
             .and_then(|d| fs::metadata(d.join("manifest.json")).ok())
@@ -526,7 +631,7 @@ impl Engine {
                 let hooks = Hooks {
                     progress: &|m| watch.progress(m),
                     stop: &|| watch.stop().then(|| watch.why()),
-                    step: &|s| crash_for_test(s),
+                    step: &|s| step_for_test(s),
                     ..Hooks::none()
                 };
                 let (m, problems) = s.restore(&batch, items.as_deref(), &hooks)?;
@@ -760,11 +865,20 @@ fn check_now(fresh: &Report, p: &Picked, strict: bool) -> Result<(), OpError> {
 }
 
 /// Debug builds end at the step named in `RESIDUE_CRASH_AT`, as a power cut
-/// would, so tests can look at what is left. Release builds have none of this.
-fn crash_for_test(step: Step) {
+/// would, so tests can look at what is left. `RESIDUE_SLOW` makes each item take that
+/// many milliseconds. Release builds have none of this.
+fn step_for_test(step: Step) {
     #[cfg(debug_assertions)]
-    if std::env::var("RESIDUE_CRASH_AT").is_ok_and(|at| at == format!("{step:?}")) {
-        std::process::exit(99);
+    {
+        if std::env::var("RESIDUE_CRASH_AT").is_ok_and(|at| at == format!("{step:?}")) {
+            std::process::exit(99);
+        }
+        let slow = std::env::var("RESIDUE_SLOW")
+            .ok()
+            .and_then(|ms| ms.parse().ok());
+        if let (Some(ms), Step::RecordWritten | Step::RestoreWritten) = (slow, step) {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+        }
     }
     let _ = step;
 }

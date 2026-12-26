@@ -12,8 +12,8 @@ use residue_core::release::{self, Newest, Version};
 use residue_quarantine::{OpError, Scope};
 use residue_winops::own::{self, delete_when_free, Held as HeldFile};
 pub use residue_winops::own::{
-    another_is_open, free_space, has_machine_part, installed, is_running_in, load_only_windows_own,
-    mark_open, place_in, usual_place, Installed, Open, Place,
+    another_is_open, free_space, has_machine_part, installed, is_running_in, load_from_windows,
+    load_only_windows_own, mark_open, place_in, usual_place, Installed, Open, Place,
 };
 pub use residue_winops::rights::{
     can_ask, open, open_program, restart_as_admin, run_if_opening, start_again,
@@ -64,7 +64,20 @@ pub fn install(dir: &str, desktop: bool, watch: &dyn Watch) -> Result<(), OpErro
         desktop,
         sha256,
     };
-    Engine::new().run(Scope::Machine, job, watch).map(|_| ())
+    let engine = Engine::new();
+    knows_quarantine(&engine.list())?;
+    engine.run(Scope::Machine, job, watch).map(|_| ())
+}
+
+/// Quarantine outlives the program, so an older setup can meet records of a newer one.
+fn knows_quarantine(held: &[Entry]) -> Result<(), OpError> {
+    let newer = |e: &Entry| matches!(e, Entry::Damaged { newer: true, .. });
+    if held.iter().any(newer) {
+        return refuse(
+            "Quarantine holds items from a newer version of Residue. Install that version, so they can be restored.",
+        );
+    }
+    Ok(())
 }
 
 /// The administrator's part of [`install`]. `spare` are programs that may stay open.
@@ -80,6 +93,8 @@ pub(crate) fn install_here(
     if sha256.is_some_and(|s| s != release::hex(&release::sha256(&setup))) {
         return refuse("The setup file was changed. Download it again.");
     }
+    // The helper may run as another account, so [`install`] has looked already.
+    knows_quarantine(&Engine::new().list())?;
     let program = own::program_of(&setup)?;
     let there = installed().filter(Installed::is_there);
     if let Some(i) = &there {
@@ -234,6 +249,8 @@ fn run_setup(
         .arg("--result")
         .arg(&said)
         .current_dir(folder)
+        // This is an administrator already, also when a test asked for the helper.
+        .env_remove("RESIDUE_USE_HELPER")
         .creation_flags(0x0800_0000)
         .status()
         .map_err(io)?;
@@ -346,6 +363,8 @@ fn forget_own_part(
     }
     fsops::delete_tree(&dir.join("quarantine"))?;
     if !keep {
+        // This window's own file is in there.
+        crate::session::end();
         fsops::delete_tree(&dir)?;
     }
     Ok(())

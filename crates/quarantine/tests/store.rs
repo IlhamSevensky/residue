@@ -619,7 +619,9 @@ fn a_restore_cut_at_any_point_can_be_finished() {
         if (at, nth) == (Some(RestoreDone), 3) {
             // Everything is back; only the folder is left over.
             assert!(store.list().is_empty());
-            store.tidy();
+            for b in store.left_over() {
+                store.tidy(&b);
+            }
             assert!(!store.root.join(&m.batch).exists());
             assert_eq!(ops.state(), before);
             continue;
@@ -628,8 +630,9 @@ fn a_restore_cut_at_any_point_can_be_finished() {
         let [Listed::Batch(m)] = list.as_slice() else {
             panic!("{at:?} {nth}: {list:?}");
         };
+        // Also when it ended between two items.
+        assert!(m.interrupted(), "{at:?} {nth}: {m:?}");
         let m = store.settle(&m.batch).unwrap();
-        assert!(!m.interrupted());
         for i in &m.items {
             // What isn't back counts as held, also when half of it is there.
             let there = ops.present(&i.target).unwrap();
@@ -637,6 +640,11 @@ fn a_restore_cut_at_any_point_can_be_finished() {
         }
         let left = m.to_restore();
         assert_eq!(left.len(), m.held().count(), "{at:?} {nth}");
+        if nth == 1 {
+            // Told once: after "Dismiss" it is an ordinary removal again.
+            let m = store.dismiss(&m.batch).unwrap();
+            assert!(!m.interrupted() && m.held().count() == left.len());
+        }
         let (_, bad) = store.restore(&m.batch, Some(&left), &hooks()).unwrap();
         assert!(bad.is_empty(), "{at:?} {nth}: {bad:?}");
         assert_eq!(ops.state(), before, "{at:?} {nth}");
@@ -826,7 +834,9 @@ fn files_that_the_record_can_not_explain_are_kept() {
             m.items[0].saved_sha256 = None;
         }
         rewind(&store, &seals, &m);
-        store.tidy();
+        for b in store.left_over() {
+            store.tidy(&b);
+        }
         let list = store.list();
         assert!(matches!(list.as_slice(), [Listed::Batch(_)]), "{list:?}");
         let m = store.settle(&m.batch).unwrap();
@@ -935,8 +945,33 @@ fn only_listed_places_are_allowed() {
         r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Old"
     )
     .is_ok());
+    // File types for everyone, components and menu entries too, but nothing around them.
+    let id = "{5B0D8C52-6C1E-4E1B-9B5F-3C7A2F1E9D01}";
+    for k in [
+        "Pixelforge.Document".to_string(),
+        format!(r"CLSID\{id}"),
+        r"Directory\shell\Pixelforge".into(),
+        r"*\shellex\ContextMenuHandlers\Pixelforge".into(),
+    ] {
+        assert!(
+            key(LocalMachine, &format!(r"SOFTWARE\Classes\{k}")).is_ok(),
+            "{k}"
+        );
+    }
+    for k in [
+        "exefile",
+        "CLSID",
+        "Directory",
+        r"Directory\shell",
+        "mailto",
+        r"CLSID\{0}",
+    ] {
+        assert!(
+            key(LocalMachine, &format!(r"SOFTWARE\Classes\{k}")).is_err(),
+            "{k}"
+        );
+    }
     for (h, k) in [
-        (LocalMachine, KEY),
         (CurrentUser, r"Software\OldVendor"),
         (LocalMachine, r"SOFTWARE\Vendor\Product"),
         (CurrentUser, r"Software\Classes\CLSID"),

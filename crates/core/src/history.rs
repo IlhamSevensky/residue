@@ -43,10 +43,14 @@ impl OwnerHistory {
     /// Reads a stored history, or starts fresh when it is missing, unreadable or
     /// from another format version.
     pub fn from_json(text: &str) -> Self {
-        match serde_json::from_str::<OwnerHistory>(text) {
-            Ok(h) if h.version == HISTORY_VERSION => h,
-            _ => OwnerHistory::new(),
-        }
+        Self::parse(text.as_bytes()).unwrap_or_default()
+    }
+
+    /// `None` for something that isn't a history this version understands.
+    pub fn parse(text: &[u8]) -> Option<Self> {
+        serde_json::from_slice::<OwnerHistory>(text)
+            .ok()
+            .filter(|h| h.version == HISTORY_VERSION)
     }
 
     pub fn owner_of(&self, path: &str) -> Option<&Owned> {

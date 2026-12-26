@@ -112,4 +112,4 @@ while something is in Quarantine unless you say what should happen to it.
 
 `crates/app/tests/own_setup.rs` installs, updates from a made-up GitHub, fails at every
 step, uninstalls and looks for anything left, on GitHub's Windows machines, also on a
-second drive. It only runs with `RESIDUE_PLANT_TESTS=1`.
+second drive. `window.rs` next to it tests the open window. They only run with `RESIDUE_PLANT_TESTS=1`.

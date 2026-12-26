@@ -5,6 +5,8 @@
 
 slint::include_modules!();
 
+use std::cell::Cell;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
 
 use residue_core::channel::Channel;
@@ -14,6 +16,7 @@ use slint::ComponentHandle;
 mod about;
 mod apps;
 mod desk;
+mod life;
 mod own;
 mod recording;
 mod removal;
@@ -41,13 +44,26 @@ fn data_dir() -> Option<PathBuf> {
 /// Runs the scan on this thread, reporting progress to the window, and keeps
 /// the owner history for next time. Runs on a worker thread.
 #[cfg(windows)]
-fn run_scan(progress: &dyn Fn(f32, &str)) -> Result<Report, String> {
-    residue_removal::full_scan(progress)
+fn run_scan(progress: &dyn Fn(f32, &str)) -> Result<Report, NoScan> {
+    use residue_removal::NoScan as Why;
+    residue_removal::full_scan(progress).map_err(|e| match e {
+        Why::Memory => NoScan::Memory,
+        Why::Other(why) => NoScan::Other(why),
+    })
 }
 
 #[cfg(not(windows))]
-fn run_scan(_progress: &dyn Fn(f32, &str)) -> Result<Report, String> {
-    Err("Residue scans Windows only".into())
+fn run_scan(_progress: &dyn Fn(f32, &str)) -> Result<Report, NoScan> {
+    if std::env::var_os("RESIDUE_PREVIEW_MEMORY").is_some() {
+        return Err(NoScan::Memory);
+    }
+    Err(NoScan::Other("Residue scans Windows only".into()))
+}
+
+/// Why there is no result.
+enum NoScan {
+    Memory,
+    Other(String),
 }
 
 #[cfg(windows)]
@@ -106,9 +122,10 @@ fn use_glass_where_it_blurs(app: &MainWindow) {
     });
 }
 
-fn main() -> Result<(), slint::PlatformError> {
+fn main() {
     #[cfg(windows)]
     own::load_only_windows_own(false);
+    life::write_down_errors();
     // Started by Windows as administrator for one job: no window then.
     #[cfg(windows)]
     if let Some(code) = residue_removal::run_if_helper() {
@@ -133,19 +150,54 @@ fn main() -> Result<(), slint::PlatformError> {
     let removing = args.iter().any(|a| a == "--uninstall") && role == own::Role::Installed;
     let own_window = role == own::Role::Setup || removing;
     if !own_window && starts_as_admin(&args) {
-        return Ok(());
+        return;
     }
-    // OpenGL (FemtoVG) in an opaque window: Windows draws Mica behind it.
-    #[cfg(windows)]
-    slint::BackendSelector::new()
-        .backend_name("winit".into())
-        .renderer_name("femtovg".into())
-        .with_winit_window_attributes_hook(|a| a.with_transparent(false))
-        .select()?;
-
     if own_window {
-        return setup::run(removing);
+        let shown = Cell::new(false);
+        let result = catch_unwind(AssertUnwindSafe(|| {
+            choose_renderer()?;
+            setup::run(removing, &shown)
+        }));
+        life::end(result.ok(), shown.get());
+        return;
     }
+    // One window for each person. One that was started by another waits for it to close.
+    let Some(before) = life::begin(args.iter().any(|a| a == AS_IS)) else {
+        return;
+    };
+    let shown = Cell::new(false);
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        choose_renderer()?;
+        window(role, before, &shown)
+    }));
+    life::end(result.ok(), shown.get());
+}
+
+/// OpenGL (FemtoVG) in an opaque window: Windows draws Mica behind it. After the
+/// graphics card failed, Residue draws by itself for a while.
+fn choose_renderer() -> Result<(), slint::PlatformError> {
+    #[cfg(windows)]
+    {
+        let simply = updates::settings().draw_simply(std::time::SystemTime::now());
+        if !simply {
+            // Windows picks a pixel format for OpenGL only when this is there.
+            own::load_from_windows("opengl32.dll");
+        }
+        slint::BackendSelector::new()
+            .backend_name("winit".into())
+            .renderer_name(if simply { "software" } else { "femtovg" }.into())
+            .with_winit_window_attributes_hook(|a| a.with_transparent(false))
+            .select()?;
+    }
+    Ok(())
+}
+
+/// Residue's window, from start to end.
+fn window(
+    role: own::Role,
+    before: life::Before,
+    shown: &Cell<bool>,
+) -> Result<(), slint::PlatformError> {
     // Setup and other copies see that this one is open.
     let _mark = own::mark_open();
     #[cfg(windows)]
@@ -195,6 +247,7 @@ fn main() -> Result<(), slint::PlatformError> {
             app.set_scan_error("".into());
             let weak = app.as_weak();
             std::thread::spawn(move || {
+                let _awake = life::stay_awake();
                 let w = weak.clone();
                 let progress = move |p: f32, what: &str| {
                     let what = what.to_string();
@@ -203,16 +256,21 @@ fn main() -> Result<(), slint::PlatformError> {
                         app.set_scan_where(what.into());
                     });
                 };
-                let result = run_scan(&progress);
+                let result = life::guard("scan", || run_scan(&progress));
                 let _ = slint::invoke_from_event_loop(move || {
                     let Some(app) = weak.upgrade() else { return };
                     match result {
-                        Ok(report) => {
+                        None => {
+                            app.set_screen(0);
+                            life::tell(&app, "The scan stopped. Nothing on this PC was changed.");
+                        }
+                        Some(Err(NoScan::Memory)) => app.set_screen(9),
+                        Some(Ok(report)) => {
                             removal::new_report(&app, report);
                             app.set_progress(1.0);
                             app.set_screen(2);
                         }
-                        Err(e) => {
+                        Some(Err(NoScan::Other(e))) => {
                             app.set_scan_error(e.into());
                             app.set_screen(0);
                         }
@@ -263,11 +321,26 @@ fn main() -> Result<(), slint::PlatformError> {
             }
         });
     }
-    app.on_run_as_admin(|| {
-        // A recording would end with this window.
-        if !recording::is_on() && own::restart_as_admin(AS_IS).unwrap_or(false) {
-            let _ = slint::quit_event_loop();
-        }
+    {
+        let weak = app.as_weak();
+        app.on_run_as_admin(move || {
+            let Some(app) = weak.upgrade() else { return };
+            // What is going on would end with this window.
+            if !is_working(&app) && own::restart_as_admin(AS_IS).unwrap_or(false) {
+                let _ = slint::quit_event_loop();
+            }
+        });
+    }
+    {
+        let weak = app.as_weak();
+        app.on_show_report(move || {
+            let Some(app) = weak.upgrade() else { return };
+            let path = app.get_oops_report();
+            win::show_in_explorer(path.as_str().as_ref());
+        });
+    }
+    app.on_open_storage(|| {
+        let _ = own::open("ms-settings:storagesense");
     });
 
     app.global::<About>().set_kind(
@@ -289,6 +362,18 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
     removal::connect(&app);
+    if before.crashed && !removal::was_cut_off() {
+        app.set_crashed(
+            if before.report.is_empty() {
+                "Nothing was being moved, so nothing on this PC was changed."
+            } else {
+                "Nothing was being moved, so nothing on this PC was changed. A report was saved on this PC only."
+            }
+            .into(),
+        );
+        app.set_crashed_report(!before.report.is_empty());
+    }
+    app.set_oops_report(before.report.into());
     apps::connect(&app);
     recording::connect(&app);
     {
@@ -321,6 +406,11 @@ fn main() -> Result<(), slint::PlatformError> {
     }
 
     app.show()?;
+    shown.set(true);
+    life::answer_the_bell(&app);
+    #[cfg(windows)]
+    residue_record::stop_left_over();
+    removal::tidy(&app);
     // Mica needs the native window, and winit makes it only once the event
     // loop runs. Applied straight after show() there is no window yet, Mica
     // reads as refused and the app falls back to its solid fill.
@@ -328,6 +418,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let weak = app.as_weak();
         slint::Timer::single_shot(std::time::Duration::from_millis(50), move || {
             let Some(app) = weak.upgrade() else { return };
+            life::listen_for_the_end(&app);
             let accepted = win::apply_effects(&app, dark, mica);
             if mica && !accepted {
                 app.global::<Ui>().set_mica(false);

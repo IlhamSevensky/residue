@@ -288,6 +288,17 @@ fn installs_updates_goes_back_and_leaves_nothing() {
 }
 
 fn installing(f: &Files, usual: &Path) {
+    // What a newer Residue left in Quarantine is safe from an older one.
+    let data = var("LOCALAPPDATA").join(NAME);
+    let kept = data.join("quarantine").join("20270101-101500-7f3a");
+    std::fs::create_dir_all(&kept).unwrap();
+    std::fs::write(kept.join("manifest.json"), r#"{"manifest_version":99}"#).unwrap();
+    let (code, said) = run(&f.first, &["--quiet"], &[]);
+    assert_ne!(code, 0);
+    assert!(said.contains("newer version of Residue"), "{said}");
+    assert!(!usual.exists());
+    std::fs::remove_dir_all(&data).unwrap();
+
     // Files that would run instead of Windows' own, if Residue looked for them here.
     let next_to_it = f.first.parent().unwrap();
     let planted = [
@@ -548,8 +559,15 @@ fn another_drive(f: &Files, temp: &Path, usual: &Path) {
         .to_string()
         .contains("isn't connected"));
     assert!(place(r"\\localhost\C$\Apps").is_err());
-    // Anyone may change a plain folder on another drive, so Residue goes next to it.
+    // Many drives let everyone change the folders on them, so Residue goes next to such
+    // a folder.
     std::fs::create_dir(r"R:\Apps").unwrap();
+    let grant = [r"R:\Apps", "/grant", "*S-1-5-11:(OI)(CI)M"];
+    for args in [&[r"R:\"][..], &[r"R:\Apps"], &grant] {
+        let o = Command::new("icacls").args(args).output().unwrap();
+        println!("{}", String::from_utf8_lossy(&o.stdout));
+        assert!(o.status.success());
+    }
     let p = place(r"R:\Apps").unwrap();
     assert_eq!(Path::new(&p.dir), second);
     assert!(p.note.unwrap().contains(r"R:\Apps"));
@@ -592,7 +610,18 @@ fn another_drive(f: &Files, temp: &Path, usual: &Path) {
     std::fs::remove_dir_all(&second).unwrap();
     // The drive is gone: Windows still lists Residue, and a setup installs a new one.
     assert_eq!(run(&f.first, &["--quiet", "--dir", r"R:\"], &[]).0, 0);
-    part(&format!("{select}detach vdisk\n"));
+    assert!(second.join(EXE).exists());
+    let unplug = format!(
+        "Dismount-DiskImage -ImagePath '{}' 2>&1; exit 0",
+        disk.display()
+    );
+    println!("{}", powershell(&unplug));
+    if Path::new(r"R:\").exists() {
+        // Without its letter it is just as gone.
+        let o = Command::new("mountvol").args(["R:", "/D"]).output();
+        println!("{o:?}");
+    }
+    assert!(!Path::new(r"R:\").exists());
     assert!(own::installed().is_some_and(|i| !i.is_there() && !i.drive_is_there()));
     assert_eq!(run(&f.first, &["--quiet"], &[]).0, 0);
     assert_eq!(said_there("InstallLocation"), usual.to_string_lossy());

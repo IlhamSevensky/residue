@@ -144,6 +144,16 @@ impl Trace {
         Ok(trace)
     }
 
+    /// Ends the session of this name that a recorder left behind when it was ended by
+    /// force. It would go on until Windows restarts.
+    pub fn stop_left_over(name: &str) {
+        let name = wide(name);
+        let none = CONTROLTRACE_HANDLE::default();
+        if control(none, &name, EVENT_TRACE_CONTROL_QUERY).is_some() {
+            control(none, &name, EVENT_TRACE_CONTROL_STOP);
+        }
+    }
+
     /// How many events Windows had to drop because they came too fast.
     pub fn lost(&self) -> u32 {
         control(self.handle, &self.name, EVENT_TRACE_CONTROL_QUERY).unwrap_or(0)

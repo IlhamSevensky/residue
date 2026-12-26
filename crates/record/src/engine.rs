@@ -16,6 +16,7 @@ use residue_core::channel::Channel;
 use residue_core::system::SystemView;
 use residue_quarantine::OpError;
 use residue_winops::account::{self, folder};
+use residue_winops::life::Mark;
 use residue_winops::pipe::{Helper, Pipe};
 use residue_winops::rights;
 use residue_winops::setup::Program;
@@ -58,8 +59,21 @@ fn data_dir() -> Option<PathBuf> {
     Some(PathBuf::from(folder("LOCALAPPDATA")?).join(Channel::current().data_dir_name()))
 }
 
-fn session_name() -> String {
-    format!("{} recorder", Channel::current().app_name())
+/// Each person has their own, so two of them can record at the same time.
+fn session_name(user: &str) -> String {
+    format!("{} recorder {user}", Channel::current().app_name())
+}
+
+/// Ends the listening that a recording left behind when it was cut off. Only an
+/// administrator can.
+pub fn stop_left_over() {
+    let Ok(user) = account::own_sid() else {
+        return;
+    };
+    let name = session_name(&user);
+    if !Mark::is_taken(&name) {
+        Trace::stop_left_over(&name);
+    }
 }
 
 /// The listener itself: takes Windows' reports in and hands out what they come
@@ -69,8 +83,14 @@ fn listen(
     mut tell: impl FnMut(FromRecorder) -> bool,
     mut go_on: impl FnMut() -> bool,
 ) -> Result<(), OpError> {
+    let name = session_name(user);
+    let Some(_mine) = Mark::take(&name) else {
+        return Err(OpError::Refused(
+            "Residue is recording already. Finish that recording first.".into(),
+        ));
+    };
     let (tx, rx) = channel();
-    let trace = Trace::start(&session_name(), user, Ask::default(), tx).map_err(io_error)?;
+    let trace = Trace::start(&name, user, Ask::default(), tx).map_err(io_error)?;
     let mut ledger = Ledger::new(&residue_winsys::processes());
     if !tell(FromRecorder::Ready) {
         return Ok(());
