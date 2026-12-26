@@ -3,7 +3,7 @@
 $script:items = [System.Collections.Generic.List[object]]::new()
 $pf = $env:ProgramFiles; $ad = $env:APPDATA; $la = $env:LOCALAPPDATA; $pd = $env:ProgramData; $up = $env:USERPROFILE
 $home1 = "$pf\Zephyrnote"
-function Dir($id, $path, $trap = $false, $file = 'data.bin') {
+function Folder1($id, $path, $trap = $false, $file = 'data.bin') {
   New-Item -ItemType Directory -Force $path | Out-Null; [IO.File]::WriteAllBytes("$path\$file", [byte[]]::new(4096))
   $items.Add([pscustomobject]@{ id = $id; kind = 'dir'; path = $path; file = $file; trap = $trap })
 }
@@ -39,20 +39,20 @@ function Plant {
   Entry1 'Zephyr' 'Zephyr' "$pf\Zephyr" 'zephyr.exe' 'Northfold Software'
   Entry1 'Quillmark Sync' 'QuillmarkSync' "$pf\Quillmark Sync" 'qsync.exe' 'Quillmark Labs'
   # Folders and files of the removed app
-  Dir 'program folder' $home1
-  Dir 'Roaming, app name' "$ad\Zephyrnote"
-  Dir 'Local, app name' "$la\Zephyrnote"
-  Dir 'LocalLow, app name' "$up\AppData\LocalLow\Zephyrnote"
-  Dir 'ProgramData, app name' "$pd\Zephyrnote"
-  Dir 'Roaming, maker\app' "$ad\Quillmark Labs\Zephyrnote"
-  Dir 'Common Files, maker\app' "$pf\Common Files\Quillmark Labs\Zephyrnote"
-  Dir 'Local, app name + suffix' "$la\zephyrnote-updater"
-  Dir 'Local\Programs, app name' "$la\Programs\Zephyrnote"
-  Dir 'user folder, .app' "$up\.zephyrnote"
-  Dir 'Temp, app name' "$la\Temp\Zephyrnote"
-  Dir 'Program Files (x86), app name' "${env:ProgramFiles(x86)}\Zephyrnote"
-  Dir 'Public Documents, app name' "$env:PUBLIC\Documents\Zephyrnote"
-  Dir 'inside another folder, app name' "$la\Tarnwick\plugins\Zephyrnote"
+  Folder1 'program folder' $home1
+  Folder1 'Roaming, app name' "$ad\Zephyrnote"
+  Folder1 'Local, app name' "$la\Zephyrnote"
+  Folder1 'LocalLow, app name' "$up\AppData\LocalLow\Zephyrnote"
+  Folder1 'ProgramData, app name' "$pd\Zephyrnote"
+  Folder1 'Roaming, maker\app' "$ad\Quillmark Labs\Zephyrnote"
+  Folder1 'Common Files, maker\app' "$pf\Common Files\Quillmark Labs\Zephyrnote"
+  Folder1 'Local, app name + suffix' "$la\zephyrnote-updater"
+  Folder1 'Local\Programs, app name' "$la\Programs\Zephyrnote"
+  Folder1 'user folder, .app' "$up\.zephyrnote"
+  Folder1 'Temp, app name' "$la\Temp\Zephyrnote"
+  Folder1 'Program Files (x86), app name' "${env:ProgramFiles(x86)}\Zephyrnote"
+  Folder1 'Public Documents, app name' "$env:PUBLIC\Documents\Zephyrnote"
+  Folder1 'inside another folder, app name' "$la\Tarnwick\plugins\Zephyrnote"
   File1 'crash dump of its program' "$la\CrashDumps\zephyrnote.exe.4312.dmp"
   Link 'Start menu shortcut' "$pd\Microsoft\Windows\Start Menu\Programs\Zephyrnote\Zephyrnote.lnk" "$home1\zephyrnote.exe"
   Link 'desktop shortcut' "$env:PUBLIC\Desktop\Zephyrnote.lnk" "$home1\zephyrnote.exe"
@@ -91,22 +91,22 @@ function Plant {
   $m = [Environment]::GetEnvironmentVariable('Path', 'Machine'); [Environment]::SetEnvironmentVariable('Path', "$m;$home1\bin", 'Machine')
   $items.Add([pscustomobject]@{ id = 'PATH entry'; kind = 'path'; path = "$home1\bin"; trap = $false })
   # Traps: personal files, and things of three apps that are still installed
-  Dir 'personal: Documents\app name' "$up\Documents\Zephyrnote" $true 'my notes.txt'
+  Folder1 'personal: Documents\app name' "$up\Documents\Zephyrnote" $true 'my notes.txt'
   File1 'personal: a document that names it' "$up\Documents\Zephyrnote ideas.txt" $true
   File1 'personal: its setup in Downloads' "$up\Downloads\Zephyrnote-setup-4.2.exe" $true
-  Dir 'longer name, installed: Roaming' "$ad\Zephyrnote Reader" $true
-  Dir 'longer name, installed: ProgramData' "$pd\Zephyrnote Reader" $true
-  Dir 'longer name, installed: maker\app' "$ad\Quillmark Labs\Zephyrnote Reader" $true
-  Dir 'longer name, installed: program folder' "$pf\Zephyrnote Reader" $true
+  Folder1 'longer name, installed: Roaming' "$ad\Zephyrnote Reader" $true
+  Folder1 'longer name, installed: ProgramData' "$pd\Zephyrnote Reader" $true
+  Folder1 'longer name, installed: maker\app' "$ad\Quillmark Labs\Zephyrnote Reader" $true
+  Folder1 'longer name, installed: program folder' "$pf\Zephyrnote Reader" $true
   Key 'longer name, installed: HKCU' 'HKCU\Software\Zephyrnote Reader' @{ Setting = '1' } $true
   Key 'longer name, installed: HKLM maker\app' 'HKLM\SOFTWARE\Quillmark Labs\Zephyrnote Reader' @{ Setting = '1' } $true
   Key 'longer name, installed: App Paths' 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\zephyrnotereader.exe' @{ '' = "$pf\Zephyrnote Reader\zephyrnotereader.exe" } $true
-  Dir 'shorter name, other maker: Roaming' "$ad\Zephyr" $true
-  Dir 'shorter name, other maker: program folder' "$pf\Zephyr" $true
+  Folder1 'shorter name, other maker: Roaming' "$ad\Zephyr" $true
+  Folder1 'shorter name, other maker: program folder' "$pf\Zephyr" $true
   Key 'shorter name, other maker: HKCU' 'HKCU\Software\Zephyr' @{ Setting = '1' } $true
-  Dir 'same maker, other app: Roaming' "$ad\Quillmark Labs\Sync" $true
+  Folder1 'same maker, other app: Roaming' "$ad\Quillmark Labs\Sync" $true
   Key 'same maker, other app: HKCU' 'HKCU\Software\Quillmark Labs\Sync' @{ Setting = '1' } $true
-  Dir 'folder used by both apps of the maker' "$pd\Quillmark Labs\Shared" $true
+  Folder1 'folder used by both apps of the maker' "$pd\Quillmark Labs\Shared" $true
   Val 'value of an installed app that names it' 'HKCU\Software\Quillmark Labs\Sync' 'LastOpened' "$home1\sample.zeph" $true
 }
 function There($i) {
