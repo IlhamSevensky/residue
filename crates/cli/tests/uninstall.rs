@@ -244,11 +244,13 @@ fn an_inno_setup_app_goes_and_its_leftovers_come_back() {
         return;
     }
     let dir = work("inno");
-    let app = env("ProgramFiles").join("Quillbarn");
+    // A maker of its own: other tests here use the same one for all their apps.
+    let maker = env("ProgramFiles").join("Zq Quill");
+    let app = maker.join("Quillbarn");
     let data = env("APPDATA").join("Quillbarn");
-    let key = r"Software\Zq Harbor\Quillbarn";
+    let key = r"Software\Zq Quill\Quillbarn";
     let _clean = Cleanup {
-        folders: vec![app.clone(), data.clone(), dir.clone()],
+        folders: vec![maker.clone(), data.clone(), dir.clone()],
         entries: vec!["Quillbarn_is1"],
         keys: vec![key],
     };
@@ -260,8 +262,8 @@ fn an_inno_setup_app_goes_and_its_leftovers_come_back() {
 AppId=Quillbarn
 AppName=Quillbarn
 AppVersion=1.2
-AppPublisher=Zq Harbor
-DefaultDirName={{commonpf64}}\Quillbarn
+AppPublisher=Zq Quill
+DefaultDirName={{commonpf64}}\Zq Quill\Quillbarn
 DefaultGroupName=Quillbarn
 OutputDir={0}
 OutputBaseFilename=setup
@@ -326,6 +328,19 @@ Name: "{{commonprograms}}\Quillbarn"; Filename: "{{app}}\quillbarn.exe"
     let (code, text) = residue(&args);
     assert_eq!(code, Some(0));
     assert!(!app.exists() && !data.exists() && !has_settings(key));
+    let first = quarantined_as(&text);
+
+    // Now the folder it was in is empty, and is offered too.
+    let (code, _) = residue(&["leftovers", id, "--out", report]);
+    assert_eq!(code, Some(0));
+    let left = findings(Path::new(report));
+    assert_eq!(left.len(), 1, "{left:?}");
+    assert_eq!(left[0].2, maker.to_str().unwrap());
+    let (code, text) = residue(&["remove", report, &left[0].0, "--app", id]);
+    assert_eq!(code, Some(0));
+    assert!(!maker.exists());
+    // Whichever comes back first, both come back.
+    assert_eq!(residue(&["restore", &first]).0, Some(0));
     assert_eq!(residue(&["restore", &quarantined_as(&text)]).0, Some(0));
     assert_eq!(fs::read_to_string(app.join("crash.log")).unwrap(), "log");
     assert_eq!(
@@ -599,6 +614,65 @@ fn an_app_without_its_uninstaller_is_removed_and_comes_back() {
     );
 }
 
+/// Registers a Store app from a folder. With `external` its program is in that
+/// folder instead, as in the packages that classic installers add for their
+/// Explorer menu.
+fn register(dir: &Path, name: &str, external: Option<&Path>) {
+    let (start, outside) = match external {
+        None => (r#"EntryPoint="Windows.FullTrustApplication""#, ""),
+        Some(_) => (
+            r#"uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="win32App""#,
+            "<uap10:AllowExternalContent>true</uap10:AllowExternalContent>",
+        ),
+    };
+    // The smallest valid picture; Windows only wants it to be there.
+    let png = [
+        0x89u8, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 0,
+        0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89, 0, 0, 0, 0x0d, 0x49, 0x44,
+        0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0, 0x1f, 0, 5, 0, 1, 0xff, 0x89, 0x99,
+        0x3d, 0x1d, 0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ];
+    fs::write(dir.join("logo.png"), png).unwrap();
+    write(
+        &dir.join("AppxManifest.xml"),
+        &r#"<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" IgnorableNamespaces="uap uap10 rescap">
+  <Identity Name="ZqHarbor.NAME" Publisher="CN=ZqHarbor" Version="1.0.0.0" ProcessorArchitecture="x64"/>
+  <Properties><DisplayName>NAME</DisplayName><PublisherDisplayName>Zq Harbor</PublisherDisplayName><Logo>logo.png</Logo>OUTSIDE</Properties>
+  <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/></Dependencies>
+  <Resources><Resource Language="en-us"/></Resources>
+  <Applications><Application Id="App" Executable="LOWER.exe" START>
+    <uap:VisualElements DisplayName="NAME" Description="NAME" BackgroundColor="transparent" Square150x150Logo="logo.png" Square44x44Logo="logo.png"/>
+  </Application></Applications>
+  <Capabilities><rescap:Capability Name="runFullTrust"/></Capabilities>
+</Package>"#
+            .replace("NAME", name)
+            .replace("LOWER", &name.to_lowercase())
+            .replace("START", start)
+            .replace("OUTSIDE", outside),
+    );
+    // Lets Windows register an unsigned app from a folder; this machine is thrown
+    // away after the test.
+    let (k, _) = RegKey::predef(HKEY_LOCAL_MACHINE)
+        .create_subkey_with_flags(
+            r"SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock",
+            RW64,
+        )
+        .unwrap();
+    k.set_value("AllowDevelopmentWithoutDevLicense", &1u32)
+        .unwrap();
+    let command = format!(
+        r"$ErrorActionPreference='Stop'; Add-AppxPackage -Register '{}\AppxManifest.xml'{}",
+        dir.display(),
+        external.map_or(String::new(), |e| format!(
+            " -ExternalLocation '{}'",
+            e.display()
+        ))
+    );
+    let (code, _) = run("powershell", &["-NoProfile", "-Command", &command]);
+    assert_eq!(code, Some(0));
+}
+
 #[test]
 fn a_store_app_goes_through_windows() {
     if !planted() {
@@ -611,44 +685,7 @@ fn a_store_app_goes_through_windows() {
         keys: vec![],
     };
     payload(&dir, "pebblewell.exe");
-    // The smallest valid picture; Windows only wants it to be there.
-    let png = [
-        0x89u8, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 0,
-        0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89, 0, 0, 0, 0x0d, 0x49, 0x44,
-        0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0, 0x1f, 0, 5, 0, 1, 0xff, 0x89, 0x99,
-        0x3d, 0x1d, 0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
-    ];
-    fs::write(dir.join("logo.png"), png).unwrap();
-    write(
-        &dir.join("AppxManifest.xml"),
-        r#"<?xml version="1.0" encoding="utf-8"?>
-<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" IgnorableNamespaces="uap rescap">
-  <Identity Name="ZqHarbor.Pebblewell" Publisher="CN=ZqHarbor" Version="1.0.0.0" ProcessorArchitecture="x64"/>
-  <Properties><DisplayName>Pebblewell</DisplayName><PublisherDisplayName>Zq Harbor</PublisherDisplayName><Logo>logo.png</Logo></Properties>
-  <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0"/></Dependencies>
-  <Resources><Resource Language="en-us"/></Resources>
-  <Applications><Application Id="App" Executable="pebblewell.exe" EntryPoint="Windows.FullTrustApplication">
-    <uap:VisualElements DisplayName="Pebblewell" Description="Pebblewell" BackgroundColor="transparent" Square150x150Logo="logo.png" Square44x44Logo="logo.png"/>
-  </Application></Applications>
-  <Capabilities><rescap:Capability Name="runFullTrust"/></Capabilities>
-</Package>"#,
-    );
-    // Lets Windows register an unsigned app from a folder; this machine is thrown
-    // away after the test.
-    let (k, _) = RegKey::predef(HKEY_LOCAL_MACHINE)
-        .create_subkey_with_flags(
-            r"SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock",
-            RW64,
-        )
-        .unwrap();
-    k.set_value("AllowDevelopmentWithoutDevLicense", &1u32)
-        .unwrap();
-    let register = format!(
-        r"$ErrorActionPreference='Stop'; Add-AppxPackage -Register '{}\AppxManifest.xml'",
-        dir.display()
-    );
-    let (code, _) = run("powershell", &["-NoProfile", "-Command", &register]);
-    assert_eq!(code, Some(0));
+    register(&dir, "Pebblewell", None);
     let u = Uninstaller::new().unwrap();
     let list = u.apps();
     let app = list
@@ -662,4 +699,53 @@ fn a_store_app_goes_through_windows() {
     assert_eq!(code, Some(0));
     assert!(text.contains("Nothing left."), "{text}");
     assert!(!u.apps().apps.iter().any(|a| a.identity.id == id));
+}
+
+#[test]
+fn an_app_with_a_menu_package_is_one_app() {
+    if !planted() {
+        return;
+    }
+    let app = env("ProgramFiles").join("ZqLantern");
+    let dir = work("package");
+    let _clean = Cleanup {
+        folders: vec![app.clone(), dir.clone()],
+        entries: vec!["ZqLantern"],
+        keys: vec![],
+    };
+    fs::create_dir_all(&app).unwrap();
+    payload(&app, "lanternfish.exe");
+    // This uninstaller forgets the package.
+    let command = format!(r#"cmd.exe /c "{}""#, unlist("ZqLantern"));
+    entry("ZqLantern", "Lanternfish x64", &app, &command);
+    register(&dir, "Lanternfish", Some(&app));
+
+    let u = Uninstaller::new().unwrap();
+    let named = || -> Vec<AppIdentity> {
+        let all = u.apps().apps.into_iter().map(|a| a.identity);
+        all.filter(|i| i.name.starts_with("Lanternfish")).collect()
+    };
+    let one = named();
+    assert_eq!(one.len(), 1, "{one:?}");
+    let id = "HKLM:64:ZqLantern";
+    assert_eq!(one[0].id, id);
+
+    let (code, text) = residue(&["uninstall", id]);
+    assert_eq!(code, Some(1));
+    assert!(
+        text.contains("Lanternfish (Store) is still installed"),
+        "{text}"
+    );
+    assert!(!listed("ZqLantern"));
+    assert_ne!(residue(&["leftovers", id]).0, Some(0));
+
+    // Now the package is all there is, so it can be uninstalled.
+    let rest = named();
+    assert_eq!(rest.len(), 1, "{rest:?}");
+    assert_eq!(rest[0].source, AppSource::Store);
+    assert_eq!(residue(&["uninstall", &rest[0].id]).0, Some(0));
+    assert!(named().is_empty());
+    let (code, text) = residue(&["leftovers", id]);
+    assert_eq!(code, Some(0));
+    assert!(text.contains(app.to_str().unwrap()), "{text}");
 }

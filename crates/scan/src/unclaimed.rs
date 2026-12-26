@@ -395,6 +395,15 @@ pub(crate) fn alive(s: &Scan) -> Alive {
         a.path(&dir, Some(&game));
     }
     crate::recorded::claim(s, &mut a);
+    // A package whose programs are in an ordinary folder keeps that folder in use,
+    // unless it is a part of the app that is looked past.
+    for p in s.view.store_packages().unwrap_or_default() {
+        if let Some(dir) = p.external.as_deref().filter(|d| !s.past(d)) {
+            let app = clean_app_name(&p.name);
+            a.path(dir, Some(&app));
+            a.name(&app, Some(&app));
+        }
+    }
     // Programs running now, and programs this user started before that are still
     // there: the only trace of a portable app.
     let running = s.view.running_programs();

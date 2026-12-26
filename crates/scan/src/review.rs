@@ -7,7 +7,7 @@ use residue_core::app::*;
 use residue_core::system::*;
 use residue_core::*;
 
-use crate::apps::{is_settings, still_installed, users_of};
+use crate::apps::{any_installed, empty_parents, is_settings, list, users_of};
 use crate::unclaimed::alive;
 use crate::{Inventory, Scan, ScanConfig};
 
@@ -20,8 +20,11 @@ pub fn leftovers(view: &dyn SystemView, config: &ScanConfig, rec: &AppRecord) ->
     else {
         return Vec::new();
     };
-    if !without_uninstaller && still_installed(view, config, &rec.app) != Some(false) {
-        return Vec::new();
+    if !without_uninstaller {
+        let s = Scan::looking(view, config, Inventory::uninstall_only(view));
+        if any_installed(&s, &list(&s), rec) != Some(false) {
+            return Vec::new();
+        }
     }
     let full = Inventory::read(view, &|_, _| {});
     let s = Scan::looking(view, config, full).with_recordings();
@@ -46,6 +49,23 @@ pub(crate) fn left_by<'a>(
         .into_iter()
         .filter_map(|i| finding(&s, rec, i, &others, without_uninstaller))
         .collect();
+    for (path, contents) in empty_parents(&s, rec, &others) {
+        let app = &rec.app.name;
+        let mut f = Finding::new(
+            Target::Folder { path },
+            app.clone(),
+            EvidenceClass::Proof,
+            90,
+            vec![Evidence {
+                kind: EvidenceKind::EmptyFolder,
+                detail: format!("It is empty, and the folder of {app} was in it"),
+            }],
+            format!("Empty folder that {app} was installed in or kept its data in."),
+        );
+        f.size_bytes = Some(contents.bytes);
+        f.contents = Some(contents);
+        out.push(f.settle());
+    }
     out.sort_by(|a, b| {
         a.protected
             .is_some()

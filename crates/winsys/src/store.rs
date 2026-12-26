@@ -35,6 +35,11 @@ fn read(p: &Package) -> windows::core::Result<StorePackage> {
         version: format!("{}.{}.{}.{}", v.Major, v.Minor, v.Build, v.Revision),
         installed_on: p.InstalledDate().ok().and_then(|d| day(d.universal_time)),
         is_framework: p.IsFramework().unwrap_or(false) || p.IsResourcePackage().unwrap_or(false),
+        external: p
+            .EffectiveExternalPath()
+            .ok()
+            .map(|s| s.to_string_lossy())
+            .filter(|s| !s.trim().is_empty()),
         // Unknown is treated as part of Windows, which is never uninstalled.
         is_system: p
             .SignatureKind()

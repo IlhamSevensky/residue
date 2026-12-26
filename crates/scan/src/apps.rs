@@ -187,7 +187,10 @@ pub(crate) fn list(s: &Scan) -> AppList {
         Ok(all) => {
             // Windows' own parts come as packages too, dozens of them, and can't be
             // uninstalled. Windows doesn't list them either.
-            for p in all.into_iter().filter(|p| !p.is_framework && !p.is_system) {
+            let own =
+                |p: &StorePackage| !p.is_framework && !p.is_system && !is_part(s, &out.apps, p);
+            let all: Vec<StorePackage> = all.into_iter().filter(own).collect();
+            for p in all {
                 out.apps.push(InstalledApp {
                     identity: AppIdentity {
                         id: format!("STORE:{}", p.family),
@@ -209,6 +212,102 @@ pub(crate) fn list(s: &Scan) -> AppList {
     out.apps
         .sort_by_cached_key(|a| (a.identity.name.to_lowercase(), a.identity.id.to_lowercase()));
     out
+}
+
+/// Whether a package only belongs to an app in the list that came with a classic
+/// installer: its programs are in that app's folder. Uninstalling the app takes
+/// it along, and uninstalling it alone would leave the app.
+fn is_part(s: &Scan, apps: &[InstalledApp], p: &StorePackage) -> bool {
+    let Some(ext) = p.external.as_deref().and_then(local_dir) else {
+        return false;
+    };
+    let own = |d: &str| {
+        let t = Target::Folder { path: d.into() };
+        !d.is_empty() && protect::check(&t, &s.config.roots).is_none()
+    };
+    let same = |d: &str| own(d) && own(&ext) && (is_within(&ext, d) || is_within(d, &ext));
+    apps.iter()
+        .filter_map(|a| a.install_dir.as_deref())
+        .any(same)
+        || s.inv.uninstall.iter().flat_map(|r| &r.items).any(|e| {
+            let listed = apps.iter().any(|a| a.identity.id == entry_id(e));
+            // Many entries don't say where the app is, but their uninstaller is there.
+            listed
+                && match s.resolve(&e.uninstall_string) {
+                    CmdTarget::Path(p) => parent(&p).is_some_and(|d| same(&d)),
+                    _ => false,
+                }
+        })
+}
+
+/// Other lines in the list that are the same app as the one on a record.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Others {
+    /// While one of these is installed, the app is not gone.
+    pub same: Vec<String>,
+    /// Another version or edition, in a place of its own.
+    pub beside: Vec<String>,
+}
+
+pub fn others(view: &dyn SystemView, config: &ScanConfig, rec: &AppRecord) -> Others {
+    let s = Scan::looking(view, config, Inventory::uninstall_only(view));
+    others_in(&s, &list(&s), rec)
+}
+
+/// The same app can come as a classic installer, from the Store and from a
+/// launcher, and all of them use the same data.
+pub(crate) fn others_in(s: &Scan, list: &AppList, rec: &AppRecord) -> Others {
+    let family = |a: AppSource| match a {
+        AppSource::Classic | AppSource::WindowsInstaller => 0,
+        AppSource::Store => 1,
+        AppSource::Steam => 2,
+        AppSource::Epic => 3,
+    };
+    let me = &rec.app;
+    let name = key(&clean_app_name(&me.name));
+    let folders = crate::review::folders(rec);
+    let packages = s.view.store_packages().unwrap_or_default();
+    let mut out = Others::default();
+    for a in &list.apps {
+        let it = &a.identity;
+        if it.id.eq_ignore_ascii_case(&me.id) {
+            continue;
+        }
+        // A line that outlived its app is not an installed app.
+        let dir = a.install_dir.as_deref();
+        if a.way == UninstallWay::Missing && dir.is_none_or(|d| surely_missing(s.view, d)) {
+            continue;
+        }
+        let part = packages.iter().any(|p| {
+            it.id.strip_prefix("STORE:") == Some(p.family.as_str())
+                && p.external
+                    .as_deref()
+                    .is_some_and(|e| folders.iter().any(|f| is_within(e, f)))
+        });
+        let shown = format!("{} ({})", it.name, it.source.label());
+        let named = !name.is_empty() && key(&clean_app_name(&it.name)) == name;
+        let same_place = dir.is_some_and(|d| folders.iter().any(|f| normalize(f) == normalize(d)));
+        if part
+            || (named
+                && (family(it.source) != family(me.source)
+                    || it.name.eq_ignore_ascii_case(&me.name)
+                    || same_place))
+        {
+            out.same.push(shown);
+        } else if named {
+            out.beside.push(shown);
+        }
+    }
+    out
+}
+
+/// Whether anything of the app on a record is still installed. `None` when that
+/// can't be told.
+pub(crate) fn any_installed(s: &Scan, list: &AppList, rec: &AppRecord) -> Option<bool> {
+    match installed_in(s, list, &rec.app) {
+        Some(false) => Some(!others_in(s, list, rec).same.is_empty()),
+        other => other,
+    }
 }
 
 fn game_app(s: &Scan, g: &Game) -> InstalledApp {
@@ -264,7 +363,10 @@ pub(crate) fn installed_in(s: &Scan, list: &AppList, app: &AppIdentity) -> Optio
         return Some(true);
     }
     if app.source == AppSource::Store {
-        return view.store_packages().is_ok().then_some(false);
+        // Asked directly, because the list leaves out parts of other apps.
+        let family = app.id.strip_prefix("STORE:").unwrap_or_default();
+        let all = view.store_packages().ok()?;
+        return Some(all.iter().any(|p| p.family.eq_ignore_ascii_case(family)));
     }
     // One other app's unreadable entry says nothing about this app.
     let key = app.id.splitn(3, ':').nth(2).unwrap_or_default();
@@ -636,6 +738,45 @@ fn short_name(i: &RecordItem) -> bool {
         && i.evidence
             .iter()
             .any(|e| e.kind == EvidenceKind::InstallFolder)
+}
+
+/// The empty folder that an app's own folder was in, such as `Pinecone` for
+/// `Pinecone\Reel`: directly in Program Files or AppData, with the name of the
+/// app or its maker, and used by nobody else.
+pub(crate) fn empty_parents(
+    s: &Scan,
+    rec: &AppRecord,
+    others: &crate::unclaimed::Alive,
+) -> Vec<(String, FolderFacts)> {
+    let mut names = vec![
+        key(&clean_app_name(&rec.app.name)),
+        key(&clean_publisher(&rec.app.publisher)),
+    ];
+    names.retain(|n| n.len() >= 3);
+    let roots: Vec<String> = roots(s).iter().map(|r| normalize(r)).collect();
+    let mut out: Vec<(String, FolderFacts)> = Vec::new();
+    for up in crate::review::folders(rec).iter().filter_map(|f| parent(f)) {
+        let name = file_name(&up);
+        let target = Target::Folder { path: up.clone() };
+        if !parent(&up).is_some_and(|p| roots.contains(&normalize(&p)))
+            || out.iter().any(|(p, _)| normalize(p) == normalize(&up))
+            || rec.has(&target)
+            || is_system_dir(name)
+            || left_alone_by_name(name).is_some()
+            || !named_after(name, &names)
+            || protect::check(&target, &s.config.roots).is_some()
+            || others.claim(Some(&up), name).is_some()
+        {
+            continue;
+        }
+        let no_folders = s.view.list_dirs(&up).is_ok_and(|d| d.is_empty());
+        if let Some(c) = s.view.folder_facts(&up) {
+            if no_folders && c.complete && c.files == 0 && c.cloud == 0 {
+                out.push((up, c));
+            }
+        }
+    }
+    out
 }
 
 /// Whether a key is an app's own settings, directly in HKCU\Software or one

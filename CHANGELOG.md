@@ -37,6 +37,11 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   and shows what is left for Quarantine. The installed apps list decides whether the app
   is gone. Pending restarts and uninstalls that end while Residue is closed are picked up
   at the next start. Apps without a working uninstaller can go to Quarantine.
+- An app that is installed in more than one way counts as uninstalled only when all of
+  them are gone. Small Store packages that classic installers add for their Explorer menu
+  are treated as a part of the app.
+- The empty folder an uninstalled app's folder was in (`Program Files\<maker>`) is
+  offered too, and restoring an empty folder works when the folder exists again.
 - In that review only, an app's settings key under `HKCU\Software` and folders one level
   deeper (`AppData\<maker>\<app>`) can be moved to Quarantine. Neither is preselected.
 - `residue apps`, `uninstall` and `leftovers` commands, and `remove --app`.

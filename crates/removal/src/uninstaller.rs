@@ -11,7 +11,7 @@ use residue_core::paths::is_within;
 use residue_core::system::SystemView;
 use residue_core::{EvidenceKind, Finding, Target};
 use residue_quarantine::OpError;
-use residue_scan::apps::{self, AppList};
+use residue_scan::apps::{self, AppList, Others};
 use residue_scan::review;
 use residue_winops::inuse;
 use residue_winops::launch::{self, Ended, Follow};
@@ -110,16 +110,18 @@ impl Uninstaller {
         };
         let since = Instant::now();
         let mut installed = self.installed(&record.app);
-        while installed != Some(false)
+        let mut others = self.others(record).same;
+        while (installed != Some(false) || !others.is_empty())
             && answer != Answer::NotAllowed
             && answer != Answer::Left
             && since.elapsed() < SETTLE
         {
             std::thread::sleep(Duration::from_millis(500));
             installed = self.installed(&record.app);
+            others = self.others(record).same;
         }
         let waiting = self.restart_changes(record) > waiting_before;
-        let result = judge(record.app.source, answer, installed, waiting);
+        let result = judge(record.app.source, answer, installed, waiting, others);
         record.state = match &result {
             Uninstalled::Gone => RecordState::Gone {
                 without_uninstaller: false,
@@ -128,7 +130,8 @@ impl Uninstaller {
                 booted_at: residue_core::time::rfc3339(booted_at()),
             },
             Uninstalled::NotUninstalled(_) => RecordState::Installed,
-            Uninstalled::StillRunning => RecordState::Uninstalling,
+            // The review comes when the last of them is gone.
+            Uninstalled::StillRunning | Uninstalled::OthersLeft(_) => RecordState::Uninstalling,
         };
         self.keep(record)?;
         Ok(result)
@@ -200,6 +203,11 @@ impl Uninstaller {
         apps::still_installed(&self.view, &scan_config(Some(Vec::new())), app)
     }
 
+    /// Other lines in Installed apps that are the same app.
+    pub fn others(&self, record: &AppRecord) -> Others {
+        apps::others(&self.view, &scan_config(Some(Vec::new())), record)
+    }
+
     /// Treats the app as gone though it is still listed, because its uninstaller
     /// is missing or did not work. Changes nothing but the record.
     pub fn without_uninstaller(&self, record: &mut AppRecord) -> Result<(), OpError> {
@@ -243,6 +251,7 @@ impl Uninstaller {
                 continue;
             }
             match self.installed(&r.app) {
+                Some(false) if !self.others(&r).same.is_empty() => {}
                 Some(false) => {
                     r.state = RecordState::Gone {
                         without_uninstaller: false,

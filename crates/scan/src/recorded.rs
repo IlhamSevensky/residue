@@ -10,7 +10,7 @@ use residue_core::names::clean_app_name;
 use residue_core::system::{PathState, SystemView};
 use residue_core::*;
 
-use crate::apps::{entry_id, installed_in, list, AppList};
+use crate::apps::{any_installed, entry_id, list, AppList};
 use crate::unclaimed::{is_system_dir, left_alone_by_name, Alive};
 use crate::{review, surely_missing, Inventory, Scan, ScanConfig};
 
@@ -40,7 +40,7 @@ fn there(s: &Scan, apps: &AppList, r: &AppRecord) -> Option<bool> {
         if lines.any(|e| entry_id(e).eq_ignore_ascii_case(&r.app.id)) {
             return Some(true);
         }
-        return installed_in(s, apps, &r.app);
+        return any_installed(s, apps, r);
     }
     // Not in Installed apps, so its programs have to tell.
     let is = |p: &String| s.view.path_state(p) == PathState::Exists;

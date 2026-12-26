@@ -7,7 +7,7 @@ use residue_core::app::*;
 use residue_core::protect::ProtectedRoots;
 use residue_core::system::*;
 use residue_core::*;
-use residue_scan::apps::{installed_apps, record_app, still_installed};
+use residue_scan::apps::{installed_apps, others, record_app, still_installed, Others};
 use residue_scan::review::{freed, leftovers};
 use residue_scan::ScanConfig;
 
@@ -32,6 +32,8 @@ struct Pc {
     keys: Vec<(String, Vec<String>)>,
     running: Vec<String>,
     msi_files: Vec<String>,
+    /// Folders with nothing in them.
+    empty: Vec<String>,
 }
 
 fn under(path: &str, dir: &str) -> bool {
@@ -78,6 +80,7 @@ impl SystemView for Pc {
         let there = self
             .files
             .iter()
+            .chain(&self.empty)
             .any(|f| f.eq_ignore_ascii_case(p) || under(f, p));
         if there {
             PathState::Exists
@@ -141,6 +144,11 @@ impl SystemView for Pc {
             .filter_map(|f| f[root.len() + 1..].split_once('\\'))
             .map(|(d, _)| d.to_string())
             .collect();
+        let inside = self.empty.iter().filter(|e| under(e, root));
+        names.extend(inside.filter_map(|e| {
+            let rest = &e[root.len() + 1..];
+            rest.split('\\').next().map(str::to_string)
+        }));
         names.sort();
         names.dedup();
         Ok(names
@@ -171,7 +179,7 @@ impl SystemView for Pc {
             .iter()
             .filter(|f| under(f, path) && f.ends_with(".sav"))
             .count() as u64;
-        (n > 0).then(|| FolderFacts {
+        (n > 0 || self.empty.iter().any(|e| e == path)).then(|| FolderFacts {
             bytes: n * 100,
             files: n,
             personal: own,
@@ -630,4 +638,123 @@ fn an_install_folder_is_only_taken_from_sure_sources() {
         ..Default::default()
     });
     assert_eq!(folder(&pc, "Quillmark"), Some(format!(r"{PF}\Quill")));
+}
+
+/// Some classic installers add such a package for their Explorer menu.
+fn with_menu_package(mut pc: Pc, dir: &str) -> Pc {
+    pc.store.push(StorePackage {
+        family: "Harbor_a1".into(),
+        full_name: "Harbor_1.0_a1".into(),
+        name: "Harbor Merge".into(),
+        external: Some(dir.into()),
+        ..Default::default()
+    });
+    pc
+}
+
+#[test]
+fn a_menu_package_is_a_part_of_its_app() {
+    let dir = format!(r"{PF}\Harbor");
+    let mut pc = with_menu_package(Pc::default().app("Harbor Merge x64", &dir), &dir);
+    pc = pc.file(&format!(r"{ROAM}\Harbor Merge\settings.ini"));
+    let names = |pc: &Pc| -> Vec<String> {
+        let apps = installed_apps(pc, &config()).apps;
+        apps.into_iter().map(|a| a.identity.name).collect()
+    };
+    assert_eq!(names(&pc), ["Harbor Merge x64"]);
+    // Also when the entry doesn't say where the app is.
+    pc.uninstall[0].install_location = String::new();
+    assert_eq!(names(&pc), ["Harbor Merge x64"]);
+    // A record of the package alone is still about something installed.
+    let alone = AppIdentity {
+        id: "STORE:Harbor_a1".into(),
+        source: AppSource::Store,
+        ..find(&pc, "Harbor Merge x64").identity
+    };
+    assert_eq!(still_installed(&pc, &config(), &alone), Some(true));
+
+    let r = record_app(&pc, &config(), &find(&pc, "Harbor Merge x64"));
+    assert!(r.items.iter().all(|i| i.used_by.is_empty()), "{r:#?}");
+    // Its uninstaller left the package: the app is not gone, and nothing is offered.
+    pc.uninstall.clear();
+    assert_eq!(names(&pc), ["Harbor Merge"], "now it can be uninstalled");
+    let o = others(&pc, &config(), &r);
+    assert_eq!(o.same, ["Harbor Merge (Store)"]);
+    assert!(leftovers(&pc, &config(), &gone(r.clone())).is_empty());
+    pc.store.clear();
+    assert_eq!(others(&pc, &config(), &r), Others::default());
+    assert_eq!(leftovers(&pc, &config(), &gone(r)).len(), 2);
+}
+
+#[test]
+fn the_same_app_from_two_places_is_not_gone_after_one() {
+    let mut pc = Pc::default()
+        .app("Tide Winds", &format!(r"{PF}\Tide Winds"))
+        .file(&format!(r"{LOCAL}\Tide Winds\save.sav"));
+    pc.store.push(StorePackage {
+        family: "Tide_b2".into(),
+        full_name: "Tide_1_b2".into(),
+        name: "Tide Winds".into(),
+        ..Default::default()
+    });
+    let list = installed_apps(&pc, &config()).apps;
+    assert_eq!(list.len(), 2, "two that can be uninstalled one by one");
+    for a in list {
+        let mut after = pc.clone();
+        match a.identity.source {
+            AppSource::Store => after.store.clear(),
+            _ => after.uninstall.clear(),
+        }
+        let r = record_app(&pc, &config(), &a);
+        assert_eq!(others(&after, &config(), &r).same.len(), 1);
+        assert!(leftovers(&after, &config(), &gone(r)).is_empty());
+    }
+    // Another version in a folder of its own is told, but doesn't keep the
+    // review back.
+    let mut pc = Pc::default()
+        .app("Tide Winds 1.0", &format!(r"{PF}\Tide1"))
+        .app("Tide Winds 2.0", &format!(r"{PF}\Tide2"));
+    let r = record_app(&pc, &config(), &find(&pc, "Tide Winds 1.0"));
+    pc.remove_entry("Tide Winds 1.0");
+    let o = others(&pc, &config(), &r);
+    assert!(o.same.is_empty());
+    assert_eq!(o.beside, ["Tide Winds 2.0 (Windows)"]);
+    assert_eq!(leftovers(&pc, &config(), &gone(r)).len(), 1);
+}
+
+#[test]
+fn an_empty_folder_of_the_maker_goes_too() {
+    let up = format!(r"{PF}\Pinecone Studio");
+    let dir = format!(r"{up}\Reel");
+    let mut pc = Pc::default()
+        .app("Reel Player", &dir)
+        .file(&format!(r"{PF}\Common Tools\x.dll"));
+    let r = gone(record_app(&pc, &config(), &find(&pc, "Reel Player")));
+    let left = |pc: &Pc| -> Vec<(String, bool)> {
+        leftovers(pc, &config(), &r)
+            .iter()
+            .map(|f| (f.target.display(), f.would_preselect))
+            .collect()
+    };
+    // The app's own folder is still in it.
+    pc.remove_entry("Reel Player");
+    assert_eq!(left(&pc), [(dir.clone(), true)]);
+    pc.remove_dir(&dir);
+    pc.empty = vec![up.clone()];
+    assert_eq!(left(&pc), [(up.clone(), true)]);
+    // Something else is in it, even an empty folder.
+    pc.empty = vec![format!(r"{up}\Other")];
+    assert!(left(&pc).is_empty());
+    // Another app of the same maker is installed elsewhere.
+    pc.empty = vec![up.clone()];
+    let other = pc.clone().app("Quillmark", &format!(r"{PF}\Quillmark"));
+    assert!(left(&other).is_empty());
+    // A folder that only happens to hold the app is not its maker's.
+    let shared = format!(r"{PF}\Portable Things");
+    let mut pc = Pc::default().app("Reel Player", &format!(r"{shared}\Reel"));
+    let r = gone(record_app(&pc, &config(), &find(&pc, "Reel Player")));
+    pc.uninstall.clear();
+    pc.files.clear();
+    pc.empty = vec![shared];
+    assert!(leftovers(&pc, &config(), &r).is_empty());
 }
