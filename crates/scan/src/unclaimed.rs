@@ -234,6 +234,8 @@ fn folders(s: &mut Scan, alive: &Alive) {
                 || SYSTEM_DIRS.contains(&k.as_str())
                 || k.starts_with("microsoft")
                 || k.starts_with("windows")
+                // Software identification tags (regid.YYYY-MM.domain), kept by installers.
+                || k.starts_with("regid")
                 || alive.claims(Some(&d.path), &d.name)
             {
                 continue;
