@@ -559,9 +559,11 @@ fn a_scan_knows_the_owner_and_never_offers_a_recording_as_proof() {
 #[test]
 fn the_review_after_an_uninstall_does_not_trust_a_recording_alone() {
     let mut t = Tape::start(Pc::default());
-    t.aurora("1.0")
-        .dir(SETUP, &format!(r"{DATA}\Zq81"))
-        .key(SETUP, Hive::LocalMachine, r"Software\Zq83");
+    t.aurora("1.0").dir(SETUP, &format!(r"{DATA}\Zq81")).key(
+        SETUP,
+        Hive::LocalMachine,
+        r"Software\Zq83",
+    );
     t.pc.starts("Tray", &format!(r"{PF}\Aurora\tray.exe"));
     let mut r = t.end(true, None).records[0].clone();
     r.state = RecordState::Gone {

@@ -8,6 +8,9 @@ use residue_record::recording::Output;
 use residue_record::{Status, Step};
 use residue_removal::OpError;
 
+/// The recorded apps, and whether each is still installed, if that can be told.
+pub type Recorded = Vec<(AppRecord, Option<bool>)>;
+
 /// A recording that was never finished: the setup's name, and when it started.
 pub struct Unfinished {
     pub setup: Option<String>,
@@ -42,7 +45,7 @@ mod here {
         }
     }
 
-    pub fn recorded() -> Vec<(AppRecord, Option<bool>)> {
+    pub fn recorded() -> Recorded {
         residue_record::recorded()
     }
     pub fn forget(id: &str) -> Result<(), OpError> {
@@ -74,7 +77,7 @@ mod here {
     use std::sync::Mutex;
     use std::time::{Duration, Instant, SystemTime};
 
-    static KEPT: Mutex<Option<Vec<(AppRecord, Option<bool>)>>> = Mutex::new(None);
+    static KEPT: Mutex<Option<Recorded>> = Mutex::new(None);
     static CUT: Mutex<Option<bool>> = Mutex::new(None);
 
     fn wants(word: &str) -> bool {
@@ -167,7 +170,7 @@ mod here {
         r
     }
 
-    fn with<T>(f: impl FnOnce(&mut Vec<(AppRecord, Option<bool>)>) -> T) -> T {
+    fn with<T>(f: impl FnOnce(&mut Recorded) -> T) -> T {
         let mut kept = KEPT.lock().unwrap();
         f(kept.get_or_insert_with(|| {
             if wants("none") {
@@ -226,7 +229,7 @@ mod here {
         pub fn discard(self) {}
     }
 
-    pub fn recorded() -> Vec<(AppRecord, Option<bool>)> {
+    pub fn recorded() -> Recorded {
         with(|k| k.clone())
     }
     pub fn forget(id: &str) -> Result<(), OpError> {
