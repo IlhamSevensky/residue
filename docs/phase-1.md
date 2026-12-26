@@ -32,7 +32,7 @@ Phase 1 finds leftovers and explains them. It never changes the system.
 
 ## Report format
 
-`residue scan --json` prints a report with `schema_version: 1`. Each finding has
+`residue scan --json` prints a report with `schema_version: 1`, `tool_version` and `channel` (`staging` or `prod`). Each finding has
 an `id`, a `target` (tagged by `kind`: `file`, `folder`, `shortcut`, `reg_key`,
 `reg_value`, `service` or `task`), an `app_guess`, a `class`, a `score`,
 `would_preselect`, the `evidence` list, a plain-language `verdict`, and

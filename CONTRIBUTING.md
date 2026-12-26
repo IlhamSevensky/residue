@@ -8,8 +8,22 @@ before it can be released. Start with [`README.md`](README.md) and
 
 | Branch | Build | Purpose |
 |---|---|---|
-| `staging` | CI artifact `residue-windows` (unsigned `residue.exe`) | Everything lands here first and is tested |
+| `staging` | CI artifact `residue-staging-windows` (unsigned `residue-staging.exe`) | Everything lands here first and is tested |
 | `main` | GitHub Release `vX.Y.Z` with `residue.exe` attached | Only receives releases merged from `staging` |
+
+Staging and production builds never look alike or share data:
+
+| | Staging | Production |
+|---|---|---|
+| Name | Residue Staging | Residue |
+| Program | `residue-staging.exe` | `residue.exe` |
+| Version shown | `0.1.0-staging+abc1234` | `0.1.0` |
+| Icon (from phase 1b) | Residue icon with an amber staging badge | Residue icon |
+| Data folder | `%LOCALAPPDATA%\Residue Staging` | `%LOCALAPPDATA%\Residue` |
+
+Only the `Release` workflow builds production, by setting `RESIDUE_CHANNEL=prod`.
+Every other build, local ones included, is staging (see
+`crates/core/src/channel.rs`).
 
 Open pull requests against `staging`. Never push to `main` directly. The one
 exception is the security patch rule below.

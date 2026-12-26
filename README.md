@@ -39,6 +39,7 @@ folders) are planned; see [docs/phase-1.md](docs/phase-1.md).
 
 ```
 residue scan              # summary, report saved to %LOCALAPPDATA%\Residue\reports
+                          # (Residue Staging for staging builds)
 residue scan --json       # print the full report as JSON
 residue scan --out x.json # choose where the report goes
 ```
@@ -73,7 +74,7 @@ runs with `RESIDUE_PLANT_TESTS=1` (CI sets it on a throwaway runner).
 
 | Branch | Build | Purpose |
 |---|---|---|
-| `staging` | CI artifact `residue-windows` | Everything lands here first and is tested |
+| `staging` | CI artifact `residue-staging-windows` | Everything lands here first and is tested |
 | `main` | GitHub Release `vX.Y.Z` | Only receives releases merged from `staging` |
 
 The version only changes in a release (`0.0.0` means nothing is released yet).

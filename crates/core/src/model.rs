@@ -192,6 +192,8 @@ pub struct MachineInfo {
 pub struct Report {
     pub schema_version: u32,
     pub tool_version: String,
+    /// `staging` or `prod`; added without a schema bump (new optional field).
+    pub channel: crate::channel::Channel,
     pub scanned_at: String,
     pub machine: MachineInfo,
     pub coverage: Vec<Coverage>,

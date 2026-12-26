@@ -35,9 +35,13 @@ jobs:
         name: Test and build
         env:
           RESIDUE_PLANT_TESTS: '1'
+          RESIDUE_CHANNEL: prod
+          VERSION: ${{ steps.v.outputs.version }}
         run: |
           cargo test --workspace --locked
           cargo build --release --locked -p residue-cli
+          # A prod build must call itself Residue with the plain version.
+          [ "$(./target/release/residue.exe --version | tr -d '\r')" = "residue $VERSION" ]
       - if: steps.v.outputs.skip == 'false'
         name: Publish release
         env:

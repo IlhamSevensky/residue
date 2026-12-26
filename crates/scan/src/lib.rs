@@ -47,7 +47,8 @@ pub fn scan(view: &dyn SystemView, config: &ScanConfig) -> Report {
     }
     Report {
         schema_version: SCHEMA_VERSION,
-        tool_version: env!("CARGO_PKG_VERSION").to_string(),
+        tool_version: residue_core::channel::version(),
+        channel: residue_core::channel::Channel::current(),
         scanned_at: residue_core::time::rfc3339(SystemTime::now()),
         machine: MachineInfo {
             os: view.os_description(),

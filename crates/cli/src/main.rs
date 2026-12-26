@@ -4,12 +4,12 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
+use residue_core::channel::Channel;
 use residue_core::{EvidenceClass, Report};
 
 #[derive(Parser)]
 #[command(
     name = "residue",
-    version,
     about = "Finds what old apps left behind on Windows. Read-only: nothing is changed."
 )]
 struct Cli {
@@ -24,14 +24,17 @@ enum Command {
         /// Print the whole report as JSON instead of a summary.
         #[arg(long)]
         json: bool,
-        /// Where to write the report. Default: %LOCALAPPDATA%\Residue\reports\scan-<time>.json
+        /// Where to write the report. Default: %LOCALAPPDATA%\Residue\reports\scan-<time>.json (Residue Staging for staging builds)
         #[arg(long)]
         out: Option<PathBuf>,
     },
 }
 
 fn main() -> Result<()> {
-    let cli = Cli::parse();
+    use clap::{CommandFactory, FromArgMatches};
+    // Staging builds show their channel and commit, e.g. 0.1.0-staging+abc1234.
+    let version: &'static str = Box::leak(residue_core::channel::version().into_boxed_str());
+    let cli = Cli::from_arg_matches(&Cli::command().version(version).get_matches())?;
     match cli.command {
         Command::Scan { json, out } => scan(json, out),
     }
@@ -59,7 +62,7 @@ fn default_out() -> Result<PathBuf> {
     let base = std::env::var_os("LOCALAPPDATA").context("LOCALAPPDATA is not set")?;
     let stamp = residue_core::time::file_stamp(std::time::SystemTime::now());
     Ok(PathBuf::from(base)
-        .join("Residue")
+        .join(Channel::current().data_dir_name())
         .join("reports")
         .join(format!("scan-{stamp}.json")))
 }
@@ -80,7 +83,8 @@ fn scan(json: bool, out: Option<PathBuf>) -> Result<()> {
         return Ok(());
     }
     println!(
-        "Residue {} · {}{}",
+        "{} {} · {}{}",
+        Channel::current().app_name(),
         report.tool_version,
         report.machine.os,
         if report.machine.elevated {

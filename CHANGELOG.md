@@ -27,3 +27,7 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
 - Branch and release rules (CONTRIBUTING.md), a Release workflow that tags and
   publishes `residue.exe`, a daily `cargo audit` check, and `whats-new.json` for
   the in-app "What's new".
+- Staging and production builds are told apart: staging builds are named
+  "Residue Staging" (`residue-staging.exe`), show `-staging+<commit>` in their
+  version and keep their data in `%LOCALAPPDATA%\Residue Staging`. Reports have a
+  new `channel` field (`staging` or `prod`).

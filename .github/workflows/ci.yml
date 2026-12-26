@@ -29,6 +29,8 @@ jobs:
     runs-on: windows-latest
     env:
       RESIDUE_PLANT_TESTS: '1'
+      # Staging build: "Residue Staging", version 0.x.y-staging+<commit>, own data folder.
+      RESIDUE_COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -41,12 +43,14 @@ jobs:
       - name: Scan the runner
         shell: pwsh
         run: |
-          ./target/release/residue.exe scan --out scan-report.json
-          $f = Get-Item target/release/residue.exe
-          "residue.exe: {0:N2} MB" -f ($f.Length / 1MB) | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+          Copy-Item target/release/residue.exe residue-staging.exe
+          ./residue-staging.exe --version
+          ./residue-staging.exe scan --out scan-report.json
+          $f = Get-Item residue-staging.exe
+          "residue-staging.exe: {0:N2} MB" -f ($f.Length / 1MB) | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         with:
-          name: residue-windows
+          name: residue-staging-windows
           path: |
-            target/release/residue.exe
+            residue-staging.exe
             scan-report.json
