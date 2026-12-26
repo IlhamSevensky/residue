@@ -1,5 +1,6 @@
 //! A scan when Windows has hardly any memory left to give: it stops by itself and says
-//! so, before Windows ends it. A job with a limit stands in for a full PC.
+//! so. It does that when less than 300 MB are left, so a whole scan has to fit in that; a
+//! job with a limit checks it.
 #![cfg(windows)]
 
 use std::os::windows::io::AsRawHandle;
@@ -8,9 +9,13 @@ use std::process::{Command, Stdio};
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::JobObjects::*;
 
-fn scan_with(megabytes: usize) -> (Option<i32>, String) {
+fn scan_with(megabytes: usize, low: bool) -> (Option<i32>, String) {
     let out = std::env::temp_dir().join(format!("residue-memory-{megabytes}.json"));
-    let child = Command::new(env!("CARGO_BIN_EXE_residue"))
+    let mut scan = Command::new(env!("CARGO_BIN_EXE_residue"));
+    if low {
+        scan.env("RESIDUE_LOW_MEMORY", "1");
+    }
+    let child = scan
         .args(["scan", "--out", out.to_str().unwrap()])
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -50,8 +55,8 @@ fn a_scan_stops_before_the_memory_runs_out() {
     if std::env::var("RESIDUE_PLANT_TESTS").as_deref() != Ok("1") {
         return;
     }
-    let (code, said) = scan_with(250);
+    let (code, said) = scan_with(4096, true);
     assert_ne!(code, Some(0));
     assert!(said.contains("no memory left for the scan"), "{said}");
-    assert_eq!(scan_with(4096).0, Some(0));
+    assert_eq!(scan_with(250, false).0, Some(0));
 }

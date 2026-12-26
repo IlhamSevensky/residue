@@ -119,9 +119,10 @@ impl Manifest {
     /// Whether a crash or power cut stopped this removal, or a restore of it, in the
     /// middle, so the record doesn't say what really happened.
     pub fn interrupted(&self) -> bool {
-        self.items
-            .iter()
-            .any(|i| matches!(i.state, State::Pending | State::Moving | State::Restoring))
+        let half = |i: &Item| matches!(i.state, State::Pending | State::Moving | State::Restoring);
+        // A restore that got to its end wants nothing any more.
+        let between = self.ended.is_none() && !self.to_restore().is_empty();
+        self.items.iter().any(half) || between
     }
 
     /// The items a restore that stopped early still has to bring back.

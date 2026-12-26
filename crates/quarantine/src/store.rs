@@ -510,6 +510,11 @@ impl Store<'_> {
             (hooks.step)(Step::RestoreDone);
         }
         problems.reverse();
+        if m.ended.is_none() && !m.wanted.is_empty() {
+            // It got to the end. What didn't come back is told by its note.
+            m.wanted.clear();
+            let _ = self.save(&m);
+        }
         if m.held().next().is_none() && m.ended.is_none() {
             // Everything is back. What can't be deleted now goes with the next tidy.
             let _ = self.drop_batch(batch);

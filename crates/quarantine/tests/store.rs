@@ -630,8 +630,9 @@ fn a_restore_cut_at_any_point_can_be_finished() {
         let [Listed::Batch(m)] = list.as_slice() else {
             panic!("{at:?} {nth}: {list:?}");
         };
+        // Also when it ended between two items.
+        assert!(m.interrupted(), "{at:?} {nth}: {m:?}");
         let m = store.settle(&m.batch).unwrap();
-        assert!(!m.interrupted());
         for i in &m.items {
             // What isn't back counts as held, also when half of it is there.
             let there = ops.present(&i.target).unwrap();
@@ -639,6 +640,11 @@ fn a_restore_cut_at_any_point_can_be_finished() {
         }
         let left = m.to_restore();
         assert_eq!(left.len(), m.held().count(), "{at:?} {nth}");
+        if nth == 1 {
+            // Told once: after "Dismiss" it is an ordinary removal again.
+            let m = store.dismiss(&m.batch).unwrap();
+            assert!(!m.interrupted() && m.held().count() == left.len());
+        }
         let (_, bad) = store.restore(&m.batch, Some(&left), &hooks()).unwrap();
         assert!(bad.is_empty(), "{at:?} {nth}: {bad:?}");
         assert_eq!(ops.state(), before, "{at:?} {nth}");
