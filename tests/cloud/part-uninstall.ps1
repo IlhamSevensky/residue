@@ -47,13 +47,13 @@ foreach ($a in $gone) {
   $L = [pscustomobject]@{ findings = @() }
   if (Test-Path $file) { $L = Read-Report $file }
   $offer = @(Offered $L)
-  Check "$($a.name): only its own things are offered" (!@($offer | Where-Object { !(Belongs $_ $a) }).Count) (List $offer)
+  Check "$($a.name): only its own things are offered" (!@(Shown $L | Where-Object { !(Belongs $_ $a) }).Count) (List (Shown $L))
   # Judged by what is really on the disk, not only by what Residue says.
   $stay = @(Get-DataFolders | Where-Object { $_ -match $a.match })
   $missed = @($stay | Where-Object { $d = $_; !($offer | Where-Object { $_.target.path -eq $d }) })
   Check "$($a.name): every folder it left is found after the uninstall" (!$missed.Count) $($missed.Count ? "missed: $($missed -join '; ')" : "$($stay.Count) folders")
   if (!$offer.Count) {
-    Check "$($a.name): Residue says nothing was left" ([bool]@(All 'Nothing left behind').Count)
+    Check "$($a.name): Residue says nothing can be removed" ([bool]@(All ($L.findings.Count ? 'Nothing to remove' : 'Nothing left behind')).Count) (List $L.findings)
     Say "$($a.name): nothing left behind" 'Its uninstaller cleaned up everything.' 2500
     Press-Fixed 'Back to apps'
     continue

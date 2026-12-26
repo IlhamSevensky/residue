@@ -24,7 +24,9 @@ function Scan($name) {
   Write-Host ("scan '{0}' took {1:N1} s" -f $name, ((Get-Date) - $t).TotalSeconds)
   Read-Report "$Out\$name.json"
 }
-function Offered($report) { @($report.findings | Where-Object { !$_.protected }) }
+# Listed as something that is or may be a leftover, also when it can only be viewed.
+function Shown($report) { @($report.findings | Where-Object { !$_.protected }) }
+function Offered($report) { @($report.findings | Where-Object { !$_.protected -and !$_.view_only }) }
 function Belongs($f, $app) { "$($f.app_guess) $(Show-Target $f.target)" -match $app.match }
 function List($items) { ($items | Where-Object { $_ } | ForEach-Object { "$($_.class): $(Show-Target $_.target)" }) -join '; ' }
 function Entry($app) { @(Get-Entries | Where-Object { $_.DisplayName -match $app.entry }) }

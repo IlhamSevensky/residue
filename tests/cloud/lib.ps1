@@ -308,7 +308,7 @@ function Choose-Folders($folders, $all, $shot) {
       if (!$opened[$s]) { Press-Near $s 'Show'; $opened[$s] = $true }
     }
     # An app with one folder has "View details" on its card; with more, each has its own.
-    $same = @($all | Where-Object { !$_.protected -and $_.class -eq $f.class -and $_.app_guess -eq $f.app_guess })
+    $same = @($all | Where-Object { !$_.protected -and !$_.view_only -and $_.class -eq $f.class -and $_.app_guess -eq $f.app_guess })
     if ($same.Count -gt 1) {
       $k = "$($f.app_guess)/$($f.class)"
       if (!$opened[$k]) { Press-Near $f.app_guess 'Show details' -pill $pills[$f.class]; $opened[$k] = $true }

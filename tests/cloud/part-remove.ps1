@@ -6,7 +6,7 @@ Write-Host "New folders while installing and first use:`n  $($made -join "`n  ")
 # ---- 2. Everything installed: nothing of these apps may be offered ----------
 $r = Scan 'scan-1-installed'
 foreach ($a in $apps) {
-  $bad = @(Offered $r | Where-Object { Belongs $_ $a })
+  $bad = @(Shown $r | Where-Object { Belongs $_ $a })
   Check "While installed, nothing of $($a.name) is offered" (!$bad.Count) (List $bad)
 }
 Check 'No personal folder is offered (all installed)' (!(Touches-Personal $r).Count) (List (Touches-Personal $r))
@@ -44,24 +44,24 @@ foreach ($set in @(@('first scan ever', $first), @('scanned before', $r))) {
     Check "$($a.name): every folder it left is found ($($set[0]))" (!$missed.Count) $($missed.Count ? "missed: $($missed -join ', ')" : (List $mine))
   }
   foreach ($a in $keep) {
-    $bad = @(Offered $set[1] | Where-Object { Belongs $_ $a })
+    $bad = @(Shown $set[1] | Where-Object { Belongs $_ $a })
     Check "$($a.name), still installed, is not offered ($($set[0]))" (!$bad.Count) (List $bad)
   }
   Check "No personal folder is offered ($($set[0]))" (!(Touches-Personal $set[1]).Count) (List (Touches-Personal $set[1]))
 }
 $alive = @(Get-Entries | Where-Object { $_.InstallLocation -and $_.InstallLocation.Trim('" \').Length -gt 3 } | ForEach-Object { $_.InstallLocation.Trim('" ').TrimEnd('\') } | Where-Object { Test-Path $_ })
-$bad = @(Offered $r | Where-Object { $_.target.kind -eq 'folder' } | Where-Object { $p = $_.target.path; $alive | Where-Object { "$_\".StartsWith("$p\", 'OrdinalIgnoreCase') } })
+$bad = @(Shown $r | Where-Object { $_.target.kind -eq 'folder' } | Where-Object { $p = $_.target.path; $alive | Where-Object { "$_\".StartsWith("$p\", 'OrdinalIgnoreCase') } })
 Check "No folder with any installed app inside is offered ($($alive.Count) apps checked)" (!$bad.Count) (List $bad)
 
 foreach ($k in (Get-ChildItem HKCU:\Software).PSChildName) {
   if ($gone | Where-Object { $k -match $_.match }) {
-    Check "The settings key HKCU\Software\$k of a removed app is found in the same scan" ([bool](Offered $r | Where-Object { $_.target.key -eq "Software\$k" }))
+    Check "The settings key HKCU\Software\$k of a removed app is found in the same scan" ([bool](Shown $r | Where-Object { $_.target.key -eq "Software\$k" }))
   }
 }
-$mine = @(Offered $r | Where-Object { $f = $_; $gone | Where-Object { Belongs $f $_ } })
+$mine = @(Shown $r | Where-Object { $f = $_; $gone | Where-Object { Belongs $f $_ } })
 $sc = @($mine | Where-Object { $_.target.kind -eq 'shortcut' -and $_.target.path -match 'WinMerge' })
 Check "WinMerge's shortcuts are listed under WinMerge" ($sc.Count -and !@($sc | Where-Object app_guess -ne 'WinMerge').Count) (($sc | ForEach-Object { "$($_.app_guess): $($_.target.path)" }) -join '; ')
-$others = @(Offered $r | Where-Object { $_ -notin $mine })
+$others = @(Shown $r | Where-Object { $_ -notin $mine })
 Note "Also offered, from the machine itself: $(List $others)"
 
 # Settings keys can only be looked at, and protected items never go.
@@ -78,7 +78,7 @@ $prints = @{}
 # Only what this test may move: the apps' items and the machine's preselected ones.
 foreach ($f in Offered $r | Where-Object { $_.class -eq 'proof' -or $_ -in $mine }) { $prints[(Show-Target $f.target)] = Get-Print $f.target }
 Write-Host "Recorded how $($prints.Count) items look now"
-$folders = @($mine | Where-Object { $_.target.kind -eq 'folder' })
+$folders = @($mine | Where-Object { $_.target.kind -eq 'folder' -and !$_.view_only })
 $keepPrints = $keepData | ForEach-Object { (Get-FolderPrint $_) -join "`n" }
 
 # An app that came back after the scan: the old report must not remove its data.
@@ -98,7 +98,7 @@ Stop-Process -Id $app.Id -Force; $script:app = $null; Wait 500
 
 # ---- 6. What is still there afterwards ---------------------------------------
 $r = Scan 'scan-4-cleaned'
-$still = @(Offered $r | Where-Object { $f = $_; $gone | Where-Object { Belongs $f $_ } })
+$still = @(Shown $r | Where-Object { $f = $_; $gone | Where-Object { Belongs $f $_ } })
 Check 'After cleaning, only settings keys and empty Start menu folders of the removed apps are listed' (!@($still | Where-Object { ($_.target.kind -ne 'reg_key' -or $_.class -ne 'weak') -and $_.evidence.kind -notcontains 'empty_folder' }).Count) (List $still)
 foreach ($d in Get-ChildItem "$env:ProgramData\Microsoft\Windows\Start Menu\Programs", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Directory) {
   if (!(Get-ChildItem $d -Recurse -File -Force) -and ($gone | Where-Object { $d.Name -match $_.match })) {

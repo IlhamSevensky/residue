@@ -83,5 +83,5 @@ foreach ($a in $gone) {
   $sure = @($found | Where-Object { $_.target.path -in @($rec.items.target.path) })
   Check "$($a.name): the folders on its record are at least likely leftovers" (!@($sure | Where-Object class -eq 'weak').Count) (List $sure)
 }
-$bad = @(Offered $r | Where-Object { Belongs $_ $keep[0] })
+$bad = @(Shown $r | Where-Object { Belongs $_ $keep[0] })
 Check 'Notepad++ is not offered after the recordings' (!$bad.Count) (List $bad)

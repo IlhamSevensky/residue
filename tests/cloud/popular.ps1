@@ -17,6 +17,8 @@ if (!$a) { throw "no app '$App' in popular.json" }
 $row = [ordered]@{ id = $a.id; name = $a.name; residue = "$(& $cli --version)"; version = ''; type = ''; recorded = $null; asked = 0; result = 'not run'; left = @(); shown = @(); missed = @(); held = @(); wrong = @(); restored = $null; notes = @() }
 
 function Mine($text) { $text -match $a.match }
+# Listed as something that is or may be a leftover, also when it can only be viewed.
+function Shown($report) { @($report.findings | Where-Object { !$_.protected }) }
 function Offered($report) { @($report.findings | Where-Object { !$_.protected -and !$_.view_only }) }
 function Scan($name) {
   & $cli scan --out "$Out\$name.json" | Out-Null
@@ -101,7 +103,7 @@ function Run-Residue($arguments, $log, $seconds, [switch]$answer) {
   $p.ExitCode
 }
 function Close-App {
-  Get-Process | Where-Object { $_.Path -and (Mine $_.Path) -and $_.Path -notlike "$tmp*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+  Get-Process | Where-Object { $_.Path -and (Mine $_.Path) -and $_.Path -notlike "$tmp*" -and $_.Path -ne $setup.file } | Stop-Process -Force -ErrorAction SilentlyContinue
   Start-Sleep 2
 }
 
@@ -133,6 +135,8 @@ try {
     Get-ChildItem HKCU:\Software, HKLM:\SOFTWARE, HKLM:\SOFTWARE\WOW6432Node -ErrorAction SilentlyContinue | Where-Object PSChildName -match $a.clean | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
   }
   $setup = Get-Setup
+  # Where a person's download is. Residue must not take it for the app itself.
+  if ($setup.file -match '\.(exe|msi)$') { $setup.file = (Move-Item $setup.file "$env:USERPROFILE\Downloads" -PassThru).FullName }
   $row.version = $setup.version; $row.type = $setup.type
   Write-Host "Setup: $(Split-Path $setup.file -Leaf), $($setup.type), $($setup.version), arguments '$($setup.args)'"
   $listed0 = Listed
@@ -149,6 +153,9 @@ try {
     runas.exe /trustlevel:0x20000 "`"$($setup.file)`" $($setup.args)" | Out-Null
     for ($i = 0; $i -lt 90 -and !(Get-Entries | Where-Object { $_.DisplayName -match $a.main }); $i++) { Start-Sleep 2 }
     $row.notes += 'installed without a recording: its setup refuses administrator rights'
+  } elseif ($a.record -eq $false) {
+    if ($setup.file -match '\.msi$') { Run-Setup msiexec.exe "/i `"$($setup.file)`" $($setup.args)" } else { Run-Setup $setup.file $setup.args }
+    $row.notes += 'installed without a recording, as before Residue was there'
   } else {
     $code = Run-Residue "record `"$($setup.file)`" --args `"$($setup.args)`" --until-done" 'record' 900
     Check 'The installation was recorded' ($code -eq 0) (Get-Content "$Out\record-errors.txt" -Raw)
@@ -161,7 +168,7 @@ try {
   if (!$main) { $row.result = 'not installed'; throw "$($a.name) is not on the list after its setup" }
   if ($fresh.Count -gt 1) { $row.notes += "its setup added $($fresh.Count) lines: $(($fresh | ForEach-Object { $_.identity.name }) -join ', ')" }
   $rec = @(Get-ChildItem "$data\apps\*.json" -ErrorAction SilentlyContinue | ForEach-Object { Read-Report $_.FullName } | Where-Object { $_.app.id -eq $main.identity.id })[0]
-  if (!$store -and !$a.limited) {
+  if (!$store -and !$a.limited -and $a.record -ne $false) {
     Check 'The recording belongs to this app' ([bool]$rec) $($rec ? "$($rec.items.Count) items" : '')
     if ($rec) {
       $row.recorded = $rec.items.Count
@@ -185,13 +192,15 @@ try {
   $scan1 = Scan 'scan-1-installed'
   Remove-Item $data -Recurse -Force
   if (Test-Path "$tmp\residue-data") { Move-Item "$tmp\residue-data" $data }
-  $was = @(Offered $scan0 | ForEach-Object { Show-Target $_.target })
-  $bad = @(Offered $scan1 | Where-Object { (Show-Target $_.target) -notin $was })
+  $was = @(Shown $scan0 | ForEach-Object { Show-Target $_.target })
+  $bad = @(Shown $scan1 | Where-Object { (Show-Target $_.target) -notin $was })
   Check 'While it is installed, a first scan offers nothing new' (!$bad.Count) (($bad | ForEach-Object { "$($_.class): $(Show-Target $_.target)" }) -join '; ')
   $row.wrong += @($bad | ForEach-Object { "offered while installed: $(Show-Target $_.target)" })
 
   # ---- Uninstall with Residue -----------------------------------------------------------
-  $snap1 = Snap
+  $also = @($fresh | Where-Object { $_.identity.id -ne $main.identity.id })
+  $services = { @(foreach ($o in $also) { Get-CimInstance Win32_Service | Where-Object { $_.PathName -match [regex]::Escape($o.identity.name) } | ForEach-Object Name }) }
+  $theirServices = & $services
   $quiet = @((Get-Process).Id)
   $code = Run-Residue "uninstall `"$($main.identity.id)`" --out `"$Out\left.json`"" 'uninstall' 420 -answer
   $row.asked = $asked.Count
@@ -217,29 +226,36 @@ try {
   $L = [pscustomobject]@{ findings = @() }
   $review = "$Out\left.json"
   if (Test-Path $review) { $L = Read-Report $review }
-  # Its own folders held back as someone else's: does the setup file, still in the
-  # downloads, count as another app?
-  $foreign = { param($report) @($report.findings | Where-Object { $_.protected -eq 'Used by another app' -and (Mine (Show-Target $_.target)) }) }
+  # Its own folders held back as someone else's. With a recording Residue knows the
+  # setup file. Without one it may hold them back, but has to name that file.
+  $foreign = { param($report) @($report.findings | Where-Object { $_.protected -match '^Used by (another app|.+ in Downloads)' -and (Mine (Show-Target $_.target)) }) }
   $held = & $foreign $L
+  $leaf = Split-Path $setup.file -Leaf
+  if ($a.record -eq $false) {
+    $dumb = @($held | Where-Object { $_.protected -notlike "*$leaf*" })
+    Check 'What is held back because of the setup file names that file' (!$dumb.Count) (($held | ForEach-Object { "$(Show-Target $_.target): $($_.protected)" }) -join '; ')
+  } else {
+    Check 'None of its own folders is held back as used by another app' (!$held.Count) (($held | ForEach-Object { "$(Show-Target $_.target): $($_.protected)" }) -join '; ')
+  }
   if ($held.Count) {
     Remove-Item $setup.file -Force
     & $cli leftovers $main.identity.id --out "$Out\left-2.json" *> "$Out\leftovers.txt"
     $again = Test-Path "$Out\left-2.json"
     $L2 = $again ? (Read-Report "$Out\left-2.json") : $L
-    $row.notes += "held back as used by another app: $(($held | ForEach-Object { Show-Target $_.target }) -join '; '). After deleting the setup file $(Split-Path $setup.file -Leaf): $($again ? (& $foreign $L2).Count : 'not checked') held back"
+    $row.notes += "held back: $(($held | ForEach-Object { Show-Target $_.target }) -join '; '). After deleting the setup file $leaf`: $($again ? (& $foreign $L2).Count : 'not checked') held back"
+    if ($a.record -eq $false) { Check 'After deleting the setup file nothing is held back' ($again -and !(& $foreign $L2).Count) ((& $foreign $L2 | ForEach-Object { Show-Target $_.target }) -join '; ') }
     if ($again) { $review = "$Out\left-2.json"; $L = $L2 }
   }
-  Check 'None of its own folders is held back as used by another app' (!$held.Count) (($held | ForEach-Object { Show-Target $_.target }) -join '; ')
   $offer = @(Offered $L)
   $row.shown = @($offer | ForEach-Object { "$($_.class): $(Show-Target $_.target)" })
   $wrong = @($offer | Where-Object { Is-In $snap0 $_.target })
   Check 'Nothing is shown that was there before the app' (!$wrong.Count) (($wrong | ForEach-Object { Show-Target $_.target }) -join '; ')
   $row.wrong += @($wrong | ForEach-Object { "was there before: $(Show-Target $_.target)" })
   # Something its setup installed as an app of its own, such as a runtime other apps use too.
-  $also = @(Listed | Where-Object { $_.identity.id -in $fresh.identity.id -and $_.identity.id -ne $main.identity.id })
+  $also = @(Listed | Where-Object { $_.identity.id -in @($also.identity.id) })
   $theirs = @(foreach ($o in $also) {
       $key = [regex]::Escape(($o.identity.id -split ':', 3)[-1]); $n = [regex]::Escape($o.identity.name)
-      $offer | Where-Object { "$(Show-Target $_.target) $($_.evidence.detail -join ' ')" -match "$key|$n" } | ForEach-Object { "$(Show-Target $_.target) of $($o.identity.name)" }
+      Shown $L | Where-Object { "$(Show-Target $_.target) $($_.evidence.detail -join ' ')" -match "$key|$n" } | ForEach-Object { "$(Show-Target $_.target) of $($o.identity.name)" }
     })
   Check 'Nothing is offered of an app that is still installed' (!$theirs.Count) ($theirs -join '; ')
   $row.wrong += @($theirs | ForEach-Object { "still installed: $_" })
@@ -254,6 +270,7 @@ try {
   foreach ($x in $left) {
     if (& $hit $offer $x.path) { continue }
     $f = & $hit $L.findings $x.path
+    if (!$f -and $a.known -and $x.path -match $a.known) { $row.notes += "not in the review, on purpose: $($x.path)"; continue }
     if ($f) { $row.held += "$($x.path): $($f.protected)$($f.view_only)" } else { $missed += $x.path }
   }
   $row.missed = $missed
@@ -263,12 +280,14 @@ try {
   if ($offer.Count) {
     $prints = @{}; foreach ($f in $offer) { $prints[(Show-Target $f.target)] = Get-Print $f.target }
     $ids = @($offer.id)
-    while ($ids.Count) {
-      $said = (& $cli remove $review @ids --app $main.identity.id 2>&1) -join "`n"
-      if ($said -match "(u-\d+) .*can't be removed") { $no = $Matches[1]; $row.notes += "can only be looked at: $(($said -split "`n" | Where-Object { $_ -match $no }) -join ' ')"; $ids = @($ids | Where-Object { $_ -ne $no }) } else { break }
-    }
+    $said = (& $cli remove $review @ids --app $main.identity.id 2>&1) -join "`n"
     $said | Set-Content "$Out\remove.txt"
     $skipped = @($said -split "`n" | Where-Object { $_ -match '^Skipped' })
+    if ($also.Count) {
+      $gone = @(@($also.identity.id) | Where-Object { $_ -notin @((Listed).identity.id) }) + @($theirServices | Where-Object { $_ -notin (& $services) })
+      Check "What else its setup installed is untouched ($($also.identity.name -join ', '))" (!$gone.Count) ($gone -join '; ')
+      $row.wrong += @($gone | ForEach-Object { "taken from an installed app: $_" })
+    }
     Check 'All of it moved to Quarantine' ($ids.Count -and !$skipped.Count -and $said -match 'In quarantine as') ($skipped -join '; ')
     if ($said -match 'In quarantine as (\S+)') {
       $group = $Matches[1]
@@ -286,9 +305,37 @@ try {
 
   # ---- A normal scan afterwards, and everything that is not this app ---------------------------
   $scan2 = Scan 'scan-2-after'
-  $bad = @(Offered $scan2 | Where-Object { (Show-Target $_.target) -notin $was -and (Is-In $snap0 $_.target) })
+  $bad = @(Shown $scan2 | Where-Object { (Show-Target $_.target) -notin $was -and (Is-In $snap0 $_.target) })
   Check 'A scan afterwards blames nothing that was there before' (!$bad.Count) (($bad | ForEach-Object { "$($_.class): $(Show-Target $_.target)" }) -join '; ')
   $row.wrong += @($bad | ForEach-Object { "a later scan offers: $(Show-Target $_.target)" })
+  # ---- What its updater left, with its folder deleted by hand: each item must either go
+  # and come back the same, or be refused and still be there -------------------------------
+  if ($a.break -and (Test-Path -LiteralPath $a.break)) {
+    $starts = { @(Get-ScheduledTask | Where-Object { Mine "$($_.TaskPath)$($_.TaskName)" } | ForEach-Object { "task $($_.TaskPath)$($_.TaskName)" }) + @(Get-CimInstance Win32_Service | Where-Object { Mine $_.PathName } | ForEach-Object { "service $($_.Name)" }) }
+    $had = & $starts
+    Get-CimInstance Win32_Service | Where-Object { Mine $_.PathName } | ForEach-Object { Stop-Service $_.Name -Force -ErrorAction SilentlyContinue }
+    Close-App
+    Remove-Item -LiteralPath $a.break -Recurse -Force
+    $scan3 = Scan 'scan-3-folder-deleted'
+    $dead = @(Offered $scan3 | Where-Object { $_.target.kind -in 'task', 'service' -and (Mine (Show-Target $_.target)) })
+    Check "With $($a.break) deleted, what started programs in it is offered" ($dead.Count -eq $had.Count) "$($dead.Count) of $($had.Count): $($had -join '; ')"
+    if ($dead.Count) {
+      $prints = @{}; foreach ($f in $dead) { $prints[(Show-Target $f.target)] = Get-Print $f.target }
+      $ids = @($dead.id)
+      $said = (& $cli remove "$Out\scan-3-folder-deleted.json" @ids 2>&1) -join "`n"
+      $said | Set-Content "$Out\remove-folder-deleted.txt"
+      $row.notes += "with its folder deleted: $(($said -split "`n" | Where-Object { $_ -match '^(Moved|Skipped)' }) -join '; ')"
+      $lied = @(foreach ($f in $dead) {
+          $n = (Show-Target $f.target) -replace '^(task|service) ', ''
+          $moved = [bool]($said -split "`n" | Where-Object { $_ -like 'Moved*' -and $_.Contains($n) })
+          if ($moved -eq ($null -ne (Get-Print $f.target))) { $f }
+        })
+      Check 'What it says it moved or skipped is true' (!$lied.Count) (($lied | ForEach-Object { Show-Target $_.target }) -join '; ')
+      if ($said -match 'In quarantine as (\S+)') { $back = (& $cli restore $Matches[1] 2>&1) -join ' ' }
+      $diff = @($dead | Where-Object { (Get-Print $_.target) -cne $prints[(Show-Target $_.target)] })
+      Check "All $($dead.Count) are there again, the same" (!$diff.Count) "$(($diff | ForEach-Object { Show-Target $_.target }) -join '; ') $($diff.Count ? $back : '')"
+    }
+  }
   $now = @((Listed).identity.id)
   $lost = @($listed0 | Where-Object { $_.identity.id -notin $now })
   Check 'All other apps are still installed' (!$lost.Count) (($lost | ForEach-Object { $_.identity.name }) -join '; ')
