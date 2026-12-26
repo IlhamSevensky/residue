@@ -105,6 +105,12 @@ impl SystemView for WindowsView {
         std::env::var(name).ok()
     }
 
+    fn env_vars(&self) -> Vec<(String, String)> {
+        std::env::vars_os()
+            .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?)))
+            .collect()
+    }
+
     fn run_values(&self) -> Result<Read<RunValue>, SourceError> {
         let mut out = Read::default();
         for (hive, view, flag) in places() {

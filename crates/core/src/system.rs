@@ -294,6 +294,10 @@ pub trait SystemView {
     fn list_files(&self, _dir: &str) -> Vec<String> {
         Vec::new()
     }
+    /// Every environment variable of this process, name and value.
+    fn env_vars(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
     /// A small text file's contents (launcher manifests), or None.
     fn read_text(&self, _path: &str) -> Option<String> {
         None

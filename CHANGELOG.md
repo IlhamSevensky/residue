@@ -74,6 +74,13 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   Installer and drive types.
 - `residue scan` command with a summary and a JSON report. Protected findings are
   labelled Protected with the reason, and not counted as safe to remove.
+- From the first test with real apps on cloud Windows: a Start menu shortcut is
+  named after its Start menu folder (WinMerge's "User's Guide" belongs to
+  WinMerge); an Installed apps entry that is itself a leftover no longer hides
+  that app's other leftovers in the same scan; empty Start menu folders are
+  found (new evidence kind `empty_folder`); folders that environment variables
+  such as PATH point to, and data folders of developer tools on PATH (Android
+  SDK, Azure Functions tools, Chocolatey, NuGet, pipx, kind), count as in use.
 - Plainer wording throughout the app and the command line, closer to how
   Windows words things: "Show details", "0 bytes", short item explanations.
 - Calibration from a first real PC: App Paths is read once (it is shared between
