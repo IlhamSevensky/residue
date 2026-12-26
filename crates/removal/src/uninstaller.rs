@@ -9,7 +9,7 @@ use residue_core::app::*;
 use residue_core::history::OwnerHistory;
 use residue_core::paths::is_within;
 use residue_core::system::SystemView;
-use residue_core::{Finding, Target};
+use residue_core::{EvidenceKind, Finding, Target};
 use residue_quarantine::OpError;
 use residue_scan::apps::{self, AppList};
 use residue_scan::review;
@@ -46,12 +46,15 @@ impl Uninstaller {
     /// Reads what belongs to the app. Changes nothing.
     pub fn before(&self, app: &InstalledApp) -> Before {
         let mut record = apps::record_app(&self.view, &scan_config(None), app);
-        // An earlier recording of its installation knows more.
-        if let Some(old) = self
-            .records
-            .load(&app.identity.id)
-            .filter(|r| r.origin == RecordOrigin::InstallRecording)
-        {
+        // A recording of its installation knows more, also after a first try to
+        // uninstall it was saved over that recording.
+        if let Some(mut old) = self.records.load(&app.identity.id) {
+            if old.origin != RecordOrigin::InstallRecording {
+                old.items.retain(|i| {
+                    let seen = EvidenceKind::CreatedDuringInstall;
+                    i.evidence.iter().any(|e| e.kind == seen)
+                });
+            }
             record.take_over(old);
         }
         let mut running: Vec<String> = Vec::new();
