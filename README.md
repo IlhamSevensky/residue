@@ -161,7 +161,8 @@ residue-cli delete <removal>  # delete it permanently
 | **Record an installation** | Made-up Inno Setup, Windows Installer and copied apps on GitHub's Windows machines | Real apps, the real Windows administrator prompt, a restart in the middle |
 
 Found something that doesn't work, or an item with the wrong label? Please
-[open an issue](https://github.com/IlhamSevensky/residue/issues/new/choose). Wrong labels
+[open an issue](https://github.com/IlhamSevensky/residue/issues/new/choose) with the app and
+item, its label, your Windows version and the Residue version from **About**. Wrong labels
 are the most useful reports of all.
 
 ## Learn more
@@ -175,9 +176,12 @@ are the most useful reports of all.
 
 ## Building
 
-Requires stable Rust. On Windows:
+Requires stable Rust. The code is on the `staging` branch; `main` stays nearly empty until
+the first release. On Windows:
 
 ```
+git clone -b staging https://github.com/IlhamSevensky/residue
+cd residue
 cargo build --release
 cargo test --workspace
 ```

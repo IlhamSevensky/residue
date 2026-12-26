@@ -29,6 +29,6 @@ A wrong label is not a security problem, but please
 ## Supported versions
 
 There is no release yet. Fixes go into the newest test build from `staging`.
-Dependencies are checked against the RustSec advisory database every day.
+Dependencies are checked against the RustSec advisory database whenever they change.
 
 How the safeguards work: [Removal and Quarantine](docs/removal-and-quarantine.md).

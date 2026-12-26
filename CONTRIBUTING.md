@@ -4,14 +4,16 @@ Thanks for helping. Residue is an early alpha, so what helps most right now is t
 the test build and [telling us](https://github.com/IlhamSevensky/residue/issues/new/choose)
 where a label was wrong or something didn't work.
 
-- **Reporting a bug or a wrong label:** use the issue forms. Look through an exported
+- **Reporting a bug or a wrong label:** open an issue with what happened, the item and its
+  label, your Windows version and the Residue version from **About**. Look through an exported
   report before you attach it; it lists apps and folders on your PC.
 - **Suggesting something bigger:** open an issue first, so nobody builds something that
   doesn't fit. Residue uninstalls one app at a time and doesn't clean caches or tune
   Windows; that is on purpose.
 - **Security problems:** see [SECURITY.md](SECURITY.md), not an issue.
-- **Sending code:** fork the repository, branch from `staging`, and open a pull request
-  against `staging`. Checks on a pull request from outside start only after the
+- **Sending code:** fork the repository with **Copy the `main` branch only** turned off,
+  branch from `staging`, and pick `staging` as the base of your pull request. GitHub
+  suggests `main`, which only gets releases. Checks on a pull request from outside start only after the
   maintainer has looked at it and approved the run.
 
 The rest of this file is for people who work on the code. Read the
@@ -21,7 +23,7 @@ The rest of this file is for people who work on the code. Read the
 
 | Branch | Build | Purpose |
 |---|---|---|
-| `staging` (default until the first release) | CI artifact `residue-staging-windows` (unsigned `residue-staging.exe`) | Everything lands here first and is tested |
+| `staging` | CI artifact `residue-staging-windows` (unsigned `residue-staging.exe`) | Everything lands here first and is tested |
 | `main` | GitHub Release `vX.Y.Z` with `residue.exe` attached | Only receives releases merged from `staging` |
 
 Staging and production builds never look alike or share data:
@@ -124,7 +126,8 @@ are patch releases (`0.1.x`), and larger features are minor releases (`0.2.0`).
 ## Security patches
 
 The `Security audit` workflow runs `cargo audit` against the RustSec advisory
-database every day and whenever dependencies change.
+database whenever dependencies change. From the first release on it also runs every day:
+GitHub only runs timed checks that are on `main`.
 
 - A patch inside the same major version, with no change in behaviour and no code
   change, goes straight to production: bump the dependency and the patch version on
