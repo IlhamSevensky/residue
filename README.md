@@ -1,58 +1,123 @@
-# Residue
+<p align="center">
+  <img src="crates/app/assets/residue-256.png" width="96" alt="Residue icon">
+</p>
 
-Residue finds what old apps left behind on Windows: startup entries, uninstall
-entries and services that point to programs that are no longer there.
+<h1 align="center">Residue</h1>
 
-> **Status: phase 1, read-only.** Residue only scans and reports. It does not
-> change, move or delete anything. Removal (with quarantine and undo) comes in
-> phase 2.
+<p align="center">
+  Finds what old apps left behind on Windows.<br>
+  <b>Phase 1 is read-only:</b> Residue looks and explains. It never changes, moves or deletes anything.
+</p>
+
+![Results screen, dark](docs/images/results-dark.png)
+
+| Scan | Results (light) |
+|---|---|
+| ![Scan screen](docs/images/home-dark.png) | ![Results screen, light](docs/images/results-light.png) |
+
+The pictures show a made-up sample report
+([`docs/sample-report.json`](docs/sample-report.json)), not anyone's PC. They
+were taken on a Windows build machine that runs as administrator; on your PC the window has Mica behind it
+on Windows 11 22H2 or later, and the text uses your Windows fonts.
+
+## What it finds
+
+Residue groups what it finds by app, one card per app, and gives every item one
+of three labels:
+
+| Label | Meaning | Selected by default (phase 2) |
+|---|---|---|
+| **Safe to remove** | What it points to was checked and is gone | Yes |
+| **Check first** | Several signs agree, such as a folder an app you uninstalled used | No |
+| **Your call** | A hint only, such as a folder no installed app claims | No |
+
+Items Windows or shared software uses are shown on a separate **Left alone**
+card with the reason, and are never offered.
+
+Phase 1 looks at:
+
+- Startup entries (`Run`, `RunOnce`, Startup folder shortcuts)
+- Entries in Installed apps whose uninstaller and folder are gone
+- Services and scheduled tasks whose program is gone
+- Start menu and desktop shortcuts to programs that are gone
+- App Paths, "Open with", file types, fonts and SharedDLLs entries
+- Leftover folders in Program Files, ProgramData and AppData, data of Store apps
+  that are no longer installed, and old settings keys
+
+Residue also remembers, on your PC only, which app used which folder. When you
+later uninstall that app and the folder stays, it shows up as **Check first**
+with the app's name.
+
+## Install
+
+Residue is a single program with no installer. Put it anywhere and run it.
+
+**Requirements:** Windows 11, 64-bit. Windows 10 should work without Mica, but
+has not been tested yet.
+
+**Download**
+
+- **Release** (from version 0.1.0): open
+  [Releases](https://github.com/IlhamSevensky/residue/releases), download
+  `residue.exe`. There is no release yet.
+- **Staging build** (for testing, now): open
+  [Actions → CI](https://github.com/IlhamSevensky/residue/actions/workflows/ci.yml),
+  pick the newest run on `staging`, download the artifact
+  `residue-staging-windows` and extract it. You need access to this repository.
+
+**First start:** the program is not code-signed yet, so Windows SmartScreen may
+say it protected your PC. Click **More info**, then **Run anyway**.
+
+**Remove Residue:** delete the program and the folder
+`%LOCALAPPDATA%\Residue` (or `%LOCALAPPDATA%\Residue Staging`).
+
+## How to use
+
+1. Open Residue and press **Scan**. A scan takes a few seconds to a minute.
+2. To see places a normal user can't read, press **Run as administrator** under
+   the Scan button first. Windows asks before it starts. The button is hidden
+   when Residue already runs as administrator, as in the pictures above.
+3. On the Results screen, press **Show items** on a card to see each item, where
+   it is and why it was flagged.
+4. Press **Export report** to save everything as a JSON file. File Explorer opens
+   with the file selected.
+
+Reports and Residue's own history are kept in `%LOCALAPPDATA%\Residue`. Nothing
+is sent anywhere.
+
+### Command line
+
+`residue-cli.exe` runs the same scan in a terminal:
+
+```
+residue-cli scan              # summary; report saved to %LOCALAPPDATA%\Residue\reports
+residue-cli scan --json       # print the full report as JSON
+residue-cli scan --out x.json # choose where the report goes
+```
+
+## Staging and release builds
+
+| | Staging | Release |
+|---|---|---|
+| Name | Residue Staging | Residue |
+| Files | `residue-staging.exe`, `residue-cli-staging.exe` | `residue.exe`, `residue-cli.exe` |
+| Icon | Scan ring with an amber "S" | Scan ring |
+| Data folder | `%LOCALAPPDATA%\Residue Staging` | `%LOCALAPPDATA%\Residue` |
+
+The two never share data, so both can be on the same PC.
 
 ## How it decides
 
-Every finding gets one of three evidence classes:
-
-| In the app | In the JSON | Meaning |
-|---|---|---|
-| Safe to remove | `proof` | The thing it points to is checked and gone. Only these are preselected. |
-| Check first | `strong` | Several signs agree, but nothing is proven. |
-| Your call | `weak` | A hint only, such as a folder no installed app claims. |
+A path only counts as missing when it is a plain local path on a fixed drive and
+Windows says it does not exist. Anything unreadable, on a removable or network
+drive, or started through a script is never **Safe to remove**.
 
 Some places are never offered, whatever the evidence: the Windows folder, the
-Program Files and profile roots, `SOFTWARE\Microsoft`, `SOFTWARE\Classes`,
-policies, and a list of system folder names. A protected finding is still
-listed with the reason, so you can see why it was left alone.
+Program Files and profile roots, `SOFTWARE\Microsoft`, `SOFTWARE\Classes` and
+policies, Windows' own scheduled tasks, and a list of system folder names.
 
-A path only counts as missing when it is on a fixed local drive, is a plain
-drive path (no network or `..` parts) and Windows says it does not exist. An
-unreadable path or a removable or network drive never counts as proof.
-
-## What phase 1 reads
-
-- `Run` and `RunOnce` values (HKLM 64-bit, HKLM 32-bit, HKCU)
-- Uninstall entries, including Windows Installer products
-- Services (drivers are skipped)
-- Shortcuts in the Start menu, on the desktop and in Startup folders
-- Scheduled tasks
-- App Paths entries, SharedDLLs counters, "Open with" entries, file types and fonts
-- Leftover folders, Store app data and settings keys that nothing claims (weak)
-
-More sources are planned; see [docs/phase-1.md](docs/phase-1.md).
-
-## Usage
-
-`residue.exe` is the app: press Scan, then look through the cards. Nothing is
-changed. `residue-cli.exe` does the same scan from a terminal:
-
-```
-residue scan              # summary, report saved to %LOCALAPPDATA%\Residue\reports
-                          # (Residue Staging for staging builds)
-residue scan --json       # print the full report as JSON
-residue scan --out x.json # choose where the report goes
-```
-
-Residue runs without administrator rights. Run it as administrator to read
-places a normal user cannot; the report says whether it ran elevated and lists
-each source as read, partial or skipped.
+The report format and every source are described in
+[docs/phase-1.md](docs/phase-1.md).
 
 ## Building
 
@@ -63,36 +128,29 @@ cargo build --release
 cargo test --workspace
 ```
 
-`residue-core` and `residue-scan` build and test on any OS; the Windows readers
-and the CLI need Windows. The end-to-end test plants registry entries, so it only
-runs with `RESIDUE_PLANT_TESTS=1` (CI sets it on a throwaway runner).
-
-## Layout
+`residue-core` and `residue-scan` build and test on any OS; the Windows readers,
+the app and the command line need Windows. The end-to-end test plants registry
+entries, so it only runs with `RESIDUE_PLANT_TESTS=1` (CI sets it on a throwaway
+runner). To look at the Results screen without scanning, run the app with
+`RESIDUE_PREVIEW_REPORT=docs/sample-report.json`.
 
 | Crate | What it does |
 |---|---|
 | `crates/core` | Report model, path and command-line parsing, protected rules |
-| `crates/scan` | The detectors; work against a `SystemView` so they can be tested anywhere |
-| `crates/winsys` | `SystemView` for real Windows: registry, services, Windows Installer, drives |
+| `crates/scan` | The detectors, tested anywhere through a `SystemView` |
+| `crates/winsys` | `SystemView` for real Windows: registry, services, tasks, shortcuts, folders |
 | `crates/cli` | The command line (`residue-cli.exe`) |
 | `crates/app` | The app (`residue.exe`): Slint UI, Mica, icon |
 
-## Branches and releases
-
-| Branch | Build | Purpose |
-|---|---|---|
-| `staging` | CI artifact `residue-staging-windows` | Everything lands here first and is tested |
-| `main` | GitHub Release `vX.Y.Z` | Only receives releases merged from `staging` |
-
-The version only changes in a release (`0.0.0` means nothing is released yet).
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the release steps, format versions and
-the security patch rule, and [CHANGELOG.md](CHANGELOG.md) for what changed.
+Branches, releases and the security patch rule are in
+[CONTRIBUTING.md](CONTRIBUTING.md); what changed is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Credits
 
 Residue is its own code. Its rules draw on studying
 [Bulk Crap Uninstaller](https://github.com/BCUninstaller/Bulk-Crap-Uninstaller)
-(Apache-2.0) and [RID Uninstaller](https://github.com/Buggo404/RID-Uninstaller) (MIT). See
+(Apache-2.0) and [RID Uninstaller](https://github.com/Buggo404/RID-Uninstaller)
+(MIT). The interface is built with [Slint](https://slint.dev). See
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## License
