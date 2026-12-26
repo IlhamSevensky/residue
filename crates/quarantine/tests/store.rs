@@ -109,6 +109,7 @@ fn key() -> KeySnapshot {
         data: d.to_vec(),
     };
     KeySnapshot {
+        class: None,
         name: "Pixelforge.Document".into(),
         sddl: Some("O:BAG:BAD:(A;;KA;;;BA)".into()),
         values: vec![v("", 1, &[1, 2]), v("odd", 11, &[0; 8])],

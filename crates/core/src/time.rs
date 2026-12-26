@@ -18,6 +18,23 @@ pub fn rfc3339(t: SystemTime) -> String {
     )
 }
 
+/// Whole days from an RFC 3339 time to `now`; 0 for a time in the future.
+pub fn days_since(then: &str, now: SystemTime) -> Option<u32> {
+    let n = |a: usize, b: usize| then.get(a..b)?.parse::<i64>().ok();
+    let days = days_from_civil(n(0, 4)?, n(5, 7)?, n(8, 10)?);
+    let secs = days * 86_400 + n(11, 13)? * 3600 + n(14, 16)? * 60 + n(17, 19)?;
+    let now = now.duration_since(UNIX_EPOCH).ok()?.as_secs() as i64;
+    Some(((now - secs).max(0) / 86_400) as u32)
+}
+
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
+}
+
 /// `20261226-080000` for file names.
 pub fn file_stamp(t: SystemTime) -> String {
     rfc3339(t)
@@ -52,5 +69,17 @@ mod tests {
         assert_eq!(rfc3339(t), "2026-12-26T08:00:00Z");
         assert_eq!(file_stamp(t), "20261226-080000");
         assert_eq!(rfc3339(UNIX_EPOCH), "1970-01-01T00:00:00Z");
+    }
+
+    #[test]
+    fn days_back() {
+        let now = UNIX_EPOCH + Duration::from_secs(1_798_272_000);
+        for d in [0u64, 1, 59, 60, 365, 800, 9000] {
+            let then = rfc3339(now - Duration::from_secs(d * 86_400));
+            assert_eq!(days_since(&then, now), Some(d as u32), "{then}");
+        }
+        assert_eq!(days_since("2026-12-25T08:00:01Z", now), Some(0));
+        assert_eq!(days_since("2027-01-01T00:00:00Z", now), Some(0));
+        assert_eq!(days_since("yesterday", now), None);
     }
 }

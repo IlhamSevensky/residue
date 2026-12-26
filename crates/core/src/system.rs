@@ -2,7 +2,7 @@
 //!
 //! The Windows implementation lives in `residue-winsys`; tests use a fake.
 
-use crate::model::{Hive, RegView};
+use crate::model::{FolderFacts, Hive, RegView};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PathState {
@@ -230,9 +230,18 @@ pub trait SystemView {
     fn fonts(&self) -> Result<Read<FontEntry>, SourceError>;
     /// Folders directly inside `root` (not followed through links).
     fn list_dirs(&self, root: &str) -> Result<Vec<DirEntry>, SourceError>;
-    /// Total size of a folder, without following links. `None` when it could not
-    /// be measured in full.
-    fn dir_size(&self, path: &str) -> Option<u64>;
+    /// What is inside a folder, at any depth, without following links. `None`
+    /// when it can't be opened at all.
+    fn folder_facts(&self, path: &str) -> Option<FolderFacts>;
+    /// Full paths of the programs running right now that this user may see.
+    fn running_programs(&self) -> Result<Vec<String>, SourceError> {
+        Ok(Vec::new())
+    }
+    /// Programs Windows remembers this user starting, whether or not they still
+    /// exist. The only trace of an app that was never installed.
+    fn remembered_programs(&self) -> Vec<String> {
+        Vec::new()
+    }
     /// Package family names of Store apps installed for this user.
     fn store_families(&self) -> Result<Vec<String>, SourceError>;
     /// Names of the keys directly under HKCU\Software.

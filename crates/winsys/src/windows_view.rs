@@ -4,6 +4,7 @@ use std::io;
 
 use residue_core::model::{Hive, RegView};
 use residue_core::system::*;
+use residue_core::FolderFacts;
 use windows::core::{PCWSTR, PWSTR};
 use winreg::enums::*;
 use winreg::RegKey;
@@ -439,8 +440,21 @@ impl SystemView for WindowsView {
         folders::list(root)
     }
 
-    fn dir_size(&self, path: &str) -> Option<u64> {
-        folders::size(path)
+    fn folder_facts(&self, path: &str) -> Option<FolderFacts> {
+        folders::facts(path)
+    }
+
+    fn running_programs(&self) -> Result<Vec<String>, SourceError> {
+        let all = crate::programs::running();
+        // There is always at least this program; none means Windows said no.
+        if all.is_empty() {
+            return Err(SourceError::new("could not list the running programs"));
+        }
+        Ok(all)
+    }
+
+    fn remembered_programs(&self) -> Vec<String> {
+        crate::programs::remembered()
     }
 
     fn list_files(&self, dir: &str) -> Vec<String> {
@@ -841,10 +855,10 @@ mod folders {
     //! symbolic links and cloud placeholders are never followed or offered.
 
     use std::os::windows::fs::MetadataExt;
-    use std::path::Path;
     use std::time::SystemTime;
 
     use residue_core::system::*;
+    use residue_core::FolderFacts;
 
     const REPARSE_POINT: u32 = 0x400;
     const OFFLINE: u32 = 0x1000;
@@ -897,28 +911,82 @@ mod folders {
         Ok(out)
     }
 
-    pub fn size(path: &str) -> Option<u64> {
-        let mut total = 0u64;
+    /// Kinds of files people make themselves, and saved games.
+    const PERSONAL: &[&str] = &[
+        "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pdf", "odt", "ods", "odp", "rtf", "jpg",
+        "jpeg", "heic", "raw", "psd", "mp4", "mov", "mkv", "sav", "save", "sgm", "srm",
+    ];
+
+    pub fn facts(path: &str) -> Option<FolderFacts> {
+        let first = std::fs::read_dir(path).ok()?;
+        let mut out = FolderFacts {
+            complete: true,
+            ..Default::default()
+        };
+        let mut newest = std::fs::symlink_metadata(path)
+            .ok()
+            .and_then(|m| m.modified().ok());
         let mut seen = 0usize;
-        let mut stack = vec![Path::new(path).to_path_buf()];
-        while let Some(dir) = stack.pop() {
-            let entries = std::fs::read_dir(&dir).ok()?;
-            for e in entries.flatten() {
+        let mut open = Some(first);
+        let mut stack = Vec::new();
+        while let Some(entries) = open {
+            for e in entries {
                 seen += 1;
                 if seen > MAX_ENTRIES {
-                    return None;
+                    out.complete = false;
+                    break;
                 }
-                let md = std::fs::symlink_metadata(e.path()).ok()?;
-                if md.file_attributes() & NOT_LOCAL != 0 {
+                let Some((e, md)) = e
+                    .ok()
+                    .and_then(|e| std::fs::symlink_metadata(e.path()).ok().map(|m| (e, m)))
+                else {
+                    out.complete = false;
                     continue;
+                };
+                if let Ok(t) = md.modified() {
+                    newest = Some(newest.map_or(t, |n| n.max(t)));
                 }
-                if md.is_dir() {
+                let attrs = md.file_attributes();
+                if attrs & NOT_LOCAL != 0 {
+                    // A junction or symbolic link is only a pointer; the rest is
+                    // a file that has to be downloaded first.
+                    if !md.is_symlink() {
+                        out.cloud += 1;
+                    }
+                } else if md.is_dir() {
                     stack.push(e.path());
                 } else {
-                    total += md.len();
+                    out.files += 1;
+                    out.bytes += md.len();
+                    let name = e.file_name().to_string_lossy().to_lowercase();
+                    if name
+                        .rsplit_once('.')
+                        .is_some_and(|(_, x)| PERSONAL.contains(&x))
+                    {
+                        out.personal += 1;
+                    }
+                }
+            }
+            open = None;
+            if seen > MAX_ENTRIES {
+                break;
+            }
+            while let Some(dir) = stack.pop() {
+                match std::fs::read_dir(&dir) {
+                    Ok(r) => {
+                        open = Some(r);
+                        break;
+                    }
+                    Err(_) => out.complete = false,
                 }
             }
         }
-        Some(total)
+        out.changed_at = newest.map(residue_core::time::rfc3339);
+        Some(out)
     }
+}
+
+/// What is inside a folder right now.
+pub fn folder_facts(path: &str) -> Option<FolderFacts> {
+    folders::facts(path)
 }

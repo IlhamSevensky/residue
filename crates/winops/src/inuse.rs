@@ -5,57 +5,16 @@ use std::path::{Path, PathBuf};
 use residue_core::paths::is_within;
 use windows::core::{PCWSTR, PWSTR};
 use windows::Win32::Foundation::ERROR_MORE_DATA;
-use windows::Win32::System::Diagnostics::ToolHelp::*;
 use windows::Win32::System::RestartManager::*;
-use windows::Win32::System::Threading::*;
 
-use crate::{from_wide, wide, Handle};
+use crate::{from_wide, wide};
 
 /// Windows can only be asked about files, so this many are looked at per folder.
 const MAX_FILES: usize = 4_000;
 
-/// Full paths of the programs running right now, as far as this user may see them.
-pub fn running() -> Vec<String> {
-    let mut out = Vec::new();
-    // SAFETY: plain snapshot calls with a correctly sized entry.
-    unsafe {
-        let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).map(Handle) else {
-            return out;
-        };
-        let mut e = PROCESSENTRY32W {
-            dwSize: size_of::<PROCESSENTRY32W>() as u32,
-            ..Default::default()
-        };
-        let mut more = Process32FirstW(snap.0, &mut e).is_ok();
-        while more {
-            if let Some(p) = image_path(e.th32ProcessID) {
-                out.push(p);
-            }
-            more = Process32NextW(snap.0, &mut e).is_ok();
-        }
-    }
-    out.sort();
-    out.dedup();
-    out
-}
-
-fn image_path(pid: u32) -> Option<String> {
-    let mut buf = vec![0u16; 32_768];
-    let mut n = buf.len() as u32;
-    // SAFETY: `n` holds the buffer's size.
-    unsafe {
-        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
-            .map(Handle)
-            .ok()?;
-        QueryFullProcessImageNameW(h.0, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut n)
-            .ok()?;
-    }
-    Some(String::from_utf16_lossy(&buf[..n as usize]))
-}
-
 /// Programs started from inside `folder`.
 pub fn running_inside(folder: &str) -> Vec<String> {
-    running()
+    residue_winsys::running_programs()
         .into_iter()
         .filter(|p| is_within(p, folder))
         .collect()

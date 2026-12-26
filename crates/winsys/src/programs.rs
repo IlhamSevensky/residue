@@ -1,0 +1,105 @@
+//! Programs that run now, and programs Windows remembers starting.
+
+use windows::core::PWSTR;
+use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::Win32::System::Diagnostics::ToolHelp::*;
+use windows::Win32::System::Threading::*;
+use winreg::enums::{HKEY_CURRENT_USER, KEY_READ};
+use winreg::RegKey;
+
+struct Handle(HANDLE);
+
+impl Drop for Handle {
+    fn drop(&mut self) {
+        // SAFETY: the handle is ours and still open.
+        let _ = unsafe { CloseHandle(self.0) };
+    }
+}
+
+/// Full paths of the programs running right now, as far as this user may see them.
+pub fn running() -> Vec<String> {
+    let mut out = Vec::new();
+    // SAFETY: plain snapshot calls with a correctly sized entry.
+    unsafe {
+        let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).map(Handle) else {
+            return out;
+        };
+        let mut e = PROCESSENTRY32W {
+            dwSize: size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        let mut more = Process32FirstW(snap.0, &mut e).is_ok();
+        while more {
+            out.extend(image_path(e.th32ProcessID));
+            more = Process32NextW(snap.0, &mut e).is_ok();
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+fn image_path(pid: u32) -> Option<String> {
+    let mut buf = vec![0u16; 32_768];
+    let mut n = buf.len() as u32;
+    // SAFETY: `n` holds the buffer's size.
+    unsafe {
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+            .map(Handle)
+            .ok()?;
+        QueryFullProcessImageNameW(h.0, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut n)
+            .ok()?;
+    }
+    Some(String::from_utf16_lossy(&buf[..n as usize]))
+}
+
+/// The names Explorer cached for started programs, and the ones the
+/// compatibility assistant looked at. Both name their values after the full path.
+pub fn remembered() -> Vec<String> {
+    const MUI: &str = r"Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache";
+    const COMPAT: &str = r"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store";
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let mut out: Vec<String> = [MUI, COMPAT]
+        .into_iter()
+        .filter_map(|k| hkcu.open_subkey_with_flags(k, KEY_READ).ok())
+        .flat_map(|k| {
+            k.enum_values()
+                .flatten()
+                .map(|(n, _)| n)
+                .collect::<Vec<_>>()
+        })
+        .filter_map(|n| program_in(&n))
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// `C:\Tools\a.exe.FriendlyAppName` as `C:\Tools\a.exe`.
+fn program_in(value: &str) -> Option<String> {
+    let end = value.to_ascii_lowercase().rfind(".exe")? + 4;
+    let path = value.get(..end)?;
+    residue_core::paths::is_judgeable(path).then(|| path.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn this_test_is_running() {
+        let me = std::env::current_exe().unwrap();
+        let me = me.to_string_lossy().to_lowercase();
+        assert!(running().iter().any(|p| p.to_lowercase() == me));
+    }
+
+    #[test]
+    fn value_names_hold_paths() {
+        assert_eq!(
+            program_in(r"D:\Tools\a.EXE.ApplicationCompany").as_deref(),
+            Some(r"D:\Tools\a.EXE")
+        );
+        assert_eq!(program_in("LangID"), None);
+        assert_eq!(program_in(r"\\server\x.exe.FriendlyAppName"), None);
+    }
+}

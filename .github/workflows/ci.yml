@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, staging, 'wip/**']
+    branches: [main, staging]
     tags: ['v*']
   pull_request:
   workflow_dispatch:

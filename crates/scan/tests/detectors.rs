@@ -29,6 +29,9 @@ struct Fake {
     file_names: HashMap<String, Vec<String>>,
     /// Text files, by lower-case path.
     texts: HashMap<String, String>,
+    facts: HashMap<String, FolderFacts>,
+    running: Vec<String>,
+    remembered: Vec<String>,
 }
 
 impl Fake {
@@ -118,8 +121,24 @@ impl SystemView for Fake {
             .cloned()
             .unwrap_or_default())
     }
-    fn dir_size(&self, _path: &str) -> Option<u64> {
-        Some(1024)
+    fn folder_facts(&self, path: &str) -> Option<FolderFacts> {
+        Some(
+            self.facts
+                .get(&path.to_lowercase())
+                .cloned()
+                .unwrap_or(FolderFacts {
+                    bytes: 1024,
+                    files: 1,
+                    complete: true,
+                    ..Default::default()
+                }),
+        )
+    }
+    fn running_programs(&self) -> Result<Vec<String>, SourceError> {
+        Ok(self.running.clone())
+    }
+    fn remembered_programs(&self) -> Vec<String> {
+        self.remembered.clone()
     }
     fn store_families(&self) -> Result<Vec<String>, SourceError> {
         Ok(self.families.clone())
@@ -875,4 +894,76 @@ fn installed_games_and_programs_claim_their_data_folders() {
         let x = find(name).unwrap_or_else(|| panic!("{name} shown"));
         assert!(x.protected.is_some() && !x.would_preselect, "{name}");
     }
+}
+
+#[test]
+fn running_and_remembered_programs_claim_their_folders() {
+    let local = r"C:\Users\Ann\AppData\Local";
+    let roaming = r"C:\Users\Ann\AppData\Roaming";
+    let mut f = Fake::new()
+        .exists(r"D:\Portable\Notely\notely.exe")
+        .exists(r"C:\Users\Ann\Downloads\GoneChatSetup.exe");
+    f.running = vec![
+        format!(r"{local}\Quiet Game\bin\play.exe"),
+        r"C:\Windows\System32\svchost.exe".into(),
+    ];
+    f.remembered = vec![
+        r"D:\Portable\Notely\notely.exe".into(),
+        // Its installer is still in Downloads; the app is not.
+        r"C:\Users\Ann\Downloads\GoneChatSetup.exe".into(),
+        // Started once, deleted since.
+        r"C:\Old\faded.exe".into(),
+    ];
+    f.dirs.insert(
+        local.to_lowercase(),
+        vec![
+            dir(local, "Quiet Game", None, false),
+            dir(local, "Faded", None, false),
+        ],
+    );
+    f.dirs.insert(
+        roaming.to_lowercase(),
+        vec![
+            dir(roaming, "Notely", None, false),
+            dir(roaming, "GoneChat", None, false),
+        ],
+    );
+    let mut found: Vec<String> = scan(&f, &config())
+        .findings
+        .into_iter()
+        .map(|x| x.app_guess)
+        .collect();
+    found.sort();
+    assert_eq!(found, ["Faded", "GoneChat"]);
+}
+
+#[test]
+fn the_last_change_counts_at_any_depth() {
+    let local = r"C:\Users\Ann\AppData\Local";
+    let mut f = Fake::new();
+    // Nothing directly in it changed for years, but something deep inside did.
+    f.dirs.insert(
+        local.to_lowercase(),
+        vec![dir(local, "Deep Game", Some(900), false)],
+    );
+    let facts = |complete| FolderFacts {
+        bytes: 5 << 20,
+        files: 12,
+        changed_at: Some(residue_core::time::rfc3339(std::time::SystemTime::now())),
+        personal: 2,
+        cloud: 0,
+        complete,
+    };
+    let path = format!(r"{local}\Deep Game").to_lowercase();
+    f.facts.insert(path.clone(), facts(true));
+    let r = scan(&f, &config());
+    let x = &r.findings[0];
+    let kinds: Vec<_> = x.evidence.iter().map(|e| e.kind).collect();
+    assert!(kinds.contains(&EvidenceKind::RecentlyChanged), "{kinds:?}");
+    assert!(!kinds.contains(&EvidenceKind::Untouched), "{kinds:?}");
+    assert_eq!(x.size_bytes, Some(5 << 20));
+    assert_eq!(x.contents.as_ref().unwrap().personal, 2);
+    // Read only in part: no size is claimed.
+    f.facts.insert(path, facts(false));
+    assert_eq!(scan(&f, &config()).findings[0].size_bytes, None);
 }

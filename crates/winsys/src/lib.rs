@@ -6,9 +6,13 @@
 use residue_core::protect::ProtectedRoots;
 
 #[cfg(windows)]
+mod programs;
+#[cfg(windows)]
 mod windows_view;
 #[cfg(windows)]
-pub use windows_view::WindowsView;
+pub use programs::running as running_programs;
+#[cfg(windows)]
+pub use windows_view::{folder_facts, WindowsView};
 
 /// Protected folders for this machine, from the standard environment variables.
 ///

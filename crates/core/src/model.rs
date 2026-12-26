@@ -129,6 +129,24 @@ pub enum EvidenceKind {
     RecentlyChanged,
 }
 
+/// What is inside a folder, at any depth. Links are counted, never followed.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FolderFacts {
+    pub bytes: u64,
+    pub files: u64,
+    /// Newest change of anything in it, RFC 3339.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changed_at: Option<String>,
+    /// Documents, photos, videos and saved games.
+    #[serde(default)]
+    pub personal: u64,
+    /// Files that are only in the cloud.
+    #[serde(default)]
+    pub cloud: u64,
+    /// Whether all of it could be read.
+    pub complete: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Finding {
     pub id: String,
@@ -146,6 +164,9 @@ pub struct Finding {
     /// Size on disk for folders, when it could be measured.
     #[serde(default)]
     pub size_bytes: Option<u64>,
+    /// What is inside, for folders. A removal checks that it is still the same.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contents: Option<FolderFacts>,
 }
 
 impl Finding {
@@ -168,6 +189,7 @@ impl Finding {
             verdict,
             protected: None,
             size_bytes: None,
+            contents: None,
         }
     }
 
