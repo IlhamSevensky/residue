@@ -1,5 +1,25 @@
 // Compiles the UI, and on Windows embeds the icon and file details. Staging and
 // production builds get their own icon and name (see CONTRIBUTING.md).
+const LATER: [&str; 17] = [
+    "dwmapi",
+    "winhttp",
+    "rstrtmgr",
+    "tdh",
+    "msi",
+    "uiautomationcore",
+    "uxtheme",
+    "dwrite",
+    "opengl32",
+    "comctl32",
+    "propsys",
+    "wtsapi32",
+    "netapi32",
+    "taskschd",
+    "version",
+    "userenv",
+    "powrprof",
+];
+
 fn main() {
     slint_build::compile("ui/app.slint").expect("Slint UI failed to compile");
     println!("cargo:rerun-if-env-changed=RESIDUE_CHANNEL");
@@ -12,6 +32,15 @@ fn main() {
     }
     // The DLLs the program needs come from System32 only, never from next to it.
     println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
+    // That covers these DLLs, but not the ones they need in turn, and Windows would look
+    // for those next to the program. So everything that isn't always loaded waits until
+    // it is used, after `load_only_windows_own` has run.
+    for dll in LATER {
+        println!("cargo:rustc-link-arg-bins=/DELAYLOAD:{dll}.dll");
+    }
+    println!("cargo:rustc-link-arg-bins=delayimp.lib");
+    // Not every build needs every one of them.
+    println!("cargo:rustc-link-arg-bins=/IGNORE:4199");
     let prod = std::env::var("RESIDUE_CHANNEL").as_deref() == Ok("prod");
     let (name, icon) = if prod {
         ("Residue", "assets/residue.ico")

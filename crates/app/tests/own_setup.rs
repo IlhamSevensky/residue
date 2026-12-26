@@ -325,6 +325,17 @@ fn installing(f: &Files, usual: &Path) {
         std::fs::write(p, b"MZ not a real library").unwrap();
     }
     let (code, said) = run(&f.first, &["--quiet"], &[("RESIDUE_USE_HELPER", "1")]);
+    if code != 0 {
+        for p in &planted {
+            let _ = std::fs::remove_file(p);
+        }
+        for p in &planted {
+            std::fs::write(p, b"MZ not a real library").unwrap();
+            println!("only {}:", p.display());
+            run(&f.first, &["--quiet", "--dir"], &[]);
+            let _ = std::fs::remove_file(p);
+        }
+    }
     assert_eq!((code, said.as_str()), (0, ""));
     for p in &planted {
         // Nothing holds it, so nothing loaded it.
