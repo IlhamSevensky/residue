@@ -76,6 +76,12 @@ The table counts what is really left, what Residue offers, what it shows but pro
 what it doesn't mention. **Wrong claims** matter most: something offered that belongs to
 another app or person or was there before, or an app called gone that is still there.
 
+The setup file is in Downloads, as on a real PC. Some apps have more than one row:
+`"record": false` installs without a recording, as before Residue was there, and `"without"`
+first removes another app of the same maker. `"break"` names a folder that is deleted by
+hand at the end: what started programs in it has to go and come back the same, or be
+refused and stay.
+
 Apps with `"licence": true` are not open source. The test accepts their licence, so only
 the maintainer adds one.
 
