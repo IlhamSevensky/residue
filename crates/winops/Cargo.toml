@@ -1,0 +1,11 @@
+[package]
+name = "residue-winops"
+description = "The only crate that changes the machine: moves, removes and restores on Windows."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+residue-core.workspace = true
+residue-quarantine.workspace = true
