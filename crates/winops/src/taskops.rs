@@ -163,6 +163,21 @@ pub fn restore(path: &str, xml: &str, sddl: Option<&str>) -> Result<(), OpError>
     with_service(|svc| register(svc, path, xml, sddl))
 }
 
+/// Makes Windows write the file of a task to disk now. Task Scheduler made it, so this
+/// is as much as Residue can do; the registry part is flushed for sure.
+pub(crate) fn flush(path: &str) {
+    let Some(windows) = crate::account::folder("SystemRoot") else {
+        return;
+    };
+    let file = format!(
+        r"{windows}\System32\Tasks\{}",
+        path.trim_start_matches('\\')
+    );
+    if let Ok(f) = std::fs::OpenOptions::new().append(true).open(file) {
+        let _ = f.sync_all();
+    }
+}
+
 /// A descriptor's text from its permissions on.
 fn without_owner(sddl: &str) -> Option<&str> {
     sddl.find("D:").map(|i| &sddl[i..])

@@ -236,11 +236,25 @@ pub fn remove(name: &str, saved: &ServiceSnapshot) -> Result<(), OpError> {
     unsafe { DeleteService(s.0) }.map_err(err)
 }
 
-pub fn restore(saved: &ServiceSnapshot) -> Result<(), OpError> {
+/// Makes the service again. With `fill`, one that is half there is completed; one that
+/// is different is [`OpError::Exists`].
+pub fn restore(saved: &ServiceSnapshot, fill: bool) -> Result<(), OpError> {
     if !builtin_account(&saved.account) {
         return Err(OpError::Refused(
             "Its account needs a password, so it can't be restored.".into(),
         ));
+    }
+    if fill && exists(&saved.name)? {
+        let now = read(&saved.name)?;
+        let same = now.image_path == saved.image_path
+            && now.service_type == saved.service_type
+            && now.start_type == saved.start_type
+            && now.account == saved.account;
+        if !same {
+            return Err(OpError::Exists);
+        }
+        let rights = SERVICE_CHANGE_CONFIG | SERVICE_START | READ_CONTROL.0 | WRITE_DAC.0;
+        return finish(&open(&saved.name, rights)?, saved);
     }
     let scm = manager(SC_MANAGER_CONNECT | SC_MANAGER_CREATE_SERVICE)?;
     let opt = |s: &str| (!s.is_empty()).then(|| wide(s));

@@ -20,6 +20,9 @@ pub struct Active {
     pub started_at: String,
     /// When the PC had last started then, to notice a restart.
     pub booted_at: String,
+    /// For how long it had been running, which no clock can change.
+    #[serde(default)]
+    pub up_seconds: Option<u64>,
     /// File name of the setup program, when one was chosen.
     pub setup: Option<String>,
     /// Its full path. Missing in recordings started by an older version.

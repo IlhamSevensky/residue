@@ -3,7 +3,7 @@
 
 use residue_core::app::AppRecord;
 use residue_core::Target;
-use residue_quarantine::{Manifest, OpError, Picked};
+use residue_quarantine::{Ended, Manifest, OpError, Picked};
 use serde::{Deserialize, Serialize};
 
 /// The one thing a helper is started for.
@@ -77,14 +77,20 @@ pub enum FromHelper {
     Phase(Phase),
     Progress(Manifest),
     Share(f32, String),
-    /// Everything but the last step is done; the helper waits for [`GO`] or [`STOP`].
+    /// Everything but the last step is done; the helper waits for [`ToHelper`].
     BeforeLast,
     Done(Result<Reply, OpError>),
 }
 
 /// What the app may say after the job.
-pub const STOP: &str = "stop";
-pub const GO: &str = "go";
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ToHelper {
+    /// Finish the item at hand, then stop, for this reason.
+    Stop(Ended),
+    /// The answer to [`FromHelper::BeforeLast`].
+    Go,
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Reply {
@@ -119,6 +125,10 @@ pub trait Watch {
     }
     fn stop(&self) -> bool {
         false
+    }
+    /// Why, once [`Watch::stop`] says yes.
+    fn why(&self) -> Ended {
+        Ended::Asked
     }
 }
 

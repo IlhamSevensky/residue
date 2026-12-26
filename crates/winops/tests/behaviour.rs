@@ -821,13 +821,6 @@ fn picked(target: Target) -> Picked {
     }
 }
 
-const HOOKS: Hooks<'static> = Hooks {
-    verify: &|_| Ok(()),
-    progress: &|_| {},
-    stop: &|| false,
-    step: &|_| {},
-};
-
 #[test]
 fn the_users_store_removes_and_restores() {
     if !allowed() {
@@ -848,7 +841,7 @@ fn the_users_store_removes_and_restores() {
         .remove(
             "g",
             &[picked(folder_target(&f)), picked(k.target())],
-            &HOOKS,
+            &Hooks::none(),
         )
         .unwrap();
     assert!(m.items.iter().all(|i| i.state == State::Moved), "{m:#?}");
@@ -858,7 +851,7 @@ fn the_users_store_removes_and_restores() {
     reg(&["import", rescue.to_str().unwrap()]);
     assert!(reg(&["query", &k.full()]).contains("Old App"));
     reg(&["delete", &k.full(), "/f"]);
-    let (m, problems) = store.restore(&m.batch, None).unwrap();
+    let (m, problems) = store.restore(&m.batch, None, &Hooks::none()).unwrap();
     assert!(problems.is_empty(), "{problems:?}");
     assert!(m.items.iter().all(|i| i.state == State::Restored));
     there_and_whole(&f);
@@ -893,7 +886,9 @@ fn the_machine_store_is_locked_and_sealed() {
     };
     let k = TestKey::new(Hive::LocalMachine, RegView::Native64, "sealed");
     reg(&["add", &k.full(), "/v", "DisplayName", "/d", "Old App", "/f"]);
-    let m = store.remove("g", &[picked(k.target())], &HOOKS).unwrap();
+    let m = store
+        .remove("g", &[picked(k.target())], &Hooks::none())
+        .unwrap();
     assert_eq!(m.items[0].state, State::Moved, "{m:#?}");
     let record = store.root.join(&m.batch).join("manifest.json");
     println!("{}", machine::path_sddl(&record).unwrap());
@@ -902,9 +897,9 @@ fn the_machine_store_is_locked_and_sealed() {
     let good = fs::read_to_string(&record).unwrap();
     fs::write(&record, good.replace("Old App", "New App")).unwrap();
     assert!(matches!(store.list()[..], [Listed::Damaged { .. }]));
-    assert!(store.restore(&m.batch, None).is_err());
+    assert!(store.restore(&m.batch, None, &Hooks::none()).is_err());
     fs::write(&record, good).unwrap();
-    let (_, problems) = store.restore(&m.batch, None).unwrap();
+    let (_, problems) = store.restore(&m.batch, None, &Hooks::none()).unwrap();
     assert!(problems.is_empty(), "{problems:?}");
     assert!(reg(&["query", &k.full()]).contains("Old App"));
     assert!(store.list().is_empty());

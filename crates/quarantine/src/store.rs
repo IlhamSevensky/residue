@@ -354,6 +354,15 @@ impl Store<'_> {
         Ok(m)
     }
 
+    /// Settles, and forgets that something was cut off: the person has seen it.
+    pub fn dismiss(&self, batch: &str) -> Result<Manifest, OpError> {
+        let mut m = self.settle(batch)?;
+        m.ended = None;
+        m.wanted.clear();
+        self.save(&m)?;
+        Ok(m)
+    }
+
     /// An item that the record doesn't know as touched. When its copy is complete and
     /// the original is gone, it was moved and only the record didn't get to disk.
     fn pending_after_crash(&self, m: &mut Manifest, i: usize) -> Result<State, OpError> {

@@ -5,7 +5,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use residue_quarantine::{digest, Manifest, OpError, Scope};
+use residue_quarantine::{digest, Ended, Manifest, OpError, Scope};
 use residue_winops::pipe::Pipe;
 
 use crate::engine::Engine;
@@ -36,6 +36,7 @@ pub fn run_if_helper() -> Option<i32> {
 struct Link {
     pipe: RefCell<Pipe>,
     stop: Cell<bool>,
+    why: RefCell<Ended>,
 }
 
 impl Link {
@@ -63,18 +64,26 @@ impl Watch for Link {
     fn before_last(&self) -> Result<(), OpError> {
         self.say(&FromHelper::BeforeLast);
         let answer = self.pipe.borrow_mut().wait();
-        match answer {
-            Ok(line) if line == GO => Ok(()),
+        match answer.map(|l| serde_json::from_str(&l)) {
+            Ok(Ok(ToHelper::Go)) => Ok(()),
             _ => Err(OpError::Refused("Stopped.".into())),
         }
     }
     fn stop(&self) -> bool {
         match self.pipe.borrow_mut().poll() {
-            Ok(Some(line)) if line == STOP => self.stop.set(true),
-            Ok(_) => {}
+            Ok(Some(line)) => {
+                if let Ok(ToHelper::Stop(why)) = serde_json::from_str(&line) {
+                    self.why.replace(why);
+                    self.stop.set(true);
+                }
+            }
+            Ok(None) => {}
             Err(_) => self.stop.set(true),
         }
         self.stop.get()
+    }
+    fn why(&self) -> Ended {
+        self.why.borrow().clone()
     }
 }
 
@@ -85,6 +94,8 @@ fn run(pipe: &str, sha: &str) -> Result<(), OpError> {
     let link = Link {
         pipe: RefCell::new(pipe),
         stop: Cell::new(false),
+        // What it is when the app is gone without a word.
+        why: RefCell::new(Ended::Closed),
     };
     let result = if digest(text.as_bytes()) == sha {
         serde_json::from_str::<Job>(&text)

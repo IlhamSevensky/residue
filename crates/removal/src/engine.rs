@@ -9,8 +9,8 @@ use residue_core::channel::Channel;
 use residue_core::history::OwnerHistory;
 use residue_core::{Finding, Report, Target};
 use residue_quarantine::{
-    same_folder, scope_of, still_found, valid_batch, AllowList, Hooks, Manifest, NoSeal, OpError,
-    Picked, Reach, Scope, Seal, Step, Store,
+    same_folder, scope_of, still_found, valid_batch, AllowList, Ended, Hooks, Manifest, NoSeal,
+    OpError, Picked, Reach, Scope, Seal, Step, Store,
 };
 use residue_winops::account::{self, folder};
 use residue_winops::machine::{lock_down, RegistrySeal};
@@ -381,7 +381,7 @@ impl Engine {
                 &Hooks {
                     verify: &|p| check_now(fresh, p, strict),
                     progress: &|m| watch.progress(m),
-                    stop: &|| watch.stop(),
+                    stop: &|| watch.stop().then(|| watch.why()),
                     step: &|s| crash_for_test(s),
                 },
             )
@@ -467,6 +467,32 @@ impl Engine {
         merge(lists)
     }
 
+    /// Finishes deletions that were cut off, and removes what is left of removals that
+    /// are done with. It can take a while. Asks nobody for anything.
+    pub fn tidy(&self) {
+        for scope in [Scope::User, Scope::Machine] {
+            let may = match scope {
+                Scope::User => self.own_account && data_dir().is_some_and(|d| d.is_dir()),
+                Scope::Machine => self.elevated && machine_dir().is_some_and(|d| d.is_dir()),
+            };
+            if may {
+                let _ = self.with_store(scope, true, Reach::Restore, |s| {
+                    s.tidy();
+                    Ok(())
+                });
+            }
+        }
+    }
+
+    /// Whether Windows has started again since this record was last written.
+    pub fn restarted_since(&self, m: &Manifest) -> bool {
+        let written = self
+            .folder_of(m)
+            .and_then(|d| fs::metadata(d.join("manifest.json")).ok())
+            .and_then(|m| m.modified().ok());
+        written.is_some_and(|t| t < residue_winsys::started())
+    }
+
     pub(crate) fn run(&self, scope: Scope, job: Job, watch: &dyn Watch) -> Result<Reply, OpError> {
         if scope == Scope::User || self.elevated {
             watch.phase(Phase::Working);
@@ -497,7 +523,13 @@ impl Engine {
                 })
             }
             Job::Restore { batch, items } => self.with_store(scope, true, Reach::Restore, |s| {
-                let (m, problems) = s.restore(&batch, items.as_deref())?;
+                let hooks = Hooks {
+                    progress: &|m| watch.progress(m),
+                    stop: &|| watch.stop().then(|| watch.why()),
+                    step: &|s| crash_for_test(s),
+                    ..Hooks::none()
+                };
+                let (m, problems) = s.restore(&batch, items.as_deref(), &hooks)?;
                 Ok(Reply {
                     manifest: Some(m),
                     problems,
@@ -511,7 +543,7 @@ impl Engine {
             }),
             Job::Settle { batch } => self.with_store(scope, true, Reach::Restore, |s| {
                 Ok(Reply {
-                    manifest: Some(s.settle(&batch)?),
+                    manifest: Some(s.dismiss(&batch)?),
                     problems: Vec::new(),
                 })
             }),
@@ -586,9 +618,11 @@ impl Engine {
         self.run(scope, Job::Discard { batch }, watch).map(|_| ())
     }
 
-    /// Finishes the record of an interrupted removal. Moves nothing.
+    /// Finishes the record of an interrupted removal or restore, and forgets that it was
+    /// cut off. Moves nothing.
     pub fn settle(&self, removal: &Removal, watch: &dyn Watch) -> Result<(), OpError> {
-        for m in removal.records.iter().filter(|m| m.interrupted()) {
+        let cut = |m: &&Manifest| m.interrupted() || m.ended.is_some();
+        for m in removal.records.iter().filter(cut) {
             let batch = m.batch.clone();
             self.run(m.scope, Job::Settle { batch }, watch)?;
         }
@@ -612,7 +646,7 @@ impl Engine {
         let mut ours = None;
         loop {
             if watch.stop() && !stopped.replace(true) {
-                let _ = helper.pipe.send(STOP);
+                let _ = helper.pipe.send(&text_of(&ToHelper::Stop(watch.why())));
             }
             match helper.pipe.poll() {
                 Ok(Some(line)) => match serde_json::from_str(&line) {
@@ -624,7 +658,10 @@ impl Engine {
                     Ok(FromHelper::Share(done, what)) => watch.share(done, &what),
                     Ok(FromHelper::BeforeLast) => {
                         ours = watch.before_last().err();
-                        helper.pipe.send(if ours.is_none() { GO } else { STOP })?;
+                        helper.pipe.send(&text_of(&match ours {
+                            None => ToHelper::Go,
+                            Some(_) => ToHelper::Stop(Ended::Asked),
+                        }))?;
                     }
                     Ok(FromHelper::Done(r)) => return ours.map_or(r, Err),
                     Err(_) => return Err(lost("the administrator step")),
@@ -681,6 +718,10 @@ pub struct Problem {
     pub scope: Scope,
     pub n: Option<u32>,
     pub why: OpError,
+}
+
+fn text_of(m: &ToHelper) -> String {
+    serde_json::to_string(m).unwrap_or_default()
 }
 
 fn lost(what: &str) -> OpError {
@@ -758,6 +799,7 @@ fn lock(root: &std::path::Path) -> Result<fs::File, OpError> {
         .map_err(|e| match e.raw_os_error() {
             Some(32) => OpError::Refused("Another Residue window is still working.".into()),
             Some(5) => OpError::AccessDenied,
+            Some(112) => OpError::Full,
             _ => OpError::Io(e.to_string()),
         })
 }

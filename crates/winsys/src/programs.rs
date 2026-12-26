@@ -64,15 +64,34 @@ pub fn processes() -> Vec<(u32, u32, String)> {
     out
 }
 
-/// When this PC was last started, RFC 3339.
-pub fn booted_at() -> String {
+/// For how many seconds Windows has been running. It keeps counting over "Shut down"
+/// with fast startup, exactly like the changes that wait for a real restart.
+pub fn uptime() -> u64 {
     // SAFETY: only reads a counter.
-    let up = unsafe { windows::Win32::System::SystemInformation::GetTickCount64() };
+    unsafe { windows::Win32::System::SystemInformation::GetTickCount64() / 1000 }
+}
+
+/// When this PC was last started.
+pub fn started() -> std::time::SystemTime {
     let now = std::time::SystemTime::now();
-    let at = now
-        .checked_sub(std::time::Duration::from_millis(up))
-        .unwrap_or(now);
-    residue_core::time::rfc3339(at)
+    now.checked_sub(std::time::Duration::from_secs(uptime()))
+        .unwrap_or(now)
+}
+
+/// The same as text, RFC 3339.
+pub fn booted_at() -> String {
+    residue_core::time::rfc3339(started())
+}
+
+/// Whether Windows has started again since `at` and `up` were written down.
+pub fn restarted_since(at: &str, up: Option<u64>) -> bool {
+    use residue_core::time::{restarted, Boot};
+    let now = booted_at();
+    let now = Boot {
+        at: &now,
+        up: Some(uptime()),
+    };
+    restarted(Boot { at, up }, now)
 }
 
 fn image_path(pid: u32) -> Option<String> {

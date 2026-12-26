@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use residue_quarantine::{Item, Listed, Manifest, Scope};
+use residue_quarantine::{Ended, Item, Listed, Manifest, Scope, State};
 
 /// After this many days Residue reminds the user; it never deletes by itself.
 pub const REMIND_AFTER_DAYS: u32 = 30;
@@ -16,7 +16,19 @@ pub enum Entry {
         batch: String,
         folder: PathBuf,
         why: String,
+        /// Made by a newer Residue, so nothing is wrong with it.
+        newer: bool,
     },
+}
+
+/// What the start of Residue has to say about a removal that didn't come to its end.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unfinished {
+    /// A restore, not a removal.
+    pub restoring: bool,
+    pub why: Ended,
+    pub done: usize,
+    pub all: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,6 +52,40 @@ impl Removal {
 
     pub fn interrupted(&self) -> bool {
         self.records.iter().any(Manifest::interrupted)
+    }
+
+    /// Whether, and how, this removal or a restore of it was cut off. The caller says
+    /// whether Windows has started since, for one that ended without a word.
+    pub fn unfinished(&self, restarted: impl Fn(&Manifest) -> bool) -> Option<Unfinished> {
+        let cut = self.records.iter().find(|m| {
+            m.interrupted() || matches!(m.ended, Some(Ended::Closed | Ended::Shutdown))
+        })?;
+        let why = match &cut.ended {
+            Some(e) if !cut.interrupted() => e.clone(),
+            _ if restarted(cut) => Ended::Shutdown,
+            _ => Ended::Closed,
+        };
+        let restoring = !cut.wanted.is_empty();
+        let items = || self.records.iter().flat_map(|m| &m.items);
+        let done = items().filter(|i| match i.state {
+            State::Restored => restoring,
+            s => !restoring && s.held(),
+        });
+        Some(Unfinished {
+            restoring,
+            why,
+            done: done.count(),
+            all: items().filter(|i| i.state != State::Deleted).count(),
+        })
+    }
+
+    /// The items that a restore which was cut off still has to bring back.
+    pub fn to_restore(&self) -> Vec<(Scope, u32)> {
+        let of = |m: &Manifest| m.to_restore().into_iter().map(|n| (m.scope, n)).collect();
+        self.records
+            .iter()
+            .flat_map(|m| -> Vec<_> { of(m) })
+            .collect()
     }
 
     pub fn needs_admin(&self) -> bool {
@@ -71,11 +117,17 @@ pub fn merge(lists: Vec<(Scope, Vec<Listed>)>) -> Vec<Entry> {
                         records: vec![m],
                     }),
                 },
-                Listed::Damaged { batch, folder, why } => damaged.push(Entry::Damaged {
+                Listed::Damaged {
+                    batch,
+                    folder,
+                    why,
+                    newer,
+                } => damaged.push(Entry::Damaged {
                     scope,
                     batch,
                     folder,
                     why,
+                    newer,
                 }),
             }
         }
@@ -92,7 +144,7 @@ pub fn merge(lists: Vec<(Scope, Vec<Listed>)>) -> Vec<Entry> {
 mod tests {
     use super::*;
     use residue_core::{channel::Channel, EvidenceClass, Target};
-    use residue_quarantine::{State, MANIFEST_VERSION};
+    use residue_quarantine::MANIFEST_VERSION;
 
     fn record(group: &str, scope: Scope, at: &str, bytes: u64) -> Listed {
         Listed::Batch(Manifest {
@@ -103,6 +155,8 @@ mod tests {
             channel: Channel::Staging,
             scope,
             created_at: at.into(),
+            ended: None,
+            wanted: Vec::new(),
             items: vec![Item {
                 n: 1,
                 state: State::Moved,
@@ -133,6 +187,7 @@ mod tests {
                         batch: "z".into(),
                         folder: PathBuf::new(),
                         why: "w".into(),
+                        newer: false,
                     },
                     record("a", Scope::Machine, "2026-12-01T00:00:09Z", 7),
                 ],

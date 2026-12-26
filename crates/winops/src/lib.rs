@@ -26,8 +26,9 @@ use std::path::Path;
 use residue_core::Target;
 use residue_quarantine::{OpError, Ops, Saved};
 use windows::Win32::Foundation::{
-    ERROR_ACCESS_DENIED, ERROR_ALREADY_EXISTS, ERROR_FILE_EXISTS, ERROR_FILE_NOT_FOUND,
-    ERROR_LOCK_VIOLATION, ERROR_PATH_NOT_FOUND, ERROR_SHARING_VIOLATION, WIN32_ERROR,
+    ERROR_ACCESS_DENIED, ERROR_ALREADY_EXISTS, ERROR_DISK_FULL, ERROR_DISK_QUOTA_EXCEEDED,
+    ERROR_FILE_EXISTS, ERROR_FILE_NOT_FOUND, ERROR_HANDLE_DISK_FULL, ERROR_LOCK_VIOLATION,
+    ERROR_PATH_NOT_FOUND, ERROR_SHARING_VIOLATION, WIN32_ERROR,
 };
 
 /// Why Residue would refuse to move this item every time, for a reason that lies in
@@ -119,11 +120,39 @@ impl Ops for WindowsOps {
                 },
                 Saved::RegValue { value },
             ) => regops::restore_value(*hive, *view, key, value),
-            (Target::Service { .. }, Saved::Service { service }) => svcops::restore(service),
+            (Target::Service { .. }, Saved::Service { service }) => svcops::restore(service, fill),
             (Target::Task { path }, Saved::Task { xml, sddl }) => {
+                if fill && taskops::exists(path)? {
+                    // It is there, but without its permissions. Only when it is the
+                    // same task otherwise.
+                    taskops::remove(path, xml)?;
+                }
                 taskops::restore(path, xml, sddl.as_deref())
             }
             _ => Err(mismatch()),
+        }
+    }
+
+    fn flush(&self, target: &Target) -> Result<(), OpError> {
+        use residue_core::{Hive, RegView};
+        match target {
+            // A rename is on disk with the record that is written after it, and a copy
+            // was flushed when it was made.
+            Target::File { .. } | Target::Folder { .. } | Target::Shortcut { .. } => Ok(()),
+            Target::RegKey { hive, view, key }
+            | Target::RegValue {
+                hive, view, key, ..
+            } => regops::flush(*hive, *view, key),
+            Target::Service { name } => regops::flush(
+                Hive::LocalMachine,
+                RegView::Native64,
+                &format!(r"SYSTEM\CurrentControlSet\Services\{name}"),
+            ),
+            Target::Task { path } => {
+                regops::flush(Hive::LocalMachine, RegView::Native64, "SOFTWARE")?;
+                taskops::flush(path);
+                Ok(())
+            }
         }
     }
 
@@ -183,6 +212,7 @@ pub(crate) fn from_code(code: u32) -> OpError {
         ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND => OpError::Missing,
         ERROR_ALREADY_EXISTS | ERROR_FILE_EXISTS => OpError::Exists,
         ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION => OpError::InUse(Vec::new()),
+        ERROR_DISK_FULL | ERROR_HANDLE_DISK_FULL | ERROR_DISK_QUOTA_EXCEEDED => OpError::Full,
         _ => {
             let e = std::io::Error::from_raw_os_error(code as i32);
             OpError::Io(format!("Windows reported: {e}"))

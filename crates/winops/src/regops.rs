@@ -468,6 +468,14 @@ pub fn restore_value(
     set(&k, saved)
 }
 
+/// Waits until Windows has written the part of the registry that `path` is in to disk.
+/// Otherwise it does that some time later, and a power cut takes the change back.
+pub fn flush(hive: Hive, view: RegView, path: &str) -> Result<(), OpError> {
+    let k = open(hive, view, path, KEY_QUERY_VALUE)?;
+    // SAFETY: a live key.
+    check(unsafe { RegFlushKey(k.0) })
+}
+
 /// Adds to an existing key what `saved` has and it doesn't; `skip` names direct
 /// subkeys that are left out. Used for services, whose key Windows creates.
 pub(crate) fn complete_key(

@@ -130,7 +130,8 @@ impl Uninstaller {
                 without_uninstaller: false,
             },
             Uninstalled::NeedsRestart => RecordState::AwaitingRestart {
-                booted_at: residue_core::time::rfc3339(booted_at()),
+                booted_at: residue_winsys::booted_at(),
+                up_seconds: Some(residue_winsys::uptime()),
             },
             Uninstalled::NotUninstalled(_) => RecordState::Installed,
             // The review comes when the last of them is gone.
@@ -254,9 +255,10 @@ impl Uninstaller {
         let mut out = Vec::new();
         for mut r in self.records.unfinished() {
             let restarted = match &r.state {
-                RecordState::AwaitingRestart { booted_at: then } => {
-                    residue_core::time::rfc3339(booted_at() - Duration::from_secs(60)) > *then
-                }
+                RecordState::AwaitingRestart {
+                    booted_at,
+                    up_seconds,
+                } => residue_winsys::restarted_since(booted_at, *up_seconds),
                 _ => true,
             };
             if !restarted {
@@ -326,13 +328,4 @@ impl Uninstaller {
         });
         Ok(())
     }
-}
-
-/// When Windows last started. Counted from its uptime, which keeps running over
-/// "Shut down" with fast startup, exactly like the changes that wait for a real
-/// restart.
-fn booted_at() -> SystemTime {
-    // SAFETY: only reads a counter.
-    let up = unsafe { windows::Win32::System::SystemInformation::GetTickCount64() };
-    SystemTime::now() - Duration::from_millis(up)
 }

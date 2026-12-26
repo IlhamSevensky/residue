@@ -75,8 +75,13 @@ pub enum RecordState {
     /// The uninstaller was started and its end was not seen (yet).
     Uninstalling,
     /// Windows finishes at the next restart. `booted_at` is when the PC had
-    /// last started then, so a later start can be told apart.
-    AwaitingRestart { booted_at: String },
+    /// last started then, and `up_seconds` for how long it had been running, so a
+    /// later start can be told apart.
+    AwaitingRestart {
+        booted_at: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        up_seconds: Option<u64>,
+    },
     /// The app is gone, or is treated as gone because its uninstaller is missing
     /// or failed (`without_uninstaller`).
     Gone { without_uninstaller: bool },
@@ -393,6 +398,7 @@ mod tests {
             RecordState::Uninstalling,
             RecordState::AwaitingRestart {
                 booted_at: "2026-12-26T01:00:00Z".into(),
+                up_seconds: Some(4000),
             },
             RecordState::Gone {
                 without_uninstaller: true,

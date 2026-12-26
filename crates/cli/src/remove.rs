@@ -122,6 +122,7 @@ pub fn list() -> Result<()> {
                 batch,
                 folder,
                 why,
+                ..
             } => println!("{}:{batch}  {why} {}", name(scope), folder.display()),
         }
     }

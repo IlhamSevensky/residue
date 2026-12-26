@@ -222,17 +222,6 @@ pub struct Recorder {
     saved: Instant,
 }
 
-/// Asks Windows how long it has been running.
-fn restarted_since(booted_at: &str) -> bool {
-    let now = residue_winsys::booted_at();
-    let secs = |t: &str| residue_core::time::seconds(t);
-    match (secs(booted_at), secs(&now)) {
-        // The clock can be set right in between, so allow for some minutes.
-        (Some(a), Some(b)) => (a - b).abs() > 180,
-        _ => true,
-    }
-}
-
 impl Recorder {
     fn files() -> Result<Files, OpError> {
         data_dir()
@@ -275,6 +264,7 @@ impl Recorder {
             version: ACTIVE_VERSION,
             started_at: residue_core::time::rfc3339(std::time::SystemTime::now()),
             booted_at: residue_winsys::booted_at(),
+            up_seconds: Some(residue_winsys::uptime()),
             setup: setup
                 .and_then(|p| p.file_name())
                 .map(|n| n.to_string_lossy().into_owned()),
@@ -414,7 +404,7 @@ impl Recorder {
         let Some(active) = files.active() else {
             return Ok(Output::default());
         };
-        let why = if restarted_since(&active.booted_at) {
+        let why = if residue_winsys::restarted_since(&active.booted_at, active.up_seconds) {
             Interruption::Restart
         } else {
             Interruption::Closed

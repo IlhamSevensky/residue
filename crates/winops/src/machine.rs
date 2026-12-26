@@ -207,10 +207,15 @@ impl RegistrySeal {
 }
 
 impl Seal for RegistrySeal {
-    fn prepare(&self, batch: &str, new: &str) -> Result<(), OpError> {
-        let old = self.read(batch);
-        let old = old.split(';').next_back().unwrap_or_default();
-        regops::write_text(&self.key, batch, format!("{old};{new}").trim_matches(';'))
+    fn prepare(&self, batch: &str, now: Option<&str>, new: &str) -> Result<(), OpError> {
+        let both = now.map_or(new.to_string(), |n| format!("{n};{new}"));
+        regops::write_text(&self.key, batch, &both)?;
+        // The record is flushed right after this. Without the same here, a power cut
+        // could leave a record on disk that nothing knows. On a full drive the seal
+        // still holds for as long as Windows runs, which is all that can be done.
+        use residue_core::{Hive, RegView};
+        let _ = regops::flush(Hive::LocalMachine, RegView::Native64, &self.key);
+        Ok(())
     }
 
     fn settle(&self, batch: &str, new: &str) -> Result<(), OpError> {

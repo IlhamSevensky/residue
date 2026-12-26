@@ -32,6 +32,30 @@ pub fn seconds_between(then: &str, now: SystemTime) -> Option<i64> {
     Some(now - secs)
 }
 
+/// When a PC was last started, by its clock, and for how many seconds it had been
+/// running when that was written down.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Boot<'a> {
+    pub at: &'a str,
+    /// Missing in records of older versions.
+    pub up: Option<u64>,
+}
+
+/// Whether the PC has started again between `then` and `now`. The clock can be set in
+/// between, so a shorter uptime counts first: that never happens without a restart. A
+/// start that seems to be earlier than before is a clock that was set back.
+pub fn restarted(then: Boot, now: Boot) -> bool {
+    if let (Some(a), Some(b)) = (then.up, now.up) {
+        if b < a {
+            return true;
+        }
+    }
+    match (seconds(then.at), seconds(now.at)) {
+        (Some(a), Some(b)) => b - a > 180,
+        _ => true,
+    }
+}
+
 /// Whole days from an RFC 3339 time to `now`; 0 for a time in the future.
 pub fn days_since(then: &str, now: SystemTime) -> Option<u32> {
     let secs = seconds(then)?;
@@ -74,6 +98,23 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn a_restart_is_told_from_a_clock_that_was_set() {
+        let b = |at, up| Boot { at, up };
+        let then = b("2026-12-26T08:00:00Z", Some(7200));
+        // Counted a little differently, and still the same start.
+        assert!(!restarted(then, b("2026-12-26T08:00:20Z", Some(9000))));
+        // Restarted, also when the clock was set back at the same time.
+        assert!(restarted(then, b("2026-12-26T10:30:00Z", Some(60))));
+        assert!(restarted(then, b("2026-12-26T08:00:00Z", Some(60))));
+        assert!(restarted(then, b("2026-12-27T08:00:00Z", Some(90_000))));
+        // Only the clock was set back.
+        assert!(!restarted(then, b("2026-12-26T05:00:00Z", Some(9000))));
+        // A record without the uptime.
+        assert!(!restarted(b(then.at, None), b(then.at, Some(1))));
+        assert!(restarted(b("?", None), then));
+    }
 
     #[test]
     fn formats() {
