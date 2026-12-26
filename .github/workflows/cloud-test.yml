@@ -13,17 +13,21 @@ on:
       part:
         description: 'What to test'
         type: choice
-        options: [all, remove, uninstall, record, popular]
+        options: [all, remove, uninstall, record, popular, features]
         default: all
       apps:
-        description: 'For popular: ids from tests/cloud/popular.json, with commas (empty: all)'
+        description: 'For popular: ids from tests/cloud/popular.json; for features: cases. With commas (empty: all)'
         required: false
+      old_run:
+        description: 'For features: CI run of an older build to compare the scans with'
+        required: false
+        default: '51995177411'
 
 permissions:
   contents: read
   actions: read
 
-concurrency: cloud-test-${{ inputs.part == 'popular' && 'popular' || 'main' }}
+concurrency: cloud-test-${{ (inputs.part == 'popular' || inputs.part == 'features') && inputs.part || 'main' }}
 
 jobs:
   # Cheap Linux minutes, so a typing mistake never costs a Windows run.
@@ -32,6 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       apps: ${{ steps.pick.outputs.apps }}
+      cases: ${{ steps.pick.outputs.cases }}
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@v4
@@ -49,11 +54,12 @@ jobs:
           WANTED: ${{ inputs.apps }}
         run: |
           jq -c --arg w "$WANTED" '[.apps[].id] | if $w == "" then . else map(select(. as $i | $w | split(",") | map(gsub(" "; "")) | index($i))) end' tests/cloud/popular.json | sed 's/^/apps=/' >> "$GITHUB_OUTPUT"
+          jq -c --arg w "$WANTED" '((.groups | keys) + ["finds", "steam", "packages", "caches", "inside", "setup", "limited", "interrupted"]) | if $w == "" then . else map(select(. as $i | $w | split(",") | map(gsub(" "; "")) | index($i))) end' tests/cloud/names.json | sed 's/^/cases=/' >> "$GITHUB_OUTPUT"
 
   windows:
     name: Real apps (Windows)
     needs: scripts
-    if: inputs.part != 'popular'
+    if: inputs.part != 'popular' && inputs.part != 'features'
     runs-on: windows-latest
     timeout-minutes: 32
     steps:
@@ -177,3 +183,68 @@ jobs:
           git add -A
           git commit -q -m "Popular apps, run ${{ github.run_id }}"
           git -c credential.helper='!f() { echo username=x; echo "password=$GH_TOKEN"; }; f' push -q -f "https://github.com/${{ github.repository }}" cloud-test-popular
+
+  features:
+    name: ${{ matrix.case }}
+    needs: scripts
+    if: inputs.part == 'features'
+    runs-on: windows-latest
+    timeout-minutes: 48
+    strategy:
+      fail-fast: false
+      matrix:
+        case: ${{ fromJSON(needs.scripts.outputs.cases) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Get the staging build and the older one
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_RUN: ${{ inputs.ci_run }}
+          OLD_RUN: ${{ inputs.old_run }}
+        run: |
+          $run = $env:CI_RUN
+          if (!$run) { $run = gh run list --workflow ci.yml --branch staging --status success --limit 1 --json databaseId --jq '.[0].databaseId' }
+          gh run download $run --name residue-staging-windows --dir dist
+          if ($env:OLD_RUN) { gh run download $env:OLD_RUN --name residue-staging-windows --dir dist-old }
+      - name: Test
+        shell: pwsh
+        timeout-minutes: 42
+        env:
+          CASE: ${{ matrix.case }}
+        run: ./tests/cloud/features.ps1 -Case $env:CASE -Dist dist -OldDist dist-old -Out cloud-out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: feature-${{ matrix.case }}
+          path: cloud-out
+          retention-days: 14
+
+  features-results:
+    name: Publish the results of the features
+    needs: features
+    if: always() && needs.features.result != 'cancelled' && needs.features.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: feature-*
+          path: out
+      - name: Put them on the branch cloud-test-features
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat out/*/results.md >> "$GITHUB_STEP_SUMMARY"
+          cd out
+          echo "Run ${{ github.run_id }}" > run.txt
+          git init -q -b cloud-test-features
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -q -m "New features, run ${{ github.run_id }}"
+          git -c credential.helper='!f() { echo username=x; echo "password=$GH_TOKEN"; }; f' push -q -f "https://github.com/${{ github.repository }}" cloud-test-features

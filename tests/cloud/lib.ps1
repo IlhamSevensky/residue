@@ -125,6 +125,47 @@ function Show-Target($t) {
     default { $t.path }
   }
 }
+# Folders, keys and other places where apps leave things, by name.
+function Snap {
+  $s = @{ folder = @{}; reg_key = @{}; service = @{}; task = @{}; shortcut = @{}; reg_value = @{} }
+  foreach ($r in $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramData, $env:APPDATA, $env:LOCALAPPDATA, "$env:USERPROFILE\AppData\LocalLow", "$env:LOCALAPPDATA\Programs") {
+    if (!(Test-Path $r)) { continue }
+    foreach ($d in Get-ChildItem -LiteralPath $r -Directory -Force -ErrorAction SilentlyContinue) {
+      $s.folder[$d.FullName] = 1
+      if ($d.Name -notin 'Temp', 'Microsoft', 'Packages') { Get-ChildItem -LiteralPath $d.FullName -Directory -Force -Depth 1 -ErrorAction SilentlyContinue | ForEach-Object { $s.folder[$_.FullName] = 1 } }
+    }
+  }
+  foreach ($k in 'HKCU:\Software', 'HKLM:\SOFTWARE', 'HKLM:\SOFTWARE\WOW6432Node') {
+    foreach ($d in Get-ChildItem $k -ErrorAction SilentlyContinue) {
+      if ($d.Name -like '*\WOW6432Node\Clients') { continue }   # the same key as the 64-bit one
+      $s.reg_key[$d.Name] = 1
+      if ($d.PSChildName -notin 'Microsoft', 'Classes', 'WOW6432Node') { Get-ChildItem $d.PSPath -ErrorAction SilentlyContinue | ForEach-Object { $s.reg_key[$_.Name] = 1 } }
+    }
+  }
+  foreach ($k in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion', 'HKCU:\Software\Microsoft\Windows\CurrentVersion') {
+    foreach ($sub in 'Uninstall', 'App Paths') { Get-ChildItem "$k\$sub" -ErrorAction SilentlyContinue | ForEach-Object { $s.reg_key[$_.Name] = 1 } }
+    foreach ($sub in 'Run', 'RunOnce') { $i = Get-Item "$k\$sub" -ErrorAction SilentlyContinue; if ($i) { $i.GetValueNames() | ForEach-Object { $s.reg_value["$($i.Name) > $_"] = 1 } } }
+  }
+  Get-CimInstance Win32_Service | ForEach-Object { $s.service["service $($_.Name)"] = 1 }
+  Get-ScheduledTask | ForEach-Object { $s.task["task $($_.TaskPath)$($_.TaskName)"] = 1 }
+  foreach ($r in "$env:ProgramData\Microsoft\Windows\Start Menu", "$env:APPDATA\Microsoft\Windows\Start Menu", "$env:USERPROFILE\Desktop", "$env:PUBLIC\Desktop") {
+    Get-ChildItem -LiteralPath $r -Recurse -Force -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object { $s.shortcut[$_.FullName] = 1 }
+  }
+  $s
+}
+# The registry's own names, so a target from a report can be looked up in a Snap.
+function Place($t) {
+  $h = @{ HKLM = 'HKEY_LOCAL_MACHINE'; HKCU = 'HKEY_CURRENT_USER' }
+  $key = "$($t.key)"
+  if ($t.view -eq 'wow32') { $key = $key -replace '^SOFTWARE\\(?!WOW6432Node\\)', 'SOFTWARE\WOW6432Node\' }
+  switch ($t.kind) {
+    'reg_key' { "$($h[$t.hive])\$key" }
+    'reg_value' { "$($h[$t.hive])\$key > $($t.name)" }
+    default { Show-Target $t }
+  }
+}
+function Is-In($snap, $t) { [bool]($snap[$t.kind] -and $snap[$t.kind].ContainsKey((Place $t))) }
+function New-Since($snap, $old) { foreach ($k in $snap.Keys) { foreach ($p in $snap[$k].Keys) { if (!$old[$k].ContainsKey($p)) { [pscustomobject]@{ kind = $k; path = $p } } } } }
 function Read-Report($path) { Get-Content $path -Raw | ConvertFrom-Json -Depth 30 }
 
 # ---- Caption bar and recording ----------------------------------------------
