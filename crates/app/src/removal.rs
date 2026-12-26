@@ -1145,6 +1145,7 @@ fn show_quarantine(app: &MainWindow, desk: &dyn Desk, entries: &[Entry]) {
     app.set_quarantine_total(
         match (entries.len(), bytes) {
             (0, _) => "Empty".to_string(),
+            (n, 0) if count == 0 => plural(n, "removal", "removals"),
             (_, 0) => "0 bytes".to_string(),
             _ => format_size(bytes),
         }
@@ -1153,6 +1154,7 @@ fn show_quarantine(app: &MainWindow, desk: &dyn Desk, entries: &[Entry]) {
     app.set_quarantine_hint(
         match (entries.len(), bytes) {
             (0, _) => "Quarantine is empty. Removed items appear here so you can restore them.",
+            (_, 0) if count == 0 => "Residue can't put these files back by itself.",
             (_, 0) => "You can restore these items at any time.",
             _ => "Items here still use disk space. Restore them, or delete them permanently to free it.",
         }
