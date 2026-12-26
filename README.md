@@ -22,8 +22,9 @@ on Windows 11 22H2 or later, and the text uses your Windows fonts.
 
 ## What it finds
 
-Residue groups what it finds by app, one card per app, and gives every item one
-of three labels:
+Residue gives every item one of three labels and shows the results in a section
+per label, with one card per app. An app with items under two labels gets a
+card in each section, so a card's size and label only speak for its own items.
 
 | Label | Meaning | Selected by default (phase 2) |
 |---|---|---|
@@ -31,8 +32,9 @@ of three labels:
 | **Check first** | Several signs agree, such as a folder an app you uninstalled used | No |
 | **Your call** | A hint only, such as a folder no installed app claims | No |
 
-Items Windows or shared software uses are shown on a separate **Left alone**
-card with the reason, and are never offered.
+**Your call** starts folded, since it can be long. Items Windows or shared
+software uses are shown under **Left alone**, also folded, with the reason, and
+are never offered.
 
 Phase 1 looks at:
 
