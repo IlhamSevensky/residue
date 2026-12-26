@@ -22,8 +22,8 @@ One app at a time; there is no bulk uninstall.
 | Steam game | `steam://uninstall/<id>`; Steam asks | Steam's manifest of the game |
 | Epic game | Its registered command, or the launcher itself | The launcher's manifest of the game |
 
-Shared parts that other apps need, such as Visual C++ runtimes, and parts of Windows
-are listed but can't be uninstalled here.
+Shared parts that other apps need, such as Visual C++ runtimes, are listed but can't be
+uninstalled here. The packages Windows itself is made of are not listed.
 
 ## Starting and waiting
 

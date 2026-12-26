@@ -159,6 +159,20 @@ while ($true) {{
     $all = $w.FindAll($T::Descendants, $c)
     "window '$($w.Current.Name)' has: $(($all | ForEach-Object {{ $_.Current.Name }}) -join ', ')" | Add-Content '{}'
     $b = $all | Where-Object {{ $_.Current.Name -eq $buttons[$seen.Count] }} | Select-Object -First 1
+    $tries++
+    if (!$b -and $tries -eq 6) {{
+      Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+      $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+      $p = New-Object System.Drawing.Bitmap $s.Width, $s.Height
+      [System.Drawing.Graphics]::FromImage($p).CopyFromScreen(0, 0, 0, 0, $p.Size)
+      $m = New-Object System.IO.MemoryStream
+      $p.Save($m, [System.Drawing.Imaging.ImageFormat]::Png)
+      "SHOT-BEGIN $h" | Add-Content '{}'
+      $x = [Convert]::ToBase64String($m.ToArray())
+      for ($i = 0; $i -lt $x.Length; $i += 3000) {{ "SHOT " + $x.Substring($i, [Math]::Min(3000, $x.Length - $i)) | Add-Content '{}' }}
+      "SHOT-END $h" | Add-Content '{}'
+      foreach ($e in $w.FindAll($T::Subtree, [System.Windows.Automation.Condition]::TrueCondition)) {{ "  $($e.Current.ControlType.ProgrammaticName) '$($e.Current.Name)' $($e.Current.ClassName)" | Add-Content '{}' }}
+    }}
     if ($b) {{
       $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
       "pressed $($b.Current.Name)" | Add-Content '{}'
@@ -172,6 +186,10 @@ while ($true) {{
             .map(|b| format!("'{b}'"))
             .collect::<Vec<_>>()
             .join(","),
+        log.display(),
+        log.display(),
+        log.display(),
+        log.display(),
         log.display(),
         log.display(),
     );

@@ -185,7 +185,9 @@ pub(crate) fn list(s: &Scan) -> AppList {
     match s.view.store_packages() {
         Err(e) => out.not_read.push(format!("Store apps: {}", e.reason)),
         Ok(all) => {
-            for p in all.into_iter().filter(|p| !p.is_framework) {
+            // Windows' own parts come as packages too, dozens of them, and can't be
+            // uninstalled. Windows doesn't list them either.
+            for p in all.into_iter().filter(|p| !p.is_framework && !p.is_system) {
                 out.apps.push(InstalledApp {
                     identity: AppIdentity {
                         id: format!("STORE:{}", p.family),
@@ -199,7 +201,7 @@ pub(crate) fn list(s: &Scan) -> AppList {
                     installed_on: p.installed_on,
                     install_dir: None,
                     way: UninstallWay::Package(p.full_name),
-                    refused: p.is_system.then(|| "Part of Windows.".to_string()),
+                    refused: None,
                 });
             }
         }
