@@ -25,8 +25,12 @@ pub struct Summary {
     pub total_bytes: u64,
 }
 
+/// Names that differ only after a dot belong together, such as `OneDrive`
+/// and `OneDrive.Sync.Service`.
 fn group_key(app: &str) -> String {
-    app.chars()
+    let head = app.split('.').next().unwrap_or(app);
+    let head = if head.trim().is_empty() { app } else { head };
+    head.chars()
         .filter(|c| c.is_alphanumeric())
         .flat_map(char::to_lowercase)
         .collect()
@@ -48,6 +52,10 @@ pub fn summarize(report: &Report) -> Summary {
             Some((_, g)) => {
                 g.items.push(i);
                 g.size_bytes += size;
+                // Show the plainest name: OneDrive over OneDrive.Sync.Service.
+                if f.app_guess.len() < g.app.len() {
+                    g.app = f.app_guess.clone();
+                }
                 g.class = g.class.min(f.class);
             }
             None => groups.push((
@@ -216,6 +224,40 @@ mod tests {
         assert_eq!(s.groups[0].size_bytes, 1 << 20);
         assert_eq!(s.protected, vec![3]);
         assert_eq!(s.total_bytes, 4 << 20);
+    }
+
+    #[test]
+    fn dotted_names_join_their_app() {
+        let key = |p: &str| Target::RegKey {
+            hive: Hive::CurrentUser,
+            view: RegView::Native64,
+            key: p.into(),
+        };
+        let report = Report {
+            schema_version: SCHEMA_VERSION,
+            tool_version: "t".into(),
+            channel: residue_core::channel::Channel::Staging,
+            scanned_at: "t".into(),
+            machine: MachineInfo {
+                os: "t".into(),
+                elevated: false,
+            },
+            coverage: vec![],
+            findings: vec![
+                f(
+                    "OneDrive.Sync.Service",
+                    EvidenceClass::Strong,
+                    key("a"),
+                    None,
+                    false,
+                ),
+                f("OneDrive", EvidenceClass::Strong, key("b"), None, false),
+            ],
+        };
+        let s = summarize(&report);
+        assert_eq!(s.groups.len(), 1);
+        assert_eq!(s.groups[0].app, "OneDrive");
+        assert_eq!(s.groups[0].items.len(), 2);
     }
 
     #[test]

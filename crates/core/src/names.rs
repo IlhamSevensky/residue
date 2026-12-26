@@ -69,13 +69,100 @@ pub fn clean_publisher(name: &str) -> String {
     words.join(" ")
 }
 
+/// Program names that say nothing about the app, such as `setup.exe`. For
+/// these the app is named after the folder the program is in.
+const GENERIC: [&str; 18] = [
+    "setup",
+    "install",
+    "installer",
+    "uninstall",
+    "uninst",
+    "update",
+    "updater",
+    "launcher",
+    "helper",
+    "app",
+    "main",
+    "run",
+    "start",
+    "bootstrapper",
+    "service",
+    "svc",
+    "host",
+    "bin",
+];
+
+/// Folders that never name an app: system and profile folders.
+const NOT_APPS: [&str; 14] = [
+    "program files",
+    "program files (x86)",
+    "programdata",
+    "appdata",
+    "local",
+    "locallow",
+    "roaming",
+    "users",
+    "windows",
+    "temp",
+    "tmp",
+    "downloads",
+    "desktop",
+    "documents",
+];
+
+fn is_generic(stem: &str) -> bool {
+    let l = stem.to_lowercase();
+    GENERIC.contains(&l.as_str()) || l.starts_with("unins") || l.starts_with("setup_")
+}
+
+/// Version and build folders, such as `24.1.0`, `app-1.2.3`, `x64` or `current`.
+fn is_version_dir(seg: &str) -> bool {
+    let l = seg.to_lowercase();
+    let v = l.trim_start_matches("app-").trim_start_matches('v');
+    (!v.is_empty()
+        && v.chars().all(|c| c.is_ascii_digit() || c == '.')
+        && v.chars().any(|c| c.is_ascii_digit()))
+        || matches!(
+            l.as_str(),
+            "x64" | "x86" | "amd64" | "arm64" | "current" | "latest"
+        )
+}
+
 /// A readable app name from a file path, such as `oldtool.exe` -> `oldtool`.
+/// A generic program name (`setup.exe`, `uninstall.exe`) is replaced by the
+/// nearest folder that names something, skipping version folders; it stays
+/// as it is when that would be a system or profile folder.
 pub fn name_from_path(path: &str) -> String {
     let f = crate::paths::file_name(path);
-    match f.rsplit_once('.') {
+    let stem = match f.rsplit_once('.') {
         Some((stem, _)) if !stem.is_empty() => stem.to_string(),
         _ => f.to_string(),
+    };
+    if !is_generic(&stem) {
+        return stem;
     }
+    let mut dir = crate::paths::parent(path);
+    while let Some(d) = dir {
+        let seg = crate::paths::file_name(&d);
+        let lower = seg.to_lowercase();
+        if seg.is_empty() || seg.ends_with(':') || NOT_APPS.contains(&lower.as_str()) {
+            break;
+        }
+        let up = crate::paths::parent(&d);
+        // C:\Users\<name>: a person, not an app.
+        if up
+            .as_deref()
+            .map(|u| crate::paths::file_name(u).eq_ignore_ascii_case("users"))
+            .unwrap_or(false)
+        {
+            break;
+        }
+        if !is_version_dir(seg) && !is_generic(seg) {
+            return seg.to_string();
+        }
+        dir = up;
+    }
+    stem
 }
 
 #[cfg(test)]
@@ -112,5 +199,21 @@ mod tests {
     #[test]
     fn from_path() {
         assert_eq!(name_from_path(r"C:\Apps\OldTool\oldtool.exe"), "oldtool");
+        assert_eq!(
+            name_from_path(r"C:\Program Files\Orbitcast\setup.exe"),
+            "Orbitcast"
+        );
+        assert_eq!(
+            name_from_path(r"C:\Users\Ann\AppData\Local\Kestrel\app-2.4.1\Update.exe"),
+            "Kestrel"
+        );
+        assert_eq!(
+            name_from_path(r"C:\Program Files\Bluefin\unins000.exe"),
+            "Bluefin"
+        );
+        // No folder that names an app: keep the program's own name.
+        assert_eq!(name_from_path(r"C:\Users\Ann\Downloads\setup.exe"), "setup");
+        assert_eq!(name_from_path(r"C:\Users\Ann\setup.exe"), "setup");
+        assert_eq!(name_from_path(r"D:\setup.exe"), "setup");
     }
 }

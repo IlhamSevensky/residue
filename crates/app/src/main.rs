@@ -153,11 +153,65 @@ fn show_report(app: &MainWindow, report: &Report) {
     );
     app.set_total_mb(s.total_bytes as f32 / 1_048_576.0);
     app.set_app_count(s.groups.len() as i32);
-    let left: Vec<AppCard> = cards.iter().step_by(2).cloned().collect();
-    let right: Vec<AppCard> = cards.iter().skip(1).step_by(2).cloned().collect();
-    app.set_cards_left(ModelRc::new(VecModel::from(left)));
-    app.set_cards_right(ModelRc::new(VecModel::from(right)));
-    app.set_cards(ModelRc::new(VecModel::from(cards)));
+    app.set_sections(ModelRc::new(VecModel::from(sections(cards))));
+}
+
+/// Splits the app cards by label, in the order Safe to remove, Check first,
+/// Your call, Left alone. Your call and Left alone start folded.
+fn sections(cards: Vec<AppCard>) -> Vec<Section> {
+    const LABELS: [(&str, &str, bool); 4] = [
+        (
+            "Safe to remove",
+            "What these point to was checked and is gone.",
+            false,
+        ),
+        (
+            "Check first",
+            "Several signs agree, but have a look before removing.",
+            false,
+        ),
+        (
+            "Your call",
+            "Hints only, such as a folder no installed app claims.",
+            true,
+        ),
+        (
+            "Left alone",
+            "Windows or shared software uses these, so Residue never offers them.",
+            true,
+        ),
+    ];
+    let model = |v: Vec<AppCard>| ModelRc::new(VecModel::from(v));
+    LABELS
+        .iter()
+        .enumerate()
+        .filter_map(|(lvl, (title, note, folded))| {
+            let mine: Vec<AppCard> = cards
+                .iter()
+                .filter(|c| c.level == lvl as i32)
+                .cloned()
+                .collect();
+            if mine.is_empty() {
+                return None;
+            }
+            // Left alone is one card; its count is in items, not apps.
+            let count = if lvl == 3 {
+                mine[0].size.to_string()
+            } else {
+                plural(mine.len(), "app", "apps")
+            };
+            Some(Section {
+                title: (*title).into(),
+                note: (*note).into(),
+                count: count.into(),
+                level: lvl as i32,
+                folded: *folded,
+                left: model(mine.iter().step_by(2).cloned().collect()),
+                right: model(mine.iter().skip(1).step_by(2).cloned().collect()),
+                cards: model(mine),
+            })
+        })
+        .collect()
 }
 
 /// Runs the scan on this thread, reporting progress to the window, and keeps
@@ -334,10 +388,18 @@ fn main() -> Result<(), slint::PlatformError> {
     }
 
     app.show()?;
-    // Mica needs the native window, which exists once the window is shown.
-    let accepted = win::apply_effects(&app, dark, mica);
-    if mica && !accepted {
-        app.global::<Ui>().set_mica(false);
+    // Mica needs the native window, and winit makes it only once the event
+    // loop runs. Applied straight after show() there is no window yet, Mica
+    // reads as refused and the app falls back to its solid fill.
+    {
+        let weak = app.as_weak();
+        slint::Timer::single_shot(std::time::Duration::from_millis(50), move || {
+            let Some(app) = weak.upgrade() else { return };
+            let accepted = win::apply_effects(&app, dark, mica);
+            if mica && !accepted {
+                app.global::<Ui>().set_mica(false);
+            }
+        });
     }
     slint::run_event_loop()?;
     app.hide()

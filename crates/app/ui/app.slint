@@ -21,6 +21,19 @@ export struct AppCard {
     items: [Item],
 }
 
+// One label's worth of app cards: Safe to remove, Check first, Your call or
+// Left alone. `left` and `right` are the same cards split for two columns.
+export struct Section {
+    title: string,
+    note: string,
+    count: string,
+    level: int,
+    folded: bool,
+    cards: [AppCard],
+    left: [AppCard],
+    right: [AppCard],
+}
+
 export global Ui {
     in-out property <bool> dark: true;
     // Follows "Animation effects" in Windows settings.
@@ -247,12 +260,16 @@ component Card inherits Rectangle {
                         font-size: 12px;
                         color: P.tx;
                         wrap: word-wrap;
+                        // A long path is one "word"; without this its whole
+                        // length would be the narrowest the card can get.
+                        min-width: 0px;
                     }
                     Text {
                         text: it.reason;
                         font-size: 12px;
                         color: P.tx2;
                         wrap: word-wrap;
+                        min-width: 0px;
                     }
                 }
                 Text {
@@ -265,20 +282,98 @@ component Card inherits Rectangle {
     }
 }
 
+component SectionView inherits VerticalLayout {
+    in property <Section> data;
+    in property <bool> wide;
+    in property <bool> shown;
+    // Your call and Left alone start folded, so the list stays short.
+    property <bool> open: !root.data.folded;
+    spacing: 14px;
+    HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 2px;
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                Text {
+                    text: root.data.title;
+                    font-size: 20px;
+                    font-weight: 600;
+                    color: P.tx;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Pill { level: root.data.level; text: root.data.count; }
+                }
+            }
+            Text {
+                text: root.data.note;
+                font-size: 13px;
+                color: P.tx2;
+                wrap: word-wrap;
+            }
+        }
+        if root.data.folded: VerticalLayout {
+            alignment: center;
+            GhostButton {
+                text: root.open ? "Hide" : "Show";
+                clicked => { root.open = !root.open; }
+            }
+        }
+    }
+    if root.open && root.wide: HorizontalLayout {
+        spacing: 14px;
+        VerticalLayout {
+            alignment: start;
+            spacing: 14px;
+            // Two equal columns, even when the right one is empty.
+            width: (parent.width - 14px) / 2;
+            for c[i] in root.data.left: Card {
+                data: c;
+                index: i * 2;
+                shown: root.shown;
+            }
+        }
+        VerticalLayout {
+            alignment: start;
+            spacing: 14px;
+            // Two equal columns, even when the right one is empty.
+            width: (parent.width - 14px) / 2;
+            for c[i] in root.data.right: Card {
+                data: c;
+                index: i * 2 + 1;
+                shown: root.shown;
+            }
+        }
+    }
+    if root.open && !root.wide: VerticalLayout {
+        spacing: 14px;
+        for c[i] in root.data.cards: Card {
+            data: c;
+            index: i;
+            shown: root.shown;
+        }
+    }
+}
+
 export component MainWindow inherits Window {
     title: Ui.app-name;
     icon: Ui.staging ? @image-url("../assets/residue-staging-256.png") : @image-url("../assets/residue-256.png");
     preferred-width: 1120px;
     preferred-height: 760px;
-    min-width: 900px;
-    min-height: 620px;
+    // Small enough for half a laptop screen; below about 860 px of content
+    // the cards stack in one column.
+    min-width: 720px;
+    min-height: 560px;
     background: P.win;
     animate background { duration: 300ms; enabled: Ui.motion; }
     default-font-family: "Segoe UI Variable Text";
 
-    in property <[AppCard]> cards;
-    in property <[AppCard]> cards-left;
-    in property <[AppCard]> cards-right;
+    in property <[Section]> sections;
     in-out property <int> screen: 0; // 0 home, 1 scanning, 2 results
     in property <float> progress;
     in property <string> scan-where;
@@ -481,8 +576,14 @@ export component MainWindow inherits Window {
             }
 
             // Results: total and app cards
-            if root.screen == 2: ScrollView {
+            if root.screen == 2: Rectangle {
+              sv := ScrollView {
+                // Content is exactly as wide as the window shows, so nothing
+                // can push it sideways: long paths wrap instead.
+                property <bool> wide: self.visible-width >= 860px;
+                content-width: self.visible-width;
                 VerticalLayout {
+                    width: sv.visible-width;
                     alignment: start;
                     padding-top: 20px;
                     padding-left: 16px;
@@ -541,36 +642,66 @@ export component MainWindow inherits Window {
                             }
                         }
                     }
-                    // Two columns that grow on their own, so opening one card
-                    // does not stretch the card next to it.
-                    HorizontalLayout {
-                        spacing: 14px;
-                        VerticalLayout {
-                            alignment: start;
-                            spacing: 14px;
-                            horizontal-stretch: 1;
-                            // Equal columns, whatever an open card holds.
-                            preferred-width: 1px;
-                            for c[i] in root.cards-left: Card {
-                                data: c;
-                                index: i * 2;
-                                shown: root.cards-in;
+                    // Phase 1 only looks; say so where the results are.
+                    Rectangle {
+                        border-radius: 12px;
+                        background: P.sf;
+                        border-width: 1px;
+                        border-color: P.ln;
+                        HorizontalLayout {
+                            padding: 14px;
+                            spacing: 12px;
+                            Text {
+                                text: "\u{E946}";
+                                font-family: "Segoe Fluent Icons";
+                                font-size: 16px;
+                                color: P.act;
+                                vertical-alignment: center;
                             }
-                        }
-                        VerticalLayout {
-                            alignment: start;
-                            spacing: 14px;
-                            horizontal-stretch: 1;
-                            // Equal columns, whatever an open card holds.
-                            preferred-width: 1px;
-                            for c[i] in root.cards-right: Card {
-                                data: c;
-                                index: i * 2 + 1;
-                                shown: root.cards-in;
+                            Text {
+                                horizontal-stretch: 1;
+                                text: "This version only finds and explains. Removing, with a way to undo it, comes in the next version.";
+                                font-size: 13px;
+                                color: P.tx;
+                                wrap: word-wrap;
+                                vertical-alignment: center;
                             }
                         }
                     }
+                    for sec in root.sections: SectionView {
+                        data: sec;
+                        wide: sv.wide;
+                        shown: root.cards-in;
+                    }
                 }
+              }
+              // A hint that the list goes on, until it has been scrolled.
+              if sv.content-height > sv.visible-height + 40px && sv.content-y > -40px: Rectangle {
+                  y: parent.height - self.height - 18px;
+                  width: 150px;
+                  height: 34px;
+                  border-radius: 17px;
+                  background: P.dlg;
+                  border-width: 1px;
+                  border-color: P.ln;
+                  HorizontalLayout {
+                      alignment: center;
+                      spacing: 8px;
+                      Text {
+                          text: "\u{E74B}";
+                          font-family: "Segoe Fluent Icons";
+                          font-size: 12px;
+                          color: P.tx;
+                          vertical-alignment: center;
+                      }
+                      Text {
+                          text: "Scroll for more";
+                          font-size: 13px;
+                          color: P.tx;
+                          vertical-alignment: center;
+                      }
+                  }
+              }
             }
         }
     }
