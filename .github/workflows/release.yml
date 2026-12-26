@@ -1,8 +1,9 @@
 name: Release
 
 # On every push to main: if the workspace version is not 0.0.0 and its tag does not
-# exist yet, build residue.exe and publish GitHub Release vX.Y.Z (which also creates
-# the tag) with that version's CHANGELOG section as notes. The version is bumped
+# exist yet, build the program, make the setup file out of it and publish GitHub Release
+# vX.Y.Z (which also creates the tag) with both and that version's CHANGELOG section as
+# notes. Installed copies look for these exact file names (crates/core/src/release.rs). The version is bumped
 # only when releasing to production (see CONTRIBUTING.md -> Releases).
 on:
   push:
@@ -43,8 +44,11 @@ jobs:
           # A prod build must call itself Residue with the plain version.
           [ "$(./target/release/residue.exe --version | tr -d '\r')" = "residue $VERSION" ]
           mkdir -p dist
-          cp target/release/residue-app.exe dist/residue.exe
+          cp target/release/residue-app.exe "dist/Residue-Portable-$VERSION.exe"
+          cargo run -q --locked -p residue-core --example make_setup -- \
+            "dist/Residue-Portable-$VERSION.exe" "dist/Residue-Setup-$VERSION.exe"
           cp target/release/residue.exe dist/residue-cli.exe
+          cp whats-new.json dist/
       - if: steps.v.outputs.skip == 'false'
         name: Publish release
         env:
@@ -55,5 +59,6 @@ jobs:
             /^## \[/ { if (on) exit; if (index($0, "[" v "]")) { on = 1; next } }
             on { print }' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "Residue $VERSION" > notes.md
-          gh release create "v$VERSION" dist/residue.exe dist/residue-cli.exe \
+          gh release create "v$VERSION" "dist/Residue-Setup-$VERSION.exe" \
+            "dist/Residue-Portable-$VERSION.exe" dist/residue-cli.exe dist/whats-new.json \
             --target "$GITHUB_SHA" --title "Residue $VERSION" --notes-file notes.md

@@ -40,7 +40,9 @@ shortcuts and registry entries that point to nothing. Residue
 - **records an installation**, when you ask it to, so it knows later what belongs to that
   app instead of guessing.
 
-It is not a "PC booster": it doesn't clean caches, tune Windows or promise a faster PC.
+It is not a "PC booster": it doesn't tune Windows or promise a faster PC. It shows how much
+space the caches of developer tools take, and what part of a folder is cache, but never
+selects them for you.
 
 ## Built to be careful
 
@@ -52,8 +54,9 @@ It is not a "PC booster": it doesn't clean caches, tune Windows or promise a fas
   changed or is in use is skipped, with the reason.
 - **It stays away from Windows.** The Windows folder, system registry keys and parts that
   many apps share are never offered.
-- **Your data stays on your PC.** Residue has no account, no ads and no telemetry, and
-  sends nothing anywhere.
+- **Your data stays on your PC.** Residue has no account, no ads and no telemetry. Its only
+  connection is to GitHub, to ask for the newest version at most once a day. That says
+  nothing about you or your apps, and you can turn it off in **About**.
 
 ## What the labels mean
 
@@ -66,12 +69,17 @@ It is not a "PC booster": it doesn't clean caches, tune Windows or promise a fas
 | **Protected** | Used by Windows or by parts that many apps share. Shown with the reason, never offered | Never |
 
 Residue looks at startup entries, Installed apps entries, services, scheduled tasks,
-shortcuts, a few kinds of registry entries, and folders in Program Files, ProgramData
-and AppData. [How scanning works](docs/scanning.md) has the full list and the rules.
+shortcuts, sounds, firewall rules, a few kinds of registry entries, setup files that
+Windows keeps, folders in Steam's libraries, and folders in Program Files, ProgramData and
+AppData. It knows the folders of more than 1,800 apps by name. [How scanning works](docs/scanning.md) has the full list and the rules.
 
 ## Install
 
-Residue is a single program with no installer. Put it anywhere and run it.
+Two downloads, the same Residue:
+
+- **Setup** installs it in Program Files, or another folder or drive you choose, adds it to
+  the Start menu, and can update it.
+- **Portable** is a single program. Put it anywhere and run it.
 
 **You need** Windows 11, 64-bit. Windows 10 should work without the see-through
 window background, but nobody has tested it yet.
@@ -83,31 +91,36 @@ window background, but nobody has tested it yet.
 2. Open [Actions → CI](https://github.com/IlhamSevensky/residue/actions/workflows/ci.yml?query=branch%3Astaging+is%3Asuccess)
    and pick the newest run with a green check mark.
 3. Under **Artifacts**, download `residue-staging-windows` and extract it.
-4. Run `residue-staging.exe`. The app calls itself **Residue Staging**, because it is a
-   test build.
+4. Run `Residue-Staging-Setup.exe` or `Residue-Staging-Portable.exe`. The app calls itself
+   **Residue Staging**, because it is a test build.
 
 **Windows will warn you.** Residue is not code-signed yet, so SmartScreen may say that
 it protected your PC. If you trust the build, click **More info**, then **Run anyway**.
 If you would rather not, you can [build it yourself](#building).
 
-**Remove Residue.** First restore or delete what is in Quarantine. Then delete the
-program and the folders `%LOCALAPPDATA%\Residue Staging` and
-`%ProgramData%\Residue Staging` (just `Residue` in both places for a release).
+**Residue asks for administrator permission** when it opens, if your account is an
+administrator's, because a scan can't see everything without it. Say no, and it opens in
+limited mode. You can turn the question off in **About**.
+
+**Remove Residue** from Windows' Installed apps, or a portable one with **Remove…** in
+**About**. Everything it keeps goes with it. If something is still in Quarantine, it asks
+first whether to restore or delete it. More in
+[Installing, updating and removing Residue](docs/installing.md).
 
 ## How to use
 
 1. Open Residue and press **Scan**. A scan takes a few seconds to a minute.
-2. To see places a normal user can't read, press **Run as administrator** under
-   the Scan button first. Windows asks before it starts. The button is hidden
-   when Residue already runs as administrator.
+2. If it says **Limited mode**, some places can't be scanned. Press **Run as
+   administrator** to see them too. Windows asks before it starts.
 3. On the Results screen, press **Show details** or **View details** on a card to see
    each item, where it is and why it was flagged. Only **Safe to remove** starts
-   selected. A folder can be selected once you have viewed its details. **Ignore this
-   item** hides it from later scans.
+   selected. A folder can be selected once you have viewed its details, which show how much
+   of it is cache, settings, personal files and other data. **Only the cache** moves just
+   that part. **Ignore this item** hides it from later scans.
 4. Press **Review** to see everything you selected, then **Move to Quarantine**.
    Each item is checked again first; one that changed or is in use is skipped with
-   the reason. For items outside your own account Windows asks for administrator
-   permission once.
+   the reason. In limited mode Windows asks for administrator permission once, for items
+   outside your own account.
 5. Changed your mind? Press **Undo**, or open **Quarantine** and restore one item or
    a whole removal. Disk space is freed when you hold **Hold to delete permanently**.
    Residue never deletes by itself.
@@ -125,8 +138,8 @@ installed, and names them when the app is gone. Windows asks for administrator
 permission once; without it Residue records less. See
 [docs/install-recording.md](docs/install-recording.md).
 
-Reports and Residue's own history are kept in `%LOCALAPPDATA%\Residue`. Nothing
-is sent anywhere.
+Reports and Residue's own history are kept in `%LOCALAPPDATA%\Residue`. They are never
+sent anywhere.
 
 Test builds use `Residue Staging` in place of `Residue`. An exported report lists apps
 and folders on your PC, so look through it before you share it.
@@ -141,6 +154,7 @@ residue-cli scan              # summary; report saved to %LOCALAPPDATA%\Residue\
 residue-cli scan --json       # print the full report as JSON
 residue-cli scan --out x.json # choose where the report goes
 residue-cli remove x.json f-0001 f-0002  # move items from that report to Quarantine
+residue-cli remove x.json f-0003 --only-cache  # move only the caches in a folder
 residue-cli apps              # list the installed apps and their ids
 residue-cli uninstall <app> --show        # what belongs to an app; changes nothing
 residue-cli uninstall <app> --out left.json  # uninstall it, then list what it left
@@ -159,6 +173,7 @@ residue-cli delete <removal>  # delete it permanently
 | **Scan** | Automatic tests, GitHub's Windows machines, one everyday Windows 11 PC | More everyday PCs, Windows 10 |
 | **Quarantine and restore** | Automatic tests, and 7-Zip, VLC, KeePassXC and WinMerge on a cloud PC: found, moved, restored, deleted | Everyday PCs, the real Windows administrator prompt |
 | **Uninstall one app** | Made-up apps with Inno Setup, Windows Installer and Store packages | Steam and Epic games, an uninstall that needs a restart |
+| **Residue's own setup** | Install, update from a made-up release, going back after an error, uninstall and a second drive, on GitHub's Windows machines | Everyday PCs, a real release, the real Windows administrator prompt |
 | **Record an installation** | Made-up Inno Setup, Windows Installer and copied apps on GitHub's Windows machines | Real apps, the real Windows administrator prompt, a restart in the middle |
 
 Found something that doesn't work, or an item with the wrong label? Please
@@ -172,6 +187,7 @@ are the most useful reports of all.
 - [Removal and Quarantine](docs/removal-and-quarantine.md): how items move and come back
 - [Uninstalling an app](docs/uninstalling.md): how Residue knows that an app is really gone
 - [Recording an installation](docs/install-recording.md): what a recording sees and what it can't tell
+- [Installing, updating and removing Residue](docs/installing.md): where it goes, and what it asks GitHub
 - [All docs](docs/README.md)
 - [Changelog](CHANGELOG.md)
 
@@ -185,7 +201,10 @@ git clone -b staging https://github.com/IlhamSevensky/residue
 cd residue
 cargo build --release
 cargo test --workspace
+cargo run -p residue-core --example make_setup -- target/release/residue-app.exe Setup.exe
 ```
+
+The last line makes a setup file out of the program.
 
 `residue-core`, `residue-scan`, `residue-quarantine` and `residue-removal` build and test on
 any OS; a real scan or removal needs Windows. Tests that change the machine only run with
@@ -212,9 +231,13 @@ please follow [SECURITY.md](SECURITY.md) and don't open an issue.
 Residue is its own code. Its rules draw on studying
 [Bulk Crap Uninstaller](https://github.com/BCUninstaller/Bulk-Crap-Uninstaller)
 (Apache-2.0) and [RID Uninstaller](https://github.com/Buggo404/RID-Uninstaller)
-(MIT). The interface is built with [Slint](https://slint.dev). See
+(MIT). The list of known apps is adapted from
+[Winapp2](https://github.com/MoscaDotTo/Winapp2) by its contributors
+([CC BY-SA 4.0](data/known-apps/README.md)). The interface is built with
+[Slint](https://slint.dev). See
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The list of known apps in `data/known-apps` is under
+CC BY-SA 4.0.

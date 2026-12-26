@@ -4,7 +4,8 @@ A scan finds leftovers and explains them. It never changes anything on the PC.
 
 Residue first works out what is still in use: installed apps (including Steam, Epic
 and Store apps), services, tasks, shortcuts, startup entries and running programs. What
-is left over gets a label by how strong the evidence is.
+is left over gets a label by how strong the evidence is. Apps installed with Scoop or
+Chocolatey count as installed too.
 
 | Label in the app | `class` in a report | Selected at first |
 |---|---|---|
@@ -28,6 +29,8 @@ The thing it points to was checked and is gone.
 | SharedDLLs counters | The counted file is missing |
 | "Open with" entries | Every command starts a program that is missing |
 | Font entries | The font file (given as a full path) is missing |
+| App sounds | A sound that an app added to Windows' sound settings plays a file that is missing |
+| Firewall rules | The program a rule is for is missing. Rules that Windows, a policy or a Store app made are left out |
 | Shortcuts (Start menu, desktop, Startup folders) | The target is missing, or an advertised shortcut's Windows Installer product is no longer registered |
 
 A path only counts as missing when it is a plain local path on a fixed drive and
@@ -40,6 +43,9 @@ or started through a script is never **Safe to remove**.
 |---|---|
 | Residue's own history | A folder that an installed app used in an earlier scan is still there after that app was uninstalled |
 | File types in `HKCU\Software\Classes` | Every command starts a program that is missing |
+| [Known apps](#known-apps) | The list says whose folder it is, and what shows that this app is installed is gone |
+| Steam libraries | A folder in `steamapps\common` that none of Steam's own records names, in a library whose records could all be read |
+| Package Cache | Setup files whose app is no longer registered with Windows. When an installed app has the same version, they are protected, because it may need them to repair or update itself |
 
 The history is kept in `%LOCALAPPDATA%\Residue\history.json` (`Residue Staging` for
 test builds) and never leaves the PC.
@@ -57,6 +63,40 @@ is why they start folded, and why a folder can be selected only after its detail
 viewed. Those under 1 MB (or settings only) have a section of their own. A folder that
 changed in the last 30 days is marked **Recently changed**.
 
+## Known apps
+
+[`data/known-apps`](../data/known-apps/README.md) says which folder belongs to which app,
+for more than 1,800 apps. It is adapted from [Winapp2](https://github.com/MoscaDotTo/Winapp2)
+(CC BY-SA 4.0), a list for cleaning programs that Residue reads the other way around: not
+what can be cleaned, but whose folder it is.
+
+The list also says what is there while the app is installed, such as a settings key or a
+program folder. Only when that sign is outside the folder and is gone for sure is the
+folder a **Likely leftover**. Without such a sign the list only adds the app's name. A find
+from this list never starts selected and is never **Safe to remove**.
+
+## Developer caches
+
+The caches of npm, Gradle, Cargo and similar tools are not leftovers, so they have a group
+of their own at the end of the results, with their total size. Only the exact folder that a
+tool uses by default counts, and only when it holds nothing but copies that the tool can
+download again. Maven's repository and downloaded AI models are left out for that reason.
+Nothing in this group is ever selected for you.
+
+## What is inside a folder
+
+The details of a folder divide its size into four kinds:
+
+| Kind | What counts |
+|---|---|
+| Cache | Folders with a name that apps use for caches. A common name such as `Cache` needs a second sign, such as `Code Cache` next to it |
+| Settings and sign-in | Settings files, cookies and saved sign-ins, by their usual names |
+| Personal files | Documents, photos, videos and saved games |
+| Other data | Everything Residue doesn't recognize |
+
+When there is a cache, **Only the cache** moves just those folders to Quarantine and leaves
+the rest. A cache with personal files, links or unreadable parts in it is not offered.
+
 ## Protected
 
 Some places are never offered, whatever the evidence: the Windows folder, the Program
@@ -71,7 +111,8 @@ apps share, such as CEF, Unity or Unreal Engine. They are shown with the reason.
 `file`, `folder`, `shortcut`, `reg_key`, `reg_value`, `service` or `task`), an
 `app_guess`, a `class`, a `score`, `would_preselect`, the `evidence` list, a
 plain-language `verdict`, `protected` (the reason, or null) and, when Residue lists the
-item but can't remove it, `view_only` (the reason). `coverage` says which
+item but can't remove it, `view_only` (the reason). `group` is `developer_caches` for
+those, and `contents.inside` has the four kinds above. `coverage` says which
 sources were read, read in part, or skipped and why.
 
 [`sample-report.json`](sample-report.json) is a made-up example. A real report lists

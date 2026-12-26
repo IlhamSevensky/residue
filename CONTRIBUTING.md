@@ -8,8 +8,8 @@ where a label was wrong or something didn't work.
   label, your Windows version and the Residue version from **About**. Look through an exported
   report before you attach it; it lists apps and folders on your PC.
 - **Suggesting something bigger:** open an issue first, so nobody builds something that
-  doesn't fit. Residue uninstalls one app at a time and doesn't clean caches or tune
-  Windows; that is on purpose.
+  doesn't fit. Residue uninstalls one app at a time, doesn't tune Windows, and never
+  selects a cache by itself; that is on purpose.
 - **Security problems:** see [SECURITY.md](SECURITY.md), not an issue.
 - **Sending code:** fork the repository with **Copy the `main` branch only** turned off,
   branch from `staging`, and pick `staging` as the base of your pull request. GitHub
@@ -23,19 +23,22 @@ The rest of this file is for people who work on the code. Read the
 
 | Branch | Build | Purpose |
 |---|---|---|
-| `staging` | CI artifact `residue-staging-windows` (unsigned `residue-staging.exe`) | Everything lands here first and is tested |
-| `main` | GitHub Release `vX.Y.Z` with `residue.exe` attached | Only receives releases merged from `staging` |
+| `staging` | CI artifact `residue-staging-windows`: a setup file, a portable program and the command line, all unsigned | Everything lands here first and is tested |
+| `main` | GitHub Release `vX.Y.Z` with `Residue-Setup-X.Y.Z.exe`, `Residue-Portable-X.Y.Z.exe`, `residue-cli.exe` and `whats-new.json` | Only receives releases merged from `staging` |
 
 Staging and production builds never look alike or share data:
 
 | | Staging | Production |
 |---|---|---|
 | Name | Residue Staging | Residue |
-| App | `residue-staging.exe` | `residue.exe` |
+| Setup file | `Residue-Staging-Setup.exe` | `Residue-Setup-0.1.0.exe` |
+| Portable program | `Residue-Staging-Portable.exe` | `Residue-Portable-0.1.0.exe` |
+| Installed program | `residue-staging.exe` | `residue.exe` |
 | Command line | `residue-cli-staging.exe` | `residue-cli.exe` |
 | Version shown | `0.1.0-staging+abc1234` | `0.1.0` |
 | Icon | Scan ring with an amber "S" badge | Scan ring |
 | Data folder | `%LOCALAPPDATA%\Residue Staging` | `%LOCALAPPDATA%\Residue` |
+| Looks for updates | No | Once a day, unless switched off |
 
 Only the `Release` workflow builds production, by setting `RESIDUE_CHANNEL=prod`.
 Every other build, local ones included, is staging (see
@@ -50,6 +53,11 @@ Never push to `main` directly. The one exception is the security patch rule belo
   `residue-quarantine`, which writes the undo record first. Scanning stays read-only.
 - **No real people's data** in code, tests, pictures or docs: made-up app and user
   names only (`C:\Users\Ann`).
+- **Rights are given back.** Residue runs as administrator, so everything it opens for
+  someone (a setup, an uninstaller, a folder, a web page) goes through
+  `residue_winops::rights`, which starts it with the desktop's own rights.
+- **Text in the app is whole sentences**, never pieces put together, so that it can be
+  translated.
 - **Tests that change the machine** use made-up items only, are gated by
   `RESIDUE_PLANT_TESTS=1` and clean up after themselves.
 - **Comments say why**, not what. Each module starts with a short comment on its job.
@@ -76,7 +84,8 @@ history (`HISTORY_VERSION`), the quarantine records (`MANIFEST_VERSION`), the
 list of ignored items (`IGNORE_VERSION`) and the app records
 (`APP_RECORD_VERSION`, see [`docs/app-record.md`](docs/app-record.md)), and a running
 install recording (`ACTIVE_VERSION` and `BASELINE_VERSION`, see
-[`docs/install-recording.md`](docs/install-recording.md)). Any change that alters what an existing field
+[`docs/install-recording.md`](docs/install-recording.md)), and the settings
+(`settings.json`, `residue-core`'s `settings.rs`). Any change that alters what an existing field
 means, or removes a field, bumps that number in the same commit and is listed in
 `CHANGELOG.md`. Adding a new optional field does not.
 
@@ -116,8 +125,10 @@ Done by the maintainer:
    **Unreleased** entries in `CHANGELOG.md` under the new version with the date, and
    mark the entry in `whats-new.json` as released.
 3. Merge `staging` into `main` with a merge commit named `Release X.Y.Z`.
-4. The `Release` workflow tags the merge commit `vX.Y.Z`, builds `residue.exe` and
-   publishes a GitHub Release with the changelog section as its notes.
+4. The `Release` workflow tags the merge commit `vX.Y.Z`, builds the program once, makes
+   the setup file out of it, and publishes one GitHub Release with both and the changelog
+   section as its notes. Installed copies find it through the exact file names, so don't
+   rename or replace files of a release afterwards.
 
 The version only changes in a release, never for staging-only work. `0.0.0` means
 nothing has been released yet. Versions follow semantic versioning loosely: the

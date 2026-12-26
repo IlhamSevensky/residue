@@ -10,9 +10,13 @@
         "Residue knows the folders of more than 1,800 apps, so it can more often say which app a forgotten folder came from.",
         "See folders that uninstalled games left in your Steam libraries, and setup files that no installed app needs any more.",
         "See how much space the caches of developer tools such as npm, Gradle and Cargo take. They have a group of their own and are never selected for you.",
+        "See how much of a folder is cache, settings, personal files and other data, and move only the cache if you like.",
         "Move leftovers to Quarantine and restore them whenever you like. Nothing is deleted until you delete it from Quarantine yourself.",
         "Uninstall an app from the new Apps screen and review what it left behind.",
-        "Record an installation: Residue writes down what an installer adds to your PC, so it knows what belongs to the app when you remove it later."
+        "Record an installation: Residue writes down what an installer adds to your PC, so it knows what belongs to the app when you remove it later.",
+        "Install Residue in a folder or on a drive you choose, or use the portable version. Both clean up after themselves when you remove them.",
+        "Get told when there is a new version. Residue asks GitHub at most once a day, and you can turn that off in About.",
+        "Residue asks for administrator permission when it opens, so a scan sees everything. Say no and it opens in limited mode."
       ]
     }
   ]

@@ -10,6 +10,35 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
 ## [Unreleased]
 
 ### Added
+- Residue's own setup, in its own look (see `docs/installing.md`). It installs to a folder
+  that only administrators can change, in Program Files or in another folder or drive;
+  FAT32, exFAT, network and removable drives are refused with the reason. A newer version
+  replaces the old one in one step, and everything goes back when a step fails. The setup
+  file is the program itself with a 48-byte ending. Quiet command lines for install,
+  update and uninstall.
+- A clean removal of Residue, from Installed apps or, for a portable one, from About:
+  program, data, the administrators' folder and registry keys. When Quarantine isn't
+  empty it asks first: restore everything, or delete it permanently.
+- Looking for updates: release versions ask GitHub for the newest release at most once a
+  day, which can be switched off, or with Check now. Installing starts only after Update,
+  and only a file whose size and SHA-256 match is installed. Settings are kept in
+  `settings.json`.
+- "What's new" in About, and for a new version before it is installed.
+- The details of a folder show how much of it is cache, settings and sign-in data,
+  personal files and other data (new optional report field `contents.inside`), with a
+  choice to move only the cache. `residue remove --only-cache`.
+- A list of more than 1,800 known apps and their folders, adapted from Winapp2 (CC BY-SA
+  4.0). It names the app a folder came from, and makes it a "Likely leftover" when what
+  shows that the app is installed is gone. Never preselected. New evidence kinds
+  `known_app`, `known_app_gone` and `ran_before`.
+- App sounds and firewall rules whose file or program is gone ("Safe to remove").
+- Folders in Steam's libraries that no installed game uses, and Package Cache folders
+  that no installed app needs ("Likely leftovers").
+- Caches of developer tools (npm, Gradle, Cargo and others) in a group of their own at
+  the end of the results, with their total size (new optional report field `group`,
+  evidence kind `cache_of_tool`). Never selected by themselves.
+- Apps installed with Scoop or Chocolatey count as installed.
+- About lists the folders Residue remembers for each app, and can forget them.
 - Workspace with `residue-core`, `residue-scan`, `residue-winsys` and `residue-cli`.
 - Report model (schema version 1) with three evidence classes: proof, strong, weak.
   Only unprotected proof findings are preselected.
@@ -151,10 +180,10 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   version, the data folder and the Slint attribution.
 - App icon: the scan ring. Staging builds carry an amber "S" badge.
 - Branch and release rules (CONTRIBUTING.md), a Release workflow that tags and
-  publishes `residue.exe`, a daily `cargo audit` check, and `whats-new.json` for
+  publishes the setup file and the portable program, a daily `cargo audit` check, and `whats-new.json` for
   the in-app "What's new".
 - Staging and production builds are told apart: staging builds are named
-  "Residue Staging" (`residue-staging.exe`), show `-staging+<commit>` in their
+  "Residue Staging", show `-staging+<commit>` in their
   version and keep their data in `%LOCALAPPDATA%\Residue Staging`. Reports have a
   new `channel` field (`staging` or `prod`).
 - The Review button moves to a bar under the list once it has scrolled out of view,

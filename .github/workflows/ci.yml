@@ -48,7 +48,9 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item target/release/residue-app.exe dist/residue-staging.exe
+          Copy-Item target/release/residue-app.exe dist/Residue-Staging-Portable.exe
+          cargo run -q --locked -p residue-core --example make_setup -- dist/Residue-Staging-Portable.exe dist/Residue-Staging-Setup.exe
+          if ($LASTEXITCODE) { throw 'No setup file' }
           Copy-Item target/release/residue.exe dist/residue-cli-staging.exe
           ./dist/residue-cli-staging.exe --version
           ./dist/residue-cli-staging.exe scan --out dist/scan-report.json

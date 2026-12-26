@@ -29,6 +29,8 @@ machine to see what really happened.
    at least as strong as what the user saw.
 2. The item must be on the allow-list (`crates/quarantine/src/allow.rs`): direct
    subfolders of Program Files, ProgramData, AppData and the Store app data folder;
+   a known app's folder inside its maker's folder; the caches of developer tools; a cache
+   inside an allowed folder; game folders in Steam's libraries;
    empty folders directly in the Start menu; shortcuts; the registry entries the scan
    knows; services; tasks. Everything else is refused, whatever the scan says, and is
    marked "View only": settings keys, single files and folders elsewhere.
@@ -85,8 +87,10 @@ After 30 days in Quarantine the app shows a reminder. It never deletes by itself
 
 ## Administrator permission
 
-The app runs as a normal user. For items that need more, Windows starts the same
-program once more as administrator, after asking the user. That helper takes one
+Residue usually runs as administrator (see
+[Installing Residue](installing.md#administrator-permission)) and then does everything
+itself. In limited mode, Windows starts the same program once more as administrator for
+items that need it, after asking the user. That helper takes one
 job through a pipe that only it can answer; the job's SHA-256 is on the command
 line the user agreed to. It scans for itself, checks everything above again, touches
 only items outside the user's own, and ends.
