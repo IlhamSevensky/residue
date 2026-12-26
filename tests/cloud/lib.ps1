@@ -245,6 +245,18 @@ function Press-Near($near, $button, $below = 100, $pill = $null) {
   }
   Click-At (Into-View $get "'$button' for $near")
 }
+# Ticks the box on the card that shows this path.
+function Tick-Near($path) {
+  $get = {
+    $tops = @(All $path | ForEach-Object { $_.Current.BoundingRectangle.Top })
+    foreach ($e in $win.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+      $y = $e.Current.BoundingRectangle.Top
+      if ($e.Current.Name -like 'Select *' -and $e.Current.Name -ne 'Select for removal' -and ($tops | Where-Object { [Math]::Abs($y - $_) -le 40 })) { return $e }
+    }
+  }
+  $e = Into-View $get "the box of $path"; $t = $null
+  if ($e.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$t) -and $t.Current.ToggleState -ne 'On') { Click-At $e }
+}
 # Goes through the whole list once and ticks every box with one of these names.
 function Tick-All($labels) {
   To-Top

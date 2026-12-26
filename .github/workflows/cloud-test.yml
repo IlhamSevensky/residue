@@ -1,7 +1,7 @@
 name: Cloud test
 
 # Real apps on a throwaway Windows machine, with a screen recording. Started by
-# hand only, because Windows minutes count against the monthly Actions allowance.
+# hand only, because it installs and removes real apps and takes several minutes.
 # It tests the app that CI already built, so nothing is compiled here.
 # See docs/cloud-tests.md.
 on:
@@ -44,7 +44,7 @@ jobs:
     name: Real apps (Windows)
     needs: scripts
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,7 +61,7 @@ jobs:
           gh run download $run --name residue-staging-windows --dir dist
       - name: Test
         shell: pwsh
-        timeout-minutes: 12
+        timeout-minutes: 18
         env:
           PART: ${{ inputs.part }}
         run: ./tests/cloud/run.ps1 -Dist dist -Out cloud-out -Part $env:PART

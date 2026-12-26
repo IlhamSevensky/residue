@@ -9,16 +9,20 @@ the real app's window, so the result can be watched as well as read.
 It is started by hand only: **Actions > Cloud test > Run workflow**, or
 
 ```
-gh api -X POST repos/IlhamSevensky/residue/actions/workflows/cloud-test.yml/dispatches -f ref=staging
+gh workflow run cloud-test.yml --ref staging
 ```
 
-GitHub shows the button only for workflows that are also on `main`; until the first
-release, use the command. It tests the newest green `staging` build from CI, so nothing
-is compiled. Give `inputs[ci_run]` to test the build of another CI run, and
-`inputs[part]` (`remove` or `uninstall`) to run only half of it.
+GitHub shows the button for workflows that are on the repository's default branch; the
+command works either way. It tests the newest green `staging` build from CI, so nothing
+is compiled. Add `-f ci_run=<id>` to test the build of another CI run, and
+`-f part=remove` or `-f part=uninstall` to run only half of it.
 
-Each half takes about 6 Windows minutes. This is a private repository, so those count
-against the account's monthly allowance for GitHub Actions.
+Each half takes about 6 minutes on a Windows machine. In a private repository those count
+against the account's monthly allowance for GitHub Actions, so run it when it answers a
+question, not on every change.
+
+Logs, videos and reports show only the throwaway machine and the apps named below. Keep
+it that way: no real names, paths or app lists.
 
 ## What it does
 

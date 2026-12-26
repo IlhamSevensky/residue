@@ -41,6 +41,10 @@ foreach ($a in $gone) {
   if (Test-Path $file) { $L = Read-Report $file }
   $offer = @(Offered $L)
   Check "$($a.name): only its own things are offered" (!@($offer | Where-Object { !(Belongs $_ $a) }).Count) (List $offer)
+  # Judged by what is really on the disk, not only by what Residue says.
+  $stay = @(Get-DataFolders | Where-Object { $_ -match $a.match })
+  $missed = @($stay | Where-Object { $d = $_; !($offer | Where-Object { $_.target.path -eq $d }) })
+  Check "$($a.name): every folder it left is found after the uninstall" (!$missed.Count) $($missed.Count ? "missed: $($missed -join '; ')" : "$($stay.Count) folders")
   if (!$offer.Count) {
     Check "$($a.name): Residue says nothing was left" ([bool]@(All 'Nothing left behind').Count)
     Say "$($a.name): nothing left behind" 'Its uninstaller cleaned up everything.' 2500
@@ -48,7 +52,7 @@ foreach ($a in $gone) {
     continue
   }
   if ($a.id -eq 'winmerge') {
-    # Its card may be ticked below; the folder must stay out because nobody looked at it.
+    # Everything else it left is moved below; this folder stays, as the user would want.
     $dir = @($offer | Where-Object { $_.target.path -eq $a.folder })
     Check 'A program folder with a personal document in it is not marked safe' ($dir.Count -and $dir[0].class -ne 'proof' -and !$dir[0].would_preselect) (List $dir)
     $offer = @($offer | Where-Object { $_ -notin $dir })
@@ -56,8 +60,16 @@ foreach ($a in $gone) {
   $was = @{}
   foreach ($f in $offer) { $was[(Show-Target $f.target)] = Get-Print $f.target }
   Say "$($a.name): what it left" "$($offer.Count) of its items can go. Folders are looked at before they are selected." 2000
-  Choose-Folders @($offer | Where-Object { $_.target.kind -eq 'folder' -and $_.class -ne 'proof' }) $L.findings "u-$($a.id)-3"
-  Tick-All @($offer | ForEach-Object { "Select $($_.app_guess)" } | Select-Object -Unique)
+  # Here every item has a card of its own that shows its path.
+  foreach ($f in $offer) {
+    $path = Show-Target $f.target
+    if ($f.target.kind -eq 'folder' -and $f.class -ne 'proof') {
+      Press-Near $path 'View details'
+      Await 'Select for removal' | Out-Null
+      Shot "u-$($a.id)-3-details"; Wait 1200
+      Press-Fixed 'Select for removal'
+    } else { Tick-Near $path }
+  }
   if (!@(Names | Where-Object { $_ -match '^Review [1-9]\d* items?$' }).Count) { Note "$($a.name): nothing was selected"; continue }
   Move-Them "u-$($a.id)-4"
   $now = @(Quarantined | Where-Object { $_.state -eq 'moved' -and $was.ContainsKey((Show-Target $_.target)) })
