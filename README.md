@@ -102,6 +102,13 @@ program and the folders `%LOCALAPPDATA%\Residue` and `%ProgramData%\Residue` (or
    to save it (the reports folder at first), then File Explorer opens with the
    file selected.
 
+**Record an installation.** Open **Record** before you install an app, choose its
+setup file, install as usual and press **Finish recording**. Residue then knows which
+files and settings belong to that app: it won't show them as leftovers while the app is
+installed, and names them when the app is gone. Windows asks for administrator
+permission once; without it Residue records less. See
+[docs/install-recording.md](docs/install-recording.md).
+
 Reports and Residue's own history are kept in `%LOCALAPPDATA%\Residue`. Nothing
 is sent anywhere.
 
@@ -167,6 +174,7 @@ runner). To look at the Results screen without scanning, run the app with
 | `crates/quarantine` | Records, order of steps and crash recovery of a removal |
 | `crates/winops` | The only crate that changes the machine |
 | `crates/removal` | Checks again, picks the quarantine, runs the administrator helper |
+| `crates/record` | Install recording: before and after, who made what, the listener |
 | `crates/cli` | The command line (`residue-cli.exe`) |
 | `crates/app` | The app (`residue.exe`): Slint UI, Mica, icon |
 

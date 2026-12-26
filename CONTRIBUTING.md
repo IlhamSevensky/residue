@@ -46,6 +46,8 @@ plan, so these rules are kept by convention.
 - **Proof means checked.** A finding is `proof` only when the thing it points to was
   checked and is gone. Anything unreadable, on a removable or network drive, or run
   through a shell or script is never proof.
+- **A recording is not proof.** What only an install recording says is at most a
+  "Likely leftover".
 - **Protected rules first.** A new detector runs every finding through
   `protect::check` before it is added.
 - **UI changes** come with a screenshot or mockup in the pull request, for light and
@@ -59,7 +61,9 @@ There is no database. In its place, every file format Residue writes has a
 version number: the scan report (`schema_version` in `residue-core`), the owner
 history (`HISTORY_VERSION`), the quarantine records (`MANIFEST_VERSION`), the
 list of ignored items (`IGNORE_VERSION`) and the app records
-(`APP_RECORD_VERSION`, see [`docs/app-record.md`](docs/app-record.md)). Any change that alters what an existing field
+(`APP_RECORD_VERSION`, see [`docs/app-record.md`](docs/app-record.md)), and a running
+install recording (`ACTIVE_VERSION` and `BASELINE_VERSION`, see
+[`docs/install-recording.md`](docs/install-recording.md)). Any change that alters what an existing field
 means, or removes a field, bumps that number in the same commit and is listed in
 `CHANGELOG.md`. Adding a new optional field does not.
 

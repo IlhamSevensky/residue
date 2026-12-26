@@ -7,7 +7,8 @@
       "date": null,
       "added": [
         "Scan your PC for what old apps left behind: startup entries, uninstall entries and services that point to programs that are gone.",
-        "Move leftovers to Quarantine and restore them whenever you like. Nothing is deleted until you delete it from Quarantine yourself."
+        "Move leftovers to Quarantine and restore them whenever you like. Nothing is deleted until you delete it from Quarantine yourself.",
+        "Record an installation: Residue writes down what an installer adds to your PC, so it knows what belongs to the app when you remove it later."
       ]
     }
   ]
