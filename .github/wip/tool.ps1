@@ -50,7 +50,7 @@ if ($T.find -eq 'search') {
 } else { $r = New-Object U+RECT; [U]::GetWindowRect($h, [ref]$r) | Out-Null; [U]::Click([int](($r.L + $r.R) / 2), [int](($r.T + $r.B) / 2), $false, $false) }
 Keys $app.ToLower(); Start-Sleep 3; See-Front 'found'
 $row = $isReal ? @($script:seen | Where-Object { $_.text -replace '\W' -match ($app -replace '\W') -and $_.y -gt 150 -and $_.x -lt 620 -and $_.y -lt 600 } | Sort-Object y) : @($script:seen | Where-Object { $_.text -cmatch "^(.{1,3} )?$app( \(x64\).*)?$" -and $_.x -gt 10 -and $_.y -gt 150 } | Sort-Object y); "rows: $(($row | ForEach-Object { "$($_.text)@$($_.x),$($_.y)" }) -join '; ')"
-if (!$row -and ($Tool -eq 'hibit' -or $isReal) -and (Find-Text '\d+ (KB|MB|GB)$|\(Today|days ago')) { $f = (Find-Text 'days ago|Today')[0]; $row = @([pscustomobject]@{ x = ($Tool -eq 'geek' ? 340 : $Tool -eq 'hibit' ? 80 : $Tool -eq 'iobit' ? 240 : 320); x2 = ($Tool -eq 'hibit' ? 200 : 400); y = $f.y; y2 = $f.y2; text = 'first row' }) }
+if (!$row -and ($Tool -eq 'hibit' -or $isReal)) { $f = @(Find-Text 'days ago|Today|\d+/202\d|, 2026|\d (MB|GB|KB)$' | Where-Object { $_.y -gt 160 })[0]; if ($f) { $x = @{ geek = 340; hibit = 80; iobit = 240; wise = 320 }[$Tool]; $row = @([pscustomobject]@{ x = $x; x2 = $x + 60; y = $f.y; y2 = $f.y2; text = 'first row' }) } }
 if (!$row) { exit 1 }
 [U]::Click([int](($row[0].x + $row[0].x2) / 2), [int](($row[0].y + $row[0].y2) / 2), ($Tool -ne 'wise'), $false)
 if ($Tool -eq 'geek') { Start-Sleep 3; See-Front 'opened' }

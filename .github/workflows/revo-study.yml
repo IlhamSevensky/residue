@@ -10,23 +10,23 @@ env:
   GH_TOKEN: ${{ github.token }}
   CI_RUN: '51995177411'
 jobs:
-  tool:
+  revo:
     runs-on: windows-latest
-    timeout-minutes: 13
+    timeout-minutes: 14
     strategy:
       fail-fast: false
       matrix:
-        x: ["hibit-b", "hibit-obs", "hibit-githubdesktop", "geek-epic", "wise-epic", "iobit-epic", "hibit-epic", "geek-vscode", "wise-vscode", "iobit-vscode", "hibit-vscode"]
+        x: ["Moderate-epic", "Moderate-vscode", "Advanced-epic", "Advanced-vscode"]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - shell: pwsh
-        run: ./.github/wip/tool.ps1 ${{ matrix.x }}
-        timeout-minutes: 11
+        run: ./.github/wip/revo.ps1 ${{ matrix.x }}
+        timeout-minutes: 12
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: tool-${{ matrix.x }}
+          name: revo-${{ matrix.x }}
           path: out
           retention-days: 3
