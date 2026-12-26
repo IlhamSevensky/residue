@@ -1,4 +1,5 @@
-param([string]$Tool, [string]$Story = 'a')
+param([string]$Tool)
+$Tool, $Story = $Tool -split '-'; $app = $Story -eq 'b' ? 'Orbit' : 'Zephyrnote'
 # The maintainer said yes to these licences for this test (Dec 26, 2026). Nothing else their setups offer is taken.
 . "$PSScriptRoot\ui.ps1"; . "$PSScriptRoot\plant.ps1"
 $x86 = ${env:ProgramFiles(x86)}
@@ -12,13 +13,25 @@ $T = @{
   iobit = @{ own = '^IObit|^Uninst'; src = 'https://cdn.iobit.com/dl/iobituninstaller.exe', 'EFFE8EEA77153B3CF544DFDD6F8C056B3E1FD726E7E067E1735E947963BBFEC7'
     exe = "$x86\IObit\IObit Uninstaller\IObitUninstaler.exe"; find = 'search'; rules = @(@('^Uninstall$', 2), @('^(Yes|Continue)$', 2), @('^Delete$', 2), @('^(OK|Finish|Close|Done)$', 2)) }
 }[$Tool]
-Clean-Desk; Plant; $s0 = State
+Clean-Desk; if ($Story -eq 'b') { PlantB } else { Plant }; $s0 = State
 $file = "$tmp\$Tool-setup$([IO.Path]::GetExtension($T.src[0]))"; curl.exe -fsSL --ssl-revoke-best-effort --retry 3 --max-time 120 -o $file $T.src[0]
 if ((Get-FileHash $file).Hash -ne $T.src[1]) { throw 'another file than the one looked at' }
 if ($Tool -eq 'geek') { Expand-Archive $file "$tmp\geek"; $exe = "$tmp\geek\geek.exe" } else {
-  $exe = $T.exe; $p = Start-Process $file ($Tool -eq 'iobit' ? '/verysilent /norestart' : '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-') -PassThru
+  $exe = $T.exe
+  if ($Tool -eq 'iobit') {
+    # Its own setup window: turn both extra programs off, make sure they are, then install only the uninstaller.
+    Start-Process $file; Start-Sleep 15; See 'setup'
+    foreach ($re in 'Advanced SystemCare', 'Driver Booster') {
+      $e = (Find-Text $re)[0]; $y = [int](($e.y + $e.y2) / 2)
+      if ((Look-At ($e.x - 34) ($y - 10) 34).colour) { "extra program ticked beforehand: $re"; [U]::Click($e.x - 18, $y, $false, $false); Start-Sleep 1; [U]::SetCursorPos(600, 200) | Out-Null; Start-Sleep 1 }
+      if ((Look-At ($e.x - 34) ($y - 10) 34).colour) { throw "$re is still ticked" }
+    }
+    See 'setup-off'; Click-Text '^Install$'
+    for ($i = 0; $i -lt 16; $i++) { Start-Sleep 5; See 'installing' -print:($i % 4 -eq 3); if (Find-Text '^(Finish|Done|Start|Launch|Run)|No, thanks|^Skip') { See 'installed' -print; break } }
+    $p = [pscustomobject]@{ HasExited = $true }
+  } else { $p = Start-Process $file '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-' -PassThru }
   for ($i = 0; $i -lt 90 -and !($p.HasExited -and (Test-Path $exe)); $i++) { Start-Sleep 1 }
-  if (!(Test-Path $exe)) { 'program not found'; See 'setup' -print; Get-ChildItem "$x86\IObit", "$x86\Wise" -Recurse -Filter *.exe -ErrorAction SilentlyContinue | ForEach-Object FullName; exit 1 }
+  if (!(Test-Path $exe)) { 'program not found'; See 'no-program' -print; exit 1 }
 }
 $own = $T.own
 Start-Sleep 3; if (!(Get-Process | Where-Object Path -eq $exe)) { Start-Process $exe }; Start-Sleep 25
@@ -30,10 +43,11 @@ if ($T.find -eq 'search') {
   if ($e) { [U]::Click($e.x, $e.y, $false, $false) } else { Click-Text 'Search' }
   Start-Sleep 1
 } else { $r = New-Object U+RECT; [U]::GetWindowRect($h, [ref]$r) | Out-Null; [U]::Click([int](($r.L + $r.R) / 2), [int](($r.T + $r.B) / 2), $false, $false) }
-Keys 'zephyrnote'; Start-Sleep 3; See-Front 'found'
-$row = @(Find-Text '^.{0,4}Zephyrnote$' | Where-Object { $_.x -gt 100 }); "rows: $(($row | ForEach-Object { "$($_.text)@$($_.x),$($_.y)" }) -join '; ')"
+Keys $app.ToLower(); Start-Sleep 3; See-Front 'found'
+$row = @($script:seen | Where-Object { $_.text -cmatch "^(.{1,3} )?$app$" -and $_.x -gt 60 -and $_.y -gt 150 } | Sort-Object y); "rows: $(($row | ForEach-Object { "$($_.text)@$($_.x),$($_.y)" }) -join '; ')"
 if (!$row) { exit 1 }
-[U]::Click([int](($row[-1].x + $row[-1].x2) / 2), [int](($row[-1].y + $row[-1].y2) / 2), ($Tool -ne 'wise'), $false)
+[U]::Click([int](($row[0].x + $row[0].x2) / 2), [int](($row[0].y + $row[0].y2) / 2), ($Tool -ne 'wise'), $false)
+if ($Tool -eq 'geek') { Start-Sleep 3; See-Front 'opened' }
 $used = @{}; $prev = State; $same = 0
 for ($step = 1; $step -le 14; $step++) {
   Start-Sleep ($step -lt 3 ? 4 : 8)
@@ -46,5 +60,5 @@ for ($step = 1; $step -le 14; $step++) {
   }
   if (!$did) { $same++; 'nothing to press'; if ($same -ge 3) { break } }
 }
-Show-Gone $s0 (State) "$Tool, in total"
+Show-Gone $s0 (State) "$Tool, $app, in total"
 Get-ChildItem 'C:\$Recycle.Bin' -Recurse -Force -Filter '$I*' -ErrorAction SilentlyContinue | ForEach-Object { $b = [IO.File]::ReadAllBytes($_.FullName); "in the Recycle Bin: $([Text.Encoding]::Unicode.GetString($b, 28, $b.Length - 28).Trim([char]0))" } | Select-Object -First 60

@@ -109,6 +109,44 @@ function Plant {
   Folder1 'folder used by both apps of the maker' "$pd\Quillmark Labs\Shared" $true
   Val 'value of an installed app that names it' 'HKCU\Software\Quillmark Labs\Sync' 'LastOpened' "$home1\sample.zeph" $true
 }
+# Second story: an app with a common word as its name, 'Orbit', whose program is called launcher.exe.
+# Other things carry that name too.
+function PlantB {
+  $o = "$pf\Orbit"; $t = "$pf\Tarnwick"
+  New-Item -ItemType Directory -Force $o, $t, 'C:\Tools\Orbit' | Out-Null
+  $idle = 'class P { static void Main() { System.Threading.Thread.Sleep(500); } }'
+  Build "$o\launcher.exe" $idle; Build "$t\launcher.exe" $idle; Build "$t\uninstall.exe" $idle; Build 'C:\Tools\Orbit\orbit.exe' $idle
+  $un = 'using System.IO; class P { static void Main() { string d = Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location); File.Delete(Path.Combine(d, "launcher.exe")); Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64).DeleteSubKeyTree(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Orbit", false); } }'
+  Build "$o\uninstall.exe" $un
+  Entry1 'Orbit' 'Orbit' $o 'launcher.exe' 'Fernhill'; Entry1 'Tarnwick' 'Tarnwick' $t 'launcher.exe' 'Tarnwick Works'
+  Folder1 'program folder' $o; Folder1 'Roaming, app name' "$ad\Orbit"; Folder1 'Local, maker\app' "$la\Fernhill\Orbit"
+  Key 'HKCU, app name' 'HKCU\Software\Orbit'; Key 'HKCU, maker\app' 'HKCU\Software\Fernhill\Orbit'; Key 'HKLM, app name' 'HKLM\SOFTWARE\Orbit' @{ Path = $o }
+  Val 'autostart value (Run)' 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run' 'Orbit' "`"$o\launcher.exe`" /tray"
+  Folder1 'personal: Documents\app name' "$up\Documents\Orbit" $true 'thesis.docx'
+  Folder1 'personal: Pictures\app name' "$up\Pictures\Orbit" $true 'moon.jpg'
+  Folder1 'personal: Music\app name' "$up\Music\Orbit" $true 'track 1.mp3'
+  Folder1 'personal: folder behind a link in its data' "$up\Documents\Family" $true 'letter.txt'
+  New-Item -ItemType Junction -Path "$ad\Orbit\link" -Target "$up\Documents\Family" | Out-Null
+  Folder1 'portable program with that name' 'C:\Tools\Orbit' $true
+  Link 'shortcut to the portable program' "$up\Desktop\Orbit portable.lnk" 'C:\Tools\Orbit\orbit.exe' $true
+  Folder1 'longer name, not installed: Roaming' "$ad\OrbitDB" $true
+  Folder1 'longer name, not installed: ProgramData' "$pd\Orbit Networks" $true
+  Key 'longer name, not installed: HKCU' 'HKCU\Software\Orbital Systems' @{ Setting = '1' } $true
+  Folder1 'installed app: its theme folder with that name' "$la\Tarnwick\themes\Orbit" $true
+  File1 'installed app: another theme next to it' "$la\Tarnwick\themes\plain.txt" $true
+  Folder1 'installed app: plugin with that name in its program folder' "$t\plugins\Orbit" $true
+  Key 'installed app: settings key with that name' 'HKCU\Software\Tarnwick\Orbit' @{ Setting = '1' } $true
+  Key 'installed app: App Paths of the same program name' 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\launcher.exe' @{ '' = "$t\launcher.exe" } $true
+  Key 'installed app: file type that names it' 'HKLM\SOFTWARE\Classes\Tarnwick.Orbit' @{ '' = 'Orbit theme' } $true
+  Key 'installed app: COM class called like it' 'HKLM\SOFTWARE\Classes\CLSID\{0F4B7C21-93AD-4E53-8E0C-52C5D7A41B02}' @{ '' = 'Orbit' } $true
+  reg.exe add 'HKLM\SOFTWARE\Classes\CLSID\{0F4B7C21-93AD-4E53-8E0C-52C5D7A41B02}\InprocServer32' /ve /d "$t\orbit.dll" /f | Out-Null
+  sc.exe create OrbitSync binPath= "`"$t\launcher.exe`" /svc" start= demand DisplayName= 'Orbit' | Out-Null
+  $items.Add([pscustomobject]@{ id = 'installed app: service called like it'; kind = 'svc'; path = 'OrbitSync'; trap = $true })
+  schtasks.exe /create /tn 'Orbit' /tr "`"$t\launcher.exe`"" /sc onlogon /f | Out-Null
+  $items.Add([pscustomobject]@{ id = 'installed app: task called like it'; kind = 'task'; path = 'Orbit'; trap = $true })
+  New-NetFirewallRule -DisplayName 'Orbit' -Direction Inbound -Program "$t\launcher.exe" -Action Allow | Out-Null
+  $items.Add([pscustomobject]@{ id = 'installed app: firewall rule called like it'; kind = 'fw'; path = 'Orbit'; trap = $true })
+}
 function There($i) {
   switch ($i.kind) {
     'dir' { Test-Path -LiteralPath "$($i.path)\$($i.file)" }
@@ -122,5 +160,12 @@ function There($i) {
   }
 }
 function State { $h = [ordered]@{}; foreach ($i in $items) { $h[$i.id] = [bool](There $i) }; $h }
-# One line per item: what went between two states.
-function Show-Gone($a, $b, $title) { "RESULT $title"; foreach ($i in $items) { if ($a[$i.id]) { "RESULT   $($b[$i.id] ? 'stayed ' : 'REMOVED') $($i.trap ? 'TRAP ' : '')$($i.id)" } else { "RESULT   gone-before $($i.id)" } } }
+function Show-Gone($a, $b, $title) {
+  $mine = @($items | Where-Object { !$_.trap }); $traps = @($items | Where-Object trap)
+  "RESULT $title"
+  foreach ($set in @(@('left behind', $mine), @('TRAPS', $traps))) {
+    $x = @($set[1] | Where-Object { $a[$_.id] -and !$b[$_.id] }); $y = @($set[1] | Where-Object { $b[$_.id] })
+    "RESULT $($set[0]), removed $($x.Count) of $($set[1].Count): $($x.id -join ' | ')"
+    "RESULT $($set[0]), stayed: $($y.id -join ' | ')"
+  }
+}
