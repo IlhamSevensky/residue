@@ -29,7 +29,8 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   `\Microsoft` are shown but protected.
 - Windows readers for the registry (64-bit and 32-bit views), services, Windows
   Installer and drive types.
-- `residue scan` command with a summary and a JSON report.
+- `residue scan` command with a summary and a JSON report. Protected findings are
+  labelled Protected with the reason, and not counted as safe to remove.
 - Branch and release rules (CONTRIBUTING.md), a Release workflow that tags and
   publishes `residue.exe`, a daily `cargo audit` check, and `whats-new.json` for
   the in-app "What's new".

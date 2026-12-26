@@ -109,28 +109,39 @@ fn scan(json: bool, out: Option<PathBuf>) -> Result<()> {
         println!("No leftovers found.");
     }
     for f in &report.findings {
-        let lock = if f.protected.is_some() {
-            " [protected]"
+        // A protected finding can never be selected, so it gets its own label.
+        let label = if f.protected.is_some() {
+            "Protected"
         } else {
-            ""
+            f.class.label()
         };
-        println!(
-            "{:<14} {}  {}{}",
-            f.class.label(),
-            f.app_guess,
-            f.target.display(),
-            lock
-        );
+        println!("{:<14} {}  {}", label, f.app_guess, f.target.display());
         for e in &f.evidence {
             println!("               - {}", e.detail);
         }
+        if let Some(why) = &f.protected {
+            println!("               - Left alone: {why}");
+        }
     }
+    let open = |c: EvidenceClass| {
+        report
+            .findings
+            .iter()
+            .filter(|f| f.class == c && f.protected.is_none())
+            .count()
+    };
+    let protected = report
+        .findings
+        .iter()
+        .filter(|f| f.protected.is_some())
+        .count();
     println!();
     println!(
-        "{} safe to remove, {} check first, {} your call. Nothing was changed.",
-        report.count(EvidenceClass::Proof),
-        report.count(EvidenceClass::Strong),
-        report.count(EvidenceClass::Weak)
+        "{} safe to remove, {} check first, {} your call, {} protected. Nothing was changed.",
+        open(EvidenceClass::Proof),
+        open(EvidenceClass::Strong),
+        open(EvidenceClass::Weak),
+        protected
     );
     println!("Report: {}", path.display());
     Ok(())

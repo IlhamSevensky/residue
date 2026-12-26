@@ -23,7 +23,7 @@ pub fn clean_app_name(name: &str) -> String {
         .replace("(TM)", "")
         .replace(['®', '™'], "");
     // Drop bracketed parts.
-    for (open, close) in [('(', ')'), ('[', ']')] {
+    for (open, close) in [('(', ')'), ('[', ']'), ('{', '}')] {
         while let (Some(a), Some(b)) = (s.find(open), s.find(close)) {
             if b > a {
                 s.replace_range(a..=b, "");
@@ -93,6 +93,10 @@ mod tests {
             "Bluefin Photo Editor"
         );
         assert_eq!(clean_app_name("Tool [beta] 64-bit"), "Tool");
+        assert_eq!(
+            clean_app_name("VendorUpdateTask{386EB828-4B9D-4E98-A4F6-79C7C2A84FCA}"),
+            "VendorUpdateTask"
+        );
         assert_eq!(clean_app_name("7-Zip"), "7-Zip");
     }
 
