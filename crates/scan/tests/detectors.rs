@@ -1061,3 +1061,58 @@ fn cloud_test_findings_with_real_apps() {
         "no dotnet or nuget on PATH: {shown:?}"
     );
 }
+
+#[test]
+fn runtimes_and_owned_data_folders_and_progress() {
+    let local = r"C:\Users\Ann\AppData\Local";
+    let mut f = Fake::new()
+        .exists(r"C:\Program Files\Epic Games\Launcher\uninstall.exe")
+        .exists(r"C:\Program Files\Microsoft Visual Studio\setup.exe");
+    let mut epic = entry(
+        "Epic Games Launcher",
+        r"C:\Program Files\Epic Games\Launcher\uninstall.exe",
+        r"C:\Program Files\Epic Games\Launcher",
+    );
+    epic.display_name = "Epic Games Launcher".into();
+    let mut vs = entry(
+        "Visual Studio Community 2022",
+        r"C:\Program Files\Microsoft Visual Studio\setup.exe",
+        r"C:\Program Files\Microsoft Visual Studio",
+    );
+    vs.display_name = "Visual Studio Community 2022".into();
+    f.uninstall = vec![epic, vs];
+    f.env_list = vec![("ANDROID_HOME".into(), r"D:\nowhere\sdk".into())];
+    f.dirs.insert(
+        local.to_lowercase(),
+        vec![
+            dir(local, "babl-0.1", None, false),
+            dir(local, "gtk-3.0", None, false),
+            dir(local, "UnrealEngineLauncher", None, false),
+            dir(local, "AzureFunctionsTools", None, false),
+            dir(local, "Android", None, false),
+            dir(local, "Old Painter", None, false),
+        ],
+    );
+    let steps = std::cell::RefCell::new(Vec::new());
+    let (r, _) =
+        residue_scan::scan_with_progress(&f, &config(), &|p, _| steps.borrow_mut().push(p));
+    let find = |name: &str| r.findings.iter().find(|x| x.app_guess == name);
+    let shown: Vec<&str> = r.findings.iter().map(|x| x.app_guess.as_str()).collect();
+    // Runtimes many apps share are left alone, whatever their version.
+    for name in ["babl-0.1", "gtk-3.0"] {
+        let x = find(name).unwrap_or_else(|| panic!("{name}: {shown:?}"));
+        assert!(x.protected.is_some(), "{name}");
+    }
+    // Data folders named after something else are claimed by their owner.
+    for name in ["UnrealEngineLauncher", "AzureFunctionsTools", "Android"] {
+        assert!(find(name).is_none(), "{name}: {shown:?}");
+    }
+    assert!(find("Old Painter").is_some(), "{shown:?}");
+    // The progress moves while folders are checked, and never goes back.
+    let steps = steps.into_inner();
+    assert!(steps.windows(2).all(|w| w[0] <= w[1]), "{steps:?}");
+    assert!(
+        steps.iter().filter(|p| **p > 0.62 && **p < 0.92).count() >= 3,
+        "{steps:?}"
+    );
+}

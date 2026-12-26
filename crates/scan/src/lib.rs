@@ -93,7 +93,7 @@ pub fn scan_with_progress(
     s.file_types();
     s.fonts();
     progress(0.55, "Checking folders…");
-    unclaimed::detect(&mut s);
+    unclaimed::detect(&mut s, progress);
     recorded::detect(&mut s);
     progress(0.97, "Preparing results…");
 

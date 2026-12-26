@@ -89,12 +89,18 @@ const RECENT_DAYS: u32 = 30;
 /// which app still needs them, so they are shown as protected.
 const SHARED_COMPONENTS: &[&str] = &[
     "appsflyer",
+    "babl",
+    "branchio",
     "cef",
     "chromium",
     "crashreportclient",
     "easyanticheat",
     "easyanticheateos",
+    "fontconfig",
     "frostbite",
+    "gegl",
+    "gsettings",
+    "gtk",
     "modio",
     "qtproject",
     "redengine",
@@ -110,12 +116,20 @@ const SHARED_COMPONENTS: &[&str] = &[
 /// "Microsoft" or "Windows".
 const WINDOWS_PARTS: &[&str] = &["crossdevice", "edge"];
 
-/// Data and cache folders of developer tools that are named after something
-/// other than the tool's program, with the programs that own them. Claimed
-/// while one of those programs is on PATH.
+/// Data and cache folders named after something other than the program that
+/// uses them, with their owners. Claimed while an owner is on PATH or
+/// installed (by name), or an environment variable is named after the folder
+/// (ANDROID_HOME, NUGET_PACKAGES).
 const TOOL_DATA: &[(&str, &[&str])] = &[
-    ("android", &["adb", "sdkmanager", "emulator"]),
-    ("azurefunctionstools", &["func"]),
+    (
+        "android",
+        &["adb", "sdkmanager", "emulator", "androidstudio"],
+    ),
+    (
+        "azurefunctionstools",
+        &["func", "azurefunctionscoretools", "visualstudio"],
+    ),
+    ("unrealenginelauncher", &["epicgameslauncher"]),
     ("chocolateyhttpcache", &["choco"]),
     ("shimgen", &["choco"]),
     ("nuget", &["nuget", "dotnet"]),
@@ -124,7 +138,8 @@ const TOOL_DATA: &[(&str, &[&str])] = &[
 
 /// Why a folder or key is shown but never offered, by name.
 pub(crate) fn left_alone_by_name(name: &str) -> Option<String> {
-    let k = key(name);
+    // babl-0.1, gtk-3.0: the runtime's name without its version.
+    let k = key(name.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.' || c == '-'));
     if SHARED_COMPONENTS.contains(&k.as_str()) {
         Some("A shared component that many apps use".into())
     } else if WINDOWS_PARTS.contains(&k.as_str()) {
@@ -378,12 +393,8 @@ pub(crate) fn alive(s: &Scan) -> Alive {
             }
         }
     }
-    for (folder, programs) in TOOL_DATA {
-        if programs.iter().any(|p| on_path.contains(*p)) {
-            a.exact.insert((*folder).to_string());
-        }
-    }
-    a.exact.extend(on_path.into_iter().filter(|k| k.len() >= 3));
+    a.exact
+        .extend(on_path.iter().filter(|k| k.len() >= 3).cloned());
     for g in crate::launchers::games(s.view, &s.inv) {
         if s.without.is_some_and(|r| r.app.id == g.id()) {
             continue;
@@ -435,6 +446,16 @@ pub(crate) fn alive(s: &Scan) -> Alive {
             a.name(&program, Some(&app));
         }
     }
+    let env_names: Vec<String> = s.view.env_vars().iter().map(|(k, _)| key(k)).collect();
+    for (folder, owners) in TOOL_DATA {
+        let owned = owners
+            .iter()
+            .any(|o| on_path.contains(*o) || a.names.iter().any(|(n, _)| n.starts_with(o)))
+            || env_names.iter().any(|e| e.starts_with(folder));
+        if owned {
+            a.exact.insert((*folder).to_string());
+        }
+    }
     a
 }
 
@@ -462,9 +483,11 @@ pub(crate) fn roots(s: &Scan) -> Vec<String> {
     out
 }
 
-pub(crate) fn detect(s: &mut Scan) {
+pub(crate) fn detect(s: &mut Scan, progress: &dyn Fn(f32, &str)) {
     let alive = alive(s);
-    folders(s, &alive);
+    progress(0.62, "Checking folders…");
+    folders(s, &alive, progress);
+    progress(0.92, "Checking folders…");
     // Forget folders that are gone; keep the rest, also for uninstalled apps.
     let view = s.view;
     s.history
@@ -557,7 +580,8 @@ pub(crate) fn is_system_dir(name: &str) -> bool {
         || k.starts_with("regid")
 }
 
-fn folders(s: &mut Scan, alive: &Alive) {
+/// Checks the folders in every root, moving the progress from 62% to 92%.
+fn folders(s: &mut Scan, alive: &Alive, progress: &dyn Fn(f32, &str)) {
     let today: String = residue_core::time::rfc3339(std::time::SystemTime::now())
         .chars()
         .take(10)
@@ -565,17 +589,29 @@ fn folders(s: &mut Scan, alive: &Alive) {
     let mut items = 0;
     let mut errors = Vec::new();
     let mut any = false;
+    let mut listed = Vec::new();
     for root in roots(s) {
-        let dirs = match s.view.list_dirs(&root) {
-            Ok(d) => d,
-            Err(e) => {
-                errors.push(format!("{root}: {}", e.reason));
-                continue;
-            }
-        };
+        match s.view.list_dirs(&root) {
+            Ok(d) => listed.push(d),
+            Err(e) => errors.push(format!("{root}: {}", e.reason)),
+        }
+    }
+    let total = listed.iter().map(Vec::len).sum::<usize>().max(1);
+    let mut done = 0usize;
+    let mut shown = 0u32;
+    for dirs in listed {
         any = true;
         items += dirs.len();
         for d in dirs {
+            done += 1;
+            let pct = (done * 100 / total) as u32;
+            if pct > shown {
+                shown = pct;
+                progress(
+                    0.62 + 0.30 * done as f32 / total as f32,
+                    "Checking folders…",
+                );
+            }
             if d.is_link || is_system_dir(&d.name) {
                 continue;
             }

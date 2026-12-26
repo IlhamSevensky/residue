@@ -98,6 +98,13 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   found (new evidence kind `empty_folder`); folders that environment variables
   such as PATH point to, and data folders of developer tools on PATH (Android
   SDK, Azure Functions tools, Chocolatey, NuGet, pipx, kind), count as in use.
+- From the test with popular apps: folders of shared runtimes and SDKs (GTK,
+  babl, GEGL, fontconfig, GSettings, Branch) are shown as protected, whatever
+  their version number; a data folder named after something else also counts as
+  in use while its app is installed or an environment variable names it (Epic's
+  `UnrealEngineLauncher`, Android SDK with `ANDROID_HOME`, Azure Functions tools
+  with Visual Studio); the scan's progress now moves while folders are checked
+  instead of standing at 55%.
 - Plainer wording throughout the app and the command line, closer to how
   Windows words things: "Show details", "0 bytes", short item explanations.
 - Tuned against real scans: App Paths is read once (it is shared between
