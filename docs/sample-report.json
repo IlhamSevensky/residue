@@ -1,0 +1,271 @@
+{
+  "schema_version": 1,
+  "tool_version": "0.0.0-staging+sample",
+  "channel": "staging",
+  "scanned_at": "2026-12-26T09:20:00Z",
+  "machine": {
+    "os": "Windows 11 (build 26100)",
+    "elevated": false
+  },
+  "coverage": [
+    {
+      "source": "startup_run_values",
+      "status": "read",
+      "items": 9
+    },
+    {
+      "source": "uninstall_entries",
+      "status": "read",
+      "items": 212
+    },
+    {
+      "source": "services",
+      "status": "read",
+      "items": 301
+    },
+    {
+      "source": "shortcuts",
+      "status": "read",
+      "items": 143
+    },
+    {
+      "source": "scheduled_tasks",
+      "status": "read",
+      "items": 188
+    },
+    {
+      "source": "leftover_folders",
+      "status": "read",
+      "items": 96
+    }
+  ],
+  "findings": [
+    {
+      "id": "f-0001",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Run",
+        "name": "HarborVPN"
+      },
+      "app_guess": "Harbor VPN",
+      "class": "proof",
+      "score": 100,
+      "would_preselect": true,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Starts C:\\Program Files\\Harbor VPN\\tray.exe, which no longer exists"
+        }
+      ],
+      "verdict": "Startup entry for a program that no longer exists. Removing it only stops a failed start when you sign in.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "f-0002",
+      "target": {
+        "kind": "task",
+        "path": "\\HarborVPN\\UpdateCheck"
+      },
+      "app_guess": "Harbor VPN",
+      "class": "proof",
+      "score": 95,
+      "would_preselect": true,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Starts C:\\Program Files\\Harbor VPN\\update.exe, which no longer exists"
+        }
+      ],
+      "verdict": "Scheduled task for a program that no longer exists, so it fails every time it runs. Removing it stops the failed runs.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "f-0003",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\BluefinPhoto"
+      },
+      "app_guess": "Bluefin Photo Editor",
+      "class": "proof",
+      "score": 95,
+      "would_preselect": true,
+      "evidence": [
+        {
+          "kind": "uninstaller_missing",
+          "detail": "Its uninstaller C:\\Program Files\\Bluefin\\unins000.exe no longer exists"
+        },
+        {
+          "kind": "install_location_missing",
+          "detail": "Its install folder C:\\Program Files\\Bluefin no longer exists"
+        }
+      ],
+      "verdict": "Entry in Installed apps for a program that is already gone. Removing it only removes the dead entry from the list.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "f-0004",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Users\\Ann\\AppData\\Roaming\\Bluefin Apps"
+      },
+      "app_guess": "Bluefin Photo Editor",
+      "class": "strong",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app, service, task, shortcut or startup entry uses this folder"
+        },
+        {
+          "kind": "owner_uninstalled",
+          "detail": "Bluefin Photo Editor used it (last seen installed on 2026-03-03) and is no longer installed"
+        }
+      ],
+      "verdict": "Folder that Bluefin Photo Editor used. That app is no longer installed, so this is most likely what it left behind.",
+      "protected": null,
+      "size_bytes": 671088640
+    },
+    {
+      "id": "f-0005",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Users\\Ann\\AppData\\Local\\Pixelforge"
+      },
+      "app_guess": "Pixelforge",
+      "class": "strong",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app, service, task, shortcut or startup entry uses this folder"
+        },
+        {
+          "kind": "owner_uninstalled",
+          "detail": "Pixelforge used it (last seen installed on 2026-08-14) and is no longer installed"
+        },
+        {
+          "kind": "untouched",
+          "detail": "Nothing directly in it has changed for 412 days"
+        }
+      ],
+      "verdict": "Folder that Pixelforge used. That app is no longer installed, so this is most likely what it left behind.",
+      "protected": null,
+      "size_bytes": 1181116006
+    },
+    {
+      "id": "f-0006",
+      "target": {
+        "kind": "service",
+        "name": "KestrelUpdateSvc"
+      },
+      "app_guess": "Kestrel Game Launcher",
+      "class": "proof",
+      "score": 95,
+      "would_preselect": true,
+      "evidence": [
+        {
+          "kind": "service_binary_missing",
+          "detail": "Its program C:\\Program Files (x86)\\Kestrel\\updater.exe no longer exists"
+        }
+      ],
+      "verdict": "Service whose program file is gone, so it fails every time it starts. Removing it stops the failed starts.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "f-0007",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Users\\Ann\\AppData\\LocalLow\\Kestrel Interactive"
+      },
+      "app_guess": "Kestrel Game Launcher",
+      "class": "weak",
+      "score": 50,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app, service, task, shortcut or startup entry uses this folder"
+        },
+        {
+          "kind": "untouched",
+          "detail": "Nothing directly in it has changed for 530 days"
+        }
+      ],
+      "verdict": "Folder that no installed app seems to use. It may belong to an app you removed, or to a portable app you still use, so check before removing it.",
+      "protected": null,
+      "size_bytes": 325058560
+    },
+    {
+      "id": "f-0008",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Users\\Ann\\AppData\\Local\\Packages\\Northwind.Notes_8wekyb3d8bbwe"
+      },
+      "app_guess": "Northwind.Notes",
+      "class": "weak",
+      "score": 50,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "package_not_installed",
+          "detail": "Data of a Store app that is not installed for you any more"
+        }
+      ],
+      "verdict": "Settings and data a Store app left behind. If you install the app again it starts fresh.",
+      "protected": null,
+      "size_bytes": 48234496
+    },
+    {
+      "id": "f-0009",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\OldVendor"
+      },
+      "app_guess": "OldVendor",
+      "class": "weak",
+      "score": 25,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app or publisher has this name"
+        }
+      ],
+      "verdict": "Your settings for a program that no longer seems to be installed. Removing it only loses those settings.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "f-0010",
+      "target": {
+        "kind": "task",
+        "path": "\\Microsoft\\Windows\\UpdateOrchestrator\\USO_UxBroker"
+      },
+      "app_guess": "USO_UxBroker",
+      "class": "proof",
+      "score": 95,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Starts C:\\Windows\\System32\\MusNotification.exe, which no longer exists"
+        }
+      ],
+      "verdict": "Scheduled task for a program that no longer exists.",
+      "protected": "Windows' own scheduled task",
+      "size_bytes": null
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+name: Screenshots
+
+# Draft only: takes README pictures of the app on Windows, showing
+# docs/sample-report.json (made-up apps, not anyone's PC).
+on:
+  push:
+    branches: [readme-shots]
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked -p residue-app
+      - name: Take screenshots
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+          New-Item -Path $key -Force | Out-Null
+          function Shot($name, $theme, $preview) {
+            Set-ItemProperty -Path $key -Name AppsUseLightTheme -Value $theme -Type DWord
+            if ($preview) { $env:RESIDUE_PREVIEW_REPORT = "$PWD\docs\sample-report.json" } else { Remove-Item Env:RESIDUE_PREVIEW_REPORT -ErrorAction SilentlyContinue }
+            $p = Start-Process target\release\residue-app.exe -PassThru
+            Start-Sleep -Seconds 10
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$name.png", [System.Drawing.Imaging.ImageFormat]::Png)
+            Stop-Process -Id $p.Id -Force
+            Start-Sleep -Seconds 2
+            $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$name.png"))
+            Write-Output "SHOT-BEGIN $name"
+            for ($i = 0; $i -lt $b64.Length; $i += 3000) { Write-Output ("SHOT " + $b64.Substring($i, [Math]::Min(3000, $b64.Length - $i))) }
+            Write-Output "SHOT-END $name"
+          }
+          Shot 'home-dark' 0 $false
+          Shot 'results-dark' 0 $true
+          Shot 'home-light' 1 $false
+          Shot 'results-light' 1 $true
