@@ -19,16 +19,3 @@ jobs:
       - run: cargo test -p residue-winops --test lifecycle --locked -- --nocapture --test-threads=1
         continue-on-error: true
         timeout-minutes: 12
-  app:
-    runs-on: windows-latest
-    timeout-minutes: 40
-    env:
-      RESIDUE_COMMIT: ${{ github.sha }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo build --release --locked -p residue-cli -p residue-app
-      - shell: pwsh
-        timeout-minutes: 12
-        run: ./.github/wip/app.ps1

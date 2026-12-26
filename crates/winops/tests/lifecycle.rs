@@ -165,6 +165,11 @@ fn seal(n: &str) -> RegistrySeal {
     RegistrySeal { key: format!(r"SOFTWARE\ResidueLifecycle\{n}-{}", std::process::id()) }
 }
 
+/// A record as long as that of a normal removal: more than fits next to its name.
+fn long(target: Target) -> Picked {
+    Picked { app: "Harbor Sketch ".repeat(700), ..pick(target) }
+}
+
 #[test]
 fn a_full_disk() {
     if !on() { return; }
@@ -174,42 +179,40 @@ fn a_full_disk() {
         let s = seal("full");
         let seal: &dyn Seal = if sealed { &s } else { &NoSeal };
         let store = Store { root: d.at("quarantine"), scope: if sealed { Scope::Machine } else { Scope::User }, ops: &WindowsOps, seal, guard: &|_| Ok(()) };
+        let clean = || { let _ = fs::remove_dir_all(d.at("quarantine")); if d.at("fill").exists() { d.empty(); } };
+        let short = |r: Result<Manifest, OpError>| match r { Ok(m) => format!("Ok, item {:?}", m.items[0].state), Err(e) => format!("ERROR {e:?}") };
+        let short2 = |r: Result<(Manifest, Vec<(u32, OpError)>), OpError>| match r { Ok((m, p)) => format!("Ok, item {:?}, problems {p:?}", m.items[0].state), Err(e) => format!("ERROR {e:?}") };
+        let batch = || fs::read_dir(d.at("quarantine")).unwrap().flatten().find(|e| e.path().is_dir()).unwrap().file_name().to_string_lossy().into_owned();
         // 1. Full from the start.
         let t = folder(&d, "Harbor One");
         d.fill();
-        println!("filled, free: {}", d.free());
-        let r = store.remove("g", &[pick(t.clone())], &hooks(&|_| {}));
-        println!("1 remove on a full disk: {:?}; item still there: {}", r.as_ref().map(|m| m.items[0].state), d.at("Harbor One").exists());
+        println!("1 full from the start, free {}: remove: {}; item at its place: {}", d.free(), short(store.remove("g", &[long(t)], &hooks(&|_| {}))), d.at("Harbor One").exists());
         println!("  list: {}", states(&store.list()));
-        d.empty();
-        for l in store.list() { if let Listed::Damaged { batch, .. } = l { let _ = store.discard(&batch); } }
+        clean();
         // 2. It fills up in the middle, right after the item was moved.
         let t = folder(&d, "Harbor Two");
-        let r = store.remove("g", &[pick(t.clone())], &hooks(&|s| if s == Step::Taken { d.fill() }));
-        println!("2 full after the move: remove says {:?}; item at its place: {}", r.as_ref().map(|m| m.items[0].state), d.at("Harbor Two").exists());
+        println!("2 full after the move: remove: {}; item at its place: {}", short(store.remove("g", &[long(t)], &hooks(&|s| if s == Step::Taken { d.fill() }))), d.at("Harbor Two").exists());
         println!("  list: {}", states(&store.list()));
-        let batch = fs::read_dir(d.at("quarantine")).unwrap().flatten().next().unwrap().file_name().to_string_lossy().into_owned();
-        for i in 0..2 {
-            println!("  restore try {i}: {:?}", store.restore(&batch, None).map(|(m, p)| (m.items[0].state, p)));
+        let b = batch();
+        for i in 1..3 {
+            println!("  restore, try {i}: {}", short2(store.restore(&b, None)));
             println!("  list: {}", states(&store.list()));
         }
         d.empty();
-        println!("  space again: list: {}", states(&store.list()));
-        println!("  restore: {:?}; item at its place: {}", store.restore(&batch, None).map(|(m, p)| (m.items[0].state, p)), d.at("Harbor Two").exists());
-        println!("  still in the quarantine folder: {}", d.at("quarantine").join(&batch).join(r"items\1\Harbor Two\data\drawing.txt").exists());
-        let _ = store.discard(&batch);
+        println!("  space again, list: {}", states(&store.list()));
+        println!("  the files are in the quarantine folder: {}", d.at("quarantine").join(&b).join(r"items\1\Harbor Two\data\drawing.txt").exists());
+        println!("  restore: {}; item at its place: {}", short2(store.restore(&b, None)), d.at("Harbor Two").exists());
+        clean();
         // 3. Emptying quarantine to get space back.
         let t = folder(&d, "Harbor Three");
         fs::write(d.at(r"Harbor Three\big.bin"), vec![1u8; 4 << 20]).unwrap();
-        let m = store.remove("g", &[pick(t.clone())], &hooks(&|_| {})).unwrap();
+        let m = store.remove("g", &[long(t)], &hooks(&|_| {})).unwrap();
         d.fill();
-        println!("3 delete permanently on a full disk: {:?}, free: {}", store.delete(&m.batch), d.free());
-        println!("  list: {}", states(&store.list()));
-        println!("  second try: {:?}", store.delete(&m.batch));
-        println!("  list: {}", states(&store.list()));
+        println!("3 delete permanently on a full disk: {:?}, free after: {}", store.delete(&m.batch), d.free());
+        println!("  second try: {:?}; list: {}", store.delete(&m.batch), states(&store.list()));
         d.empty();
         println!("  space again: {:?}; list: {}", store.delete(&m.batch), states(&store.list()));
-        let _ = store.discard(&m.batch);
+        clean();
     }
 }
 
@@ -290,29 +293,55 @@ fn the_power_goes_out() {
         let seen = look(&img, |r| format!("record: {:?}, in old place: {}, moved: {}", fs::read_to_string(r.join("manifest.json")), r.join(format!("Harbor{round}")).exists(), r.join(format!("Moved{round}")).exists()));
         println!("round {round} ({}): {seen}", if round % 2 == 1 { "record, then move" } else { "record only" });
     }
-    // Settings: a hive that lives on that drive.
-    for flush in [false, true] {
-        let hive = d.at("settings.dat");
-        println!("load: {}", run("reg", &["load", r"HKLM\ResiduePower", hive.to_str().unwrap()]).replace("\r\n", " "));
-        run("reg", &["add", r"HKLM\ResiduePower\Before", "/v", "x", "/d", "1", "/f"]);
+}
+
+/// Everything there is of a hive goes to disk.
+fn flush_hive(name: &str) {
+    use windows::core::HSTRING;
+    use windows::Win32::System::Registry::*;
+    // SAFETY: plain calls with live values.
+    unsafe {
+        let mut k = HKEY::default();
+        let a = RegOpenKeyExW(HKEY_LOCAL_MACHINE, &HSTRING::from(name), None, KEY_READ | KEY_WRITE, &mut k);
+        let b = RegFlushKey(k);
+        println!("flush: {a:?} {b:?}");
+        let _ = RegCloseKey(k);
+    }
+}
+
+#[test]
+fn the_power_goes_out_after_a_restore() {
+    if !on() { return; }
+    println!("\n== POWER CUT AFTER RESTORING SETTINGS");
+    let d = Disk::new("hive", 'Q', 24);
+    let hive = d.at("settings.dat");
+    run("reg", &["load", r"HKLM\ResiduePower", hive.to_str().unwrap()]);
+    let store = Store { root: d.at("quarantine"), scope: Scope::Machine, ops: &WindowsOps, seal: &NoSeal, guard: &|_| Ok(()) };
+    for (n, (wait, flush)) in [(3u64, false), (20, false), (3, true)].into_iter().enumerate() {
+        let name = format!("Harbor{n}");
+        run("reg", &["add", &format!(r"HKLM\ResiduePower\{name}"), "/v", "Theme", "/d", "dark", "/f"]);
+        let t = Target::RegKey { hive: Hive::LocalMachine, view: RegView::Native64, key: format!(r"ResiduePower\{name}") };
+        let m = store.remove("g", &[pick(t)], &hooks(&|_| {})).unwrap();
+        flush_hive("ResiduePower");
         d.flush();
-        std::thread::sleep(Duration::from_secs(8));
-        let name = format!("After{flush}");
-        run("reg", &["add", &format!(r"HKLM\ResiduePower\{name}"), "/v", "x", "/d", "1", "/f"]);
-        if flush { println!("flush: {}", ps(r"$k=[Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('ResiduePower',$true); $k.Flush(); $k.Close(); 'done'")); }
-        save(&d.at("restored.json"), &format!("restored {flush}"));
-        let img = d.cut("cut2.vhd");
-        std::thread::sleep(Duration::from_millis(500));
-        println!("unload: {}", run("reg", &["unload", r"HKLM\ResiduePower"]).replace("\r\n", " "));
+        let r = store.restore(&m.batch, None);
+        println!("{name}: removed {:?}, restored {:?}", m.items[0].state, r.map(|(m, p)| (m.items[0].state, p)));
+        if flush { flush_hive("ResiduePower"); }
+        std::thread::sleep(Duration::from_secs(wait));
+        // Any other program that saves a file safely brings the drive's own notes along.
+        save(&d.at("other.txt"), "x");
+        save(&d.at("other.txt"), "y");
+        let img = d.cut("cut3.vhd");
         let seen = look(&img, |r| {
             let l = run("reg", &["load", r"HKLM\ResidueSeen", r.join("settings.dat").to_str().unwrap()]);
-            let has = |n: &str| run("reg", &["query", &format!(r"HKLM\ResidueSeen\{n}")]).contains("REG_SZ");
-            let s = format!("{} key from long before: {}, newest key: {}, file record: {:?}", l.trim(), has("Before"), has(&name), fs::read_to_string(r.join("restored.json")));
+            let has = run("reg", &["query", &format!(r"HKLM\ResidueSeen\{name}")]).contains("REG_SZ");
             run("reg", &["unload", r"HKLM\ResidueSeen"]);
-            s
+            let left: Vec<_> = fs::read_dir(r.join("quarantine")).map(|d| d.flatten().map(|e| e.file_name()).collect()).unwrap_or_default();
+            format!("{} settings there: {has}; still in Quarantine: {left:?}", l.trim())
         });
-        println!("settings, flush {flush}: {seen}");
+        println!("{name}, {wait} s later, flushed {flush}: after the power cut: {seen}");
     }
+    println!("unload: {}", run("reg", &["unload", r"HKLM\ResiduePower"]).trim());
 }
 
 fn run(cmd: &str, args: &[&str]) -> String {
