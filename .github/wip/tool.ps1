@@ -7,7 +7,7 @@ $T = @{
   geek  = @{ own = '^geek'; src = 'https://geekuninstaller.com/geek.zip', 'EC3AC0EB12AE9D744DE10D3D220EAC83E6F6435D963B6373AE674405AAF85ACA'
     find = 'type'; rules = @(@('^(Yes)$', 3), @('^Finish', 2), @('^(Close|OK)$', 2)) }
   hibit = @{ own = '^HiBit'; src = 'https://www.hibitsoft.ir/HiBitUninstaller/HiBitUninstaller-setup-4.0.10.exe', 'EF4F82968D2AB81E574D8CDDD433C66190947BA5D28CA83BEC8034D124A007DC'
-    exe = "$x86\HiBit Uninstaller\HiBitUninstaller.exe"; find = 'search'; rules = @(@('^(Yes)$', 3), @('^Uninstall$', 1), @('^(Next|Scan)', 2), @('^Select All$', 1), @('^Delete', 2), @('^(Close|OK|Finish)$', 2)) }
+    exe = "$x86\HiBit Uninstaller\HiBitUninstaller.exe"; find = 'search'; rules = @(@('^(Yes)$', 3), @('^Uninstall$', 1), @('^(Next|Scan)', 2), @('^Select All$', 1), @('^Delete', 2), @('^Finish$', 1), @('^(Close|OK)$', 2)) }
   wise  = @{ own = '^WiseProg'; src = 'https://downloads.wisecleaner.com/soft/WPUSetup_3.2.7.271.exe', '38EB4C58EAC53AF4232702B77F4AE0F0D3BA6C2E179560E1F8853DCBCE43F2E1'
     exe = "$x86\Wise\Wise Program Uninstaller\WiseProgramUninstaller.exe"; find = 'search'; rules = @(@('Safe Uninstall', 1), @('^Yes$', 2), @('^(Next|Scan)', 2), @('^(Remove|Delete)( All)?$', 2), @('^(OK|Finish|Close)$', 2)) }
   iobit = @{ own = '^IObit|^Uninst'; src = 'https://cdn.iobit.com/dl/iobituninstaller.exe', 'EFFE8EEA77153B3CF544DFDD6F8C056B3E1FD726E7E067E1735E947963BBFEC7'
@@ -55,7 +55,7 @@ if (!$row) { exit 1 }
 [U]::Click([int](($row[0].x + $row[0].x2) / 2), [int](($row[0].y + $row[0].y2) / 2), ($Tool -ne 'wise'), $false)
 if ($Tool -eq 'geek') { Start-Sleep 3; See-Front 'opened' }
 $used = @{}; $prev = $isReal ? @{} : (State); $same = 0; $mid = $null
-for ($step = 1; $step -le 14; $step++) {
+for ($step = 1; $step -le ($isReal ? 34 : 14); $step++) {
   Start-Sleep ($step -lt 3 ? 4 : 8)
   See-Front "step-$step"; Show-Buttons "step-$step"; if ($step -gt 0 -and $step -lt 9) { Read-Tree "step-$step" }
   $now = $isReal ? @{} : (State); $gone = @($now.Keys | Where-Object { $prev[$_] -and !$now[$_] }); if ($gone) { "GONE at step $step`: $($gone -join '; ')" }; $prev = $now
@@ -68,6 +68,7 @@ for ($step = 1; $step -le 14; $step++) {
       Press-It $rule[0]; $used[$rule[0]]++; $did = $true; break
     }
   }
+  if (!$did -and $isReal -and $step -gt 1 -and (Entries-Of $a)) { 'still uninstalling'; continue }
   if (!$did) { $same++; 'nothing to press'; if ($same -ge 3) { break } }
 }
 if ($isReal) { if (!$mid) { 'nothing was offered for deleting'; $mid = Snap }; Say-Real $mid (Snap) $Tool; exit 0 }
