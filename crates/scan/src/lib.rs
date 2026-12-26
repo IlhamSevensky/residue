@@ -16,6 +16,10 @@ use residue_core::protect::{self, ProtectedRoots};
 use residue_core::system::{DriveKind, PathState, ShortcutPlace, SystemView};
 use residue_core::*;
 
+pub mod apps;
+mod launchers;
+pub mod recorded;
+pub mod review;
 pub mod summary;
 mod unclaimed;
 
@@ -30,6 +34,8 @@ pub struct ScanConfig {
     /// Look inside these folders only; `None` means all. For the check right
     /// before a removal, which needs no sizes of anything else.
     pub measure: Option<Vec<String>>,
+    /// Records of installations that Residue watched.
+    pub recordings: Vec<residue_core::app::AppRecord>,
 }
 
 /// Runs every detector and returns the report.
@@ -54,39 +60,20 @@ pub fn scan_with_progress(
     progress: &dyn Fn(f32, &str),
 ) -> (Report, residue_core::history::OwnerHistory) {
     // Every source is read once; the detectors and the alive inventory share it.
-    progress(0.02, "Checking startup apps…");
-    let run = view.run_values();
-    progress(0.06, "Checking installed apps…");
-    let uninstall = view.uninstall_entries();
-    progress(0.12, "Checking services…");
-    let services = view.services();
-    progress(0.18, "Checking Start menu and desktop shortcuts…");
-    let shortcuts = view.shortcuts();
-    progress(0.30, "Checking scheduled tasks…");
-    let tasks = view.tasks();
-    progress(0.40, "Checking registry entries…");
-    let inv = Inventory {
-        run,
-        uninstall,
-        services,
-        shortcuts,
-        tasks,
-        app_paths: view.app_paths(),
-        shared: view.shared_dlls(),
-        open_with: view.open_with(),
-        file_types: view.user_file_types(),
-        fonts: view.fonts(),
-    };
+    let inv = Inventory::read(view, progress);
     let mut history = config.history.clone();
     history.version = residue_core::history::HISTORY_VERSION;
     let mut s = Scan {
         view,
         config,
         inv,
+        without: None,
+        recorded: Vec::new(),
         history,
         findings: Vec::new(),
         coverage: Vec::new(),
-    };
+    }
+    .with_recordings();
     s.coverage.push(Coverage {
         source: "owner_history".into(),
         status: CoverageStatus::Read,
@@ -107,6 +94,7 @@ pub fn scan_with_progress(
     s.fonts();
     progress(0.55, "Checking folders…");
     unclaimed::detect(&mut s);
+    recorded::detect(&mut s);
     progress(0.97, "Preparing results…");
 
     let history = s.history;
@@ -165,9 +153,11 @@ fn gone(view: &dyn SystemView, raw: &str, path: &str) -> bool {
     true
 }
 
-type Source<T> = Result<residue_core::system::Read<T>, residue_core::system::SourceError>;
+pub(crate) type Source<T> =
+    Result<residue_core::system::Read<T>, residue_core::system::SourceError>;
 
 /// What the machine holds, read once per scan.
+#[derive(Clone)]
 pub(crate) struct Inventory {
     pub run: Source<residue_core::system::RunValue>,
     pub uninstall: Source<residue_core::system::UninstallEntry>,
@@ -181,16 +171,78 @@ pub(crate) struct Inventory {
     pub fonts: Source<residue_core::system::FontEntry>,
 }
 
+impl Inventory {
+    /// Reads every source once, telling `progress` what it is at.
+    pub(crate) fn read(view: &dyn SystemView, progress: &dyn Fn(f32, &str)) -> Self {
+        progress(0.02, "Checking startup apps…");
+        let run = view.run_values();
+        progress(0.06, "Checking installed apps…");
+        let uninstall = view.uninstall_entries();
+        progress(0.12, "Checking services…");
+        let services = view.services();
+        progress(0.18, "Checking Start menu and desktop shortcuts…");
+        let shortcuts = view.shortcuts();
+        progress(0.30, "Checking scheduled tasks…");
+        let tasks = view.tasks();
+        progress(0.40, "Checking registry entries…");
+        Inventory {
+            run,
+            uninstall,
+            services,
+            shortcuts,
+            tasks,
+            app_paths: view.app_paths(),
+            shared: view.shared_dlls(),
+            open_with: view.open_with(),
+            file_types: view.user_file_types(),
+            fonts: view.fonts(),
+        }
+    }
+}
+
 pub(crate) struct Scan<'a> {
     view: &'a dyn SystemView,
     config: &'a ScanConfig,
     inv: Inventory,
+    /// Look past this app, as if nothing on its record were there.
+    without: Option<&'a residue_core::app::AppRecord>,
+    /// The recordings, and whether their apps are still there.
+    recorded: Vec<(residue_core::app::AppRecord, Option<bool>)>,
     history: residue_core::history::OwnerHistory,
     findings: Vec<Finding>,
     coverage: Vec<Coverage>,
 }
 
+impl<'a> Scan<'a> {
+    /// A scan that only looks things up, without findings of its own.
+    pub(crate) fn looking(
+        view: &'a dyn SystemView,
+        config: &'a ScanConfig,
+        inv: Inventory,
+    ) -> Self {
+        Scan {
+            view,
+            config,
+            inv,
+            without: None,
+            recorded: Vec::new(),
+            history: config.history.clone(),
+            findings: Vec::new(),
+            coverage: Vec::new(),
+        }
+    }
+}
+
 impl Scan<'_> {
+    /// Whether a program belongs to the app that is looked past.
+    pub(crate) fn past(&self, program: &str) -> bool {
+        self.without.is_some_and(|r| {
+            r.items
+                .iter()
+                .any(|i| matches!(&i.target, Target::Folder { path } if is_within(program, path)))
+        })
+    }
+
     pub(crate) fn resolve(&self, cmd: &str) -> CmdTarget {
         let env = |n: &str| self.view.env(n);
         let exists = |p: &str| self.view.path_state(p);
@@ -207,7 +259,7 @@ impl Scan<'_> {
         wanted.then(|| self.view.folder_facts(path)).flatten()
     }
 
-    fn in_windows_dir(&self, path: &str) -> bool {
+    pub(crate) fn in_windows_dir(&self, path: &str) -> bool {
         self.config
             .windows_dir
             .as_deref()

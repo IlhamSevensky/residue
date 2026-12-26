@@ -4,6 +4,8 @@
 mod record;
 #[cfg(windows)]
 mod remove;
+#[cfg(windows)]
+mod uninstall;
 
 use std::path::PathBuf;
 
@@ -73,8 +75,41 @@ enum Command {
         /// Item ids in that report, such as f-0003.
         #[arg(required = true)]
         ids: Vec<String>,
+        /// The uninstalled app the report is about, for a report that
+        /// `residue uninstall` or `residue leftovers` wrote.
+        #[arg(long)]
+        app: Option<String>,
         #[arg(long, hide = true)]
         use_helper: bool,
+    },
+    /// List the installed apps.
+    #[cfg(windows)]
+    Apps {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Uninstall one app with its own uninstaller, then show what it left.
+    #[cfg(windows)]
+    Uninstall {
+        /// Its id as `residue apps` lists it, or its exact name.
+        app: String,
+        /// Only show what belongs to the app. Doesn't change anything.
+        #[arg(long)]
+        show: bool,
+        /// Don't start its uninstaller; only for an app whose uninstaller is
+        /// missing or doesn't work.
+        #[arg(long)]
+        without_uninstaller: bool,
+        /// Where to write the report about what it left.
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    /// Show again what an app that Residue uninstalled left.
+    #[cfg(windows)]
+    Leftovers {
+        app: String,
+        #[arg(long)]
+        out: Option<PathBuf>,
     },
     /// List what is in quarantine.
     #[cfg(windows)]
@@ -146,8 +181,20 @@ fn main() -> Result<()> {
         Command::Remove {
             report,
             ids,
+            app,
             use_helper,
-        } => remove::remove(&report, &ids, use_helper),
+        } => remove::remove(&report, &ids, app.as_deref(), use_helper),
+        #[cfg(windows)]
+        Command::Apps { json } => uninstall::list(json),
+        #[cfg(windows)]
+        Command::Uninstall {
+            app,
+            show,
+            without_uninstaller,
+            out,
+        } => uninstall::uninstall(&app, show, without_uninstaller, out),
+        #[cfg(windows)]
+        Command::Leftovers { app, out } => uninstall::leftovers(&app, out),
         #[cfg(windows)]
         Command::Quarantine => remove::list(),
         #[cfg(windows)]
@@ -178,6 +225,7 @@ fn run_scan() -> Result<Report> {
         windows_dir: env("SystemRoot"),
         history,
         measure: None,
+        recordings: residue_removal::recordings(),
     };
     let (report, history) =
         residue_scan::scan_with_history(&residue_winsys::WindowsView::new(), &config);

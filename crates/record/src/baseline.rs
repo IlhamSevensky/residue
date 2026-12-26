@@ -4,11 +4,11 @@
 
 use residue_core::app::{same_target, AppIdentity, AppSource};
 use residue_core::cmdline::{resolve, CmdTarget};
-use residue_core::names::clean_app_name;
 use residue_core::paths::{expand_env, normalize};
-use residue_core::system::{Read, SourceError, SystemView, UninstallEntry};
+use residue_core::system::{PathState, Read, SourceError, SystemView, UninstallEntry};
 use residue_core::trace::Key;
 use residue_core::{Hive, RegView, Target};
+use residue_scan::{apps, ScanConfig};
 use serde::{Deserialize, Serialize};
 
 pub const BASELINE_VERSION: u32 = 1;
@@ -38,78 +38,60 @@ pub struct Thing {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct App {
     pub identity: AppIdentity,
-    pub key: Key,
+    /// Its line in Installed apps, when it has one.
+    pub key: Option<Key>,
     pub install_dir: String,
     /// A part that many apps share, such as Visual C++ files: it stays when the
     /// app goes, and says nothing about whether the app is there.
     pub shared_part: bool,
 }
 
-/// The id of a line in Installed apps (see `docs/app-record.md`).
-pub fn entry_id(hive: Hive, view: RegView, key_name: &str) -> String {
-    let view = match view {
-        RegView::Native64 => "64",
-        RegView::Wow32 => "32",
+/// The apps that a recording can be about. Store apps are not: Windows installs
+/// them by itself and takes their data away with them.
+fn installed_apps(view: &dyn SystemView, entries: &[UninstallEntry]) -> Vec<App> {
+    let list = apps::installed_apps(view, &ScanConfig::default());
+    let key_of = |id: &str| {
+        let steam = id.strip_prefix("STEAM:").map(|n| format!("Steam App {n}"));
+        let e = entries.iter().find(|e| match &steam {
+            Some(k) => e.key_name.eq_ignore_ascii_case(k),
+            None => apps::entry_id(e).eq_ignore_ascii_case(id),
+        })?;
+        Some(Key {
+            hive: e.hive?,
+            path: e.key.clone(),
+        })
     };
-    format!("{}:{view}:{key_name}", hive.short())
-}
-
-fn is_shared_part(name: &str) -> bool {
-    const PARTS: [&str; 16] = [
-        "microsoft visual c++",
-        "microsoft .net",
-        "microsoft asp.net",
-        "microsoft windows desktop runtime",
-        "microsoft edge",
-        "microsoft gameinput",
-        "microsoft visual studio tools for applications",
-        "windows sdk",
-        "vulkan run time",
-        "vulkanrt",
-        "openal",
-        "nvidia physx",
-        "epic online services",
-        "steamworks common",
-        "easyanticheat",
-        "battleye",
-    ];
-    let n = name.to_lowercase();
-    PARTS.iter().any(|p| n.starts_with(p)) || n.contains("redistributable")
-}
-
-/// The lines of Installed apps, without updates and nameless parts.
-pub fn installed_apps(entries: &[UninstallEntry]) -> Vec<App> {
-    entries
-        .iter()
-        .filter(|e| !e.is_update && !e.display_name.trim().is_empty())
-        .filter_map(|e| {
-            let (hive, view) = (e.hive?, e.view?);
-            Some(App {
-                identity: AppIdentity {
-                    id: entry_id(hive, view, &e.key_name),
-                    name: clean_app_name(&e.display_name),
-                    publisher: e.publisher.clone(),
-                    version: e.display_version.clone(),
-                    source: if e.windows_installer {
-                        AppSource::WindowsInstaller
-                    } else {
-                        AppSource::Classic
-                    },
-                    all_users: hive == Hive::LocalMachine,
-                },
-                key: Key {
-                    hive,
-                    path: e.key.clone(),
-                },
-                install_dir: e.install_location.trim().trim_matches('"').to_string(),
-                shared_part: is_shared_part(&e.display_name) || e.system_component,
-            })
+    list.apps
+        .into_iter()
+        .filter(|a| a.identity.source != AppSource::Store)
+        .map(|a| App {
+            key: key_of(&a.identity.id),
+            install_dir: a.install_dir.unwrap_or_default(),
+            shared_part: is_shared_part(&a.identity.name),
+            identity: a.identity,
         })
         .collect()
 }
 
+fn is_shared_part(name: &str) -> bool {
+    const PARTS: [&str; 8] = [
+        "microsoft edge",
+        "microsoft visual studio tools for applications",
+        "windows sdk",
+        "openal",
+        "nvidia physx",
+        "epic online services",
+        "easyanticheat",
+        "battleye",
+    ];
+    let n = name.to_lowercase();
+    apps::shared_part(name)
+        || PARTS.iter().any(|p| n.starts_with(p))
+        || n.contains("redistributable")
+}
+
 /// Folders whose direct subfolders are looked at.
-fn roots(view: &dyn SystemView) -> Vec<String> {
+pub fn roots(view: &dyn SystemView) -> Vec<String> {
     let mut out: Vec<String> = [
         "ProgramFiles",
         "ProgramFiles(x86)",
@@ -205,12 +187,14 @@ pub fn take(view: &dyn SystemView) -> Baseline {
                     target: Target::Folder { path: d.path },
                     points_to: Vec::new(),
                 })),
+            // Not there yet, so everything in it later is new.
+            Err(_) if view.path_state(&root) == PathState::Missing => {}
             Err(_) => t.out.gaps.push(root),
         }
     }
     match view.uninstall_entries() {
         Ok(r) if r.errors.is_empty() => {
-            t.out.apps = installed_apps(&r.items);
+            t.out.apps = installed_apps(view, &r.items);
             t.list("installed apps", Ok(r), |_, e| {
                 let key = Target::RegKey {
                     hive: e.hive?,

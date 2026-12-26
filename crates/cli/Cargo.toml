@@ -24,3 +24,7 @@ residue-record.workspace = true
 
 [target.'cfg(windows)'.dev-dependencies]
 winreg.workspace = true
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+] }

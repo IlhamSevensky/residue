@@ -6,10 +6,12 @@
 
 mod ignore;
 mod message;
+mod uninstall;
 mod view;
 
 pub use ignore::*;
 pub use message::*;
+pub use uninstall::*;
 pub use view::*;
 
 #[cfg(windows)]
@@ -17,8 +19,12 @@ mod engine;
 #[cfg(windows)]
 mod helper;
 #[cfg(windows)]
-pub use engine::{fresh_scan, Engine, Problem};
+mod uninstaller;
+#[cfg(windows)]
+pub use engine::{fresh_scan, recordings, Engine, Problem};
 #[cfg(windows)]
 pub use helper::{run_if_helper, HELPER_ARG};
+#[cfg(windows)]
+pub use uninstaller::{Before, Uninstaller};
 
 pub use residue_quarantine::{Item, Manifest, OpError, Picked, Scope, State};

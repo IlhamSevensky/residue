@@ -184,7 +184,6 @@ impl SystemView for WindowsView {
                     key: shown_path(view, hive, &format!(r"{UNINSTALL_KEY}\{name}")),
                     key_name: name.clone(),
                     display_name: get_string(&k, "DisplayName"),
-                    display_version: get_string(&k, "DisplayVersion"),
                     publisher: get_string(&k, "Publisher"),
                     install_location: get_string(&k, "InstallLocation"),
                     uninstall_string: get_string(&k, "UninstallString"),
@@ -194,6 +193,11 @@ impl SystemView for WindowsView {
                     is_update: !get_string(&k, "ParentKeyName").is_empty()
                         || release_type.contains("update")
                         || release_type.contains("hotfix"),
+                    version: get_string(&k, "DisplayVersion"),
+                    estimated_kb: get_u32(&k, "EstimatedSize"),
+                    install_date: get_string(&k, "InstallDate"),
+                    no_remove: get_u32(&k, "NoRemove") == 1,
+                    display_icon: get_string(&k, "DisplayIcon"),
                 });
             }
         }
@@ -514,6 +518,51 @@ impl SystemView for WindowsView {
             return Err(SourceError::new("The Store app list could not be read"));
         }
         Ok(out)
+    }
+
+    fn store_packages(&self) -> Result<Vec<StorePackage>, SourceError> {
+        crate::store::packages()
+    }
+
+    fn user_vendor_keys(&self, vendor: &str) -> Vec<String> {
+        RegKey::predef(HKEY_CURRENT_USER)
+            .open_subkey_with_flags(format!(r"Software\{vendor}"), KEY_READ)
+            .map(|k| k.enum_keys().flatten().collect())
+            .unwrap_or_default()
+    }
+
+    fn msi_product_files(&self, code: &str) -> Vec<String> {
+        crate::store::msi_files(code)
+    }
+
+    fn restart_changes(&self) -> Vec<String> {
+        // Pairs of from and to, each with a \??\ in front; an empty "to" means delete.
+        RegKey::predef(HKEY_LOCAL_MACHINE)
+            .open_subkey_with_flags(
+                r"SYSTEM\CurrentControlSet\Control\Session Manager",
+                KEY_READ,
+            )
+            .and_then(|k| k.get_raw_value("PendingFileRenameOperations"))
+            .map(|v| {
+                let units: Vec<u16> = v
+                    .bytes
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|b| u16::from_le_bytes(*b))
+                    .collect();
+                units
+                    .split(|c| *c == 0)
+                    .map(String::from_utf16_lossy)
+                    .map(|p| {
+                        p.trim_start_matches(['!', '*', '1', '2'])
+                            .trim_start_matches(r"\??\")
+                            .to_string()
+                    })
+                    .filter(|p| !p.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     fn user_software_keys(&self) -> Result<Vec<String>, SourceError> {

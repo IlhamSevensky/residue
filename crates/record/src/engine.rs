@@ -16,8 +16,8 @@ use residue_core::channel::Channel;
 use residue_core::system::SystemView;
 use residue_quarantine::OpError;
 use residue_winops::account::{self, folder};
-use residue_winops::launch::{self, Program};
 use residue_winops::pipe::{Helper, Pipe};
+use residue_winops::setup::{self, Program};
 use residue_winsys::trace::{Ask, Trace};
 use residue_winsys::WindowsView;
 use serde::{Deserialize, Serialize};
@@ -306,7 +306,7 @@ impl Recorder {
         files.begin(&active).map_err(io_error)?;
         step(Step::StartingSetup);
         let program = match setup {
-            Some(p) => match launch::open(p, args) {
+            Some(p) => match setup::open(p, args) {
                 Ok(p) => Some(p),
                 Err(e) => {
                     files.end();
@@ -486,22 +486,16 @@ fn conclude(
     Ok(out)
 }
 
-/// The recorded apps, and whether each is still installed.
-pub fn recorded() -> Vec<(AppRecord, bool)> {
+/// The recorded apps, and whether each is still installed; `None` when that
+/// can't be told.
+pub fn recorded() -> Vec<(AppRecord, Option<bool>)> {
     let Ok(files) = Recorder::files() else {
         return Vec::new();
     };
     let view = WindowsView::new();
-    let ids = recording::installed_ids(&view);
-    files
-        .records()
-        .into_iter()
-        .filter(|r| !r.installs.is_empty())
-        .map(|r| {
-            let there = recording::still_installed(&r, ids.as_deref(), &view);
-            (r, there)
-        })
-        .collect()
+    let list = files.recordings();
+    let there = residue_scan::recorded::still_there(&view, &Default::default(), &list);
+    list.into_iter().zip(there).collect()
 }
 
 pub fn forget(id: &str) -> Result<(), OpError> {

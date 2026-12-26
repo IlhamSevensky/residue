@@ -96,10 +96,10 @@ pub fn list() -> Result<()> {
         show(&r);
         println!(
             "  {}",
-            if there {
-                "Installed"
-            } else {
-                "No longer installed"
+            match there {
+                Some(true) => "Installed",
+                Some(false) => "No longer installed",
+                None => "Can't tell whether it is installed",
             }
         );
     }

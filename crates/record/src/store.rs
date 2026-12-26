@@ -102,6 +102,13 @@ impl Files {
         out
     }
 
+    /// The records that came from recording an installation.
+    pub fn recordings(&self) -> Vec<AppRecord> {
+        let mut out = self.records();
+        out.retain(|r| !r.installs.is_empty());
+        out
+    }
+
     /// Saves a record. What an earlier one of the same app knew stays.
     pub fn save(&self, mut r: AppRecord) -> io::Result<()> {
         let path = self.apps().join(AppRecord::file_name(&r.app.id));

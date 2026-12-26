@@ -44,6 +44,20 @@ fn split_program(cmd: &str, exists: &dyn Fn(&str) -> PathState) -> Option<(Strin
     None
 }
 
+/// The program and the arguments of a command line, with variables filled in.
+/// The program is taken the way Windows would, but without trying `C:\Program.exe`
+/// for `C:\Program Files\...` when the longer path is meant.
+pub fn split(
+    cmd: &str,
+    env: &dyn Fn(&str) -> Option<String>,
+    exists: &dyn Fn(&str) -> PathState,
+) -> Option<(String, String)> {
+    let expanded = expand_env(cmd.trim(), env);
+    let (program, args) = split_program(&expanded, exists)?;
+    let program = program.trim().to_string();
+    (!program.is_empty() && !program.contains('%')).then_some((program, args))
+}
+
 fn guid_in(s: &str) -> Option<String> {
     let start = s.find('{')?;
     let end = s[start..].find('}')? + start;
@@ -137,6 +151,23 @@ mod tests {
             resolve(r#""C:\Program Files\App\app.exe" --tray"#, &env, &none),
             CmdTarget::Path(r"C:\Program Files\App\app.exe".into())
         );
+    }
+
+    #[test]
+    fn programs_and_arguments() {
+        let both = |c: &str| split(c, &env, &none).unwrap();
+        let own = |a: &str, b: &str| (a.to_string(), b.to_string());
+        assert_eq!(
+            both(r#""C:\Apps\Q\unins000.exe" /x "a b""#),
+            own(r"C:\Apps\Q\unins000.exe", r#"/x "a b""#)
+        );
+        assert_eq!(
+            both(r"%ProgramFiles%\My App\un.exe -u"),
+            own(r"C:\Program Files\My App\un.exe", "-u")
+        );
+        assert_eq!(both("MsiExec.exe /X{1}"), own("MsiExec.exe", "/X{1}"));
+        assert_eq!(split("", &env, &none), None);
+        assert_eq!(split(r"%Nope%\x.exe", &env, &none), None);
     }
 
     #[test]

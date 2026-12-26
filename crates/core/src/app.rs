@@ -284,7 +284,7 @@ pub fn same_target(a: &Target, b: &Target) -> bool {
 }
 
 /// How an app's uninstall is started.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub enum UninstallWay {
     /// The command line the app registered, unchanged.
     Command(String),
@@ -301,7 +301,7 @@ pub enum UninstallWay {
 }
 
 /// One row of the Apps screen.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct InstalledApp {
     pub identity: AppIdentity,
     /// The app's own figure; its real folder is measured only when asked.

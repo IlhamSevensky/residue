@@ -4,12 +4,13 @@ use std::cell::{Cell, RefCell};
 use std::fs;
 use std::path::PathBuf;
 
+use residue_core::app::AppRecord;
 use residue_core::channel::Channel;
 use residue_core::history::OwnerHistory;
 use residue_core::{Finding, Report, Target};
 use residue_quarantine::{
     same_folder, scope_of, still_found, valid_batch, AllowList, Hooks, Manifest, NoSeal, OpError,
-    Picked, Scope, Seal, Step, Store,
+    Picked, Reach, Scope, Seal, Step, Store,
 };
 use residue_winops::account::{self, folder};
 use residue_winops::machine::{lock_down, RegistrySeal};
@@ -20,12 +21,33 @@ use crate::helper::command_line;
 use crate::message::*;
 use crate::view::{merge, Entry, Removal};
 
-/// A new scan that measures only the folders among `picked`.
-pub fn fresh_scan(picked: &[Picked]) -> Report {
+/// How this PC is scanned, measuring only the folders in `measure` (all when none).
+pub(crate) fn scan_config(measure: Option<Vec<String>>) -> residue_scan::ScanConfig {
     let history = data_dir()
         .and_then(|d| fs::read_to_string(d.join("history.json")).ok())
         .map(|t| OwnerHistory::from_json(&t))
         .unwrap_or_default();
+    residue_scan::ScanConfig {
+        roots: residue_winsys::protected_roots(&known),
+        windows_dir: known("SystemRoot"),
+        history,
+        measure,
+        recordings: recordings(),
+    }
+}
+
+/// The records of installations that Residue watched.
+pub fn recordings() -> Vec<AppRecord> {
+    let mut all = data_dir()
+        .map(|d| crate::uninstall::Records::new(&d).all())
+        .unwrap_or_default();
+    all.retain(|r| !r.installs.is_empty());
+    all
+}
+
+/// A new scan that measures only the folders among `picked`. For what an
+/// uninstalled app left behind, `app` is its record, and only that is looked at.
+pub fn fresh_scan(picked: &[Picked], app: Option<&AppRecord>) -> Report {
     let measure = picked
         .iter()
         .filter_map(|p| match &p.target {
@@ -33,13 +55,12 @@ pub fn fresh_scan(picked: &[Picked]) -> Report {
             _ => None,
         })
         .collect();
-    let config = residue_scan::ScanConfig {
-        roots: residue_winsys::protected_roots(&known),
-        windows_dir: known("SystemRoot"),
-        history,
-        measure: Some(measure),
-    };
-    residue_scan::scan(&residue_winsys::WindowsView::new(), &config)
+    let config = scan_config(Some(measure));
+    let view = residue_winsys::WindowsView::new();
+    match app {
+        None => residue_scan::scan(&view, &config),
+        Some(rec) => residue_scan::review::report(&view, &config, rec),
+    }
 }
 
 /// Windows' own answer first, the environment only for what it has none for.
@@ -48,7 +69,7 @@ fn known(name: &str) -> Option<String> {
 }
 
 /// `%LOCALAPPDATA%\Residue`, or `Residue Staging`.
-fn data_dir() -> Option<PathBuf> {
+pub(crate) fn data_dir() -> Option<PathBuf> {
     Some(PathBuf::from(folder("LOCALAPPDATA")?).join(Channel::current().data_dir_name()))
 }
 
@@ -82,6 +103,7 @@ fn allow_list() -> AllowList {
             .map(|d| d.to_string_lossy().into_owned()),
     );
     AllowList {
+        reach: Reach::Scan,
         protected,
         folder_parents: parents,
         shortcut_roots: pick(&[
@@ -148,10 +170,15 @@ impl Engine {
 
     /// Why an item can't be selected, or `None` when it can.
     pub fn blocked(&self, f: &Finding) -> Option<String> {
+        self.blocked_for(f, None)
+    }
+
+    /// Like [`Engine::blocked`], for what the app on a record left behind.
+    pub fn blocked_for(&self, f: &Finding, app: Option<&AppRecord>) -> Option<String> {
         if let Some(why) = &f.protected {
             return Some(format!("Protected: {why}."));
         }
-        if let Err(e) = self.guard(&f.target) {
+        if let Err(e) = self.guard(&f.target, reach_of(app)) {
             return Some(e.to_string());
         }
         match (&f.target, &f.contents) {
@@ -169,13 +196,17 @@ impl Engine {
         }
     }
 
-    pub(crate) fn guard(&self, target: &Target) -> Result<(), OpError> {
+    pub(crate) fn guard(&self, target: &Target, reach: Reach) -> Result<(), OpError> {
         if self.scope(target) == Scope::User && !self.own_account {
             return Err(OpError::Refused(
                 "Residue runs as another account, so it leaves your own items alone.".into(),
             ));
         }
-        self.allow.check(target)
+        let allow = AllowList {
+            reach,
+            ..self.allow.clone()
+        };
+        allow.check(target)
     }
 
     /// Runs `f` with one of the two stores, while no other Residue changes it.
@@ -183,6 +214,7 @@ impl Engine {
         &self,
         scope: Scope,
         change: bool,
+        reach: Reach,
         f: impl FnOnce(&Store) -> Result<T, OpError>,
     ) -> Result<T, OpError> {
         let no_folder = || OpError::Io("Windows did not say where app data is kept.".into());
@@ -207,7 +239,7 @@ impl Engine {
                         "It belongs to the other quarantine.".into(),
                     ));
                 }
-                self.guard(t)
+                self.guard(t, reach.clone())
             },
         };
         let _busy = if change {
@@ -220,16 +252,18 @@ impl Engine {
 
     /// Removes items of one scope in this very process. `strict` also compares
     /// how strong the evidence is with what the user saw.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn remove_here(
         &self,
         scope: Scope,
         group: &str,
         picked: &[Picked],
         fresh: &Report,
+        app: Option<&AppRecord>,
         strict: bool,
         watch: &dyn Watch,
     ) -> Result<Manifest, OpError> {
-        self.with_store(scope, true, |store| {
+        self.with_store(scope, true, reach_of(app), |store| {
             store.remove(
                 group,
                 picked,
@@ -246,18 +280,28 @@ impl Engine {
     /// Removes the items: checks everything again, moves the user's own items,
     /// then asks for an administrator when something else is left.
     pub fn remove(&self, picked: Vec<Picked>, watch: &dyn Watch) -> Outcome {
+        self.remove_for(None, picked, watch)
+    }
+
+    /// Like [`Engine::remove`], for what the app on a record left behind.
+    pub fn remove_for(
+        &self,
+        app: Option<&AppRecord>,
+        picked: Vec<Picked>,
+        watch: &dyn Watch,
+    ) -> Outcome {
         let mut out = Outcome {
             group: new_group(),
             ..Default::default()
         };
         watch.phase(Phase::Checking);
-        let fresh = fresh_scan(&picked);
+        let fresh = fresh_scan(&picked, app);
         let mut user = Vec::new();
         let mut machine = Vec::new();
         for p in in_order(picked) {
             // Checked before anyone is asked for permission.
             match self
-                .guard(&p.target)
+                .guard(&p.target, reach_of(app))
                 .and_then(|()| check_now(&fresh, &p, true))
             {
                 Err(e) => out.refused.push((p, e)),
@@ -277,11 +321,12 @@ impl Engine {
             }
             let result = if scope == Scope::User || self.elevated {
                 watch.phase(Phase::Working);
-                self.remove_here(scope, &out.group, &items, &fresh, true, watch)
+                self.remove_here(scope, &out.group, &items, &fresh, app, true, watch)
             } else {
                 let job = Job::Remove {
                     group: out.group.clone(),
                     picked: items.clone(),
+                    app: app.cloned().map(Box::new),
                 };
                 self.ask_helper(&job, watch)
                     .and_then(|r| r.manifest.ok_or_else(|| lost("the removal")))
@@ -299,7 +344,7 @@ impl Engine {
     /// Everything in quarantine. Reading never needs an administrator.
     pub fn list(&self) -> Vec<Entry> {
         let read = |scope| {
-            self.with_store(scope, false, |s| Ok(s.list()))
+            self.with_store(scope, false, Reach::Scan, |s| Ok(s.list()))
                 .unwrap_or_default()
         };
         let mut lists = Vec::new();
@@ -329,30 +374,31 @@ impl Engine {
         match job {
             // The helper scans for itself and does not know what the user's own
             // programs use, so there it only has to find the items at all.
-            Job::Remove { group, picked } => {
+            Job::Remove { group, picked, app } => {
                 watch.phase(Phase::Checking);
-                let fresh = fresh_scan(&picked);
+                let app = app.as_deref();
+                let fresh = fresh_scan(&picked, app);
                 watch.phase(Phase::Working);
-                let m = self.remove_here(scope, &group, &picked, &fresh, false, watch)?;
+                let m = self.remove_here(scope, &group, &picked, &fresh, app, false, watch)?;
                 Ok(Reply {
                     manifest: Some(m),
                     problems: Vec::new(),
                 })
             }
-            Job::Restore { batch, items } => self.with_store(scope, true, |s| {
+            Job::Restore { batch, items } => self.with_store(scope, true, Reach::Restore, |s| {
                 let (m, problems) = s.restore(&batch, items.as_deref())?;
                 Ok(Reply {
                     manifest: Some(m),
                     problems,
                 })
             }),
-            Job::Delete { batch } => {
-                self.with_store(scope, true, |s| s.delete(&batch).map(|()| Reply::default()))
-            }
-            Job::Discard { batch } => self.with_store(scope, true, |s| {
+            Job::Delete { batch } => self.with_store(scope, true, Reach::Restore, |s| {
+                s.delete(&batch).map(|()| Reply::default())
+            }),
+            Job::Discard { batch } => self.with_store(scope, true, Reach::Restore, |s| {
                 s.discard(&batch).map(|()| Reply::default())
             }),
-            Job::Settle { batch } => self.with_store(scope, true, |s| {
+            Job::Settle { batch } => self.with_store(scope, true, Reach::Restore, |s| {
                 Ok(Reply {
                     manifest: Some(s.settle(&batch)?),
                     problems: Vec::new(),
@@ -470,7 +516,8 @@ impl Engine {
     }
 
     fn reread(&self, m: &Manifest) -> Option<Manifest> {
-        self.with_store(m.scope, false, |s| s.load(&m.batch)).ok()
+        self.with_store(m.scope, false, Reach::Scan, |s| s.load(&m.batch))
+            .ok()
     }
 
     /// Folder of a removal's items, to show it in File Explorer.
@@ -485,6 +532,14 @@ impl Engine {
     /// Where the list of ignored items is kept.
     pub fn ignore_path(&self) -> Option<PathBuf> {
         data_dir().map(|d| d.join("ignored.json"))
+    }
+}
+
+/// What the allow-list adds: the things on the record of the app, if any.
+fn reach_of(app: Option<&AppRecord>) -> Reach {
+    match app {
+        None => Reach::Scan,
+        Some(r) => Reach::App(r.items.iter().map(|i| i.target.clone()).collect()),
     }
 }
 

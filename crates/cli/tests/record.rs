@@ -145,7 +145,7 @@ fn record_of(name: &str) -> Option<Value> {
     let dir = env("LOCALAPPDATA").join(r"Residue Staging\apps");
     std::fs::read_dir(dir).ok()?.flatten().find_map(|e| {
         let v: Value = serde_json::from_str(&std::fs::read_to_string(e.path()).ok()?).ok()?;
-        (v["app"]["name"] == name && v["installs"].is_array()).then_some(v)
+        (v["app"]["name"].as_str()?.starts_with(name) && v["installs"].is_array()).then_some(v)
     })
 }
 
@@ -192,12 +192,52 @@ fn uninstall_harbor(dir: &Path) {
     );
 }
 
+/// What an earlier test may have left when it failed.
+fn clean() {
+    residue(&["record", "--discard"]);
+    uninstall_harbor(&env("ProgramFiles").join("Residue Test Harbor"));
+    uninstall_harbor(&env("LOCALAPPDATA").join(r"Programs\Residue Test Harbor"));
+    let data = env("LOCALAPPDATA").join(r"Residue Staging\apps");
+    let _ = std::fs::remove_dir_all(data);
+    for root in ["ProgramData", "APPDATA"] {
+        for f in [
+            "ResidueTestSailor",
+            "ResidueTestSailor2",
+            "ZqFirstRun",
+            "ZqNoise",
+        ] {
+            let _ = std::fs::remove_dir_all(env(root).join(f));
+        }
+    }
+    for hive in [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER] {
+        for k in [
+            "Residue Test Harbor Works",
+            r"WOW6432Node\Residue Test Harbor 32",
+        ] {
+            let _ = RegKey::predef(hive).delete_subkey_all(format!(r"SOFTWARE\{k}"));
+        }
+    }
+}
+
+/// The finding of a new scan about the path that ends with `what`.
+fn scanned(what: &str) -> Option<Value> {
+    let out = PathBuf::from(r"C:\ResidueRecordTest\scan.json");
+    residue(&["scan", "--out", &out.display().to_string()]);
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(out).unwrap()).unwrap();
+    let hit = |f: &&Value| {
+        let p = f["target"]["path"].as_str();
+        p.is_some_and(|p| p.ends_with(what))
+    };
+    v["findings"].as_array()?.iter().find(hit).cloned()
+}
+
 const SILENT: &str = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART";
 
 #[test]
 fn an_install_for_everyone_and_its_update() {
     let Some(dir) = installers() else { return };
     let _one = one_at_a_time();
+    clean();
     let app = env("ProgramFiles").join("Residue Test Harbor");
     let first_run = env("APPDATA").join("ZqFirstRun");
     let noise = env("ProgramData").join("ZqNoise");
@@ -244,7 +284,7 @@ fn an_install_for_everyone_and_its_update() {
     for what in [r"CurrentVersion\Run", "ResidueTestHarborTask"] {
         let w = why(&rec, "items", what).unwrap_or_else(|| panic!("{what} missing: {rec:#}"));
         assert!(
-            w.contains(&"starts_app_program".to_string()),
+            w.contains(&"linked_during_install".to_string()),
             "{what}: {w:?}"
         );
     }
@@ -259,15 +299,34 @@ fn an_install_for_everyone_and_its_update() {
     assert!(why(&rec, "items", "ZqFirstRun").is_some());
     assert!(residue(&["recordings"]).contains("\n  Installed"));
 
+    // The same version once more: still the same app.
+    residue(&["record", &setup("2.0"), "--until-done", "--args", &args]);
+    let rec = record_of("Residue Test Harbor").unwrap();
+    assert_eq!(rec["app"]["id"], "HKLM:64:ResidueTestHarbor_is1");
+    assert_eq!(rec["installs"].as_array().unwrap().len(), 3);
+
+    // A scan knows whose folder it is now, though its name says nothing.
+    assert!(scanned("ZqFirstRun").is_none());
+    let what = residue(&["uninstall", "HKLM:64:ResidueTestHarbor_is1", "--show"]);
+    assert!(what.contains("ZqFirstRun"), "{what}");
+
     uninstall_harbor(&app);
     assert!(residue(&["recordings"]).contains("No longer installed"));
+    let f = scanned("ZqFirstRun").expect("not found by the scan");
+    assert_eq!(f["class"], "strong", "{f:#}");
+    assert_eq!(f["would_preselect"], false, "{f:#}");
+    assert!(f.to_string().contains("created_during_install"), "{f:#}");
+    residue(&[
+        "remove",
+        r"C:\ResidueRecordTest\scan.json",
+        f["id"].as_str().unwrap(),
+    ]);
+    assert!(!first_run.exists(), "should be in quarantine");
 
     residue(&["forget", "HKLM:64:ResidueTestHarbor_is1"]);
     assert!(record_of("Residue Test Harbor").is_none());
-    assert!(first_run.exists(), "forgetting must not touch anything");
-    for f in [&first_run, &noise] {
-        std::fs::remove_dir_all(f).unwrap();
-    }
+    assert!(noise.exists(), "forgetting must not touch anything");
+    std::fs::remove_dir_all(&noise).unwrap();
     for f in ["ResidueTestSailor", "ResidueTestSailor2"] {
         let _ = std::fs::remove_dir_all(env("ProgramData").join(f));
     }
@@ -277,6 +336,7 @@ fn an_install_for_everyone_and_its_update() {
 fn an_install_for_one_user_without_permission_to_listen() {
     let Some(dir) = installers() else { return };
     let _one = one_at_a_time();
+    clean();
     let setup = dir.join(r"out\harbor-1.0.exe").display().to_string();
     let args = format!("{SILENT} /CURRENTUSER");
     residue(&[
@@ -298,7 +358,11 @@ fn an_install_for_one_user_without_permission_to_listen() {
     );
     assert_eq!(
         why(&rec, "items", "Residue Test Harbor.lnk").unwrap(),
-        ["starts_app_program"]
+        ["linked_during_install"]
+    );
+    assert_eq!(
+        why(&rec, "items", "Residue Test Harbor Works").unwrap(),
+        ["appeared_during_install", "named_after_app"]
     );
     // Nobody saw who made this one.
     assert!(why(&rec, "items", "ResidueTestSailor").is_none(), "{rec:#}");
@@ -315,6 +379,7 @@ fn an_install_for_one_user_without_permission_to_listen() {
 fn windows_installer_alone_and_together_with_another_one() {
     let Some(dir) = installers() else { return };
     let _one = one_at_a_time();
+    clean();
     let msi = dir.join("vale.msi").display().to_string();
     let folder = r"Program Files\Residue Test Vale";
     for busy in [false, true] {
@@ -332,8 +397,11 @@ fn windows_installer_alone_and_together_with_another_one() {
         let rec = record_of("Residue Test Vale").expect("no record");
         assert_eq!(rec["app"]["source"], "windows_installer");
         if busy {
-            assert!(why(&rec, "items", folder).is_none(), "{rec:#}");
-            assert!(why(&rec, "unconfirmed", folder).is_some(), "{rec:#}");
+            assert_eq!(
+                why(&rec, "items", folder).unwrap(),
+                ["appeared_during_install", "named_after_app"],
+                "{rec:#}"
+            );
             assert!(rec["not_read"].to_string().contains("Another installation"));
         } else {
             assert_eq!(
@@ -346,7 +414,7 @@ fn windows_installer_alone_and_together_with_another_one() {
             );
             assert_eq!(
                 why(&rec, "items", "ResidueTestValeSvc").unwrap(),
-                ["starts_app_program"]
+                ["linked_during_install"]
             );
         }
         run("msiexec", &["/x", &msi, "/qn"]);
@@ -358,6 +426,7 @@ fn windows_installer_alone_and_together_with_another_one() {
 fn a_recording_that_was_cut_off_can_be_finished() {
     let Some(dir) = installers() else { return };
     let _one = one_at_a_time();
+    clean();
     let app = env("ProgramFiles").join("Residue Test Harbor");
     let setup = dir.join(r"out\harbor-1.0.exe").display().to_string();
     let args = format!("{SILENT} /ALLUSERS");

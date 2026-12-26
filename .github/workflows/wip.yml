@@ -8,7 +8,7 @@ permissions:
 jobs:
   record:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       RESIDUE_PLANT_TESTS: '1'
     steps:
@@ -17,6 +17,8 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p residue-core -p residue-record -p residue-winsys
+      - run: cargo test -p residue-core -p residue-record -p residue-winsys -p residue-scan
       - if: always()
         run: cargo test -p residue-cli --test record -- --nocapture --test-threads=1
+      - if: always()
+        run: cargo test -p residue-cli --test uninstall -- --nocapture

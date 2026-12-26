@@ -1,6 +1,7 @@
 //! What the app and its administrator helper say to each other, one JSON text
 //! per line.
 
+use residue_core::app::AppRecord;
 use residue_core::Target;
 use residue_quarantine::{Manifest, OpError, Picked};
 use serde::{Deserialize, Serialize};
@@ -12,6 +13,10 @@ pub enum Job {
     Remove {
         group: String,
         picked: Vec<Picked>,
+        /// The record of the uninstalled app these items are from. The helper
+        /// still sees for itself that the app is gone and nobody else uses them.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        app: Option<Box<AppRecord>>,
     },
     /// All items when `items` is `None`.
     Restore {

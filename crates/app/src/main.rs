@@ -39,6 +39,7 @@ fn run_scan(progress: &dyn Fn(f32, &str)) -> Result<Report, String> {
         windows_dir: env("SystemRoot"),
         history,
         measure: None,
+        recordings: residue_removal::recordings(),
     };
     let view = residue_winsys::WindowsView::new();
     let (report, history) = residue_scan::scan_with_progress(&view, &config, progress);

@@ -5,13 +5,13 @@
 //! new is kept apart as not confirmed, or left out when another program made it.
 
 use residue_core::app::*;
-use residue_core::names::is_generic_name;
+use residue_core::names::{clean_app_name, is_generic_name};
 use residue_core::paths::{file_name, is_within, normalize, parent};
 use residue_core::system::{PathState, SystemView};
 use residue_core::{Evidence, EvidenceKind, Hive, Target};
 
 use crate::baseline::{compare, App, Baseline, Fresh, Thing};
-use crate::ledger::{Crew, Ledger, Trail};
+use crate::ledger::{Crew, Ledger, Made, Trail};
 
 /// Everything a finished recording is made from.
 pub struct Input<'a> {
@@ -75,20 +75,19 @@ struct Build<'a> {
     /// Processes that made the app's entry but also do other work, such as a
     /// game launcher that was already open.
     launchers: Vec<usize>,
+    /// Folders that hold many apps. One can be new too, such as the folder for
+    /// apps of one user, but it is never an app's own.
+    shelves: Vec<String>,
 }
 
-/// Turns a recording into app records. Empty when nothing new was installed.
-pub fn build(view: &dyn SystemView, i: &Input) -> Output {
-    let fresh = compare(i.before, i.after);
-    let env = |n: &str| view.env(n).unwrap_or_default();
-    let windows = env("SystemRoot");
+fn trail(i: &Input, fresh: &Fresh, windows: &str) -> Trail {
     let mine: Vec<&App> = fresh.apps.iter().chain(&fresh.updated).collect();
-    let trail = Trail {
+    Trail {
         setup: i.setup_process,
         entries: mine
             .iter()
             .filter(|a| !a.shared_part)
-            .map(|a| a.key.clone())
+            .filter_map(|a| a.key.clone())
             .collect(),
         other_apps: i
             .before
@@ -99,9 +98,35 @@ pub fn build(view: &dyn SystemView, i: &Input) -> Output {
             })
             .map(|a| a.install_dir.clone())
             .collect(),
-        windows_dir: windows.clone(),
-    };
-    let crew = i.ledger.map(|l| l.crew(&trail)).unwrap_or_default();
+        windows_dir: windows.to_string(),
+    }
+}
+
+/// Turns a recording into app records. Empty when nothing new was installed.
+pub fn build(view: &dyn SystemView, i: &Input) -> Output {
+    let mut fresh = compare(i.before, i.after);
+    let env = |n: &str| view.env(n).unwrap_or_default();
+    let windows = env("SystemRoot");
+    let mut trail = trail(i, &fresh, &windows);
+    let mut crew = i.ledger.map(|l| l.crew(&trail)).unwrap_or_default();
+    // The same version installed once more: its line in Installed apps is the
+    // same, but the setup wrote it again.
+    if let (Some(l), true) = (i.ledger, i.setup_process.is_some()) {
+        let again = |a: &&App| {
+            let same = |b: &App| b.identity.id == a.identity.id;
+            !fresh.apps.iter().chain(&fresh.updated).any(same)
+                && a.key
+                    .as_ref()
+                    .and_then(|k| l.key_maker(k))
+                    .is_some_and(|m| crew.ours.contains(&m.by))
+        };
+        let again: Vec<App> = i.after.apps.iter().filter(again).cloned().collect();
+        if !again.is_empty() {
+            fresh.updated.extend(again);
+            trail = self::trail(i, &fresh, &windows);
+            crew = l.crew(&trail);
+        }
+    }
     let launchers = match (i.ledger, i.setup_process) {
         (Some(l), None) => trail
             .entries
@@ -133,6 +158,7 @@ pub fn build(view: &dyn SystemView, i: &Input) -> Output {
         crew,
         fresh,
         launchers,
+        shelves: crate::baseline::roots(view),
     }
     .run()
 }
@@ -187,7 +213,12 @@ impl Build<'_> {
 
         // What the installation's own processes made and is still there.
         if let Some(l) = self.i.ledger {
-            for m in l.paths().filter(|m| self.crew.ours.contains(&m.by)) {
+            let made_by_us: Vec<Made> = l
+                .paths()
+                .filter(|m| self.crew.ours.contains(&m.by))
+                .flat_map(|m| self.off_the_shelf(m))
+                .collect();
+            for m in &made_by_us {
                 let Some(target) = self.path_target(&m.path, m.folder) else {
                     continue;
                 };
@@ -222,15 +253,34 @@ impl Build<'_> {
                 );
             }
         }
-        // The app's own line in Installed apps names its folder. That is enough
-        // when a launcher made it, or when nobody could listen.
-        for a in self.fresh.apps.iter().filter(|a| !a.shared_part) {
+        // The app's own line in Installed apps, and the folder it names. That is
+        // enough when a launcher made it, or when nobody could listen.
+        let new = self.fresh.apps.iter().chain(&self.fresh.updated);
+        for a in new.filter(|a| !a.shared_part) {
+            if let Some(key) = &a.key {
+                let target = Target::RegKey {
+                    hive: key.hive,
+                    view: key.view(),
+                    key: key.path.clone(),
+                };
+                let e = Evidence {
+                    kind: EvidenceKind::UninstallEntry,
+                    detail: "The app's line in Installed apps".into(),
+                };
+                match items.iter_mut().find(|i| same_target(&i.target, &target)) {
+                    Some(i) => i.evidence.push(e),
+                    None => push(&mut items, target, e),
+                }
+            }
             let dir = &a.install_dir;
             let new = self.is_new_folder(dir);
             if new && self.path_target(dir, true).is_some() && !covered(&items, dir) {
                 let e = Evidence {
                     kind: EvidenceKind::InstallFolder,
-                    detail: format!("{} was installed in it on {when}", a.identity.name),
+                    detail: format!(
+                        "{} was installed in it on {when}",
+                        clean_app_name(&a.identity.name)
+                    ),
                 };
                 push(&mut items, Target::Folder { path: dir.clone() }, e);
             }
@@ -244,7 +294,7 @@ impl Build<'_> {
             let into = t.points_to.iter().find(|p| covered(&items, p));
             if let Some(p) = into {
                 let e = Evidence {
-                    kind: EvidenceKind::StartsAppProgram,
+                    kind: EvidenceKind::LinkedDuringInstall,
                     detail: format!("Added on {when} and uses {p}"),
                 };
                 push(&mut items, t.target.clone(), e);
@@ -279,8 +329,53 @@ impl Build<'_> {
                 ),
             }
         }
+        // Not seen being made, but it has the app's name.
+        let (named, unsure): (Vec<_>, Vec<_>) = unsure
+            .into_iter()
+            .partition(|i| self.named_after(&i.target).is_some());
+        for mut i in named {
+            let app = self.named_after(&i.target).unwrap_or_default();
+            i.evidence.push(Evidence {
+                kind: EvidenceKind::NamedAfterApp,
+                detail: format!("Has the name of {app}"),
+            });
+            items.push(i);
+        }
         self.records(&mut out, items, unsure);
         out
+    }
+
+    /// What is in a new folder that holds many apps, in place of that folder.
+    fn off_the_shelf(&self, m: &Made) -> Vec<Made> {
+        let is_shelf = |p: &str| self.shelves.iter().any(|s| is_within(s, p));
+        if !m.folder || !is_shelf(&m.path) {
+            return vec![m.clone()];
+        }
+        let inside = self.view.list_dirs(&m.path).unwrap_or_default();
+        inside
+            .into_iter()
+            .filter(|d| !d.is_link)
+            .map(|d| Made {
+                path: d.path,
+                ..m.clone()
+            })
+            .flat_map(|m| self.off_the_shelf(&m))
+            .collect()
+    }
+
+    fn named_after(&self, t: &Target) -> Option<String> {
+        let name = match t {
+            Target::Folder { path } => file_name(path),
+            Target::RegKey { key, .. } => file_name(key),
+            _ => return None,
+        };
+        self.fresh
+            .apps
+            .iter()
+            .chain(&self.fresh.updated)
+            .filter(|a| !a.shared_part)
+            .map(|a| clean_app_name(&a.identity.name))
+            .find(|a| residue_scan::apps::is_named_after(name, a))
     }
 
     fn is_new_folder(&self, dir: &str) -> bool {
@@ -311,7 +406,7 @@ impl Build<'_> {
     /// Windows' own additions, such as a service that points into its folder.
     fn skip(&self, t: &Thing) -> bool {
         if let Some(p) = target_path(&t.target) {
-            if self.is_noise(p) {
+            if self.is_noise(p) || self.shelves.iter().any(|s| is_within(s, p)) {
                 return true;
             }
         }
@@ -585,32 +680,9 @@ fn place_of(t: &Target) -> Option<String> {
 fn entry_of(t: &Target, id: &str) -> bool {
     match t {
         Target::RegKey { hive, view, key } if normalize(key).contains(r"\uninstall\") => {
-            crate::baseline::entry_id(*hive, *view, file_name(key)).eq_ignore_ascii_case(id)
+            residue_scan::apps::key_id(Some(*hive), Some(*view), file_name(key))
+                .eq_ignore_ascii_case(id)
         }
         _ => false,
     }
-}
-
-/// The apps installed now; `None` when the list could not be read in full.
-pub fn installed_ids(view: &dyn SystemView) -> Option<Vec<String>> {
-    let read = view.uninstall_entries().ok()?;
-    if !read.errors.is_empty() {
-        return None;
-    }
-    let id = |e: &residue_core::system::UninstallEntry| {
-        Some(crate::baseline::entry_id(e.hive?, e.view?, &e.key_name))
-    };
-    Some(read.items.iter().filter_map(id).collect())
-}
-
-/// Whether a recorded app is still installed. `ids` are the apps installed now;
-/// `None` when that list could not be read, which never means "gone".
-pub fn still_installed(r: &AppRecord, ids: Option<&[String]>, view: &dyn SystemView) -> bool {
-    if r.app.id.starts_with("RECORDED:") {
-        return r.programs.is_empty()
-            || r.programs
-                .iter()
-                .any(|p| view.path_state(p) != PathState::Missing);
-    }
-    ids.is_none_or(|ids| ids.iter().any(|i| i.eq_ignore_ascii_case(&r.app.id)))
 }

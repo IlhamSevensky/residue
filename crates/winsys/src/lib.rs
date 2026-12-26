@@ -8,6 +8,8 @@ use residue_core::protect::ProtectedRoots;
 #[cfg(windows)]
 mod programs;
 #[cfg(windows)]
+mod store;
+#[cfg(windows)]
 pub mod trace;
 #[cfg(windows)]
 mod windows_view;
