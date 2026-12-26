@@ -1,0 +1,16 @@
+//! Residue core: the finding model, evidence classes, scoring, name matching,
+//! command-line parsing and protected rules.
+//!
+//! Nothing here calls Windows. Everything the scanner reads comes through the
+//! [`system::SystemView`] trait, so the same logic runs against a real machine
+//! or a recorded snapshot in tests.
+
+pub mod cmdline;
+pub mod model;
+pub mod names;
+pub mod paths;
+pub mod protect;
+pub mod system;
+pub mod time;
+
+pub use model::*;

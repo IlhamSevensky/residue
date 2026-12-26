@@ -1,0 +1,205 @@
+//! The report and finding model. This is what `residue scan --json` writes.
+
+use serde::{Deserialize, Serialize};
+
+pub const SCHEMA_VERSION: u32 = 1;
+
+/// How strong the evidence is. Only `Proof` is ever preselected (phase 2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EvidenceClass {
+    /// A reference points to something that is gone.
+    Proof,
+    /// Linked to a proof item by path, or an exact name and publisher match.
+    Strong,
+    /// Unclaimed, judged by name, age and contents. Never preselected.
+    Weak,
+}
+
+impl EvidenceClass {
+    /// The label the app shows for this class.
+    pub fn label(self) -> &'static str {
+        match self {
+            EvidenceClass::Proof => "Safe to remove",
+            EvidenceClass::Strong => "Check first",
+            EvidenceClass::Weak => "Your call",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Hive {
+    #[serde(rename = "HKLM")]
+    LocalMachine,
+    #[serde(rename = "HKCU")]
+    CurrentUser,
+}
+
+impl Hive {
+    pub fn short(self) -> &'static str {
+        match self {
+            Hive::LocalMachine => "HKLM",
+            Hive::CurrentUser => "HKCU",
+        }
+    }
+}
+
+/// Which registry view a key was read from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RegView {
+    Native64,
+    Wow32,
+}
+
+/// What a finding would remove.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Target {
+    File {
+        path: String,
+    },
+    Folder {
+        path: String,
+    },
+    Shortcut {
+        path: String,
+    },
+    RegKey {
+        hive: Hive,
+        view: RegView,
+        key: String,
+    },
+    RegValue {
+        hive: Hive,
+        view: RegView,
+        key: String,
+        name: String,
+    },
+    Service {
+        name: String,
+    },
+    Task {
+        path: String,
+    },
+}
+
+impl Target {
+    /// One line a person can read, such as `HKCU\Software\...\Run : OldTool`.
+    pub fn display(&self) -> String {
+        match self {
+            Target::File { path } | Target::Folder { path } | Target::Shortcut { path } => {
+                path.clone()
+            }
+            Target::RegKey { hive, key, .. } => format!("{}\\{}", hive.short(), key),
+            Target::RegValue {
+                hive, key, name, ..
+            } => format!("{}\\{} : {}", hive.short(), key, name),
+            Target::Service { name } => format!("Service {name}"),
+            Target::Task { path } => format!("Task {path}"),
+        }
+    }
+}
+
+/// One reason for a finding.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Evidence {
+    pub kind: EvidenceKind,
+    /// Plain words, for the detail pane.
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EvidenceKind {
+    TargetMissing,
+    UninstallerMissing,
+    InstallLocationMissing,
+    MsiProductNotRegistered,
+    ServiceBinaryMissing,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Finding {
+    pub id: String,
+    pub target: Target,
+    pub app_guess: String,
+    pub class: EvidenceClass,
+    pub score: u8,
+    /// Whether phase 2 would select it by default.
+    pub would_preselect: bool,
+    pub evidence: Vec<Evidence>,
+    /// What it is and what breaks if it is removed, in plain words.
+    pub verdict: String,
+    /// Set when a protected rule applies; the item is shown but never selectable.
+    pub protected: Option<String>,
+}
+
+impl Finding {
+    pub fn new(
+        target: Target,
+        app_guess: String,
+        class: EvidenceClass,
+        score: u8,
+        evidence: Vec<Evidence>,
+        verdict: String,
+    ) -> Self {
+        Finding {
+            id: String::new(),
+            target,
+            app_guess,
+            class,
+            score,
+            would_preselect: false,
+            evidence,
+            verdict,
+            protected: None,
+        }
+    }
+
+    /// Applies the selection rule: only unprotected proof is preselected.
+    pub fn settle(mut self) -> Self {
+        self.would_preselect = self.class == EvidenceClass::Proof && self.protected.is_none();
+        self
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CoverageStatus {
+    Read,
+    Partial,
+    Skipped,
+}
+
+/// What the scan could and could not read, per source.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Coverage {
+    pub source: String,
+    pub status: CoverageStatus,
+    pub items: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MachineInfo {
+    pub os: String,
+    pub elevated: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Report {
+    pub schema_version: u32,
+    pub tool_version: String,
+    pub scanned_at: String,
+    pub machine: MachineInfo,
+    pub coverage: Vec<Coverage>,
+    pub findings: Vec<Finding>,
+}
+
+impl Report {
+    pub fn count(&self, class: EvidenceClass) -> usize {
+        self.findings.iter().filter(|f| f.class == class).count()
+    }
+}

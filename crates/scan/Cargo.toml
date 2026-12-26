@@ -1,0 +1,13 @@
+[package]
+name = "residue-scan"
+description = "Runs the detectors over a SystemView and builds the report."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+residue-core.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

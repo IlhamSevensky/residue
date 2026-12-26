@@ -1,0 +1,266 @@
+//! Detector tests against a fake machine. They run on any OS.
+
+use std::collections::HashMap;
+
+use residue_core::protect::ProtectedRoots;
+use residue_core::system::*;
+use residue_core::*;
+use residue_scan::{scan, ScanConfig};
+
+#[derive(Default)]
+struct Fake {
+    files: HashMap<String, PathState>,
+    drives: HashMap<char, DriveKind>,
+    run: Vec<RunValue>,
+    uninstall: Vec<UninstallEntry>,
+    services: Vec<ServiceEntry>,
+    msi: Option<Vec<String>>,
+}
+
+impl Fake {
+    fn new() -> Self {
+        let mut f = Fake::default();
+        f.drives.insert('c', DriveKind::Fixed);
+        f.drives.insert('d', DriveKind::Fixed);
+        f.drives.insert('e', DriveKind::Removable);
+        f.drives.insert('n', DriveKind::Network);
+        f.msi = Some(vec!["{11111111-1111-1111-1111-111111111111}".into()]);
+        f
+    }
+    fn exists(mut self, p: &str) -> Self {
+        self.files.insert(p.to_lowercase(), PathState::Exists);
+        self
+    }
+    fn unreadable(mut self, p: &str) -> Self {
+        self.files.insert(p.to_lowercase(), PathState::Unreadable);
+        self
+    }
+    fn run(mut self, name: &str, cmd: &str) -> Self {
+        self.run.push(RunValue {
+            hive: Hive::CurrentUser,
+            view: RegView::Native64,
+            key: r"Software\Microsoft\Windows\CurrentVersion\Run".into(),
+            name: name.into(),
+            command: cmd.into(),
+        });
+        self
+    }
+}
+
+impl SystemView for Fake {
+    fn path_state(&self, path: &str) -> PathState {
+        *self
+            .files
+            .get(&path.to_lowercase())
+            .unwrap_or(&PathState::Missing)
+    }
+    fn drive_kind(&self, path: &str) -> DriveKind {
+        let c = path.chars().next().unwrap_or('?').to_ascii_lowercase();
+        *self.drives.get(&c).unwrap_or(&DriveKind::Absent)
+    }
+    fn env(&self, name: &str) -> Option<String> {
+        match name.to_lowercase().as_str() {
+            "programfiles" => Some(r"C:\Program Files".into()),
+            "systemroot" | "windir" => Some(r"C:\Windows".into()),
+            _ => None,
+        }
+    }
+    fn run_values(&self) -> Result<Read<RunValue>, SourceError> {
+        Ok(Read::ok(self.run.clone()))
+    }
+    fn uninstall_entries(&self) -> Result<Read<UninstallEntry>, SourceError> {
+        Ok(Read::ok(self.uninstall.clone()))
+    }
+    fn services(&self) -> Result<Read<ServiceEntry>, SourceError> {
+        Ok(Read::ok(self.services.clone()))
+    }
+    fn msi_product_codes(&self) -> Result<Vec<String>, SourceError> {
+        self.msi
+            .clone()
+            .ok_or_else(|| SourceError::new("not readable"))
+    }
+    fn os_description(&self) -> String {
+        "Fake".into()
+    }
+    fn is_elevated(&self) -> bool {
+        false
+    }
+}
+
+fn config() -> ScanConfig {
+    ScanConfig {
+        roots: ProtectedRoots {
+            never_inside: vec![r"C:\Windows".into()],
+            never_exact: vec![r"C:\Program Files".into()],
+        },
+        windows_dir: Some(r"C:\Windows".into()),
+    }
+}
+
+#[test]
+fn broken_run_value_is_proof() {
+    let fake = Fake::new().run(
+        "OrbitcastTray",
+        r#""C:\Program Files\Orbitcast\tray.exe" /min"#,
+    );
+    let r = scan(&fake, &config());
+    assert_eq!(r.findings.len(), 1);
+    let f = &r.findings[0];
+    assert_eq!(f.class, EvidenceClass::Proof);
+    assert!(f.would_preselect);
+    assert_eq!(f.app_guess, "OrbitcastTray");
+    assert_eq!(f.id, "f-0001");
+}
+
+#[test]
+fn existing_unreadable_or_not_fixed_gives_nothing() {
+    let fake = Fake::new()
+        .exists(r"C:\Tools\ok.exe")
+        .unreadable(r"C:\Locked\x.exe")
+        .run("Ok", r"C:\Tools\ok.exe")
+        .run("Locked", r"C:\Locked\x.exe")
+        .run("Usb", r"E:\Portable\x.exe")
+        .run("Share", r"N:\Apps\x.exe")
+        .run("Gone drive", r"Z:\x.exe")
+        .run("Bare", "x.exe --tray")
+        .run("Unknown var", r"%Nope%\x.exe");
+    let r = scan(&fake, &config());
+    assert!(r.findings.is_empty(), "{:#?}", r.findings);
+}
+
+#[test]
+fn program_files_variable_also_checks_the_x86_folder() {
+    let fake = Fake::new()
+        .exists(r"C:\Program Files (x86)\Tern\tern.exe")
+        .run("Tern", r"%ProgramFiles%\Tern\tern.exe")
+        .run("Gone", r"%ProgramFiles%\Gone\gone.exe");
+    let r = scan(&fake, &config());
+    let names: Vec<_> = r.findings.iter().map(|f| f.app_guess.as_str()).collect();
+    assert_eq!(names, vec!["Gone"]);
+}
+
+#[test]
+fn run_value_into_windows_folder_is_protected() {
+    let fake = Fake::new().run("Old", r"%SystemRoot%\oldhelper.exe");
+    let r = scan(&fake, &config());
+    assert_eq!(r.findings.len(), 1);
+    assert!(r.findings[0].protected.is_some());
+    assert!(!r.findings[0].would_preselect);
+}
+
+fn entry(name: &str, uninstall: &str, location: &str) -> UninstallEntry {
+    UninstallEntry {
+        hive: Some(Hive::LocalMachine),
+        view: Some(RegView::Native64),
+        key: format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{name}"),
+        key_name: name.into(),
+        display_name: format!("{name} 1.2.3"),
+        uninstall_string: uninstall.into(),
+        install_location: location.into(),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn uninstall_entry_rules() {
+    let mut fake = Fake::new().exists(r"D:\Apps\Kept");
+    fake.uninstall = vec![
+        // Uninstaller and folder gone: proof.
+        entry(
+            "Quillmark",
+            r"D:\Apps\Quillmark\unins000.exe",
+            r"D:\Apps\Quillmark",
+        ),
+        // Uninstaller gone but folder still there: not proof.
+        entry("Kept", r"D:\Apps\Kept\unins000.exe", r"D:\Apps\Kept"),
+        // MSI product still registered: not proof.
+        entry(
+            "Live",
+            "MsiExec.exe /X{11111111-1111-1111-1111-111111111111}",
+            "",
+        ),
+        // MSI product gone: proof.
+        entry(
+            "DeadMsi",
+            "MsiExec.exe /X{22222222-2222-2222-2222-222222222222}",
+            "",
+        ),
+    ];
+    let mut upd = entry("Update", r"D:\Apps\Upd\x.exe", "");
+    upd.is_update = true;
+    fake.uninstall.push(upd);
+    let r = scan(&fake, &config());
+    let mut names: Vec<_> = r.findings.iter().map(|f| f.app_guess.clone()).collect();
+    names.sort();
+    assert_eq!(names, vec!["DeadMsi", "Quillmark"]);
+    assert!(r.findings.iter().all(|f| f.would_preselect));
+}
+
+#[test]
+fn msi_unreadable_means_no_msi_findings() {
+    let mut fake = Fake::new();
+    fake.msi = None;
+    fake.uninstall = vec![entry(
+        "DeadMsi",
+        "MsiExec.exe /X{22222222-2222-2222-2222-222222222222}",
+        "",
+    )];
+    let r = scan(&fake, &config());
+    assert!(r.findings.is_empty());
+    assert!(r
+        .coverage
+        .iter()
+        .any(|c| c.source == "msi_products" && c.status == CoverageStatus::Skipped));
+}
+
+#[test]
+fn services() {
+    let mut fake = Fake::new().exists(r"C:\Windows\System32\svchost.exe");
+    fake.services = vec![
+        ServiceEntry {
+            name: "KestrelUpdateSvc".into(),
+            display_name: "Kestrel Updater".into(),
+            image_path: r#""D:\Kestrel\upd.exe" -s"#.into(),
+            ..Default::default()
+        },
+        ServiceEntry {
+            name: "OldDriver".into(),
+            image_path: r"D:\Drv\x.sys".into(),
+            is_driver: true,
+            ..Default::default()
+        },
+        ServiceEntry {
+            name: "HostedGone".into(),
+            image_path: r"%SystemRoot%\System32\svchost.exe -k netsvcs".into(),
+            service_dll: r"D:\Vendor\svc.dll".into(),
+            ..Default::default()
+        },
+        ServiceEntry {
+            name: "WinFeature".into(),
+            image_path: r"%SystemRoot%\System32\gone.exe".into(),
+            ..Default::default()
+        },
+    ];
+    let r = scan(&fake, &config());
+    let by = |n: &str| {
+        r.findings
+            .iter()
+            .find(|f| matches!(&f.target, Target::Service { name } if name == n))
+    };
+    assert!(by("KestrelUpdateSvc").unwrap().would_preselect);
+    assert_eq!(by("KestrelUpdateSvc").unwrap().app_guess, "Kestrel Updater");
+    assert!(by("HostedGone").is_some());
+    assert!(by("OldDriver").is_none());
+    assert!(by("WinFeature").unwrap().protected.is_some());
+}
+
+#[test]
+fn report_serializes_to_the_documented_shape() {
+    let fake = Fake::new().run("X", r"D:\Gone\x.exe");
+    let r = scan(&fake, &config());
+    let v: serde_json::Value = serde_json::to_value(&r).unwrap();
+    assert_eq!(v["schema_version"], 1);
+    assert_eq!(v["findings"][0]["class"], "proof");
+    assert_eq!(v["findings"][0]["target"]["kind"], "reg_value");
+    assert_eq!(v["findings"][0]["target"]["hive"], "HKCU");
+}

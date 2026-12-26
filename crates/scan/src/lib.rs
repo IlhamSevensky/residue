@@ -1,0 +1,327 @@
+//! The scan: reads sources through a [`SystemView`], runs the detectors and
+//! builds the [`Report`]. Read-only: nothing on the machine is changed.
+//!
+//! Milestone 1a, first slice: proof detectors for startup (Run/RunOnce) values,
+//! Uninstall entries and services.
+
+use std::collections::HashSet;
+use std::time::SystemTime;
+
+use residue_core::cmdline::{resolve, CmdTarget};
+use residue_core::names::{clean_app_name, name_from_path};
+use residue_core::paths::{file_name, is_judgeable, is_within};
+use residue_core::protect::{self, ProtectedRoots};
+use residue_core::system::{DriveKind, PathState, SystemView};
+use residue_core::*;
+
+/// Settings for one scan.
+#[derive(Debug, Clone, Default)]
+pub struct ScanConfig {
+    pub roots: ProtectedRoots,
+    /// The Windows folder; targets inside it are shown but protected.
+    pub windows_dir: Option<String>,
+}
+
+/// Runs every detector and returns the report.
+pub fn scan(view: &dyn SystemView, config: &ScanConfig) -> Report {
+    let mut s = Scan {
+        view,
+        config,
+        findings: Vec::new(),
+        coverage: Vec::new(),
+    };
+    let msi = s.msi_products();
+    s.run_values();
+    s.uninstall_entries(msi.as_ref());
+    s.services();
+
+    let mut findings = s.findings;
+    findings.sort_by(|a, b| {
+        a.class
+            .cmp(&b.class)
+            .then(b.score.cmp(&a.score))
+            .then(a.app_guess.cmp(&b.app_guess))
+    });
+    for (i, f) in findings.iter_mut().enumerate() {
+        f.id = format!("f-{:04}", i + 1);
+    }
+    Report {
+        schema_version: SCHEMA_VERSION,
+        tool_version: env!("CARGO_PKG_VERSION").to_string(),
+        scanned_at: residue_core::time::rfc3339(SystemTime::now()),
+        machine: MachineInfo {
+            os: view.os_description(),
+            elevated: view.is_elevated(),
+        },
+        coverage: s.coverage,
+        findings,
+    }
+}
+
+/// Whether a file is surely gone: a full local path on a present fixed drive
+/// that does not exist. Unreadable, network, removable or absent drives give `false`.
+pub fn surely_missing(view: &dyn SystemView, path: &str) -> bool {
+    is_judgeable(path)
+        && view.drive_kind(path) == DriveKind::Fixed
+        && view.path_state(path) == PathState::Missing
+}
+
+/// Like [`surely_missing`], but when the command used `%ProgramFiles%` it also
+/// needs the `Program Files (x86)` spelling to be gone, because a 32-bit program
+/// sees that variable as the x86 folder.
+fn gone(view: &dyn SystemView, raw: &str, path: &str) -> bool {
+    if !surely_missing(view, path) {
+        return false;
+    }
+    let raw_l = raw.to_lowercase();
+    if raw_l.contains("%programfiles%") || raw_l.contains("%commonprogramfiles%") {
+        let l = path.to_lowercase();
+        if let Some(i) = l.find(r"\program files\") {
+            let (Some(head), Some(tail)) =
+                (path.get(..i), path.get(i + r"\program files\".len()..))
+            else {
+                return false;
+            };
+            return surely_missing(view, &format!(r"{head}\Program Files (x86)\{tail}"));
+        }
+    }
+    true
+}
+
+struct Scan<'a> {
+    view: &'a dyn SystemView,
+    config: &'a ScanConfig,
+    findings: Vec<Finding>,
+    coverage: Vec<Coverage>,
+}
+
+impl Scan<'_> {
+    fn resolve(&self, cmd: &str) -> CmdTarget {
+        let env = |n: &str| self.view.env(n);
+        let exists = |p: &str| self.view.path_state(p);
+        resolve(cmd, &env, &exists)
+    }
+
+    fn in_windows_dir(&self, path: &str) -> bool {
+        self.config
+            .windows_dir
+            .as_deref()
+            .is_some_and(|w| is_within(path, w))
+    }
+
+    fn cover<T>(
+        &mut self,
+        source: &str,
+        read: Result<&residue_core::system::Read<T>, &residue_core::system::SourceError>,
+    ) {
+        let c = match read {
+            Ok(r) if r.errors.is_empty() => Coverage {
+                source: source.into(),
+                status: CoverageStatus::Read,
+                items: r.items.len(),
+                reason: None,
+            },
+            Ok(r) => Coverage {
+                source: source.into(),
+                status: CoverageStatus::Partial,
+                items: r.items.len(),
+                reason: Some(r.errors.join("; ")),
+            },
+            Err(e) => Coverage {
+                source: source.into(),
+                status: CoverageStatus::Skipped,
+                items: 0,
+                reason: Some(e.reason.clone()),
+            },
+        };
+        self.coverage.push(c);
+    }
+
+    fn msi_products(&mut self) -> Option<HashSet<String>> {
+        match self.view.msi_product_codes() {
+            Ok(codes) => {
+                self.coverage.push(Coverage {
+                    source: "msi_products".into(),
+                    status: CoverageStatus::Read,
+                    items: codes.len(),
+                    reason: None,
+                });
+                Some(codes.into_iter().map(|c| c.to_uppercase()).collect())
+            }
+            Err(e) => {
+                self.coverage.push(Coverage {
+                    source: "msi_products".into(),
+                    status: CoverageStatus::Skipped,
+                    items: 0,
+                    reason: Some(e.reason),
+                });
+                None
+            }
+        }
+    }
+
+    /// Run and RunOnce values whose program is gone.
+    fn run_values(&mut self) {
+        let read = self.view.run_values();
+        self.cover("startup_run_values", read.as_ref());
+        let Ok(read) = read else { return };
+        for v in read.items {
+            let CmdTarget::Path(exe) = self.resolve(&v.command) else {
+                continue;
+            };
+            if !gone(self.view, &v.command, &exe) {
+                continue;
+            }
+            let app = if v.name.trim().is_empty() {
+                name_from_path(&exe)
+            } else {
+                clean_app_name(&v.name)
+            };
+            let f = Finding::new(
+                Target::RegValue { hive: v.hive, view: v.view, key: v.key.clone(), name: v.name.clone() },
+                app,
+                EvidenceClass::Proof,
+                100,
+                vec![Evidence { kind: EvidenceKind::TargetMissing, detail: format!("Starts {exe}, which no longer exists") }],
+                "Startup entry for a program that no longer exists. Removing it only stops a failed start when you sign in.".into(),
+            );
+            let extra = self
+                .in_windows_dir(&exe)
+                .then(|| "Points into the Windows folder".to_string());
+            self.add_with(f, extra);
+        }
+    }
+
+    /// Applies the protected rules (plus an extra reason, if any) and stores the finding.
+    fn add_with(&mut self, mut f: Finding, extra: Option<String>) {
+        f.protected = protect::check(&f.target, &self.config.roots).or(extra);
+        self.findings.push(f.settle());
+    }
+
+    /// Uninstall entries whose uninstaller and install folder are both gone.
+    fn uninstall_entries(&mut self, msi: Option<&HashSet<String>>) {
+        let read = self.view.uninstall_entries();
+        self.cover("uninstall_entries", read.as_ref());
+        let Ok(read) = read else { return };
+        for e in read.items {
+            if e.is_update {
+                continue;
+            }
+            let mut evidence = Vec::new();
+            let uninstaller_gone = match self.resolve(&e.uninstall_string) {
+                CmdTarget::Path(p) if gone(self.view, &e.uninstall_string, &p) => {
+                    evidence.push(Evidence {
+                        kind: EvidenceKind::UninstallerMissing,
+                        detail: format!("Its uninstaller {p} no longer exists"),
+                    });
+                    true
+                }
+                CmdTarget::MsiProduct(code) => match msi {
+                    Some(set) if !set.contains(&code) => {
+                        evidence.push(Evidence {
+                            kind: EvidenceKind::MsiProductNotRegistered,
+                            detail: format!("Windows Installer no longer knows product {code}"),
+                        });
+                        true
+                    }
+                    _ => false,
+                },
+                _ if e.uninstall_string.trim().is_empty() && e.windows_installer => {
+                    let code = e.key_name.to_uppercase();
+                    match msi {
+                        Some(set) if code.len() == 38 && !set.contains(&code) => {
+                            evidence.push(Evidence {
+                                kind: EvidenceKind::MsiProductNotRegistered,
+                                detail: format!("Windows Installer no longer knows product {code}"),
+                            });
+                            true
+                        }
+                        _ => false,
+                    }
+                }
+                _ => false,
+            };
+            if !uninstaller_gone {
+                continue;
+            }
+            let loc = e.install_location.trim().trim_matches('"');
+            let location_gone = if loc.is_empty() {
+                true
+            } else if surely_missing(self.view, loc) {
+                evidence.push(Evidence {
+                    kind: EvidenceKind::InstallLocationMissing,
+                    detail: format!("Its install folder {loc} no longer exists"),
+                });
+                true
+            } else {
+                false
+            };
+            if !location_gone {
+                continue;
+            }
+            let app = if e.display_name.trim().is_empty() {
+                e.key_name.clone()
+            } else {
+                clean_app_name(&e.display_name)
+            };
+            let (Some(hive), Some(view)) = (e.hive, e.view) else {
+                continue;
+            };
+            let f = Finding::new(
+                Target::RegKey { hive, view, key: e.key.clone() },
+                app,
+                EvidenceClass::Proof,
+                95,
+                evidence,
+                "Entry in Installed apps for a program that is already gone. Removing it only removes the dead entry from the list.".into(),
+            );
+            self.add_with(f, None);
+        }
+    }
+
+    /// Services (not drivers) whose program file is gone.
+    fn services(&mut self) {
+        let read = self.view.services();
+        self.cover("services", read.as_ref());
+        let Ok(read) = read else { return };
+        for s in read.items {
+            if s.is_driver {
+                continue;
+            }
+            let CmdTarget::Path(exe) = self.resolve(&s.image_path) else {
+                continue;
+            };
+            let binary = if file_name(&exe).eq_ignore_ascii_case("svchost.exe") {
+                if s.service_dll.trim().is_empty() {
+                    continue;
+                }
+                match self.resolve(&s.service_dll) {
+                    CmdTarget::Path(dll) => dll,
+                    _ => continue,
+                }
+            } else {
+                exe
+            };
+            if !gone(self.view, &s.image_path, &binary) {
+                continue;
+            }
+            let app = if s.display_name.trim().is_empty() {
+                s.name.clone()
+            } else {
+                clean_app_name(&s.display_name)
+            };
+            let f = Finding::new(
+                Target::Service { name: s.name.clone() },
+                app,
+                EvidenceClass::Proof,
+                95,
+                vec![Evidence { kind: EvidenceKind::ServiceBinaryMissing, detail: format!("Its program {binary} no longer exists") }],
+                "Service whose program file is gone, so it fails every time it starts. Removing it stops the failed starts.".into(),
+            );
+            let extra = self
+                .in_windows_dir(&binary)
+                .then(|| "Points into the Windows folder; may be a Windows feature".to_string());
+            self.add_with(f, extra);
+        }
+    }
+}

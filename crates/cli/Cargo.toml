@@ -1,0 +1,24 @@
+[package]
+name = "residue-cli"
+description = "Command line for the Residue scanner."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "residue"
+path = "src/main.rs"
+
+[dependencies]
+residue-core.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+residue-scan.workspace = true
+residue-winsys.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+winreg.workspace = true

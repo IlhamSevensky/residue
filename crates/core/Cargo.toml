@@ -1,0 +1,10 @@
+[package]
+name = "residue-core"
+description = "Finding model, evidence classes, scoring, name matching and protected rules. Pure Rust, no Windows calls."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true

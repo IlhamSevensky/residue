@@ -1,0 +1,119 @@
+//! What the scanner reads from the machine, as plain data behind one trait.
+//!
+//! The Windows implementation lives in `residue-winsys`; tests use a fake.
+
+use crate::model::{Hive, RegView};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PathState {
+    Exists,
+    Missing,
+    /// Access denied or an I/O error. Never treated as missing.
+    Unreadable,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DriveKind {
+    Fixed,
+    Removable,
+    Network,
+    /// The drive letter does not exist right now (unplugged, unmapped).
+    Absent,
+    Other,
+}
+
+/// A source that could not be read, or only in part.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceError {
+    pub reason: String,
+}
+
+impl SourceError {
+    pub fn new(reason: impl Into<String>) -> Self {
+        SourceError {
+            reason: reason.into(),
+        }
+    }
+}
+
+/// A list read from one source, plus anything that could not be read.
+#[derive(Debug, Clone)]
+pub struct Read<T> {
+    pub items: Vec<T>,
+    /// Parts of the source that failed (for example one key with access denied).
+    pub errors: Vec<String>,
+}
+
+impl<T> Default for Read<T> {
+    fn default() -> Self {
+        Read {
+            items: Vec::new(),
+            errors: Vec::new(),
+        }
+    }
+}
+
+impl<T> Read<T> {
+    pub fn ok(items: Vec<T>) -> Self {
+        Read {
+            items,
+            errors: Vec::new(),
+        }
+    }
+}
+
+/// One value under a Run or RunOnce key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunValue {
+    pub hive: Hive,
+    pub view: RegView,
+    /// Key path under the hive, for example `Software\Microsoft\Windows\CurrentVersion\Run`.
+    pub key: String,
+    pub name: String,
+    pub command: String,
+}
+
+/// One key under an `...\CurrentVersion\Uninstall` root.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UninstallEntry {
+    pub hive: Option<Hive>,
+    pub view: Option<RegView>,
+    /// Full key path under the hive.
+    pub key: String,
+    /// The key's own name (often a product code GUID for MSI).
+    pub key_name: String,
+    pub display_name: String,
+    pub publisher: String,
+    pub install_location: String,
+    pub uninstall_string: String,
+    pub quiet_uninstall_string: String,
+    pub windows_installer: bool,
+    pub system_component: bool,
+    /// Set for updates and patches (ParentKeyName or ReleaseType).
+    pub is_update: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ServiceEntry {
+    pub name: String,
+    pub display_name: String,
+    pub image_path: String,
+    /// `Parameters\ServiceDll` for services hosted in svchost.
+    pub service_dll: String,
+    pub is_driver: bool,
+}
+
+/// Everything the scan needs from the machine. All methods are read-only.
+pub trait SystemView {
+    fn path_state(&self, path: &str) -> PathState;
+    /// Kind of the drive a full path such as `D:\Apps\x.exe` is on.
+    fn drive_kind(&self, path: &str) -> DriveKind;
+    fn env(&self, name: &str) -> Option<String>;
+    fn run_values(&self) -> Result<Read<RunValue>, SourceError>;
+    fn uninstall_entries(&self) -> Result<Read<UninstallEntry>, SourceError>;
+    fn services(&self) -> Result<Read<ServiceEntry>, SourceError>;
+    /// Product codes registered with Windows Installer, upper case with braces.
+    fn msi_product_codes(&self) -> Result<Vec<String>, SourceError>;
+    fn os_description(&self) -> String;
+    fn is_elevated(&self) -> bool;
+}

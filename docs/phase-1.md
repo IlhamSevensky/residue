@@ -1,0 +1,40 @@
+# Phase 1: read-only scanner
+
+Phase 1 finds leftovers and explains them. It never changes the system.
+
+## Milestones
+
+- **1a, core and CLI.** Report model, protected rules, detectors, Windows
+  readers and the `residue scan` command.
+- **1b, app.** Slint Scan and Results screens (Option B "Bold" design), with
+  Mica on Windows 11, light and dark themes, and reduced motion when Windows
+  turns animations off.
+- **1c, calibration.** Run on real PCs and tune the rules until no protected or
+  still-used item is ever offered.
+
+## Done in 1a so far
+
+| Source | Proof when |
+|---|---|
+| `Run` / `RunOnce` values | The program the value starts is missing |
+| Uninstall entries | The uninstaller is missing (or its Windows Installer product is no longer registered) and the install folder is empty or missing |
+| Services | The service program (or `ServiceDll` for svchost services) is missing |
+
+## Still to do in 1a
+
+- Shortcuts (Start menu, desktop) whose target is gone
+- Scheduled tasks whose action is gone
+- Startup folder items
+- App Paths, SharedDLLs, file types and "Open with" entries, fonts, sounds
+- Leftover folders with no owner (weak), with cloud placeholder files skipped
+- Owner history: remember which app owned a path while it was installed
+- Known-folder roots read from Windows instead of environment variables
+
+## Report format
+
+`residue scan --json` prints a report with `schema_version: 1`. Each finding has
+an `id`, a `target` (tagged by `kind`: `file`, `folder`, `shortcut`, `reg_key`,
+`reg_value`, `service` or `task`), an `app_guess`, a `class`, a `score`,
+`would_preselect`, the `evidence` list, a plain-language `verdict`, and
+`protected` (the reason, or null). `coverage` says which sources were read, read
+in part, or skipped and why.

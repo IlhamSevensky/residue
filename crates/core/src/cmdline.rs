@@ -1,0 +1,199 @@
+//! Finds the file a command line runs, the way Windows would, without guessing.
+//!
+//! Anything ambiguous returns [`CmdTarget::CantTell`], which never becomes a finding.
+
+use crate::paths::{expand_env, file_name, is_judgeable};
+use crate::system::PathState;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CmdTarget {
+    /// A full path to the file the command runs.
+    Path(String),
+    /// `msiexec /x {GUID}`: the product code, upper case with braces.
+    MsiProduct(String),
+    CantTell,
+}
+
+const RUNNABLE: [&str; 6] = [".exe", ".dll", ".bat", ".cmd", ".com", ".lnk"];
+
+fn has_runnable_ext(s: &str) -> bool {
+    let l = s.to_lowercase();
+    RUNNABLE.iter().any(|e| l.ends_with(e))
+}
+
+/// Splits off the program part of a command line. Returns the program and the rest.
+fn split_program(cmd: &str, exists: &dyn Fn(&str) -> PathState) -> Option<(String, String)> {
+    let cmd = cmd.trim();
+    if let Some(rest) = cmd.strip_prefix('"') {
+        let end = rest.find('"')?;
+        return Some((rest[..end].to_string(), rest[end + 1..].trim().to_string()));
+    }
+    // Unquoted: like CreateProcess, try "C:\Program", "C:\Program Files\App\app.exe", ...
+    // Take the first candidate that ends with a runnable extension or exists.
+    let parts: Vec<&str> = cmd.split(' ').collect();
+    for k in 1..=parts.len() {
+        let candidate = parts[..k].join(" ");
+        let rest = parts[k..].join(" ");
+        if has_runnable_ext(&candidate) || exists(&candidate) == PathState::Exists {
+            return Some((candidate, rest.trim().to_string()));
+        }
+    }
+    if parts.len() == 1 {
+        return Some((cmd.to_string(), String::new()));
+    }
+    None
+}
+
+fn guid_in(s: &str) -> Option<String> {
+    let start = s.find('{')?;
+    let end = s[start..].find('}')? + start;
+    let g = &s[start..=end];
+    (g.len() == 38).then(|| g.to_uppercase())
+}
+
+/// Resolves the file a command line runs.
+///
+/// `env` expands `%VAR%`; `exists` answers for unquoted paths with spaces.
+pub fn resolve(
+    cmd: &str,
+    env: &dyn Fn(&str) -> Option<String>,
+    exists: &dyn Fn(&str) -> PathState,
+) -> CmdTarget {
+    let expanded = expand_env(cmd.trim(), env);
+    if expanded.is_empty() || expanded.contains('%') {
+        return CmdTarget::CantTell;
+    }
+    let Some((program, args)) = split_program(&expanded, exists) else {
+        return CmdTarget::CantTell;
+    };
+    // DisplayIcon style "path,0"
+    let program = match program.rsplit_once(',') {
+        Some((p, idx))
+            if idx
+                .trim()
+                .trim_start_matches('-')
+                .chars()
+                .all(|c| c.is_ascii_digit())
+                && has_runnable_ext(p) =>
+        {
+            p.to_string()
+        }
+        _ => program,
+    };
+    let name = file_name(&program).to_lowercase();
+    match name.as_str() {
+        "msiexec" | "msiexec.exe" => {
+            return guid_in(&args)
+                .map(CmdTarget::MsiProduct)
+                .unwrap_or(CmdTarget::CantTell);
+        }
+        "rundll32" | "rundll32.exe" => {
+            let dll = args.trim().trim_start_matches('"');
+            let dll = dll.split([',', '"']).next().unwrap_or("").trim();
+            return if is_judgeable(dll) {
+                CmdTarget::Path(dll.to_string())
+            } else {
+                CmdTarget::CantTell
+            };
+        }
+        // Command interpreters run something we cannot see for sure.
+        "cmd" | "cmd.exe" | "powershell" | "powershell.exe" | "pwsh" | "pwsh.exe"
+        | "wscript.exe" | "cscript.exe" | "mshta.exe" | "explorer.exe" => {
+            return CmdTarget::CantTell;
+        }
+        _ => {}
+    }
+    if is_judgeable(&program) {
+        CmdTarget::Path(program)
+    } else {
+        // A bare name is found through PATH; we do not guess.
+        CmdTarget::CantTell
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn env(n: &str) -> Option<String> {
+        match n.to_lowercase().as_str() {
+            "programfiles" => Some(r"C:\Program Files".into()),
+            "systemroot" => Some(r"C:\Windows".into()),
+            _ => None,
+        }
+    }
+    fn none(_: &str) -> PathState {
+        PathState::Missing
+    }
+
+    #[test]
+    fn quoted() {
+        assert_eq!(
+            resolve(r#""C:\Program Files\App\app.exe" --tray"#, &env, &none),
+            CmdTarget::Path(r"C:\Program Files\App\app.exe".into())
+        );
+    }
+
+    #[test]
+    fn unquoted_with_spaces() {
+        assert_eq!(
+            resolve(r"C:\Program Files\App\app.exe /background", &env, &none),
+            CmdTarget::Path(r"C:\Program Files\App\app.exe".into())
+        );
+    }
+
+    #[test]
+    fn env_vars() {
+        assert_eq!(
+            resolve(r"%ProgramFiles%\X\x.exe", &env, &none),
+            CmdTarget::Path(r"C:\Program Files\X\x.exe".into())
+        );
+        assert_eq!(
+            resolve(r"%Unknown%\x.exe", &env, &none),
+            CmdTarget::CantTell
+        );
+    }
+
+    #[test]
+    fn msiexec() {
+        assert_eq!(
+            resolve(
+                "MsiExec.exe /X{a31f09c2-1111-2222-3333-444455556666}",
+                &env,
+                &none
+            ),
+            CmdTarget::MsiProduct("{A31F09C2-1111-2222-3333-444455556666}".into())
+        );
+        assert_eq!(resolve("msiexec.exe /x", &env, &none), CmdTarget::CantTell);
+    }
+
+    #[test]
+    fn rundll32() {
+        assert_eq!(
+            resolve(r#"rundll32.exe "C:\Tools\x.dll",Entry"#, &env, &none),
+            CmdTarget::Path(r"C:\Tools\x.dll".into())
+        );
+    }
+
+    #[test]
+    fn display_icon_index() {
+        assert_eq!(
+            resolve(r"C:\App\app.exe,0", &env, &none),
+            CmdTarget::Path(r"C:\App\app.exe".into())
+        );
+    }
+
+    #[test]
+    fn cant_tell() {
+        assert_eq!(resolve("app.exe --x", &env, &none), CmdTarget::CantTell);
+        assert_eq!(
+            resolve(r"cmd.exe /c C:\x.bat", &env, &none),
+            CmdTarget::CantTell
+        );
+        assert_eq!(
+            resolve(r"\\server\share\x.exe", &env, &none),
+            CmdTarget::CantTell
+        );
+        assert_eq!(resolve("", &env, &none), CmdTarget::CantTell);
+    }
+}
