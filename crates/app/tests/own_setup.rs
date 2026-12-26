@@ -611,7 +611,10 @@ fn another_drive(f: &Files, temp: &Path, usual: &Path) {
     // The drive is gone: Windows still lists Residue, and a setup installs a new one.
     assert_eq!(run(&f.first, &["--quiet", "--dir", r"R:\"], &[]).0, 0);
     assert!(second.join(EXE).exists());
-    let unplug = format!("Dismount-DiskImage -ImagePath '{}' 2>&1; exit 0", disk.display());
+    let unplug = format!(
+        "Dismount-DiskImage -ImagePath '{}' 2>&1; exit 0",
+        disk.display()
+    );
     println!("{}", powershell(&unplug));
     if Path::new(r"R:\").exists() {
         // Without its letter it is just as gone.

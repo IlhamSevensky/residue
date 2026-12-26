@@ -25,6 +25,9 @@ const OWN: [&str; 4] = [
 /// The first belongs to the neighbour; nothing says whose the second is.
 const TRAPS: [&str; 2] = ["Zephyr.Document", "ZqMystery.Document"];
 
+const CLEAN: &str = r"Code Cache\index";
+const LINKED: &str = r"Cache\Cache_Data\f_000001";
+
 fn env(n: &str) -> PathBuf {
     PathBuf::from(std::env::var(n).unwrap())
 }
@@ -109,6 +112,9 @@ fn plant() {
     let cache = data().join(r"Cache\Cache_Data");
     std::fs::create_dir_all(&cache).unwrap();
     std::fs::write(cache.join("f_000001"), vec![7u8; 400_000]).unwrap();
+    // This one can be moved alone; the other one can't, because of the link in it.
+    std::fs::create_dir_all(data().join("Code Cache")).unwrap();
+    std::fs::write(data().join(CLEAN), vec![7u8; 300_000]).unwrap();
     std::fs::write(data().join("notes.db"), b"mine").unwrap();
     // A link next to its files, one in a cache, and one that is called like a cache.
     link(&data().join("exports"), &personal());
@@ -218,13 +224,14 @@ fn a_removed_app_with_a_similar_neighbour() {
         args.extend(&extra);
         let only_cache = group(&residue(&args));
         letter_is_there();
-        assert!(!data().join(r"Cache\Cache_Data\f_000001").exists());
+        assert!(!data().join(CLEAN).exists());
+        assert!(data().join(LINKED).exists());
         assert!(data().join("GPUCache").join("letter.txt").exists());
         let mut args = vec!["restore", &only_cache];
         args.extend(&extra);
         residue(&args);
         letter_is_there();
-        assert!(data().join(r"Cache\Cache_Data\f_000001").exists());
+        assert!(data().join(CLEAN).exists());
 
         // All of it, there and back, then for good.
         for last in [false, true] {
