@@ -63,3 +63,19 @@ function Install-App($id) {
   $p = $ext -eq 'msi' ? (Start-Process msiexec.exe "/i `"$f`" /qn /norestart" -PassThru) : (Start-Process $f $a.args -PassThru)
   $p.WaitForExit(180000) | Out-Null
 }
+# ---- Reading the screen as text and clicking on it ----------------------------------
+function See($name, [switch]$print) {
+  Shot $name; $png = "{0}\{1:00}-{2}.png" -f $out, $script:n, $name
+  $lines = powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\ocr.ps1" -Picture $png
+  $script:seen = @($lines | Where-Object { $_ -match "`t" } | ForEach-Object { $p = $_ -split "`t", 5; [pscustomobject]@{ x = [int]$p[0]; y = [int]$p[1]; x2 = [int]$p[2]; y2 = [int]$p[3]; text = $p[4] } })
+  if ($print) { "SCREEN $name"; if (!$script:seen) { "  (nothing read) $($lines | Select-Object -First 3)" }; $script:seen | Sort-Object y, x | ForEach-Object { "  $($_.x),$($_.y) $($_.text)" } }
+}
+function Find-Text($re) { @($script:seen | Where-Object { $_.text -match $re } | Sort-Object y, x) }
+function Click-Text($re, [switch]$double, [switch]$right, [switch]$last, $dx = 0, $dy = 0) {
+  $f = Find-Text $re; if (!$f) { "CLICK '$re': not on the screen"; return }
+  $e = $last ? $f[-1] : $f[0]
+  "CLICK '$($e.text)' at $($e.x),$($e.y)"
+  [U]::Click([int](($e.x + $e.x2) / 2 + $dx), [int](($e.y + $e.y2) / 2 + $dy), [bool]$double, [bool]$right)
+}
+function Until-Text($re, $seconds, $name) { $end = (Get-Date).AddSeconds($seconds); do { Start-Sleep 3; See $name; if (Find-Text $re) { return $true } } while ((Get-Date) -lt $end); $false }
+function Clean-Desk { try { Set-DisplayResolution -Width 1600 -Height 1000 -Force | Out-Null } catch { "resolution: $_" }; Get-Process SystemPropertiesPerformance -ErrorAction SilentlyContinue | Stop-Process -Force; (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1 }

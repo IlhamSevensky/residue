@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 jobs:
-  look:
+  revo:
     runs-on: windows-latest
     timeout-minutes: 14
     steps:
@@ -14,27 +14,31 @@ jobs:
         with:
           persist-credentials: false
       - shell: pwsh
-        run: ./.github/wip/look.ps1
+        run: ./.github/wip/try-revo.ps1
         timeout-minutes: 12
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: look
+          name: revo
           path: out
           retention-days: 3
-  licences:
+  tool:
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        x: ["geek", "hibit", "wise", "iobit"]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - shell: pwsh
-        run: ./.github/wip/licences.ps1
-        timeout-minutes: 10
+        run: ./.github/wip/try-tool.ps1 ${{ matrix.x }}
+        timeout-minutes: 12
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: licences
+          name: tool-${{ matrix.x }}
           path: out
           retention-days: 3
