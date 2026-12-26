@@ -445,7 +445,7 @@ impl Engine {
                     verify: &|p| check_now(fresh, p, strict),
                     progress: &|m| watch.progress(m),
                     stop: &|| watch.stop().then(|| watch.why()),
-                    step: &|s| crash_for_test(s),
+                    step: &|s| step_for_test(s),
                 },
             )
         })
@@ -631,7 +631,7 @@ impl Engine {
                 let hooks = Hooks {
                     progress: &|m| watch.progress(m),
                     stop: &|| watch.stop().then(|| watch.why()),
-                    step: &|s| crash_for_test(s),
+                    step: &|s| step_for_test(s),
                     ..Hooks::none()
                 };
                 let (m, problems) = s.restore(&batch, items.as_deref(), &hooks)?;
@@ -865,11 +865,20 @@ fn check_now(fresh: &Report, p: &Picked, strict: bool) -> Result<(), OpError> {
 }
 
 /// Debug builds end at the step named in `RESIDUE_CRASH_AT`, as a power cut
-/// would, so tests can look at what is left. Release builds have none of this.
-fn crash_for_test(step: Step) {
+/// would, so tests can look at what is left. `RESIDUE_SLOW` makes each item take that
+/// many milliseconds. Release builds have none of this.
+fn step_for_test(step: Step) {
     #[cfg(debug_assertions)]
-    if std::env::var("RESIDUE_CRASH_AT").is_ok_and(|at| at == format!("{step:?}")) {
-        std::process::exit(99);
+    {
+        if std::env::var("RESIDUE_CRASH_AT").is_ok_and(|at| at == format!("{step:?}")) {
+            std::process::exit(99);
+        }
+        let slow = std::env::var("RESIDUE_SLOW")
+            .ok()
+            .and_then(|ms| ms.parse().ok());
+        if let (Some(ms), Step::RecordWritten | Step::RestoreWritten) = (slow, step) {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+        }
     }
     let _ = step;
 }

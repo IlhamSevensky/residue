@@ -71,6 +71,37 @@ impl Lock {
     }
 }
 
+/// Something that only one program on the PC does at a time, for as long as this exists.
+pub struct Mark {
+    _held: Handle,
+}
+
+impl Mark {
+    /// `None` when another program has it.
+    pub fn take(name: &str) -> Option<Self> {
+        if Self::is_taken(name) {
+            return None;
+        }
+        let w = wide(format!(r"Global\{name}"));
+        // SAFETY: a zero-terminated name that outlives the call.
+        let h = unsafe { CreateMutexW(None, false, PCWSTR(w.as_ptr())) }.ok()?;
+        Some(Mark { _held: Handle(h) })
+    }
+
+    /// One that may not be looked at is there too.
+    pub fn is_taken(name: &str) -> bool {
+        let w = wide(format!(r"Global\{name}"));
+        // SAFETY: a zero-terminated name that outlives the call.
+        match unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, PCWSTR(w.as_ptr())) } {
+            Ok(h) => {
+                drop(Handle(h));
+                true
+            }
+            Err(e) => crate::code(&e) == windows::Win32::Foundation::ERROR_ACCESS_DENIED.0,
+        }
+    }
+}
+
 /// Lets a second Residue call the first one's window.
 pub struct Bell(Handle);
 

@@ -404,6 +404,8 @@ fn window(
     app.show()?;
     shown.set(true);
     life::answer_the_bell(&app);
+    #[cfg(windows)]
+    residue_record::stop_left_over();
     removal::tidy(&app);
     // Mica needs the native window, and winit makes it only once the event
     // loop runs. Applied straight after show() there is no window yet, Mica

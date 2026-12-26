@@ -182,7 +182,7 @@ pub mod fake {
                 (false, false) => State::Skipped,
             },
             target: Target::Folder {
-                path: format!(r"C:\Users\sam\AppData\Local\Tidepool\part {n}").into(),
+                path: format!(r"C:\Users\sam\AppData\Local\Tidepool\part {n}"),
             },
             app: "Tidepool Player".into(),
             class: residue_core::EvidenceClass::Proof,

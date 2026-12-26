@@ -14,7 +14,7 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::removal::{self, Left};
 use crate::results::{plural, tint};
-use crate::{win, AppRow, Ask, Ending, MainWindow, Ui};
+use crate::{life, win, AppRow, Ask, Ending, MainWindow, Ui};
 
 /// What these screens need: the real thing on Windows, made-up apps elsewhere.
 trait Shelf {
@@ -115,8 +115,22 @@ fn slow<T: Send + 'static>(
 ) {
     let weak = app.as_weak();
     std::thread::spawn(move || {
-        let result = job();
-        let _ = weak.upgrade_in_event_loop(move |app| after(&app, result));
+        let _awake = life::stay_awake();
+        let result = life::guard("apps", job);
+        let _ = weak.upgrade_in_event_loop(move |app| match result {
+            Some(r) => after(&app, r),
+            None => {
+                UNINSTALLING.store(false, Ordering::SeqCst);
+                app.set_apps_loading(false);
+                if app.get_screen() == 7 {
+                    app.set_screen(6);
+                }
+                life::tell(
+                    &app,
+                    "This stopped before it finished. Nothing was moved to Quarantine.",
+                );
+            }
+        });
     });
 }
 

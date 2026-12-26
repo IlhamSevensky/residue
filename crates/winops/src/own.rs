@@ -30,6 +30,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::account::folder;
+use crate::life::Mark;
 use crate::{from_win, fsops, inuse, machine, regops, wide};
 
 /// Room for the program twice (the old one stays until the new one is in place) and
@@ -837,7 +838,7 @@ pub fn has_machine_part() -> bool {
 
 /// Tells every other Residue on this PC that this one is open, until it is dropped.
 pub struct Open {
-    _mark: crate::Handle,
+    _mark: Mark,
 }
 
 /// The number of this program's own mark.
@@ -845,43 +846,19 @@ static MINE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(MO
 
 const MOST: u32 = 32;
 
-fn mark_name(number: u32) -> Vec<u16> {
-    wide(format!(r"Global\{} is open {number}", name()))
-}
-
-/// Whether a mark is there. One that may not be looked at is there too.
-fn is_marked(number: u32) -> bool {
-    let w = mark_name(number);
-    // SAFETY: a zero-terminated name that outlives the call.
-    match unsafe {
-        OpenMutexW(
-            SYNCHRONIZATION_ACCESS_RIGHTS(0x0010_0000),
-            false,
-            PCWSTR(w.as_ptr()),
-        )
-    } {
-        Ok(h) => {
-            drop(crate::Handle(h));
-            true
-        }
-        Err(e) => crate::code(&e) == windows::Win32::Foundation::ERROR_ACCESS_DENIED.0,
-    }
+fn mark_name(number: u32) -> String {
+    format!("{} is open {number}", name())
 }
 
 /// Marks this Residue as open.
 pub fn mark_open() -> Option<Open> {
-    let number = (0..MOST).find(|n| !is_marked(*n))?;
-    let w = mark_name(number);
-    // SAFETY: a zero-terminated name that outlives the call.
-    let mark = unsafe { CreateMutexW(None, false, PCWSTR(w.as_ptr())) }.ok()?;
+    let (number, mark) = (0..MOST).find_map(|n| Some((n, Mark::take(&mark_name(n))?)))?;
     MINE.store(number, std::sync::atomic::Ordering::SeqCst);
-    Some(Open {
-        _mark: crate::Handle(mark),
-    })
+    Some(Open { _mark: mark })
 }
 
 /// Whether another Residue is open, of anyone on this PC.
 pub fn another_is_open() -> bool {
     let mine = MINE.load(std::sync::atomic::Ordering::SeqCst);
-    (0..MOST).any(|n| n != mine && is_marked(n))
+    (0..MOST).any(|n| n != mine && Mark::is_taken(&mark_name(n)))
 }
