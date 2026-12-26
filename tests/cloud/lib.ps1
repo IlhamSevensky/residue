@@ -34,6 +34,16 @@ function Get-Pinned($url, $sha256, $to) {
   if ($got -ne $sha256) { Remove-Item $to; throw "$url has SHA-256 $got, expected $sha256" }
 }
 
+# A silent installer or uninstaller. One that waits for an answer nobody can see is
+# stopped, so it never holds up the whole run.
+function Run-Setup($exe, $arguments, $seconds = 240) {
+  $p = Start-Process $exe $arguments -PassThru
+  if (!$p.WaitForExit($seconds * 1000)) {
+    taskkill.exe /t /f /pid $p.Id | Out-Null
+    throw "$(Split-Path $exe -Leaf) $arguments did not end in $seconds s"
+  }
+}
+
 # ---- What is on the machine -------------------------------------------------
 function Get-Entries {
   foreach ($k in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall') {

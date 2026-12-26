@@ -30,10 +30,10 @@ function List($items) { ($items | Where-Object { $_ } | ForEach-Object { "$($_.c
 function Entry($app) { @(Get-Entries | Where-Object { $_.DisplayName -match $app.entry }) }
 function Await-Gone($app) { for ($i = 0; $i -lt 120 -and (Entry $app).Count; $i++) { Start-Sleep -Milliseconds 500 }; !(Entry $app).Count }
 function Uninstall($app, $entry) {
-  if ($entry.PSChildName -match '^\{[0-9A-F-]{36}\}$') { Start-Process msiexec.exe "/x $($entry.PSChildName) /qn /norestart" -Wait }
+  if ($entry.PSChildName -match '^\{[0-9A-F-]{36}\}$') { Run-Setup msiexec.exe "/x $($entry.PSChildName) /qn /norestart" }
   else {
     $exe = $entry.UninstallString -match '^"([^"]+)"' ? $Matches[1] : $entry.UninstallString
-    Start-Process $exe $app.silent -Wait
+    Run-Setup $exe $app.silent
   }
 }
 
@@ -59,7 +59,7 @@ try {
   function Install($a) {
     $file = "$tmp\$(Split-Path $a.url -Leaf)"
     if (!(Test-Path $file)) { Get-Pinned $a.url $a.sha256 $file }
-    if ($a.args -eq 'msi') { Start-Process msiexec.exe "/i `"$file`" /qn /norestart" -Wait } else { Start-Process $file $a.args -Wait }
+    if ($a.args -eq 'msi') { Run-Setup msiexec.exe "/i `"$file`" /qn /norestart" } else { Run-Setup $file $a.args }
   }
   $before = Get-DataFolders
   foreach ($a in $apps) {

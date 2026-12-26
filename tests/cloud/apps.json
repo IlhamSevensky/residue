@@ -59,7 +59,8 @@
       "entry": "^WinMerge",
       "folder": "C:\\Program Files\\WinMerge",
       "run": "WinMergeU.exe",
-      "leave": "delete the program folder by hand"
+      "leave": "delete the program folder by hand",
+      "silent": "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"
     },
     {
       "id": "notepadpp",
