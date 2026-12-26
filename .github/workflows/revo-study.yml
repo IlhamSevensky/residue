@@ -12,18 +12,18 @@ env:
 jobs:
   tool:
     runs-on: windows-latest
-    timeout-minutes: 14
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        x: ["geek-epic", "wise-epic", "iobit-epic", "iobit-vscode", "hibit-obs", "hibit-epic", "hibit-vscode", "hibit-githubdesktop"]
+        x: ["geek-epic", "wise-epic", "iobit-epic", "hibit-epic", "iobit-b"]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - shell: pwsh
         run: ./.github/wip/tool.ps1 ${{ matrix.x }}
-        timeout-minutes: 12
+        timeout-minutes: 13
       - if: always()
         uses: actions/upload-artifact@v4
         with:

@@ -69,7 +69,7 @@ for ($step = 1; $step -le ($isReal ? 34 : 14); $step++) {
     }
   }
   if (!$did -and $isReal -and $step -gt 1 -and (Entries-Of $a)) { 'still uninstalling'; continue }
-  if (!$did) { $same++; 'nothing to press'; if ($same -ge 3) { break } }
+  if (!$did) { $same++; 'nothing to press'; if ($same -ge ($isReal ? 14 : 3)) { break } }
 }
 if ($isReal) { if (!$mid) { 'nothing was offered for deleting'; $mid = Snap }; Say-Real $mid (Snap) $Tool; exit 0 }
 Show-Gone $s0 (State) "$Tool, $app, in total"
