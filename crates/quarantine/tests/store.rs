@@ -464,6 +464,23 @@ fn restore_never_overwrites() {
 }
 
 #[test]
+fn an_empty_folder_is_back_when_a_folder_is_there_again() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let store = store!(t, &ops, &seals, &guard);
+    fs::remove_dir_all(ops.real(APP)).unwrap();
+    fs::create_dir_all(ops.real(APP)).unwrap();
+    let m = store.remove("g", &picked()[2..], &hooks()).unwrap();
+    // What was in it before came back first.
+    fs::create_dir_all(ops.real(APP).join("Inner")).unwrap();
+    let (after, bad) = store.restore(&m.batch, None).unwrap();
+    assert_eq!(bad, vec![]);
+    assert_eq!(after.items[0].state, State::Restored);
+    assert!(ops.real(APP).join("Inner").exists());
+}
+
+#[test]
 fn a_planted_or_edited_record_is_refused() {
     let t = Temp::new();
     let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());

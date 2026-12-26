@@ -17,6 +17,8 @@ pub enum Uninstalled {
     Gone,
     /// Windows finishes at the next restart.
     NeedsRestart,
+    /// Its own entry is gone, but these are the same app and still installed.
+    OthersLeft(Vec<String>),
     /// Still installed, with the reason as far as it is known.
     NotUninstalled(String),
     /// The user stopped waiting; the uninstaller may still be at work.
@@ -49,6 +51,7 @@ pub fn judge(
     answer: Answer,
     installed: Option<bool>,
     waiting_for_restart: bool,
+    others: Vec<String>,
 ) -> Uninstalled {
     let by_msi = source == AppSource::WindowsInstaller;
     // 3010: a restart is needed. 1641: one was started. Other installers use
@@ -56,6 +59,7 @@ pub fn judge(
     let restart = waiting_for_restart || matches!(answer, Answer::Ended(Some(3010 | 1641)));
     match (installed, answer) {
         (Some(false), _) if restart => Uninstalled::NeedsRestart,
+        (Some(false), _) if !others.is_empty() => Uninstalled::OthersLeft(others),
         (Some(false), _) => Uninstalled::Gone,
         (_, Answer::Left) => Uninstalled::StillRunning,
         (_, Answer::NotAllowed) => {
@@ -149,19 +153,26 @@ mod tests {
         let no = |u: Uninstalled| matches!(u, Uninstalled::NotUninstalled(_));
         // An error code, and gone all the same.
         assert_eq!(
-            judge(Classic, Ended(Some(5)), Some(false), false),
+            judge(Classic, Ended(Some(5)), Some(false), false, vec![]),
             Uninstalled::Gone
         );
         // "Success", and still there.
-        assert!(no(judge(Classic, Ended(Some(0)), Some(true), false)));
+        assert!(no(judge(
+            Classic,
+            Ended(Some(0)),
+            Some(true),
+            false,
+            vec![]
+        )));
         // Unreadable is not gone, whatever the uninstaller says.
-        assert!(no(judge(Classic, Ended(Some(0)), None, false)));
-        assert!(no(judge(Classic, NotAllowed, Some(true), false)));
+        assert!(no(judge(Classic, Ended(Some(0)), None, false, vec![])));
+        assert!(no(judge(Classic, NotAllowed, Some(true), false, vec![])));
         assert!(no(judge(
             WindowsInstaller,
             Ended(Some(1602)),
             Some(true),
-            false
+            false,
+            vec![]
         )));
         for (answer, installed, waiting) in [
             (Ended(Some(3010)), Some(false), false),
@@ -169,16 +180,25 @@ mod tests {
             (Ended(Some(0)), Some(false), true),
         ] {
             assert_eq!(
-                judge(WindowsInstaller, answer, installed, waiting),
+                judge(WindowsInstaller, answer, installed, waiting, vec![]),
                 Uninstalled::NeedsRestart
             );
         }
         assert_eq!(
-            judge(Steam, Left, Some(true), false),
+            judge(Steam, Left, Some(true), false, vec![]),
             Uninstalled::StillRunning
         );
+        // Its line is gone, but the same app has another one.
+        let other = vec!["Harbor".to_string()];
+        assert_eq!(
+            judge(Store, Ended(Some(0)), Some(false), false, other.clone()),
+            Uninstalled::OthersLeft(other)
+        );
         // Stopped waiting just after it was done.
-        assert_eq!(judge(Steam, Left, Some(false), false), Uninstalled::Gone);
+        assert_eq!(
+            judge(Steam, Left, Some(false), false, vec![]),
+            Uninstalled::Gone
+        );
     }
 
     #[test]

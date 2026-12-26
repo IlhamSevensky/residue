@@ -98,6 +98,10 @@ pub fn uninstall(
                 println!("Restart Windows to finish. Then run `residue leftovers`.");
                 return Ok(());
             }
+            Uninstalled::OthersLeft(names) => bail!(
+                "{} is still installed, so nothing is offered for removal yet.",
+                names.join(", ")
+            ),
             Uninstalled::NotUninstalled(why) => bail!("Not uninstalled. {why}"),
             Uninstalled::StillRunning => bail!("Its uninstaller is still running."),
         }

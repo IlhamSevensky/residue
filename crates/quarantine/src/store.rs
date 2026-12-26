@@ -320,7 +320,12 @@ impl Store<'_> {
 
     fn already_back(&self, slot: &Path, item: &Item, saved: &Saved) -> bool {
         match saved {
-            Saved::Path { name } => fs::symlink_metadata(slot.join(name)).is_err(),
+            Saved::Path { name } => match fs::read_dir(slot.join(name)) {
+                // An empty folder is back as soon as a folder is there again,
+                // for example because something in it was restored first.
+                Ok(mut kept) => kept.next().is_none() && self.ops.capture(&item.target).is_ok(),
+                Err(_) => fs::symlink_metadata(slot.join(name)).is_err(),
+            },
             Saved::RegKey { key } => matches!(
                 self.ops.capture(&item.target),
                 Ok(Saved::RegKey { key: now }) if now.same_content(key)

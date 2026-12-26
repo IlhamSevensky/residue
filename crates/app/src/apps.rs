@@ -29,6 +29,8 @@ trait Shelf {
     fn without_uninstaller(&self, record: &mut AppRecord) -> Result<(), OpError>;
     fn report(&self, record: &AppRecord) -> Report;
     fn freed(&self, record: &AppRecord) -> (u64, u64);
+    /// Other versions of the app that are still installed.
+    fn beside(&self, record: &AppRecord) -> Vec<String>;
     fn catch_up(&self) -> Vec<AppRecord>;
 }
 
@@ -56,6 +58,9 @@ impl Shelf for residue_removal::Uninstaller {
     }
     fn freed(&self, record: &AppRecord) -> (u64, u64) {
         self.freed(record)
+    }
+    fn beside(&self, record: &AppRecord) -> Vec<String> {
+        self.others(record).beside
     }
     fn catch_up(&self) -> Vec<AppRecord> {
         self.catch_up()
@@ -115,15 +120,6 @@ fn slow<T: Send + 'static>(
     });
 }
 
-fn source(a: &InstalledApp) -> &'static str {
-    match a.identity.source {
-        AppSource::Classic | AppSource::WindowsInstaller => "Windows",
-        AppSource::Store => "Store",
-        AppSource::Steam => "Steam",
-        AppSource::Epic => "Epic",
-    }
-}
-
 fn date(iso: &str) -> Option<String> {
     let n = |a: usize, b: usize| iso.get(a..b)?.parse::<u16>().ok();
     Some(removal::day(n(0, 4)?, n(5, 7)?, n(8, 10)?))
@@ -135,7 +131,7 @@ fn about(a: &InstalledApp, last: Option<String>) -> String {
     [
         Some(i.publisher.clone()),
         Some(i.version.clone()),
-        Some(source(a).to_string()),
+        Some(a.identity.source.label().to_string()),
         last,
     ]
     .into_iter()
@@ -216,9 +212,20 @@ fn load(app: &MainWindow) {
     );
 }
 
-fn show_pending(app: &MainWindow) {
+/// Uninstalled apps that still have something to review, by place in the list.
+/// What was moved to Quarantine doesn't count, and does again once it is back.
+fn open_reviews() -> Vec<usize> {
+    let all = with(|s| s.pending.clone());
+    (0..all.len())
+        .filter(|&i| removal::can_still_move(&all[i]) > 0)
+        .collect()
+}
+
+pub fn show_pending(app: &MainWindow) {
+    let open = open_reviews();
     let text = with(|s| {
-        s.pending.first().map(|l| {
+        open.first().map(|&i| {
+            let l = &s.pending[i];
             let name = &l.record.app.name;
             match l.record.state {
                 RecordState::Gone {
@@ -231,9 +238,56 @@ fn show_pending(app: &MainWindow) {
     app.set_apps_pending(text.unwrap_or_default().into());
     // The one on screen right now needs no reminder.
     let seen = usize::from(app.get_of_app() && app.get_screen() == 2);
-    let more =
-        with(|s| s.pending.len().saturating_sub(seen) + usize::from(s.waiting_screen == Some(8)));
+    let more = open.len().saturating_sub(seen) + usize::from(with(|s| s.waiting_screen == Some(8)));
     app.set_apps_badge(more as i32);
+}
+
+/// Looks again at what uninstalled apps left, after something was moved or came
+/// back: the folder that held an app's folder can be empty now.
+pub fn look_again(app: &MainWindow) {
+    let records: Vec<AppRecord> = with(|s| s.pending.iter().map(|l| l.record.clone()).collect());
+    if records.is_empty() {
+        return;
+    }
+    slow(
+        app,
+        move || {
+            let shelf = shelf()?;
+            Some(
+                records
+                    .into_iter()
+                    .map(|r| (shelf.report(&r), r.app.id))
+                    .collect::<Vec<_>>(),
+            )
+        },
+        |app, found| {
+            for (report, id) in found.into_iter().flatten() {
+                with(|s| {
+                    let mine = s.pending.iter_mut().find(|l| l.record.app.id == id);
+                    if let Some(l) = mine {
+                        removal::merge(&mut l.report, report);
+                    }
+                });
+            }
+            show_again(app);
+        },
+    );
+}
+
+/// Gives the open review its new list, but not under an open dialog, whose
+/// buttons are about the old one.
+fn show_again(app: &MainWindow) {
+    if app.get_details_open() || app.get_review_open() || removal::is_busy() {
+        let weak = app.as_weak();
+        slint::Timer::single_shot(std::time::Duration::from_millis(500), move || {
+            if let Some(app) = weak.upgrade() {
+                show_again(&app);
+            }
+        });
+        return;
+    }
+    removal::update_left(app, &with(|s| s.pending.clone()));
+    show_pending(app);
 }
 
 fn go_to_list(app: &MainWindow) {
@@ -264,8 +318,9 @@ fn show_apps(app: &MainWindow) {
 }
 
 fn review_pending(app: &MainWindow) {
-    if let Some(left) = with(|s| s.pending.first().cloned()) {
+    if let Some(&i) = open_reviews().first() {
         app.set_notice(SharedString::new());
+        let left = with(|s| s.pending[i].clone());
         removal::show_left(app, left);
         show_pending(app);
     }
@@ -273,18 +328,13 @@ fn review_pending(app: &MainWindow) {
 
 /// Leaves the review. What is still there can be reviewed later.
 fn back_to_apps(app: &MainWindow) {
-    if app.get_of_app() && app.get_screen() == 2 && removal::left_over() == 0 {
-        drop_first();
-    }
     go_to_list(app);
 }
 
-fn drop_first() {
-    with(|s| {
-        if !s.pending.is_empty() {
-            s.pending.remove(0);
-        }
-    });
+fn dismiss_pending() {
+    if let Some(&i) = open_reviews().first() {
+        with(|s| s.pending.remove(i));
+    }
 }
 
 /// The text of the dialog, before and after the app's folders were read.
@@ -313,7 +363,7 @@ fn ask_text(a: &InstalledApp, before: Option<&Before>, elevated: bool) -> Ask {
     let asks = own && id.all_users && !elevated;
     let mut sub = about(a, a.size_bytes.map(format_size));
     if sub.is_empty() {
-        sub = source(a).into();
+        sub = a.identity.source.label().into();
     }
     Ask {
         app: id.name.clone().into(),
@@ -440,6 +490,7 @@ fn what_is_left(shelf: &impl Shelf, record: AppRecord) -> Left {
     Left {
         report: shelf.report(&record),
         freed: shelf.freed(&record),
+        beside: shelf.beside(&record),
         record,
     }
 }
@@ -511,7 +562,10 @@ fn ended(app: &MainWindow, end: End) {
     let mut show = 8;
     let ending = match end {
         End::Gone(left) if can_remove(&left) => {
-            with(|s| s.pending.insert(0, *left));
+            with(|s| {
+                s.pending.retain(|l| l.record.app.id != left.record.app.id);
+                s.pending.insert(0, *left)
+            });
             show = 2;
             Ending::default()
         }
@@ -520,6 +574,9 @@ fn ended(app: &MainWindow, end: End) {
             heading: "Nothing left behind".into(),
             text: format!("{name} is gone and Residue found nothing it left.").into(),
             note: match left.report.findings.len() {
+                0 if !left.beside.is_empty() => {
+                    format!("Still installed: {}.", left.beside.join(", ")).into()
+                }
                 0 => SharedString::new(),
                 1 => "1 item stays because another installed app uses it.".into(),
                 n => format!("{n} items stay because other installed apps use them.").into(),
@@ -532,6 +589,13 @@ fn ended(app: &MainWindow, end: End) {
             text: format!("Windows removes the last files of {name} during the next restart. Open Residue after that to review what is left.").into(),
             note: "Residue doesn't restart your PC. Save your work and restart when it suits you."
                 .into(),
+            ..Default::default()
+        },
+        End::Other(Ok(Uninstalled::OthersLeft(names))) => Ending {
+            eyebrow: "Partly uninstalled".into(),
+            heading: format!("{name} is still installed").into(),
+            text: "What you uninstalled is gone, but the same app is also installed another way. Uninstall that one too to review what is left.".into(),
+            note: format!("Still installed: {}.", names.join(", ")).into(),
             ..Default::default()
         },
         End::Other(Ok(Uninstalled::StillRunning)) => {
@@ -633,7 +697,10 @@ fn catch_up(app: &MainWindow, starting: bool) {
                 .filter(can_remove)
                 .collect()
         },
-        move |app, found| {
+        move |app, mut found: Vec<Left>| {
+            let known =
+                |l: &Left| with(|s| s.pending.iter().any(|p| p.record.app.id == l.record.app.id));
+            found.retain(|l| !known(l));
             if found.is_empty() {
                 return;
             }
@@ -702,7 +769,7 @@ pub fn connect(app: &MainWindow) {
         }
     });
     on!(on_pending_dismiss, |app| {
-        drop_first();
+        dismiss_pending();
         show_pending(app)
     });
     catch_up(app, true);
@@ -713,7 +780,9 @@ mod fake {
     //! Made-up apps for working on the screens anywhere. Nothing is read or run.
 
     use super::*;
+    use crate::desk;
     use residue_core::{Evidence, EvidenceClass, EvidenceKind, Finding, FolderFacts};
+    use residue_removal::Entry;
     use std::sync::Mutex;
 
     static GONE: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -844,6 +913,12 @@ mod fake {
             }
             match app.identity.name.split(' ').next().unwrap_or_default() {
                 "Tidepool" => return Ok(Uninstalled::NeedsRestart),
+                "Mica" => {
+                    GONE.lock().unwrap().push(app.identity.id.clone());
+                    return Ok(Uninstalled::OthersLeft(vec![
+                        "Mica Clock x64 (Windows)".into()
+                    ]));
+                }
                 "Windhover" => {
                     return Ok(Uninstalled::NotUninstalled(
                         "The uninstaller stopped before it finished (code 2).".into(),
@@ -928,6 +1003,36 @@ mod fake {
                     f.protected = Some(format!("Used by {n} Player"));
                 }
             }
+            // What was moved isn't there any more, and leaves its parent empty.
+            let moved = |t: &Target| {
+                let all = desk::desk().list();
+                all.iter().any(|e| match e {
+                    Entry::Removal(r) => r.held().any(|(_, i)| i.target == *t),
+                    Entry::Damaged { .. } => false,
+                })
+            };
+            let before = findings.len();
+            findings.retain(|f| !moved(&f.target));
+            if before > 0 && moved(&record.items[0].target) {
+                let path = format!(r"C:\Program Files\{}", record.app.publisher);
+                let parent = Target::Folder { path };
+                if !moved(&parent) {
+                    findings.push(
+                        Finding::new(
+                            parent,
+                            n.clone(),
+                            EvidenceClass::Proof,
+                            90,
+                            vec![Evidence {
+                                kind: EvidenceKind::EmptyFolder,
+                                detail: format!("It is empty, and the folder of {n} was in it"),
+                            }],
+                            format!("Empty folder that {n} was installed in or kept its data in."),
+                        )
+                        .settle(),
+                    );
+                }
+            }
             for (k, f) in findings.iter_mut().enumerate() {
                 f.id = format!("u-{:04}", k + 1);
             }
@@ -946,6 +1051,9 @@ mod fake {
         }
         fn freed(&self, _: &AppRecord) -> (u64, u64) {
             (1240 << 20, 529 << 20)
+        }
+        fn beside(&self, _: &AppRecord) -> Vec<String> {
+            Vec::new()
         }
         fn catch_up(&self) -> Vec<AppRecord> {
             Vec::new()

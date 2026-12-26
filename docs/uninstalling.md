@@ -25,6 +25,10 @@ One app at a time; there is no bulk uninstall.
 Shared parts that other apps need, such as Visual C++ runtimes, are listed but can't be
 uninstalled here. The packages Windows itself is made of are not listed.
 
+Some classic installers also add a small Store package, for example for a menu in
+Explorer. Its programs are in the app's own folder, so it is a part of that app and is
+not listed. It is listed only when the app itself is gone and the package stayed.
+
 ## Starting and waiting
 
 - The command is read again right before it starts. If it is another one than the one
@@ -44,9 +48,16 @@ uninstalled here. The packages Windows itself is made of are not listed.
 | Installed apps say | And | Result |
 |---|---|---|
 | Gone | | Uninstalled, even if the uninstaller gave an error code |
+| Gone, but another entry of the same app is there | | The app is still installed. Its name is shown, and nothing is offered until that one is gone too |
 | Gone or listed | Code 3010 or 1641, or new file changes in the app's folders wait for a restart | Restart needed. The review opens the next time Residue starts after it |
 | Listed | | Not uninstalled, with the reason. Nothing is offered for removal |
 | Can't be read | | Not uninstalled. Unreadable is never taken for gone; a game on an unplugged drive isn't either |
+
+Another entry is the same app when it is a Store package whose programs are in the app's
+folder, or when it has the same name and comes from another place (Windows, the Store,
+Steam or Epic), has exactly the same name, or is in the same folder. Another version in a
+folder of its own, such as 1.0 next to 2.0, doesn't hold the review back; what the two
+share is protected.
 
 ## What is shown afterwards
 
@@ -54,6 +65,7 @@ uninstalled here. The packages Windows itself is made of are not listed.
 |---|---|---|
 | Shortcuts, startup entries, tasks, services, App Paths that start the app | Safe to remove | Yes |
 | The install folder, when no personal files are in it | Safe to remove | Yes |
+| The empty folder that the app's folder was in | Safe to remove | Yes |
 | Data folders, an install folder with personal files, settings keys | Likely leftovers | No |
 | What only an [install recording](install-recording.md) names | Likely leftovers | No |
 | Anything another installed app uses | Protected, with that app's name | Never |
@@ -62,6 +74,12 @@ A settings key under `HKCU\Software` can be moved to Quarantine here, and only h
 normal scan it stays view-only. Folders one level deeper than a scan would touch
 (`AppData\<maker>\<app>`) are allowed too, and only when the record names them. The
 administrator helper gets the record and checks all of it again for itself.
+
+The empty folder is the one above the install or data folder, such as
+`Program Files\<maker>`. It is offered only when nothing at all is in it, it is directly in
+Program Files, ProgramData or AppData, its name is the app's or its maker's, and no
+installed app uses that name. It can become empty when the app's folder is moved to
+Quarantine, so Residue looks again after each removal.
 
 A game's folder inside a Steam or Epic library belongs to the launcher and is never
 offered.
@@ -72,6 +90,12 @@ When the uninstaller is missing, or was tried and the app is still listed, Resid
 on without it. Then the app's own entry is offered as well, everything goes to
 Quarantine, and all of it can be restored. It can't undo what only the uninstaller knew.
 
+## Reviewing later
+
+As long as something can still be moved, **Apps** shows a line and a number for the
+uninstalled app. Items in Quarantine don't count. When they are restored, they are on
+the list again.
+
 ## What is kept
 
 One file per app in `%LOCALAPPDATA%\Residue\apps`. Its state says `installed`,
@@ -81,6 +105,7 @@ One file per app in `%LOCALAPPDATA%\Residue\apps`. Its state says `installed`,
 ## Tests
 
 `crates/cli/tests/uninstall.rs` builds and installs made-up apps on a throwaway Windows
-machine: one with Inno Setup, one with WiX, one Store package, and some that end early,
+machine: one with Inno Setup, one with WiX, one Store package, one classic app with a menu
+package, and some that end early,
 fail, claim success, need a restart or change their command. It never touches an app it
 didn't make.

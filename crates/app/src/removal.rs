@@ -31,6 +31,8 @@ pub struct Left {
     pub report: Report,
     /// Bytes in its folders before and after.
     pub freed: (u64, u64),
+    /// Other versions of it that are still installed.
+    pub beside: Vec<String>,
 }
 
 #[derive(Default)]
@@ -110,6 +112,83 @@ pub fn left_over() -> usize {
     })
 }
 
+/// Whether an item was moved, deleted or ignored since its list was made.
+fn hidden(s: &State, ignored: Option<&IgnoreList>, t: &Target) -> bool {
+    held(&s.entries).contains(t) || s.deleted.contains(t) || ignored.is_some_and(|l| l.contains(t))
+}
+
+fn held(entries: &[Entry]) -> Vec<Target> {
+    entries
+        .iter()
+        .flat_map(|e| match e {
+            Entry::Removal(r) => r.held().map(|(_, i)| i.target.clone()).collect(),
+            Entry::Damaged { .. } => Vec::new(),
+        })
+        .collect()
+}
+
+/// How many items an uninstalled app left that can still go to Quarantine.
+pub fn can_still_move(left: &Left) -> usize {
+    let (desk, ignored) = (desk(), ignore_list());
+    let findings = &left.report.findings;
+    with(|s| {
+        findings
+            .iter()
+            .filter(|f| !hidden(s, ignored.as_ref(), &f.target))
+            .filter(|f| desk.blocked(f, Some(&left.record)).is_none())
+            .count()
+    })
+}
+
+/// Takes over a newer look at what an app left. What is in Quarantine stays on
+/// the list, so that it shows again when it is restored.
+pub fn merge(old: &mut Report, new: Report) {
+    let held = with(|s| held(&s.entries));
+    let there: Vec<Target> = new.findings.iter().map(|f| f.target.clone()).collect();
+    let before = std::mem::replace(old, new);
+    old.findings.extend(
+        before
+            .findings
+            .into_iter()
+            .filter(|f| held.contains(&f.target) && !there.contains(&f.target)),
+    );
+    for (n, f) in old.findings.iter_mut().enumerate() {
+        f.id = format!("u-{:04}", n + 1);
+    }
+}
+
+/// Shows the newer list of the app under review, if there is one. What was
+/// selected or viewed stays so.
+pub fn update_left(app: &MainWindow, all: &[Left]) {
+    let changed = with(|s| {
+        let now = s.left.as_mut()?;
+        let new = all
+            .iter()
+            .find(|l| l.record.app.id == now.record.app.id)?
+            .clone();
+        let targets =
+            |r: &Report| -> Vec<Target> { r.findings.iter().map(|f| f.target.clone()).collect() };
+        if targets(&now.report) == targets(&new.report) {
+            return None;
+        }
+        let old = std::mem::replace(&mut now.report, new.report.clone()).findings;
+        let moved = |ids: &HashSet<String>| -> HashSet<String> {
+            let kept = |f: &&Finding| {
+                old.iter()
+                    .any(|o| o.target == f.target && ids.contains(&o.id))
+            };
+            let ids = new.report.findings.iter().filter(kept);
+            ids.map(|f| f.id.clone()).collect()
+        };
+        s.picked = moved(&s.picked);
+        s.seen = moved(&s.seen);
+        Some(())
+    });
+    if changed.is_some() {
+        refresh(app);
+    }
+}
+
 fn select_safe(s: &mut State) {
     let desk = desk();
     let of = s.left.as_ref().map(|l| &l.record);
@@ -143,13 +222,7 @@ fn refresh(app: &MainWindow) {
     let desk = desk();
     let entries = desk.list();
     let ignored = ignore_list();
-    let held: Vec<Target> = entries
-        .iter()
-        .flat_map(|e| match e {
-            Entry::Removal(r) => r.held().map(|(_, i)| i.target.clone()).collect(),
-            Entry::Damaged { .. } => Vec::new(),
-        })
-        .collect();
+    let held = held(&entries);
     show_quarantine(app, desk.as_ref(), &entries);
     let interrupted = entries.iter().find_map(|e| match e {
         Entry::Removal(r) if r.interrupted() => Some(r),
@@ -167,6 +240,7 @@ fn refresh(app: &MainWindow) {
         (report.cloned(), s.left.clone(), s.deleted.clone())
     });
     app.set_of_app(left.is_some());
+    crate::apps::show_pending(app);
     let Some(mut report) = report else { return };
     let is_ignored = |f: &Finding| ignored.as_ref().is_some_and(|l| l.contains(&f.target));
     let hidden = report.findings.iter().filter(|f| is_ignored(f)).count();
@@ -620,6 +694,7 @@ fn finished(app: &MainWindow, out: Outcome, stopped: bool) {
     });
     refresh(app);
     app.set_screen(4);
+    crate::apps::look_again(app);
 }
 
 /// `26 Dec 2026`
@@ -768,6 +843,7 @@ fn run<T: Send + 'static>(
             app.set_notice(SharedString::new());
             refresh(&app);
             after(&app, result);
+            crate::apps::look_again(&app);
         });
     });
 }
@@ -1049,4 +1125,73 @@ pub fn keeps_open(app: &MainWindow) -> bool {
         app.invoke_stop_removal();
     }
     busy
+}
+
+#[cfg(all(test, not(windows)))]
+mod tests {
+    use super::*;
+    use residue_core::app::{AppIdentity, AppSource, RecordOrigin};
+
+    struct Quiet;
+    impl Watch for Quiet {}
+
+    fn report(paths: &[&str]) -> Report {
+        let finding = |(n, p): (usize, &&str)| {
+            let target = Target::Folder { path: (*p).into() };
+            let class = EvidenceClass::Strong;
+            let mut f = Finding::new(target, "Reel".into(), class, 60, vec![], String::new());
+            f.id = format!("u-{:04}", n + 1);
+            f
+        };
+        Report {
+            schema_version: residue_core::SCHEMA_VERSION,
+            tool_version: String::new(),
+            channel: residue_core::channel::Channel::Staging,
+            scanned_at: String::new(),
+            machine: residue_core::MachineInfo {
+                os: String::new(),
+                elevated: false,
+            },
+            coverage: vec![],
+            findings: paths.iter().enumerate().map(finding).collect(),
+        }
+    }
+
+    #[test]
+    fn what_is_in_quarantine_is_not_left_to_review_until_it_is_back() {
+        std::env::set_var("RESIDUE_PREVIEW_PACE", "0");
+        let app = AppIdentity {
+            id: "HKLM:64:Reel".into(),
+            name: "Reel".into(),
+            publisher: "Pinecone Studio".into(),
+            version: String::new(),
+            source: AppSource::Classic,
+            all_users: true,
+        };
+        let (own, data) = (r"C:\Program Files\Pinecone\Reel", r"C:\ProgramData\Reel");
+        let up = r"C:\Program Files\Pinecone";
+        let mut left = Left {
+            record: AppRecord::new(app, RecordOrigin::BeforeUninstall, String::new()),
+            report: report(&[own, data]),
+            freed: (0, 0),
+            beside: vec![],
+        };
+        assert_eq!(can_still_move(&left), 2);
+        let all = left.report.findings.iter().map(Picked::from).collect();
+        assert_eq!(desk().remove(None, all, &Quiet).records.len(), 1);
+        with(|s| s.entries = desk().list());
+        assert_eq!(can_still_move(&left), 0, "all of it was moved");
+
+        // The new look finds the emptied parent, and keeps what can come back.
+        merge(&mut left.report, report(&[up]));
+        let ids: Vec<&str> = left.report.findings.iter().map(|f| f.id.as_str()).collect();
+        assert_eq!(ids, ["u-0001", "u-0002", "u-0003"]);
+        assert_eq!(can_still_move(&left), 1);
+        with(|s| s.entries.clear());
+        assert_eq!(can_still_move(&left), 3, "restored");
+
+        // Deleted for good: not found and not in Quarantine.
+        merge(&mut left.report, report(&[]));
+        assert_eq!(can_still_move(&left), 0);
+    }
 }

@@ -209,6 +209,12 @@ pub fn show_report(
 
 /// What an item of an uninstalled app is called.
 fn item_name(f: &Finding) -> &'static str {
+    if f.evidence
+        .iter()
+        .any(|e| e.kind == EvidenceKind::EmptyFolder)
+    {
+        return "Empty folder";
+    }
     let install = f
         .evidence
         .iter()
@@ -286,7 +292,7 @@ pub fn show_left_items(
             if forced {
                 "Named by the app's own entry."
             } else {
-                "Dead entries and the app's own folder."
+                "Dead entries, the app's own folder and empty folders."
             },
             0,
         ),

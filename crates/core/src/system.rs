@@ -117,6 +117,10 @@ pub struct StorePackage {
     pub is_framework: bool,
     /// Signed as part of Windows.
     pub is_system: bool,
+    /// The folder outside the package that holds its programs. Classic
+    /// installers add such a package for their Explorer menu; it is a part of
+    /// the app in that folder, not an app of its own.
+    pub external: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
