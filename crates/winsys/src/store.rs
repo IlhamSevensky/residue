@@ -102,7 +102,8 @@ fn packed(code: &str) -> Option<String> {
     for pair in hex[16..].chunks(2) {
         out.extend(pair.iter().rev());
     }
-    Some(out.to_uppercase())
+    // All zeros stands for "never remove this part", not for a product.
+    (!out.chars().all(|c| c == '0')).then(|| out.to_uppercase())
 }
 
 #[cfg(test)]
@@ -116,6 +117,7 @@ mod tests {
             Some("96F071321C0420729083000010000000")
         );
         assert_eq!(packed("{23170F69}"), None);
+        assert_eq!(packed("{00000000-0000-0000-0000-000000000000}"), None);
     }
 
     #[test]

@@ -129,8 +129,9 @@ try {
   $e = Find 'Scan' # the round button has no name of its own, so click its middle
   $b = $win.Current.BoundingRectangle
   [W]::SetCursorPos([int]($b.X + 96 + ($b.Width - 96) / 2), [int]($b.Y + 525)) | Out-Null
-  [W]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [W]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
-  Until 'Export report' 240
+  Start-Sleep -Milliseconds 300
+  [W]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 80; [W]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+  Until 'Export report' 120
   Start-Sleep 2
   Shot '8-scan'
   Press 'Record'

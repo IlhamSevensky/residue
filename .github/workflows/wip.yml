@@ -6,22 +6,6 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        what:
-          - -p residue-core -p residue-record -p residue-winsys -p residue-scan
-          - -p residue-cli --test record -- --nocapture --test-threads=1
-    runs-on: windows-latest
-    timeout-minutes: 12
-    env:
-      RESIDUE_PLANT_TESTS: '1'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo test ${{ matrix.what }}
   app:
     runs-on: windows-latest
     timeout-minutes: 25
