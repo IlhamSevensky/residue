@@ -3,6 +3,7 @@
 //! What the user owns is handled right here. Everything else goes to a helper: a
 //! second copy of the same program that Windows starts as administrator after
 //! asking the user. It does one job, scans for itself, and ends.
+#![forbid(unsafe_code)]
 
 mod ignore;
 mod message;

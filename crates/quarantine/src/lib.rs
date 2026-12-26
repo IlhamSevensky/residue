@@ -10,6 +10,7 @@
 //! item is touched.** An item goes `Pending` -> `Moving` (record written) ->
 //! `Moved`. After a crash, `Moving` is the only state that needs a look at the
 //! machine to know what happened.
+#![forbid(unsafe_code)]
 
 mod allow;
 mod manifest;

@@ -772,10 +772,10 @@ fn an_empty_folder_of_the_maker_goes_too() {
 fn recorded(target: Target) -> RecordItem {
     RecordItem {
         target,
-        evidence: vec![Evidence {
-            kind: EvidenceKind::CreatedDuringInstall,
-            detail: "Created by the installer".into(),
-        }],
+        evidence: vec![Evidence::new(
+            EvidenceKind::CreatedDuringInstall,
+            "Created by the installer",
+        )],
         used_by: vec![],
         contents: None,
     }

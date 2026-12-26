@@ -361,10 +361,10 @@ fn holds(n: &Name, me: &Name) -> bool {
 }
 
 fn similar_name(what: &str) -> Evidence {
-    Evidence {
-        kind: EvidenceKind::SimilarName,
-        detail: format!("{what}, which has a similar name"),
-    }
+    Evidence::new(
+        EvidenceKind::SimilarName,
+        format!("{what}, which has a similar name"),
+    )
 }
 
 /// Whether a file is in a folder called Downloads.
@@ -777,10 +777,10 @@ fn steam_folders(s: &mut Scan, alive: &Alive) {
                 continue;
             }
             let facts = s.facts(&d.path);
-            let mut evidence = vec![Evidence {
-                kind: EvidenceKind::Unclaimed,
-                detail: "Steam has no installed game with this folder".into(),
-            }];
+            let mut evidence = vec![Evidence::new(
+                EvidenceKind::Unclaimed,
+                "Steam has no installed game with this folder",
+            )];
             evidence.extend(age(idle_days(facts.as_ref(), &d)));
             evidence.extend(alive.similar(&[&d.name]));
             let mut f = Finding::new(
@@ -861,10 +861,10 @@ fn empty_start_menu_folders(s: &mut Scan, alive: &Alive) {
             if !holds_no_files(s, &d.path, 3) {
                 continue;
             }
-            let mut evidence = vec![Evidence {
-                kind: EvidenceKind::EmptyFolder,
-                detail: "It holds no shortcuts or files".into(),
-            }];
+            let mut evidence = vec![Evidence::new(
+                EvidenceKind::EmptyFolder,
+                "It holds no shortcuts or files",
+            )];
             evidence.extend(alive.similar(&[&d.name]));
             let mut f = Finding::new(
                 Target::Folder {
@@ -881,12 +881,7 @@ fn empty_start_menu_folders(s: &mut Scan, alive: &Alive) {
             s.add_with(f, None);
         }
     }
-    s.coverage.push(Coverage {
-        source: "start_menu_folders".into(),
-        status: CoverageStatus::Read,
-        items,
-        reason: None,
-    });
+    s.coverage.push(Coverage::read("start_menu_folders", items));
 }
 
 /// Folders of Windows and common runtimes, which are never an app's own.
@@ -993,7 +988,7 @@ fn age(days: Option<u32>) -> Option<Evidence> {
         n if n >= IDLE_DAYS => (EvidenceKind::Untouched, format!("Not changed in {n} days")),
         _ => return None,
     };
-    Some(Evidence { kind, detail })
+    Some(Evidence::new(kind, detail))
 }
 
 /// What the known apps list says about one folder.
@@ -1040,13 +1035,13 @@ fn sign_gone(app: &str, sign: &str) -> Evidence {
     } else {
         "settings"
     };
-    Evidence {
-        kind: EvidenceKind::KnownAppGone,
-        detail: format!(
+    Evidence::new(
+        EvidenceKind::KnownAppGone,
+        format!(
             "The {what} that {app} has while it is installed no longer exist{}: {sign}",
             if what == "settings" { "" } else { "s" }
         ),
-    }
+    )
 }
 
 /// A folder that nothing claims.
@@ -1064,11 +1059,10 @@ fn unclaimed_folder(
         }
         return;
     }
-    let mut evidence = vec![Evidence {
-        kind: EvidenceKind::Unclaimed,
-        detail: "No installed app, service, task, shortcut or startup entry uses this folder"
-            .into(),
-    }];
+    let mut evidence = vec![Evidence::new(
+        EvidenceKind::Unclaimed,
+        "No installed app, service, task, shortcut or startup entry uses this folder",
+    )];
     let mut score = 30;
     let mut class = EvidenceClass::Weak;
     let mut app_guess = d.name.clone();
@@ -1091,20 +1085,20 @@ fn unclaimed_folder(
         class = EvidenceClass::Strong;
         score = 70;
         app_guess = o.app.clone();
-        evidence.push(Evidence {
-            kind: EvidenceKind::OwnerUninstalled,
-            detail: format!(
+        evidence.push(Evidence::new(
+            EvidenceKind::OwnerUninstalled,
+            format!(
                 "{} used it (last seen installed on {}) and is no longer installed",
                 o.app, o.last_seen
             ),
-        });
+        ));
         verdict = format!("Used by {}, which is no longer installed.", o.app);
     } else if let Told::App(app, sign) = told {
         app_guess = app.name.clone();
-        evidence.push(Evidence {
-            kind: EvidenceKind::KnownApp,
-            detail: format!("{} is known to use a folder with this name", app.name),
-        });
+        evidence.push(Evidence::new(
+            EvidenceKind::KnownApp,
+            format!("{} is known to use a folder with this name", app.name),
+        ));
         verdict = format!(
             "{} uses a folder with this name, and it doesn't seem to be installed.",
             app.name
@@ -1118,10 +1112,10 @@ fn unclaimed_folder(
     } else if s.config.known.is_maker(place, &d.name) {
         if let Some(apps) = apps_of_maker(s, alive, place, &d) {
             let names = apps.names.join(", ");
-            evidence.push(Evidence {
-                kind: EvidenceKind::KnownApp,
-                detail: format!("Known apps that use a folder in it: {names}"),
-            });
+            evidence.push(Evidence::new(
+                EvidenceKind::KnownApp,
+                format!("Known apps that use a folder in it: {names}"),
+            ));
             if apps.all_gone && !is_recent(days) && similar.is_none() {
                 // Only then is the maker's whole folder that one app's.
                 if let [one] = apps.names.as_slice() {
@@ -1142,10 +1136,10 @@ fn unclaimed_folder(
         if class == EvidenceClass::Weak {
             score += 15;
         }
-        evidence.push(Evidence {
-            kind: EvidenceKind::RanBefore,
-            detail: format!("You opened {program} before, and it no longer exists"),
-        });
+        evidence.push(Evidence::new(
+            EvidenceKind::RanBefore,
+            format!("You opened {program} before, and it no longer exists"),
+        ));
     }
     if let Some(e) = age(days) {
         if e.kind == EvidenceKind::Untouched {
@@ -1247,10 +1241,10 @@ fn of_a_used_maker(
             continue;
         }
         let mut evidence = vec![
-            Evidence {
-                kind: EvidenceKind::KnownApp,
-                detail: format!("{} is known to use a folder with this name", app.name),
-            },
+            Evidence::new(
+                EvidenceKind::KnownApp,
+                format!("{} is known to use a folder with this name", app.name),
+            ),
             sign_gone(&app.name, &sign),
         ];
         evidence.extend(age(days));
@@ -1301,12 +1295,8 @@ fn store_packages(s: &mut Scan) {
             .map(|f| f.to_lowercase())
             .collect::<HashSet<_>>(),
         Err(e) => {
-            s.coverage.push(Coverage {
-                source: "store_app_data".into(),
-                status: CoverageStatus::Skipped,
-                items: 0,
-                reason: Some(e.reason),
-            });
+            s.coverage
+                .push(Coverage::skipped("store_app_data", e.reason));
             return;
         }
     };
@@ -1314,21 +1304,13 @@ fn store_packages(s: &mut Scan) {
     let dirs = match s.view.list_dirs(&root) {
         Ok(d) => d,
         Err(e) => {
-            s.coverage.push(Coverage {
-                source: "store_app_data".into(),
-                status: CoverageStatus::Skipped,
-                items: 0,
-                reason: Some(e.reason),
-            });
+            s.coverage
+                .push(Coverage::skipped("store_app_data", e.reason));
             return;
         }
     };
-    s.coverage.push(Coverage {
-        source: "store_app_data".into(),
-        status: CoverageStatus::Read,
-        items: dirs.len(),
-        reason: None,
-    });
+    s.coverage
+        .push(Coverage::read("store_app_data", dirs.len()));
     for d in dirs {
         // Family names look like Publisher.App_hash; anything else is not a package.
         if d.is_link || !d.name.contains('_') || families.contains(&d.name.to_lowercase()) {
@@ -1344,10 +1326,7 @@ fn store_packages(s: &mut Scan) {
             app,
             EvidenceClass::Weak,
             50,
-            vec![Evidence {
-                kind: EvidenceKind::PackageNotInstalled,
-                detail: "The Store app is no longer installed for you".into(),
-            }],
+            vec![Evidence::new(EvidenceKind::PackageNotInstalled, "The Store app is no longer installed for you")],
             "Data from a Store app that is no longer installed. Removing it resets the app if you reinstall it.".into(),
         );
         set_contents(&mut f, s.facts(&d.path));
@@ -1366,21 +1345,13 @@ fn user_keys(s: &mut Scan, alive: &Alive) {
     let keys = match s.view.user_software_keys() {
         Ok(k) => k,
         Err(e) => {
-            s.coverage.push(Coverage {
-                source: "user_vendor_keys".into(),
-                status: CoverageStatus::Skipped,
-                items: 0,
-                reason: Some(e.reason),
-            });
+            s.coverage
+                .push(Coverage::skipped("user_vendor_keys", e.reason));
             return;
         }
     };
-    s.coverage.push(Coverage {
-        source: "user_vendor_keys".into(),
-        status: CoverageStatus::Read,
-        items: keys.len(),
-        reason: None,
-    });
+    s.coverage
+        .push(Coverage::read("user_vendor_keys", keys.len()));
     for k in keys {
         let target = Target::RegKey {
             hive: Hive::CurrentUser,
@@ -1394,10 +1365,10 @@ fn user_keys(s: &mut Scan, alive: &Alive) {
         {
             continue;
         }
-        let mut evidence = vec![Evidence {
-            kind: EvidenceKind::Unclaimed,
-            detail: "No installed app or publisher has this name".into(),
-        }];
+        let mut evidence = vec![Evidence::new(
+            EvidenceKind::Unclaimed,
+            "No installed app or publisher has this name",
+        )];
         evidence.extend(alive.similar(&[&k]));
         let f = Finding::new(
             target,

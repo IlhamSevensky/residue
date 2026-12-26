@@ -4,6 +4,7 @@
 //! Milestone 1a: proof detectors for startup (Run/RunOnce) values, Uninstall
 //! entries, services, shortcuts (Start menu, desktop, Startup folders), scheduled tasks,
 //! App Paths entries and SharedDLLs counters.
+#![forbid(unsafe_code)]
 
 use std::collections::HashSet;
 use std::time::SystemTime;
@@ -81,12 +82,8 @@ pub fn scan_with_progress(
         coverage: Vec::new(),
     }
     .with_recordings();
-    s.coverage.push(Coverage {
-        source: "owner_history".into(),
-        status: CoverageStatus::Read,
-        items: config.history.owners.len(),
-        reason: None,
-    });
+    s.coverage
+        .push(Coverage::read("owner_history", config.history.owners.len()));
     // Without the list of installed apps every app would look uninstalled.
     if let Err(e) = &s.inv.uninstall {
         let e = e.clone();
@@ -307,24 +304,14 @@ impl Scan<'_> {
         read: Result<&residue_core::system::Read<T>, &residue_core::system::SourceError>,
     ) {
         let c = match read {
-            Ok(r) if r.errors.is_empty() => Coverage {
-                source: source.into(),
-                status: CoverageStatus::Read,
-                items: r.items.len(),
-                reason: None,
-            },
+            Ok(r) if r.errors.is_empty() => Coverage::read(source, r.items.len()),
             Ok(r) => Coverage {
                 source: source.into(),
                 status: CoverageStatus::Partial,
                 items: r.items.len(),
                 reason: Some(r.errors.join("; ")),
             },
-            Err(e) => Coverage {
-                source: source.into(),
-                status: CoverageStatus::Skipped,
-                items: 0,
-                reason: Some(e.reason.clone()),
-            },
+            Err(e) => Coverage::skipped(source, e.reason.clone()),
         };
         self.coverage.push(c);
     }
@@ -332,21 +319,13 @@ impl Scan<'_> {
     fn msi_products(&mut self) -> Option<HashSet<String>> {
         match self.view.msi_product_codes() {
             Ok(codes) => {
-                self.coverage.push(Coverage {
-                    source: "msi_products".into(),
-                    status: CoverageStatus::Read,
-                    items: codes.len(),
-                    reason: None,
-                });
+                self.coverage
+                    .push(Coverage::read("msi_products", codes.len()));
                 Some(codes.into_iter().map(|c| c.to_uppercase()).collect())
             }
             Err(e) => {
-                self.coverage.push(Coverage {
-                    source: "msi_products".into(),
-                    status: CoverageStatus::Skipped,
-                    items: 0,
-                    reason: Some(e.reason),
-                });
+                self.coverage
+                    .push(Coverage::skipped("msi_products", e.reason));
                 None
             }
         }
@@ -379,10 +358,10 @@ impl Scan<'_> {
                 app,
                 EvidenceClass::Proof,
                 100,
-                vec![Evidence {
-                    kind: EvidenceKind::TargetMissing,
-                    detail: format!("Starts {exe}, which no longer exists"),
-                }],
+                vec![Evidence::new(
+                    EvidenceKind::TargetMissing,
+                    format!("Starts {exe}, which no longer exists"),
+                )],
                 "Starts a program that no longer exists when you sign in.".into(),
             );
             let extra = self
@@ -410,20 +389,18 @@ impl Scan<'_> {
             let mut evidence = Vec::new();
             let uninstaller_gone = match self.resolve(&e.uninstall_string) {
                 CmdTarget::Path(p) if gone(self.view, &e.uninstall_string, &p) => {
-                    evidence.push(Evidence {
-                        kind: EvidenceKind::UninstallerMissing,
-                        detail: format!("The uninstaller {p} no longer exists"),
-                    });
+                    evidence.push(Evidence::new(
+                        EvidenceKind::UninstallerMissing,
+                        format!("The uninstaller {p} no longer exists"),
+                    ));
                     true
                 }
                 CmdTarget::MsiProduct(code) => match msi {
                     Some(set) if !set.contains(&code) => {
-                        evidence.push(Evidence {
-                            kind: EvidenceKind::MsiProductNotRegistered,
-                            detail: format!(
-                                "Windows Installer product {code} is no longer registered"
-                            ),
-                        });
+                        evidence.push(Evidence::new(
+                            EvidenceKind::MsiProductNotRegistered,
+                            format!("Windows Installer product {code} is no longer registered"),
+                        ));
                         true
                     }
                     _ => false,
@@ -432,12 +409,10 @@ impl Scan<'_> {
                     let code = e.key_name.to_uppercase();
                     match msi {
                         Some(set) if code.len() == 38 && !set.contains(&code) => {
-                            evidence.push(Evidence {
-                                kind: EvidenceKind::MsiProductNotRegistered,
-                                detail: format!(
-                                    "Windows Installer product {code} is no longer registered"
-                                ),
-                            });
+                            evidence.push(Evidence::new(
+                                EvidenceKind::MsiProductNotRegistered,
+                                format!("Windows Installer product {code} is no longer registered"),
+                            ));
                             true
                         }
                         _ => false,
@@ -452,10 +427,10 @@ impl Scan<'_> {
             let location_gone = if loc.is_empty() {
                 true
             } else if surely_missing(self.view, loc) {
-                evidence.push(Evidence {
-                    kind: EvidenceKind::InstallLocationMissing,
-                    detail: format!("The install folder {loc} no longer exists"),
-                });
+                evidence.push(Evidence::new(
+                    EvidenceKind::InstallLocationMissing,
+                    format!("The install folder {loc} no longer exists"),
+                ));
                 true
             } else {
                 false
@@ -523,7 +498,7 @@ impl Scan<'_> {
                 app,
                 EvidenceClass::Proof,
                 95,
-                vec![Evidence { kind: EvidenceKind::ServiceBinaryMissing, detail: format!("The program {binary} no longer exists") }],
+                vec![Evidence::new(EvidenceKind::ServiceBinaryMissing, format!("The program {binary} no longer exists"))],
                 "Service for a program that no longer exists. It fails each time it tries to start.".into(),
             );
             let extra = self
@@ -545,12 +520,10 @@ impl Scan<'_> {
                 let code = code.to_uppercase();
                 match msi {
                     Some(set) if code.len() == 38 && !set.contains(&code) => (
-                        Evidence {
-                            kind: EvidenceKind::MsiProductNotRegistered,
-                            detail: format!(
-                                "Windows Installer product {code} is no longer registered"
-                            ),
-                        },
+                        Evidence::new(
+                            EvidenceKind::MsiProductNotRegistered,
+                            format!("Windows Installer product {code} is no longer registered"),
+                        ),
                         None,
                     ),
                     _ => continue,
@@ -563,10 +536,10 @@ impl Scan<'_> {
                     continue;
                 }
                 (
-                    Evidence {
-                        kind: EvidenceKind::TargetMissing,
-                        detail: format!("Opens {target}, which no longer exists"),
-                    },
+                    Evidence::new(
+                        EvidenceKind::TargetMissing,
+                        format!("Opens {target}, which no longer exists"),
+                    ),
                     Some(target),
                 )
             };
@@ -617,9 +590,11 @@ impl Scan<'_> {
             let name = t.path.rsplit('\\').next().unwrap_or(&t.path).to_string();
             let evidence = gone_programs
                 .iter()
-                .map(|exe| Evidence {
-                    kind: EvidenceKind::TargetMissing,
-                    detail: format!("Starts {exe}, which no longer exists"),
+                .map(|exe| {
+                    Evidence::new(
+                        EvidenceKind::TargetMissing,
+                        format!("Starts {exe}, which no longer exists"),
+                    )
                 })
                 .collect();
             let f = Finding::new(
@@ -666,10 +641,10 @@ impl Scan<'_> {
                 name_from_entry(&e.exe_name, &e.path),
                 EvidenceClass::Proof,
                 90,
-                vec![Evidence {
-                    kind: EvidenceKind::TargetMissing,
-                    detail: format!("Points to {exe}, which no longer exists"),
-                }],
+                vec![Evidence::new(
+                    EvidenceKind::TargetMissing,
+                    format!("Points to {exe}, which no longer exists"),
+                )],
                 "Tells Windows where to find a program that no longer exists.".into(),
             );
             let extra = self
@@ -700,10 +675,10 @@ impl Scan<'_> {
                 name_from_path(&path),
                 EvidenceClass::Proof,
                 90,
-                vec![Evidence {
-                    kind: EvidenceKind::TargetMissing,
-                    detail: format!("Counts uses of {path}, which no longer exists"),
-                }],
+                vec![Evidence::new(
+                    EvidenceKind::TargetMissing,
+                    format!("Counts uses of {path}, which no longer exists"),
+                )],
                 "Shared DLL entry for a file that no longer exists.".into(),
             );
             let extra = self
@@ -736,9 +711,11 @@ impl Scan<'_> {
             }
             let evidence = gone_programs
                 .iter()
-                .map(|exe| Evidence {
-                    kind: EvidenceKind::TargetMissing,
-                    detail: format!("Opens files with {exe}, which no longer exists"),
+                .map(|exe| {
+                    Evidence::new(
+                        EvidenceKind::TargetMissing,
+                        format!("Opens files with {exe}, which no longer exists"),
+                    )
                 })
                 .collect();
             let f = Finding::new(
@@ -789,9 +766,11 @@ impl Scan<'_> {
                 .unwrap_or_else(|| e.name.clone());
             let evidence = gone_programs
                 .iter()
-                .map(|exe| Evidence {
-                    kind: EvidenceKind::TargetMissing,
-                    detail: format!("Opens files with {exe}, which no longer exists"),
+                .map(|exe| {
+                    Evidence::new(
+                        EvidenceKind::TargetMissing,
+                        format!("Opens files with {exe}, which no longer exists"),
+                    )
                 })
                 .collect();
             let f = Finding::new(
@@ -828,10 +807,10 @@ impl Scan<'_> {
                 e.name.clone(),
                 EvidenceClass::Proof,
                 90,
-                vec![Evidence {
-                    kind: EvidenceKind::TargetMissing,
-                    detail: format!("The font file {raw} no longer exists"),
-                }],
+                vec![Evidence::new(
+                    EvidenceKind::TargetMissing,
+                    format!("The font file {raw} no longer exists"),
+                )],
                 "Font entry for a font file that no longer exists.".into(),
             );
             let extra = self

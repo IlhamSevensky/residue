@@ -17,3 +17,6 @@ residue-scan.workspace = true
 residue-winsys.workspace = true
 residue-winops.workspace = true
 windows = { workspace = true, features = ["Win32_System_SystemInformation"] }
+
+[lints]
+workspace = true

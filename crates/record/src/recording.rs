@@ -198,10 +198,7 @@ impl Build<'_> {
         let mut items: Vec<RecordItem> = Vec::new();
         let mut unsure: Vec<RecordItem> = Vec::new();
         let when = self.i.before.taken_at.get(..10).unwrap_or_default();
-        let made = |detail: String| Evidence {
-            kind: EvidenceKind::CreatedDuringInstall,
-            detail,
-        };
+        let made = |detail: String| Evidence::new(EvidenceKind::CreatedDuringInstall, detail);
         let push = |list: &mut Vec<RecordItem>, target: Target, e: Evidence| {
             if !list.iter().any(|i| same_target(&i.target, &target)) {
                 list.push(RecordItem {
@@ -257,10 +254,10 @@ impl Build<'_> {
                     view: key.view(),
                     key: key.path.clone(),
                 };
-                let e = Evidence {
-                    kind: EvidenceKind::UninstallEntry,
-                    detail: "The app's line in Installed apps".into(),
-                };
+                let e = Evidence::new(
+                    EvidenceKind::UninstallEntry,
+                    "The app's line in Installed apps",
+                );
                 match items.iter_mut().find(|i| same_target(&i.target, &target)) {
                     Some(i) => i.evidence.push(e),
                     None => push(&mut items, target, e),
@@ -269,13 +266,13 @@ impl Build<'_> {
             let dir = &a.install_dir;
             let new = self.is_new_folder(dir);
             if new && self.path_target(dir, true).is_some() && !covered(&items, dir) {
-                let e = Evidence {
-                    kind: EvidenceKind::InstallFolder,
-                    detail: format!(
+                let e = Evidence::new(
+                    EvidenceKind::InstallFolder,
+                    format!(
                         "{} was installed in it on {when}",
                         clean_app_name(&a.identity.name)
                     ),
-                };
+                );
                 push(&mut items, Target::Folder { path: dir.clone() }, e);
             }
         }
@@ -287,10 +284,10 @@ impl Build<'_> {
             }
             let into = t.points_to.iter().find(|p| covered(&items, p));
             if let Some(p) = into {
-                let e = Evidence {
-                    kind: EvidenceKind::LinkedDuringInstall,
-                    detail: format!("Added on {when} and uses {p}"),
-                };
+                let e = Evidence::new(
+                    EvidenceKind::LinkedDuringInstall,
+                    format!("Added on {when} and uses {p}"),
+                );
                 push(&mut items, t.target.clone(), e);
                 continue;
             }
@@ -329,10 +326,10 @@ impl Build<'_> {
             .partition(|i| self.named_after(&i.target).is_some());
         for mut i in named {
             let app = self.named_after(&i.target).unwrap_or_default();
-            i.evidence.push(Evidence {
-                kind: EvidenceKind::NamedAfterApp,
-                detail: format!("Has the name of {app}"),
-            });
+            i.evidence.push(Evidence::new(
+                EvidenceKind::NamedAfterApp,
+                format!("Has the name of {app}"),
+            ));
             items.push(i);
         }
         self.records(&mut out, items, unsure);
@@ -666,10 +663,7 @@ impl Build<'_> {
 }
 
 fn unconfirmed(detail: String) -> Evidence {
-    Evidence {
-        kind: EvidenceKind::AppearedDuringInstall,
-        detail,
-    }
+    Evidence::new(EvidenceKind::AppearedDuringInstall, detail)
 }
 
 /// Whether a recorded folder is or holds this path, or a recorded file is it.

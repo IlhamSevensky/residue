@@ -111,10 +111,10 @@ pub(crate) fn detect(s: &mut Scan) {
             app.clone(),
             EvidenceClass::Strong,
             60,
-            vec![Evidence {
-                kind: EvidenceKind::StartsAppProgram,
-                detail: format!("Starts {}, in the folder of {app}", programs[0]),
-            }],
+            vec![Evidence::new(
+                EvidenceKind::StartsAppProgram,
+                format!("Starts {}, in the folder of {app}", programs[0]),
+            )],
             words(e.hive, &e.key, app),
         );
         let had = |h: &Finding| residue_core::app::same_target(&h.target, &f.target);

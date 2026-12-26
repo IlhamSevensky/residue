@@ -438,10 +438,10 @@ fn starters(s: &Scan, dir: Option<&str>, msi: Option<&str>) -> Starters {
     let mut add = |target: Target, program: &str| {
         found.push((
             target,
-            Evidence {
-                kind: EvidenceKind::StartsAppProgram,
-                detail: format!("Starts {program}, which belongs to the app"),
-            },
+            Evidence::new(
+                EvidenceKind::StartsAppProgram,
+                format!("Starts {program}, which belongs to the app"),
+            ),
         ));
     };
     for v in s.inv.run.iter().flat_map(|r| &r.items) {
@@ -659,10 +659,10 @@ pub fn record_app(view: &dyn SystemView, config: &ScanConfig, app: &InstalledApp
     if let Some(t) = entry.as_ref().and_then(uninstall_target) {
         rec.add(RecordItem {
             target: t,
-            evidence: vec![Evidence {
-                kind: EvidenceKind::UninstallEntry,
-                detail: "The app's line in Installed apps".into(),
-            }],
+            evidence: vec![Evidence::new(
+                EvidenceKind::UninstallEntry,
+                "The app's line in Installed apps",
+            )],
             used_by: vec![],
             contents: None,
         });
@@ -678,10 +678,7 @@ pub fn record_app(view: &dyn SystemView, config: &ScanConfig, app: &InstalledApp
     if let (Some((dir, why)), false) = (&own, is_game) {
         rec.add(RecordItem {
             target: Target::Folder { path: dir.clone() },
-            evidence: vec![Evidence {
-                kind: EvidenceKind::InstallFolder,
-                detail: why.clone(),
-            }],
+            evidence: vec![Evidence::new(EvidenceKind::InstallFolder, why.clone())],
             used_by: vec![],
             contents: view.folder_facts(dir),
         });
@@ -842,10 +839,10 @@ fn other_halves(s: &Scan, rec: &AppRecord, new: &mut AppRecord) {
                     view: reg,
                     key: path,
                 },
-                evidence: vec![Evidence {
-                    kind: EvidenceKind::NamedAfterApp,
-                    detail: format!("Has the same name as {}", i.target.display()),
-                }],
+                evidence: vec![Evidence::new(
+                    EvidenceKind::NamedAfterApp,
+                    format!("Has the same name as {}", i.target.display()),
+                )],
                 used_by: vec![],
                 contents: None,
             });
@@ -1216,10 +1213,10 @@ pub(crate) fn is_settings(k: &str) -> bool {
 }
 
 fn named_evidence() -> Vec<Evidence> {
-    vec![Evidence {
-        kind: EvidenceKind::NamedAfterApp,
-        detail: "Has the name of the app or one of its programs".into(),
-    }]
+    vec![Evidence::new(
+        EvidenceKind::NamedAfterApp,
+        "Has the name of the app or one of its programs",
+    )]
 }
 
 fn data_folders(s: &Scan, rec: &mut AppRecord, names: &[String], vendor: &str) {
@@ -1298,10 +1295,10 @@ fn store_data(s: &Scan, rec: &mut AppRecord) {
     rec.add(RecordItem {
         contents: s.view.folder_facts(&path),
         target: Target::Folder { path },
-        evidence: vec![Evidence {
-            kind: EvidenceKind::NamedAfterApp,
-            detail: "Windows keeps the app's data in it".into(),
-        }],
+        evidence: vec![Evidence::new(
+            EvidenceKind::NamedAfterApp,
+            "Windows keeps the app's data in it",
+        )],
         used_by: vec![],
     });
 }

@@ -24,6 +24,14 @@ winreg = "0.56.0"
 sha2 = "0.11.3"
 windows = "0.101.0"
 
+# Every crate takes these with `[lints] workspace = true`. See docs/coding-guidelines.md.
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+undocumented_unsafe_blocks = "warn"
+
 [profile.release]
 lto = true
 codegen-units = 1

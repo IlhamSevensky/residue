@@ -350,10 +350,7 @@ mod tests {
     fn item(target: Target, kind: EvidenceKind) -> RecordItem {
         RecordItem {
             target,
-            evidence: vec![Evidence {
-                kind,
-                detail: "d".into(),
-            }],
+            evidence: vec![Evidence::new(kind, "d")],
             used_by: vec![],
             contents: None,
         }

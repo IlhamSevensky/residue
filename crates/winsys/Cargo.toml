@@ -31,3 +31,6 @@ windows = { workspace = true, features = [
     "Win32_System_Variant",
     "Win32_System_TaskScheduler",
 ] }
+
+[lints]
+workspace = true

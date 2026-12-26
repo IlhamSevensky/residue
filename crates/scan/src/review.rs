@@ -90,10 +90,10 @@ pub(crate) fn left_by<'a>(
             app.clone(),
             EvidenceClass::Proof,
             90,
-            vec![Evidence {
-                kind: EvidenceKind::EmptyFolder,
-                detail: format!("It is empty, and the shortcuts of {app} were in it"),
-            }],
+            vec![Evidence::new(
+                EvidenceKind::EmptyFolder,
+                format!("It is empty, and the shortcuts of {app} were in it"),
+            )],
             "Empty Start menu folder.".into(),
         );
         f.size_bytes = Some(contents.bytes);
@@ -106,10 +106,10 @@ pub(crate) fn left_by<'a>(
             app.clone(),
             EvidenceClass::Proof,
             90,
-            vec![Evidence {
-                kind: EvidenceKind::EmptyFolder,
-                detail: format!("It is empty, and the folder of {app} was in it"),
-            }],
+            vec![Evidence::new(
+                EvidenceKind::EmptyFolder,
+                format!("It is empty, and the folder of {app} was in it"),
+            )],
             format!("Empty folder that {app} was installed in or kept its data in."),
         );
         f.size_bytes = Some(contents.bytes);
@@ -331,10 +331,10 @@ fn finding(
     if !without_uninstaller {
         evidence.insert(
             0,
-            Evidence {
-                kind: EvidenceKind::LeftByUninstall,
-                detail: format!("Still here after {app} was uninstalled"),
-            },
+            Evidence::new(
+                EvidenceKind::LeftByUninstall,
+                format!("Still here after {app} was uninstalled"),
+            ),
         );
     }
     let used = why_used(others, i);

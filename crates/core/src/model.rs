@@ -110,6 +110,15 @@ pub struct Evidence {
     pub detail: String,
 }
 
+impl Evidence {
+    pub fn new(kind: EvidenceKind, detail: impl Into<String>) -> Self {
+        Evidence {
+            kind,
+            detail: detail.into(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EvidenceKind {
@@ -283,6 +292,28 @@ pub struct Coverage {
     pub items: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+}
+
+impl Coverage {
+    /// A source that was read in full.
+    pub fn read(source: impl Into<String>, items: usize) -> Self {
+        Coverage {
+            source: source.into(),
+            status: CoverageStatus::Read,
+            items,
+            reason: None,
+        }
+    }
+
+    /// A source that nothing was read from, and why.
+    pub fn skipped(source: impl Into<String>, reason: impl Into<String>) -> Self {
+        Coverage {
+            source: source.into(),
+            status: CoverageStatus::Skipped,
+            items: 0,
+            reason: Some(reason.into()),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

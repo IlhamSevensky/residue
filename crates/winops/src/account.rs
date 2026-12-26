@@ -143,6 +143,7 @@ pub fn is_desktop_user() -> bool {
             Err(_) => return false,
         }
     };
+    // SAFETY: gives a constant for this process, which needs no closing.
     let own = sid_of(unsafe { GetCurrentProcess() });
     match (own, desktop) {
         (Ok(a), Ok(b)) => a == b,

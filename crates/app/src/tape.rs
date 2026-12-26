@@ -105,10 +105,7 @@ mod here {
         let mut r = AppRecord::new(app, RecordOrigin::InstallRecording, now.clone());
         let item = |target, kind, detail: &str, mb: u64| RecordItem {
             target,
-            evidence: vec![Evidence {
-                kind,
-                detail: detail.into(),
-            }],
+            evidence: vec![Evidence::new(kind, detail.into())],
             used_by: vec![],
             contents: (mb > 0).then(|| FolderFacts {
                 bytes: mb * 1_048_576,

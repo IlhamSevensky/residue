@@ -41,3 +41,6 @@ winresource = "=0.1.34"
 residue-quarantine.workspace = true
 residue-winops.workspace = true
 winreg.workspace = true
+
+[lints]
+workspace = true

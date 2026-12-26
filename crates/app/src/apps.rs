@@ -884,10 +884,7 @@ mod fake {
     fn folder(path: &str, mb: u64, personal: u64, kind: EvidenceKind) -> RecordItem {
         RecordItem {
             target: Target::Folder { path: path.into() },
-            evidence: vec![Evidence {
-                kind,
-                detail: "Belonged to the app".into(),
-            }],
+            evidence: vec![Evidence::new(kind, "Belonged to the app")],
             used_by: vec![],
             contents: Some(FolderFacts {
                 bytes: mb << 20,
@@ -1006,10 +1003,10 @@ mod fake {
                         class,
                         90,
                         item.map(|i| i.evidence.clone()).unwrap_or_else(|| {
-                            vec![Evidence {
-                                kind: EvidenceKind::StartsAppProgram,
-                                detail: "Starts the app's program".into(),
-                            }]
+                            vec![Evidence::new(
+                                EvidenceKind::StartsAppProgram,
+                                "Starts the app's program",
+                            )]
                         }),
                         text.into(),
                     );
@@ -1078,10 +1075,10 @@ mod fake {
                     n.clone(),
                     EvidenceClass::Proof,
                     90,
-                    vec![Evidence {
-                        kind: EvidenceKind::StartsAppProgram,
-                        detail: "Starts the app's program".into(),
-                    }],
+                    vec![Evidence::new(
+                        EvidenceKind::StartsAppProgram,
+                        "Starts the app's program",
+                    )],
                     "Starts a program that was uninstalled.".into(),
                 );
                 task.view_only =
@@ -1113,10 +1110,10 @@ mod fake {
                             n.clone(),
                             EvidenceClass::Proof,
                             90,
-                            vec![Evidence {
-                                kind: EvidenceKind::EmptyFolder,
-                                detail: format!("It is empty, and the folder of {n} was in it"),
-                            }],
+                            vec![Evidence::new(
+                                EvidenceKind::EmptyFolder,
+                                format!("It is empty, and the folder of {n} was in it"),
+                            )],
                             format!("Empty folder that {n} was installed in or kept its data in."),
                         )
                         .settle(),

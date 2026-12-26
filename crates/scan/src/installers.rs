@@ -39,12 +39,7 @@ fn version_of(name: &str) -> Option<String> {
 /// needed isn't shown.
 pub(crate) fn package_cache(s: &mut Scan, msi: Option<&HashSet<String>>) {
     let skipped = |s: &mut Scan, reason: String| {
-        s.coverage.push(Coverage {
-            source: "package_cache".into(),
-            status: CoverageStatus::Skipped,
-            items: 0,
-            reason: Some(reason),
-        });
+        s.coverage.push(Coverage::skipped("package_cache", reason));
     };
     let mut listed = Vec::new();
     for root in package_caches(s) {
@@ -86,12 +81,8 @@ pub(crate) fn package_cache(s: &mut Scan, msi: Option<&HashSet<String>>) {
         Ok(refs) => named.extend(refs.iter().map(|r| r.to_lowercase())),
         Err(e) => return skipped(s, e.reason),
     }
-    s.coverage.push(Coverage {
-        source: "package_cache".into(),
-        status: CoverageStatus::Read,
-        items: listed.len(),
-        reason: None,
-    });
+    s.coverage
+        .push(Coverage::read("package_cache", listed.len()));
     for d in listed {
         // `.unverified` and the like: a setup's own working folder.
         if d.is_link || d.name.starts_with('.') {
@@ -108,10 +99,7 @@ pub(crate) fn package_cache(s: &mut Scan, msi: Option<&HashSet<String>>) {
         let what = file_in(s, &d.path, 2);
         let (evidence, verdict) = if empty {
             (
-                Evidence {
-                    kind: EvidenceKind::EmptyFolder,
-                    detail: "It holds no files".into(),
-                },
+                Evidence::new(EvidenceKind::EmptyFolder, "It holds no files"),
                 "Empty folder that a setup left in the Package Cache.".to_string(),
             )
         } else {
@@ -120,10 +108,7 @@ pub(crate) fn package_cache(s: &mut Scan, msi: Option<&HashSet<String>>) {
                 .map(|f| format!(" ({f})"))
                 .unwrap_or_default();
             (
-                Evidence {
-                    kind: EvidenceKind::Unclaimed,
-                    detail: "No installed app and no registered product refers to it".into(),
-                },
+                Evidence::new(EvidenceKind::Unclaimed, "No installed app and no registered product refers to it"),
                 format!("Setup files{file} kept to repair or uninstall an app that is no longer installed."),
             )
         };
@@ -179,18 +164,8 @@ fn file_in(s: &Scan, dir: &str, depth: u8) -> Option<String> {
 pub(crate) fn records(s: &mut Scan, msi: Option<&HashSet<String>>) {
     let read = s.view.msi_records();
     s.coverage.push(match &read {
-        Ok(r) => Coverage {
-            source: "msi_records".into(),
-            status: CoverageStatus::Read,
-            items: r.len(),
-            reason: None,
-        },
-        Err(e) => Coverage {
-            source: "msi_records".into(),
-            status: CoverageStatus::Skipped,
-            items: 0,
-            reason: Some(e.reason.clone()),
-        },
+        Ok(r) => Coverage::read("msi_records", r.len()),
+        Err(e) => Coverage::skipped("msi_records", e.reason.clone()),
     });
     let (Ok(records), Some(msi)) = (read, msi) else {
         return;
@@ -208,10 +183,10 @@ pub(crate) fn records(s: &mut Scan, msi: Option<&HashSet<String>>) {
             r.name,
             EvidenceClass::Weak,
             10,
-            vec![Evidence {
-                kind: EvidenceKind::MsiProductNotRegistered,
-                detail: format!("Windows Installer no longer lists the product {}", r.code),
-            }],
+            vec![Evidence::new(
+                EvidenceKind::MsiProductNotRegistered,
+                format!("Windows Installer no longer lists the product {}", r.code),
+            )],
             "What Windows Installer remembers of an app.".into(),
         );
         f.protected =

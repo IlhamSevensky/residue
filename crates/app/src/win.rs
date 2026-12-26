@@ -86,6 +86,7 @@ pub fn hwnd<T: ComponentHandle>(app: &T) -> Option<isize> {
 /// Windows build number, 0 when unknown.
 #[cfg(windows)]
 pub fn build() -> u32 {
+    // SAFETY: a plain structure of numbers, for which all zeros is a value.
     let mut v: ffi::OsVersionInfoW = unsafe { core::mem::zeroed() };
     v.size = core::mem::size_of::<ffi::OsVersionInfoW>() as u32;
     // SAFETY: `v` is a correctly sized OSVERSIONINFOW with its size set.

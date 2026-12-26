@@ -104,12 +104,8 @@ pub(crate) fn detect(s: &mut Scan) {
         .map(|(r, _)| r.clone())
         .collect();
     if !s.recorded.is_empty() {
-        s.coverage.push(Coverage {
-            source: "install_recordings".into(),
-            status: CoverageStatus::Read,
-            items: s.recorded.len(),
-            reason: None,
-        });
+        s.coverage
+            .push(Coverage::read("install_recordings", s.recorded.len()));
     }
     for rec in &gone {
         let look = Scan {

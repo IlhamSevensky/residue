@@ -1,4 +1,5 @@
 //! `residue`: the command line for Residue.
+#![forbid(unsafe_code)]
 
 #[cfg(windows)]
 mod record;

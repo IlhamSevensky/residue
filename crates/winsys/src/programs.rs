@@ -4,7 +4,7 @@ use windows::core::PWSTR;
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::System::Diagnostics::ToolHelp::*;
 use windows::Win32::System::Threading::*;
-use winreg::enums::{HKEY_CURRENT_USER, KEY_READ};
+use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ};
 use winreg::RegKey;
 
 struct Handle(HANDLE);
@@ -16,32 +16,8 @@ impl Drop for Handle {
     }
 }
 
-/// Full paths of the programs running right now, as far as this user may see them.
-pub fn running() -> Vec<String> {
-    let mut out = Vec::new();
-    // SAFETY: plain snapshot calls with a correctly sized entry.
-    unsafe {
-        let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).map(Handle) else {
-            return out;
-        };
-        let mut e = PROCESSENTRY32W {
-            dwSize: size_of::<PROCESSENTRY32W>() as u32,
-            ..Default::default()
-        };
-        let mut more = Process32FirstW(snap.0, &mut e).is_ok();
-        while more {
-            out.extend(image_path(e.th32ProcessID));
-            more = Process32NextW(snap.0, &mut e).is_ok();
-        }
-    }
-    out.sort();
-    out.dedup();
-    out
-}
-
-/// Every process that runs now: its number, its parent's, and its program (only
-/// the file name where Windows doesn't give the path).
-pub fn processes() -> Vec<(u32, u32, String)> {
+/// Every process that runs now: its number, its parent's, and the name of its file.
+fn snapshot() -> Vec<(u32, u32, String)> {
     let mut out = Vec::new();
     // SAFETY: plain snapshot calls with a correctly sized entry.
     unsafe {
@@ -55,13 +31,29 @@ pub fn processes() -> Vec<(u32, u32, String)> {
         let mut more = Process32FirstW(snap.0, &mut e).is_ok();
         while more {
             let end = e.szExeFile.iter().position(|c| *c == 0).unwrap_or(0);
-            let image = image_path(e.th32ProcessID)
-                .unwrap_or_else(|| String::from_utf16_lossy(&e.szExeFile[..end]));
-            out.push((e.th32ProcessID, e.th32ParentProcessID, image));
+            let file = String::from_utf16_lossy(&e.szExeFile[..end]);
+            out.push((e.th32ProcessID, e.th32ParentProcessID, file));
             more = Process32NextW(snap.0, &mut e).is_ok();
         }
     }
     out
+}
+
+/// Full paths of the programs running right now, as far as this user may see them.
+pub fn running() -> Vec<String> {
+    let all = snapshot().into_iter();
+    let mut out: Vec<String> = all.filter_map(|(pid, ..)| image_path(pid)).collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// Every process that runs now: its number, its parent's, and its program (only
+/// the file name where Windows doesn't give the path).
+pub fn processes() -> Vec<(u32, u32, String)> {
+    let all = snapshot().into_iter();
+    all.map(|(pid, parent, file)| (pid, parent, image_path(pid).unwrap_or(file)))
+        .collect()
 }
 
 /// For how many seconds Windows has been running. It keeps counting over "Shut down"
@@ -73,7 +65,7 @@ pub fn uptime() -> u64 {
 
 /// Windows' version, such as `10.0.26100`.
 pub fn windows_version() -> String {
-    let key = winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE)
+    let key = RegKey::predef(HKEY_LOCAL_MACHINE)
         .open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
     let read = |name: &str| -> String {
         let k = key.as_ref().ok();

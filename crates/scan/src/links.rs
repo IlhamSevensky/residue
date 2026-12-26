@@ -35,10 +35,10 @@ pub(crate) fn sounds(s: &mut Scan) {
             app,
             EvidenceClass::Proof,
             90,
-            vec![Evidence {
-                kind: EvidenceKind::TargetMissing,
-                detail: format!("Plays {path}, which no longer exists"),
-            }],
+            vec![Evidence::new(
+                EvidenceKind::TargetMissing,
+                format!("Plays {path}, which no longer exists"),
+            )],
             format!("Sound for \"{}\" whose file no longer exists.", e.event),
         );
         let extra = s
@@ -132,13 +132,13 @@ pub(crate) fn firewall(s: &mut Scan) {
             app,
             EvidenceClass::Strong,
             70,
-            vec![Evidence {
-                kind: EvidenceKind::TargetMissing,
-                detail: match rule.blocks {
+            vec![Evidence::new(
+                EvidenceKind::TargetMissing,
+                match rule.blocks {
                     true => format!("{does} {path}, which no longer exists"),
                     false => format!("{does} {path} through the firewall; it no longer exists"),
                 },
-            }],
+            )],
             format!("Firewall rule \"{shown}\" for a program that no longer exists.{after}"),
         );
         s.add_with(f, None);
