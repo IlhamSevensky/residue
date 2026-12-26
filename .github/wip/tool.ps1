@@ -13,7 +13,11 @@ $T = @{
   iobit = @{ own = '^IObit|^Uninst'; src = 'https://cdn.iobit.com/dl/iobituninstaller.exe', 'EFFE8EEA77153B3CF544DFDD6F8C056B3E1FD726E7E067E1735E947963BBFEC7'
     exe = "$x86\IObit\IObit Uninstaller\IObitUninstaler.exe"; find = 'search'; rules = @(@('^Uninstall$', 2), @('^(Yes|Continue)$', 2), @('^Delete$', 2), @('^(OK|Finish|Close|Done)$', 2)) }
 }[$Tool]
-Clean-Desk; if ($Story -eq 'b') { PlantB } else { Plant }; $s0 = State
+Clean-Desk; if ($Story -eq 'b') { PlantB } else { Plant }; if ($Tool -eq 'hibit') {
+  # It measures every app before it can be used, and Visual Studio on this machine takes it many minutes.
+  foreach ($k in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') { Get-ChildItem $k | Where-Object { (Get-ItemProperty $_.PSPath).DisplayName -match '^Visual Studio|Cosmos|LLVM|Service Fabric' } | Remove-Item -Recurse -Force }
+}
+$s0 = State
 $file = "$tmp\$Tool-setup$([IO.Path]::GetExtension($T.src[0]))"; curl.exe -fsSL --ssl-revoke-best-effort --retry 3 --max-time 120 -o $file $T.src[0]
 if ((Get-FileHash $file).Hash -ne $T.src[1]) { throw 'another file than the one looked at' }
 if ($Tool -eq 'geek') { Expand-Archive $file "$tmp\geek"; $exe = "$tmp\geek\geek.exe" } else {
