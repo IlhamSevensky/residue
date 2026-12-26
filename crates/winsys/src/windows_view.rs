@@ -251,6 +251,12 @@ impl SystemView for WindowsView {
     fn app_paths(&self) -> Result<Read<AppPathEntry>, SourceError> {
         let mut out = Read::default();
         for (hive, view, flag) in places() {
+            // App Paths is a shared key since Windows 7: the 32-bit view shows
+            // the same entries again, so it is read once.
+            // https://learn.microsoft.com/windows/win32/winprog64/shared-registry-keys
+            if view == RegView::Wow32 {
+                continue;
+            }
             let k = match root(hive).open_subkey_with_flags(APP_PATHS_KEY, KEY_READ | flag) {
                 Ok(k) => k,
                 Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
@@ -435,6 +441,25 @@ impl SystemView for WindowsView {
 
     fn dir_size(&self, path: &str) -> Option<u64> {
         folders::size(path)
+    }
+
+    fn list_files(&self, dir: &str) -> Vec<String> {
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            return Vec::new();
+        };
+        rd.flatten()
+            .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
+            .filter_map(|e| e.file_name().into_string().ok())
+            .collect()
+    }
+
+    fn read_text(&self, path: &str) -> Option<String> {
+        // Launcher manifests are small; anything big is not one.
+        let meta = std::fs::metadata(path).ok()?;
+        if !meta.is_file() || meta.len() > 2 * 1024 * 1024 {
+            return None;
+        }
+        std::fs::read_to_string(path).ok()
     }
 
     fn store_families(&self) -> Result<Vec<String>, SourceError> {

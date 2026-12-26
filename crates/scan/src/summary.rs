@@ -82,11 +82,26 @@ pub fn summarize(report: &Report) -> Summary {
             )),
         }
     }
-    // Fold `OneDrive.Sync.Service` into `OneDrive` when both are there.
+    // Fold `OneDrive.Sync.Service` into `OneDrive`, and `Zoom UMX` or
+    // `Pearl Abyss Launcher` into `Zoom` or `Pearl Abyss`, when both are there.
     let mut i = 0;
     while i < groups.len() {
+        let me = groups[i].0.clone();
         let target = dotted_parent(&groups[i].1.app)
-            .and_then(|k| groups.iter().position(|(gk, _)| *gk == k));
+            .and_then(|k| groups.iter().position(|(gk, _)| *gk == k))
+            .or_else(|| {
+                groups
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, (gk, _))| {
+                        gk.len() >= 4
+                            && *gk != me
+                            && me.starts_with(gk.as_str())
+                            && !SHARED_HEADS.contains(&gk.as_str())
+                    })
+                    .max_by_key(|(_, (gk, _))| gk.len())
+                    .map(|(j, _)| j)
+            });
         match target {
             Some(t) if t != i => {
                 let (_, g) = groups.remove(i);
@@ -336,6 +351,31 @@ mod tests {
             ),
         ];
         assert_eq!(summarize(&apart).groups.len(), 6);
+
+        // A longer name that starts with another app's name joins it.
+        let mut vendor = report.clone();
+        vendor.findings = vec![
+            f("Zoom", EvidenceClass::Weak, key("a"), None, false),
+            f("ZoomUMX", EvidenceClass::Weak, key("b"), None, false),
+            f(
+                "Pearl Abyss Launcher",
+                EvidenceClass::Weak,
+                key("c"),
+                None,
+                false,
+            ),
+            f("Pearl Abyss", EvidenceClass::Weak, key("d"), None, false),
+            // Short names don't pull others in.
+            f("EA", EvidenceClass::Weak, key("e"), None, false),
+            f("EA Games", EvidenceClass::Weak, key("f"), None, false),
+        ];
+        let g = summarize(&vendor).groups;
+        let names: Vec<&str> = g.iter().map(|x| x.app.as_str()).collect();
+        assert_eq!(g.len(), 4, "{names:?}");
+        assert!(
+            names.contains(&"Zoom") && names.contains(&"Pearl Abyss"),
+            "{names:?}"
+        );
     }
 
     #[test]

@@ -29,7 +29,7 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   `\Microsoft` are shown but protected.
 - App Paths entries and SharedDLLs counters that point to files that are gone.
   SharedDLLs counters for files in the Windows folder are shown but protected.
-- Weak findings ("Your call"), never preselected: folders in Program Files,
+- Weak findings ("Possible leftovers"), never preselected: folders in Program Files,
   ProgramData and AppData that no installed app, service, task, shortcut or
   startup entry uses; data of Store apps that are no longer installed; and keys
   under HKCU\Software that no app or publisher name claims. Junctions, links and
@@ -37,28 +37,37 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
 - "Open with" entries (`Software\Classes\Applications`) whose every command
   starts a program that is gone.
 - File types the current user's apps registered (`HKCU\Software\Classes`) whose
-  every command starts a program that is gone ("Check first", since a file type
+  every command starts a program that is gone ("Likely leftovers", since a file type
   can be shared), and font entries whose font file is gone.
 - Owner history: each scan remembers which installed app used which folder, in
   `history.json` in Residue's own data folder (format version 1, stays on the
   PC). When that app is later uninstalled and the folder stays, the folder is
-  shown as "Check first" (`strong`) with the app's name, instead of a weak hint.
+  shown as "Likely leftovers" (`strong`) with the app's name, instead of a weak hint.
 - Every source is read once per scan and shared by all detectors.
 - Windows readers for the registry (64-bit and 32-bit views), services, Windows
   Installer and drive types.
 - `residue scan` command with a summary and a JSON report. Protected findings are
   labelled Protected with the reason, and not counted as safe to remove.
+- Calibration from a first real PC: App Paths is read once (it is shared between
+  the 64-bit and 32-bit registry, so it was counted twice); Steam's and the Epic
+  Games Launcher's installed games and the program names in installed apps'
+  folders now count as owners of data folders; shared components (CEF, Unity,
+  Unreal Engine, crash reporters, updaters, anti-cheat) and parts of Windows are
+  shown as protected; folders changed in the last 30 days are marked; names that
+  start with another app's name join its card; possible leftovers under 1 MB
+  are folded apart. New evidence kind `recently_changed` in the report.
 - Program names that say nothing (`setup.exe`, `unins000.exe`, `update.exe`)
   are named after their folder, and a dotted name such as
   `OneDrive.Sync.Service` joins its app's card when that app has one.
 - The Residue app (Slint, Option B "Bold"): a Scan screen with the big scan
   button and "Run as administrator", a progress ring with what is being read, and
-  a Results screen grouped by label (Safe to remove, Check first, Your call, Left
-  alone; the last two start folded), one card per app and label with the items
+  a Results screen grouped by label (Safe to remove, Likely leftovers, Possible
+  leftovers, Protected; the last two start folded), one card per app and label with the items
   behind it and what they take up, a note that this version only looks, and a
   "Scroll for more" hint. The Results screen fits the window: two columns on a
-  wide window, one on a narrow one, long paths wrap, and the window can be made
-  as small as 720 x 560. Export report saves the JSON and shows it in File
+  wide window (up to four on a very wide one), one on a narrow one, long paths
+  wrap, and the window can be made as small as 720 x 560. Export report asks where to save the JSON
+  (Windows' Save As, starting in the reports folder) and shows the file in File
   Explorer. Mica on Windows 11 22H2 and later, the Windows light or dark theme, Windows 11 style
   card hover, and no animations when Windows turns them off. About shows the
   version, the data folder and the Slint attribution.

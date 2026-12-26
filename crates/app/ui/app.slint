@@ -8,7 +8,7 @@ export struct Item {
     path: string,
     reason: string,
     size: string,
-    level: int, // 0 Safe to remove, 1 Check first, 2 Your call, 3 Left alone
+    level: int, // 0 Safe to remove, 1 Likely leftovers, 2 Possible leftovers, 3 Protected
 }
 
 export struct AppCard {
@@ -19,10 +19,18 @@ export struct AppCard {
     size: string,
     level: int,
     items: [Item],
+    // Under 1 MB, or settings only: folded apart under Possible leftovers.
+    small: bool,
+}
+
+// One column of cards.
+export struct Column {
+    cards: [AppCard],
 }
 
 // One label's worth of app cards: Safe to remove, Check first, Your call or
-// Left alone. `left` and `right` are the same cards split for two columns.
+// Left alone. `cols2` to `cols4` are the same cards dealt into 2, 3 or 4
+// columns, left to right, so a wider window shows more side by side.
 export struct Section {
     title: string,
     note: string,
@@ -30,8 +38,9 @@ export struct Section {
     level: int,
     folded: bool,
     cards: [AppCard],
-    left: [AppCard],
-    right: [AppCard],
+    cols2: [Column],
+    cols3: [Column],
+    cols4: [Column],
 }
 
 export global Ui {
@@ -223,7 +232,7 @@ component Card inherits Rectangle {
                 alignment: center;
                 Pill {
                     level: root.data.level;
-                    text: root.data.level == 0 ? "Safe to remove" : root.data.level == 1 ? "Check first" : root.data.level == 2 ? "Your call" : "Left alone";
+                    text: root.data.level == 0 ? "Safe to remove" : root.data.level == 1 ? "Likely leftover" : root.data.level == 2 ? "Possible leftover" : "Protected";
                 }
             }
             Rectangle { horizontal-stretch: 1; }
@@ -284,9 +293,10 @@ component Card inherits Rectangle {
 
 component SectionView inherits VerticalLayout {
     in property <Section> data;
-    in property <bool> wide;
+    // How many columns of cards: 1 to 4.
+    in property <int> columns;
     in property <bool> shown;
-    // Your call and Left alone start folded, so the list stays short.
+    // Possible leftovers and Protected start folded, so the list stays short.
     property <bool> open: !root.data.folded;
     spacing: 14px;
     HorizontalLayout {
@@ -325,32 +335,21 @@ component SectionView inherits VerticalLayout {
             }
         }
     }
-    if root.open && root.wide: HorizontalLayout {
+    if root.open && root.columns > 1: HorizontalLayout {
         spacing: 14px;
-        VerticalLayout {
+        for col[k] in root.columns == 2 ? root.data.cols2 : root.columns == 3 ? root.data.cols3 : root.data.cols4: VerticalLayout {
             alignment: start;
             spacing: 14px;
-            // Two equal columns, even when the right one is empty.
-            width: (parent.width - 14px) / 2;
-            for c[i] in root.data.left: Card {
+            // Equal columns, even when the last ones are short or empty.
+            width: (parent.width - 14px * (root.columns - 1)) / root.columns;
+            for c[i] in col.cards: Card {
                 data: c;
-                index: i * 2;
-                shown: root.shown;
-            }
-        }
-        VerticalLayout {
-            alignment: start;
-            spacing: 14px;
-            // Two equal columns, even when the right one is empty.
-            width: (parent.width - 14px) / 2;
-            for c[i] in root.data.right: Card {
-                data: c;
-                index: i * 2 + 1;
+                index: i * root.columns + k;
                 shown: root.shown;
             }
         }
     }
-    if root.open && !root.wide: VerticalLayout {
+    if root.open && root.columns <= 1: VerticalLayout {
         spacing: 14px;
         for c[i] in root.data.cards: Card {
             data: c;
@@ -580,7 +579,8 @@ export component MainWindow inherits Window {
               sv := ScrollView {
                 // Content is exactly as wide as the window shows, so nothing
                 // can push it sideways: long paths wrap instead.
-                property <bool> wide: self.visible-width >= 860px;
+                // About 420 px or more per card.
+                property <int> columns: self.visible-width >= 1880px ? 4 : self.visible-width >= 1400px ? 3 : self.visible-width >= 860px ? 2 : 1;
                 content-width: self.visible-width;
                 VerticalLayout {
                     width: sv.visible-width;
@@ -670,7 +670,7 @@ export component MainWindow inherits Window {
                     }
                     for sec in root.sections: SectionView {
                         data: sec;
-                        wide: sv.wide;
+                        columns: sv.columns;
                         shown: root.cards-in;
                     }
                 }

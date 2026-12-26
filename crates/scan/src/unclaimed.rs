@@ -10,7 +10,7 @@
 use std::collections::HashSet;
 
 use residue_core::cmdline::CmdTarget;
-use residue_core::names::{clean_app_name, clean_publisher, name_from_path};
+use residue_core::names::{clean_app_name, clean_publisher, name_from_entry, name_from_path};
 use residue_core::paths::{expand_env, is_within, normalize, parent};
 use residue_core::system::ShortcutPlace;
 use residue_core::*;
@@ -80,6 +80,47 @@ const SYSTEM_DIRS: &[&str] = &[
 
 /// Not changed for this long counts as untouched.
 const IDLE_DAYS: u32 = 365;
+
+/// Changed within this many days is marked "recently changed".
+const RECENT_DAYS: u32 = 30;
+
+/// Folders and keys of runtimes and tools that many apps share (browser and
+/// game engines, crash reporters, updaters, anti-cheat). Residue can't tell
+/// which app still needs them, so they are shown as protected.
+const SHARED_COMPONENTS: &[&str] = &[
+    "appsflyer",
+    "cef",
+    "chromium",
+    "crashreportclient",
+    "easyanticheat",
+    "easyanticheateos",
+    "frostbite",
+    "modio",
+    "qtproject",
+    "redengine",
+    "sentry",
+    "squirreltemp",
+    "toastnotificationmanagercompat",
+    "unity",
+    "unrealengine",
+    "winsparkle",
+];
+
+/// Folders and keys of Windows' own features that don't start with
+/// "Microsoft" or "Windows".
+const WINDOWS_PARTS: &[&str] = &["crossdevice", "edge"];
+
+/// Why a folder or key is shown but never offered, by name.
+fn left_alone_by_name(name: &str) -> Option<String> {
+    let k = key(name);
+    if SHARED_COMPONENTS.contains(&k.as_str()) {
+        Some("A shared component that many apps use".into())
+    } else if WINDOWS_PARTS.contains(&k.as_str()) {
+        Some("Part of Windows".into())
+    } else {
+        None
+    }
+}
 
 fn key(name: &str) -> String {
     name.chars()
@@ -163,6 +204,138 @@ impl Alive {
     }
 }
 
+/// Quoted key and value pairs of a Valve KeyValues (.vdf, .acf) file, in order.
+fn vdf_pairs(text: &str) -> Vec<(String, String)> {
+    let mut tokens: Vec<Option<String>> = Vec::new();
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => {
+                let mut t = String::new();
+                while let Some(c) = chars.next() {
+                    match c {
+                        '\\' => {
+                            if let Some(n) = chars.next() {
+                                t.push(n);
+                            }
+                        }
+                        '"' => break,
+                        _ => t.push(c),
+                    }
+                }
+                tokens.push(Some(t));
+            }
+            '{' | '}' => tokens.push(None),
+            _ => {}
+        }
+    }
+    tokens
+        .windows(2)
+        .filter_map(|w| match (&w[0], &w[1]) {
+            (Some(k), Some(v)) => Some((k.to_lowercase(), v.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Games installed through Steam and the Epic Games Launcher, from their own
+/// manifests: (name, install folder). Steam games often keep their data in a
+/// folder named after the game's install folder rather than its title.
+fn launcher_games(s: &Scan) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    // Steam: its library list, then one manifest per installed game.
+    let mut steam_roots: Vec<String> = Vec::new();
+    if let Ok(r) = &s.inv.uninstall {
+        for e in &r.items {
+            if e.display_name.trim().eq_ignore_ascii_case("steam") && !e.install_location.is_empty()
+            {
+                steam_roots.push(e.install_location.trim().trim_matches('"').to_string());
+            }
+        }
+    }
+    if let Some(p) = s.view.env("ProgramFiles(x86)") {
+        steam_roots.push(format!(r"{p}\Steam"));
+    }
+    let mut libraries: Vec<String> = Vec::new();
+    for root in &steam_roots {
+        libraries.push(root.clone());
+        if let Some(t) = s
+            .view
+            .read_text(&format!(r"{root}\steamapps\libraryfolders.vdf"))
+        {
+            libraries.extend(
+                vdf_pairs(&t)
+                    .into_iter()
+                    .filter(|(k, _)| k == "path")
+                    .map(|(_, v)| v),
+            );
+        }
+    }
+    let mut seen = HashSet::new();
+    libraries.retain(|l| seen.insert(normalize(l)));
+    for lib in libraries {
+        let apps = format!(r"{lib}\steamapps");
+        for f in s.view.list_files(&apps) {
+            let lower = f.to_lowercase();
+            if !(lower.starts_with("appmanifest_") && lower.ends_with(".acf")) {
+                continue;
+            }
+            let Some(t) = s.view.read_text(&format!(r"{apps}\{f}")) else {
+                continue;
+            };
+            let pairs = vdf_pairs(&t);
+            let get = |k: &str| pairs.iter().find(|(pk, _)| pk == k).map(|(_, v)| v.clone());
+            if let (Some(name), Some(dir)) = (get("name"), get("installdir")) {
+                out.push((name, format!(r"{apps}\common\{dir}")));
+            }
+        }
+    }
+    // Epic Games Launcher: one JSON manifest per installed game.
+    if let Some(pd) = s.view.env("ProgramData") {
+        let dir = format!(r"{pd}\Epic\EpicGamesLauncher\Data\Manifests");
+        for f in s.view.list_files(&dir) {
+            if !f.to_lowercase().ends_with(".item") {
+                continue;
+            }
+            let Some(t) = s.view.read_text(&format!(r"{dir}\{f}")) else {
+                continue;
+            };
+            let Ok(v) = serde_json::from_str::<serde_json::Value>(&t) else {
+                continue;
+            };
+            let text = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let (name, loc) = (text("DisplayName"), text("InstallLocation"));
+            if !name.is_empty() && !loc.is_empty() {
+                out.push((name, loc));
+            }
+        }
+    }
+    out
+}
+
+/// Program names (exe files) in an installed app's folder and the folders
+/// directly inside it: apps often name their data folder after their program
+/// rather than their title.
+fn program_names(s: &Scan, dir: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut take = |d: &str| {
+        for f in s.view.list_files(d) {
+            if let Some(stem) = f.strip_suffix(".exe").or_else(|| f.strip_suffix(".EXE")) {
+                if !residue_core::names::is_generic_name(stem) {
+                    out.push(stem.to_string());
+                }
+            }
+        }
+    };
+    take(dir);
+    if let Ok(subs) = s.view.list_dirs(dir) {
+        for d in subs.iter().filter(|d| !d.is_link) {
+            take(&d.path);
+        }
+    }
+    out
+}
+
 fn alive(s: &Scan) -> Alive {
     let mut a = Alive::default();
     let file_of = |a: &mut Alive, cmd: &str, app: Option<&str>| {
@@ -226,8 +399,30 @@ fn alive(s: &Scan) -> Alive {
     }
     if let Ok(r) = &s.inv.app_paths {
         for e in &r.items {
-            a.name(&name_from_path(&e.exe_name), None);
+            a.name(&name_from_entry(&e.exe_name, &e.path), None);
             a.file(&expand_env(&e.path, &|n| s.view.env(n)), None);
+        }
+    }
+    for (game, dir) in launcher_games(s) {
+        let game = clean_app_name(&game);
+        a.apps.insert(game.clone());
+        a.name(&game, Some(&game));
+        a.name(&name_from_path(&dir), Some(&game));
+        a.path(&dir, Some(&game));
+    }
+    // Every installed app's own folder: the names of the programs in it.
+    let owned: Vec<(String, String)> = a
+        .paths
+        .iter()
+        .filter_map(|(p, app)| app.clone().map(|app| (p.clone(), app)))
+        .collect();
+    let mut looked = HashSet::new();
+    for (dir, app) in owned {
+        if !looked.insert(dir.clone()) {
+            continue;
+        }
+        for program in program_names(s, &dir) {
+            a.name(&program, Some(&app));
         }
     }
     a
@@ -344,6 +539,20 @@ fn folders(s: &mut Scan, alive: &Alive) {
                     detail: format!("Nothing directly in it has changed for {days} days"),
                 });
             }
+            if let Some(days) = d.idle_days.filter(|d| *d < RECENT_DAYS) {
+                evidence.push(Evidence {
+                    kind: EvidenceKind::RecentlyChanged,
+                    detail: match days {
+                        0 => "Something in it changed today".into(),
+                        1 => "Something in it changed yesterday".into(),
+                        n => format!("Something in it changed {n} days ago"),
+                    },
+                });
+            }
+            // Folders in AppData can hold saved games and settings.
+            if class == EvidenceClass::Weak && in_appdata(s, &d.path) {
+                verdict.push_str(" It may contain saved games or settings.");
+            }
             let mut f = Finding::new(
                 Target::Folder {
                     path: d.path.clone(),
@@ -355,7 +564,8 @@ fn folders(s: &mut Scan, alive: &Alive) {
                 verdict,
             );
             f.size_bytes = s.view.dir_size(&d.path);
-            s.add_with(f, None);
+            let why = left_alone_by_name(&d.name);
+            s.add_with(f, why);
         }
     }
     let status = if !any {
@@ -371,6 +581,18 @@ fn folders(s: &mut Scan, alive: &Alive) {
         items,
         reason: (!errors.is_empty()).then(|| errors.join("; ")),
     });
+}
+
+/// Whether a folder is under the user's AppData (Roaming, Local or LocalLow).
+fn in_appdata(s: &Scan, path: &str) -> bool {
+    let mut roots: Vec<String> = ["APPDATA", "LOCALAPPDATA"]
+        .iter()
+        .filter_map(|n| s.view.env(n))
+        .collect();
+    if let Some(u) = s.view.env("USERPROFILE") {
+        roots.push(format!(r"{u}\AppData"));
+    }
+    roots.iter().any(|r| is_within(path, r))
 }
 
 /// Folders under %LOCALAPPDATA%\Packages for Store apps no longer installed.
@@ -430,7 +652,13 @@ fn store_packages(s: &mut Scan) {
             "Settings and data a Store app left behind. If you install the app again it starts fresh.".into(),
         );
         f.size_bytes = s.view.dir_size(&d.path);
-        s.add_with(f, None);
+        // windows_ie_ac_001 and the like: Windows' own app containers.
+        let why = d
+            .name
+            .to_lowercase()
+            .starts_with("windows")
+            .then(|| "Part of Windows".to_string());
+        s.add_with(f, why);
     }
 }
 
@@ -478,6 +706,7 @@ fn user_keys(s: &mut Scan, alive: &Alive) {
             }],
             "Your settings for a program that no longer seems to be installed. Removing it only loses those settings.".into(),
         );
-        s.add_with(f, None);
+        let why = left_alone_by_name(&k);
+        s.add_with(f, why);
     }
 }

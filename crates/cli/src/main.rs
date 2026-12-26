@@ -133,7 +133,7 @@ fn scan(json: bool, out: Option<PathBuf>) -> Result<()> {
             println!("               - {}", e.detail);
         }
         if let Some(why) = &f.protected {
-            println!("               - Left alone: {why}");
+            println!("               - Protected: {why}");
         }
     }
     let open = |c: EvidenceClass| {
@@ -150,7 +150,7 @@ fn scan(json: bool, out: Option<PathBuf>) -> Result<()> {
         .count();
     println!();
     println!(
-        "{} safe to remove, {} check first, {} your call, {} protected. Nothing was changed.",
+        "{} safe to remove, {} likely leftovers, {} possible leftovers, {} protected. Nothing was changed.",
         open(EvidenceClass::Proof),
         open(EvidenceClass::Strong),
         open(EvidenceClass::Weak),

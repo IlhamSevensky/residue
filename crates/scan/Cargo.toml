@@ -8,6 +8,8 @@ publish.workspace = true
 
 [dependencies]
 residue-core.workspace = true
+# Epic Games Launcher manifests are JSON.
+serde_json.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true

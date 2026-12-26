@@ -235,13 +235,87 @@ pub fn relaunch_as_admin() -> bool {
     false
 }
 
-/// Opens File Explorer with `path` selected.
+/// Asks where to save, with Windows' own Save As dialog. Starts in `folder`
+/// the first time; after that Windows remembers the folder last used. Returns
+/// None when the dialog is cancelled.
+#[cfg(windows)]
+pub fn ask_save_path(
+    app: &MainWindow,
+    folder: &std::path::Path,
+    name: &str,
+) -> Option<std::path::PathBuf> {
+    use windows::core::{HSTRING, PCWSTR};
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::System::Com::*;
+    use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+    use windows::Win32::UI::Shell::*;
+    let owner = hwnd(app).map(|h| HWND(h as _));
+    // SAFETY: COM calls on this (UI) thread; every string outlives its call.
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let dialog: IFileSaveDialog =
+            CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let json = HSTRING::from("JSON report (*.json)");
+        let pattern = HSTRING::from("*.json");
+        let types = [COMDLG_FILTERSPEC {
+            pszName: PCWSTR(json.as_ptr()),
+            pszSpec: PCWSTR(pattern.as_ptr()),
+        }];
+        let _ = dialog.SetFileTypes(&types);
+        let _ = dialog.SetDefaultExtension(&HSTRING::from("json"));
+        let _ = dialog.SetFileName(&HSTRING::from(name));
+        let _ = dialog.SetTitle(&HSTRING::from("Export report"));
+        if let Ok(opts) = dialog.GetOptions() {
+            let _ = dialog.SetOptions(opts | FOS_OVERWRITEPROMPT | FOS_FORCEFILESYSTEM);
+        }
+        if let Ok(item) = SHCreateItemFromParsingName::<_, _, IShellItem>(
+            &HSTRING::from(folder.as_os_str()),
+            None,
+        ) {
+            let _ = dialog.SetDefaultFolder(&item);
+        }
+        // Err here is also how a cancel comes back.
+        dialog.Show(owner).ok()?;
+        let item = dialog.GetResult().ok()?;
+        let raw = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let path = raw.to_string().ok();
+        CoTaskMemFree(Some(raw.0 as _));
+        path.map(std::path::PathBuf::from)
+    }
+}
+
+#[cfg(not(windows))]
+pub fn ask_save_path(
+    _app: &MainWindow,
+    folder: &std::path::Path,
+    name: &str,
+) -> Option<std::path::PathBuf> {
+    Some(folder.join(name))
+}
+
+/// Opens the folder in File Explorer with the file selected. Goes through the
+/// shell, not `explorer /select,...`: a path with a space (such as
+/// "Residue Staging") made that argument unreadable and Explorer opened
+/// Documents instead.
 pub fn show_in_explorer(path: &std::path::Path) {
     #[cfg(windows)]
     {
-        let _ = std::process::Command::new("explorer.exe")
-            .arg(format!("/select,{}", path.display()))
-            .spawn();
+        use windows::core::HSTRING;
+        use windows::Win32::System::Com::*;
+        use windows::Win32::UI::Shell::Common::ITEMIDLIST;
+        use windows::Win32::UI::Shell::*;
+        // SAFETY: the item list comes from the shell and is freed once used.
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let mut pidl: *mut ITEMIDLIST = std::ptr::null_mut();
+            if SHParseDisplayName(&HSTRING::from(path.as_os_str()), None, &mut pidl, 0, None)
+                .is_ok()
+                && !pidl.is_null()
+            {
+                let _ = SHOpenFolderAndSelectItems(pidl, None, 0);
+                ILFree(Some(pidl));
+            }
+        }
     }
     #[cfg(not(windows))]
     let _ = path;

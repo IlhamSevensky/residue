@@ -3729,6 +3729,7 @@ dependencies = [
  "serde_json",
  "slint",
  "slint-build",
+ "windows 0.101.0",
  "winresource",
 ]
 

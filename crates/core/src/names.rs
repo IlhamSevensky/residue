@@ -110,6 +110,11 @@ const NOT_APPS: [&str; 14] = [
     "documents",
 ];
 
+/// Whether a program name says nothing about its app, such as `setup`.
+pub fn is_generic_name(stem: &str) -> bool {
+    is_generic(stem)
+}
+
 fn is_generic(stem: &str) -> bool {
     let l = stem.to_lowercase();
     GENERIC.contains(&l.as_str()) || l.starts_with("unins") || l.starts_with("setup_")
@@ -126,6 +131,18 @@ fn is_version_dir(seg: &str) -> bool {
             l.as_str(),
             "x64" | "x86" | "amd64" | "arm64" | "current" | "latest"
         )
+}
+
+/// The app named by a registry entry's program name (such as an App Paths
+/// key `setup.exe`), or by the program's full path when that name says
+/// nothing about the app.
+pub fn name_from_entry(exe_name: &str, path: &str) -> String {
+    let own = name_from_path(exe_name);
+    if is_generic(&own) && !path.trim().is_empty() {
+        name_from_path(path.trim().trim_matches('"'))
+    } else {
+        own
+    }
 }
 
 /// A readable app name from a file path, such as `oldtool.exe` -> `oldtool`.
@@ -215,5 +232,13 @@ mod tests {
         assert_eq!(name_from_path(r"C:\Users\Ann\Downloads\setup.exe"), "setup");
         assert_eq!(name_from_path(r"C:\Users\Ann\setup.exe"), "setup");
         assert_eq!(name_from_path(r"D:\setup.exe"), "setup");
+        assert_eq!(
+            name_from_entry("setup.exe", r"C:\Program Files\Orbitcast\setup.exe"),
+            "Orbitcast"
+        );
+        assert_eq!(
+            name_from_entry("oldtool.exe", r"C:\Apps\Other\oldtool.exe"),
+            "oldtool"
+        );
     }
 }
