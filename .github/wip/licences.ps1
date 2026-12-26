@@ -1,24 +1,20 @@
 # Only reads: what winget says about each, and the licence page of each setup. Nothing is accepted or installed.
 . "$PSScriptRoot\ui.ps1"
 $t = $tmp
-foreach ($id in 'IObit.IObitUninstaller', 'GeekUninstaller.GeekUninstaller', 'HiBitSoftware.HiBitUninstaller', 'WiseCleaner.WiseProgramUninstaller') {
+foreach ($id in 'IObit.Uninstaller') {
   "##### $id"
   foreach ($try in 1..3) { $s = winget show --id $id -e --source winget --disable-interactivity --accept-source-agreements 2>&1; if (!$LASTEXITCODE) { break }; Start-Sleep 5; winget source update --name winget | Out-Null }
   $s | Where-Object { "$_" -match 'Version|Publisher|Home|Licen|Agree|Copyright|Installer|Hash|Terms|Note' }
 }
-'##### hibitsoft.ir'
-curl.exe -sSL --max-time 40 -o "$t\h.html" https://hibitsoft.ir/Uninstaller.html; if (Test-Path "$t\h.html") { $h = Get-Content "$t\h.html" -Raw; ($h -replace '(?s)<(script|style).*?</\1>', '' -replace '<[^>]+>', ' ' -replace '\s+', ' ').Substring(0, [Math]::Min(6000, ($h -replace '(?s)<(script|style).*?</\1>', '' -replace '<[^>]+>', ' ' -replace '\s+', ' ').Length)); [regex]::Matches($h, 'href="([^"]+)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique | Select-Object -First 60 }
-'##### geek.zip'
-curl.exe -fsSL --max-time 60 -o "$t\geek.zip" https://geekuninstaller.com/geek.zip
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$z = [IO.Compression.ZipFile]::OpenRead("$t\geek.zip"); $z.Entries | ForEach-Object { "$($_.FullName) $($_.Length)" }; $z.Dispose()
+winget search IObit --source winget --disable-interactivity | Select-Object -Last 12
+curl.exe -sSL --max-time 40 -o "$t\i.html" https://www.iobit.com/en/advanceduninstaller.php
+[regex]::Matches((Get-Content "$t\i.html" -Raw), 'href="([^"]*(down|exe|cdn)[^"]*)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique | Select-Object -First 30
 $setups = @{}
-winget download --id HiBitSoftware.HiBitUninstaller -e --source winget -d "$t\hibit" --disable-interactivity | Select-Object -Last 3
-winget download --id IObit.IObitUninstaller -e --source winget -d "$t\iobit" --disable-interactivity | Select-Object -Last 3
+winget download --id IObit.Uninstaller -e --source winget -d "$t\iobit" --disable-interactivity | Select-Object -Last 3
 winget download --id WiseCleaner.WiseProgramUninstaller -e --source winget -d "$t\wise" --disable-interactivity | Select-Object -Last 3
-foreach ($d in 'hibit', 'iobit', 'wise') {
+foreach ($d in 'wise', 'iobit') {
   "##### setup of $d"
-  $f = @(Get-ChildItem "$t\$d" -Recurse -Include *.exe, *.msi)[0]; if (!$f) { 'no setup'; continue }
+  $f = @(Get-ChildItem "$t\$d" -Recurse -Include *.exe, *.msi -ErrorAction SilentlyContinue)[0]; if (!$f) { 'no setup'; continue }
   $sig = Get-AuthenticodeSignature $f.FullName; "$($f.Name) $((Get-FileHash $f.FullName).Hash) $($sig.Status) $($sig.SignerCertificate.Subject)"
   $before = @([U]::Tops()); $p = Start-Process $f.FullName -PassThru
   $last = ''

@@ -1,12 +1,12 @@
-# Only on this work branch. Reads the licence of Revo Uninstaller Free on a throwaway machine.
-name: Revo study
+# Only on this work branch: how other uninstallers behave, seen from outside, on throwaway machines.
+name: Uninstaller study
 on:
   push:
     branches: ['wip/revo-study']
 permissions:
   contents: read
 jobs:
-  licences:
+  look:
     runs-on: windows-latest
     timeout-minutes: 14
     steps:
@@ -14,8 +14,24 @@ jobs:
         with:
           persist-credentials: false
       - shell: pwsh
-        run: ./.github/wip/licences.ps1
+        run: ./.github/wip/look.ps1
         timeout-minutes: 12
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: look
+          path: out
+          retention-days: 3
+  licences:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: ./.github/wip/licences.ps1
+        timeout-minutes: 10
       - if: always()
         uses: actions/upload-artifact@v4
         with:

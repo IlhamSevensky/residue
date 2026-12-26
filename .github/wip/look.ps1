@@ -23,3 +23,7 @@ if ($item) {
   foreach ($k in 1..5) { Start-Sleep 5; Shot "after-double-$k" }
   Dump 'after-double'
 }
+
+'##### installed'; Get-Content "$out\installed.txt" | Where-Object { $_ -notmatch '\\lang' } | Select-Object -First 40
+'##### settings'; if (Test-Path "$out\settings.reg") { Get-Content "$out\settings.reg" | Select-Object -First 80 }
+foreach ($f in Get-ChildItem "$out\tree-*.txt") { "##### $($f.Name)"; Get-Content $f | Select-Object -First 220 }
