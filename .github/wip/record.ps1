@@ -102,7 +102,13 @@ try {
   Start-Sleep 1
   [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
   Until 'Finish recording' 60
+  Start-Sleep 6
   Shot '3-recording'
+  $s = Get-Process | Where-Object { $_.MainWindowTitle -like 'Setup - Residue Test Harbor*' } | Select-Object -First 1
+  if (!$s) { throw 'the setup has no window' }
+  [W]::SetForegroundWindow($s.MainWindowHandle) | Out-Null
+  Start-Sleep 1
+  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
   Until 'Setup has finished' 60
   Shot '4-finished'
   & "$app\harbor.exe" /c mkdir "$env:APPDATA\ZqFirstRun"
