@@ -24,10 +24,10 @@ const HELPER_TASK: &str = "ResidueTestHelper";
 const ACCOUNT_SERVICE: &str = "ResidueTestAccountSvc";
 const OPEN_WITH: &str = r"Software\Classes\Applications\residuetestviewer.exe";
 const FILE_TYPE: &str = r"Software\Classes\ResidueTest.Document";
-const VENDOR_KEY: &str = r"Software\ResidueTestVendorZq";
+const VENDOR_KEY: &str = r"Software\ZqVendorTest";
 
 fn leftover_dir() -> std::path::PathBuf {
-    std::path::PathBuf::from(std::env::var("LOCALAPPDATA").unwrap()).join("ResidueTestLeftoverZq")
+    std::path::PathBuf::from(std::env::var("LOCALAPPDATA").unwrap()).join("ZqLeftoverTest")
 }
 const APP_PATH: &str = r"Software\Microsoft\Windows\CurrentVersion\App Paths\residuetestgone.exe";
 
@@ -271,10 +271,10 @@ fn planted_leftovers_are_found() {
     assert_eq!(ft_f["class"], "strong", "{ft_f}");
     assert!(ft_f["protected"].is_null(), "{ft_f}");
 
-    let dir_f = find("ResidueTestLeftoverZq").expect("planted leftover folder not found");
+    let dir_f = find("ZqLeftoverTest").expect("planted leftover folder not found");
     assert_eq!(dir_f["class"], "weak");
     assert_eq!(dir_f["size_bytes"], 3);
-    let key_f = find("ResidueTestVendorZq").expect("planted settings key not found");
+    let key_f = find("ZqVendorTest").expect("planted settings key not found");
     assert_eq!(key_f["class"], "weak");
     for f in findings {
         if f["class"] != "proof" {
