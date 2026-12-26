@@ -407,7 +407,7 @@ impl Inventory {
             shared: none(),
             open_with: none(),
             file_types: none(),
-            classes: none(),
+            classes: none().into(),
             fonts: none(),
         }
     }
@@ -534,7 +534,7 @@ fn starters(s: &Scan, dir: Option<&str>, msi: Option<&str>) -> Starters {
             add(t, &p);
         }
     }
-    for v in s.inv.classes.iter().flat_map(|r| &r.items) {
+    for v in s.classes().iter().flat_map(|r| &r.items) {
         if let Some(p) = all_run(&v.commands) {
             let t = Target::RegKey {
                 hive: v.hive,
@@ -1045,7 +1045,7 @@ pub(crate) fn programs_of(s: &Scan, t: &Target) -> Vec<String> {
                             .flat_map(|e| &e.commands),
                     )
                     .chain(
-                        i.classes
+                        s.classes()
                             .iter()
                             .flat_map(|r| &r.items)
                             .filter(|e| key_is(e.hive, e.view, &e.key))

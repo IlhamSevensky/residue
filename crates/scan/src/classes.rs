@@ -79,13 +79,13 @@ fn folders_of_removed(s: &Scan) -> Vec<(String, String)> {
 }
 
 pub(crate) fn detect(s: &mut Scan) {
-    let read = s.inv.classes.clone();
-    s.cover("components_and_menus", read.as_ref());
-    let Ok(read) = read else { return };
     let removed = folders_of_removed(s);
     if removed.is_empty() {
         return;
     }
+    let read = s.classes().clone();
+    s.cover("components_and_menus", read.as_ref());
+    let Ok(read) = read else { return };
     for e in read.items {
         let programs: Option<Vec<String>> = e
             .commands

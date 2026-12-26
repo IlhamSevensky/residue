@@ -945,8 +945,33 @@ fn only_listed_places_are_allowed() {
         r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Old"
     )
     .is_ok());
+    // File types for everyone, components and menu entries too, but nothing around them.
+    let id = "{5B0D8C52-6C1E-4E1B-9B5F-3C7A2F1E9D01}";
+    for k in [
+        "Pixelforge.Document".to_string(),
+        format!(r"CLSID\{id}"),
+        r"Directory\shell\Pixelforge".into(),
+        r"*\shellex\ContextMenuHandlers\Pixelforge".into(),
+    ] {
+        assert!(
+            key(LocalMachine, &format!(r"SOFTWARE\Classes\{k}")).is_ok(),
+            "{k}"
+        );
+    }
+    for k in [
+        "exefile",
+        "CLSID",
+        "Directory",
+        r"Directory\shell",
+        "mailto",
+        r"CLSID\{0}",
+    ] {
+        assert!(
+            key(LocalMachine, &format!(r"SOFTWARE\Classes\{k}")).is_err(),
+            "{k}"
+        );
+    }
     for (h, k) in [
-        (LocalMachine, KEY),
         (CurrentUser, r"Software\OldVendor"),
         (LocalMachine, r"SOFTWARE\Vendor\Product"),
         (CurrentUser, r"Software\Classes\CLSID"),

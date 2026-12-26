@@ -97,6 +97,24 @@ pub fn shared_link(target: &Target) -> Option<String> {
     }
 }
 
+/// Whether a file type for everyone may be Windows' own, such as `exefile` or `txtfile`.
+/// An app can make itself the one that opens it, and the type still isn't the app's.
+fn is_windows_type(name: &str) -> bool {
+    let starts = ["microsoft.", "windows.", "explorer.", "ms-", "msi.", "wmp"];
+    let all = [
+        "cabfolder",
+        "compressedfolder",
+        "internetshortcut",
+        "paint.picture",
+        "regedit",
+        "search",
+        "shellscrap",
+    ];
+    (name.ends_with("file") && !name.contains(' '))
+        || starts.iter().any(|s| name.starts_with(s))
+        || all.contains(&name)
+}
+
 /// What an app adds to Software\Classes so that Windows and other apps can start it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClassPart {
@@ -134,6 +152,7 @@ pub fn class_part(hive: Hive, key: &str) -> Option<ClassPart> {
             if hive == Hive::LocalMachine
                 && !name.starts_with('.')
                 && !CLASSES_NEVER.contains(name)
+                && !is_windows_type(name)
                 && !SHARED_LINKS.contains(name) =>
         {
             Some(ClassPart::FileType)

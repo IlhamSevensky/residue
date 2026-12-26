@@ -194,7 +194,8 @@ pub(crate) struct Inventory {
     pub shared: Source<residue_core::system::SharedDllEntry>,
     pub open_with: Source<residue_core::system::OpenWithEntry>,
     pub file_types: Source<residue_core::system::ProgIdEntry>,
-    pub classes: Source<residue_core::system::ClassEntry>,
+    /// Only read when a removed app is known: there are many of them.
+    classes: std::cell::OnceCell<Source<residue_core::system::ClassEntry>>,
     pub fonts: Source<residue_core::system::FontEntry>,
 }
 
@@ -222,7 +223,7 @@ impl Inventory {
             shared: view.shared_dlls(),
             open_with: view.open_with(),
             file_types: view.user_file_types(),
-            classes: view.class_entries(),
+            classes: Default::default(),
             fonts: view.fonts(),
         }
     }
@@ -292,6 +293,12 @@ impl Scan<'_> {
             .windows_dir
             .as_deref()
             .is_some_and(|w| is_within(path, w))
+    }
+
+    /// Components, file types and menu entries for everyone.
+    pub(crate) fn classes(&self) -> &Source<residue_core::system::ClassEntry> {
+        let read = || self.view.class_entries();
+        self.inv.classes.get_or_init(read)
     }
 
     pub(crate) fn cover<T>(

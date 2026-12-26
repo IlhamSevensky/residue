@@ -559,8 +559,15 @@ fn another_drive(f: &Files, temp: &Path, usual: &Path) {
         .to_string()
         .contains("isn't connected"));
     assert!(place(r"\\localhost\C$\Apps").is_err());
-    // Anyone may change a plain folder on another drive, so Residue goes next to it.
+    // Many drives let everyone change the folders on them, so Residue goes next to such
+    // a folder.
     std::fs::create_dir(r"R:\Apps").unwrap();
+    let grant = [r"R:\Apps", "/grant", "*S-1-5-11:(OI)(CI)M"];
+    for args in [&[r"R:\"][..], &[r"R:\Apps"], &grant] {
+        let o = Command::new("icacls").args(args).output().unwrap();
+        println!("{}", String::from_utf8_lossy(&o.stdout));
+        assert!(o.status.success());
+    }
     let p = place(r"R:\Apps").unwrap();
     assert_eq!(Path::new(&p.dir), second);
     assert!(p.note.unwrap().contains(r"R:\Apps"));
