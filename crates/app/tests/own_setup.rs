@@ -610,7 +610,15 @@ fn another_drive(f: &Files, temp: &Path, usual: &Path) {
     std::fs::remove_dir_all(&second).unwrap();
     // The drive is gone: Windows still lists Residue, and a setup installs a new one.
     assert_eq!(run(&f.first, &["--quiet", "--dir", r"R:\"], &[]).0, 0);
-    part(&format!("{select}detach vdisk\n"));
+    assert!(second.join(EXE).exists());
+    let unplug = format!("Dismount-DiskImage -ImagePath '{}' 2>&1; exit 0", disk.display());
+    println!("{}", powershell(&unplug));
+    if Path::new(r"R:\").exists() {
+        // Without its letter it is just as gone.
+        let o = Command::new("mountvol").args(["R:", "/D"]).output();
+        println!("{o:?}");
+    }
+    assert!(!Path::new(r"R:\").exists());
     assert!(own::installed().is_some_and(|i| !i.is_there() && !i.drive_is_there()));
     assert_eq!(run(&f.first, &["--quiet"], &[]).0, 0);
     assert_eq!(said_there("InstallLocation"), usual.to_string_lossy());
