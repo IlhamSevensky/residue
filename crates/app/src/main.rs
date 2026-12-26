@@ -67,6 +67,40 @@ fn elevated() -> bool {
     false
 }
 
+/// Turns on see-through dialogs where the renderer can blur what is behind
+/// them: OpenGL with a plain framebuffer. It can't read a multisampled one, and
+/// the software renderer, used where there is no OpenGL, never blurs.
+fn use_glass_where_it_blurs(app: &MainWindow) {
+    const GL_SAMPLE_BUFFERS: u32 = 0x80A8;
+    type GetIntegerv = unsafe extern "system" fn(u32, *mut i32);
+    let weak = app.as_weak();
+    let _ = app.window().set_rendering_notifier(move |state, api| {
+        let (
+            slint::RenderingState::RenderingSetup,
+            slint::GraphicsAPI::NativeOpenGL { get_proc_address },
+        ) = (state, api)
+        else {
+            return;
+        };
+        let f = get_proc_address(c"glGetIntegerv");
+        if f.is_null() {
+            return;
+        }
+        let mut multisampled = 1;
+        // SAFETY: OpenGL's own function, called while its context is current.
+        unsafe {
+            let get: GetIntegerv = std::mem::transmute(f);
+            get(GL_SAMPLE_BUFFERS, &mut multisampled);
+        }
+        let weak = weak.clone();
+        slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+            if let Some(app) = weak.upgrade() {
+                app.global::<Ui>().set_glass(multisampled == 0);
+            }
+        });
+    });
+}
+
 fn main() -> Result<(), slint::PlatformError> {
     // Started by Windows as administrator for one job: no window then.
     #[cfg(windows)]
@@ -93,6 +127,7 @@ fn main() -> Result<(), slint::PlatformError> {
     ui.set_dark(dark);
     ui.set_motion(win::animations_enabled());
     ui.set_mica(mica);
+    use_glass_where_it_blurs(&app);
     app.set_data_folder(
         data_dir()
             .map(|d| d.display().to_string())

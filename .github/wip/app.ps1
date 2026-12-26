@@ -40,8 +40,11 @@ $r.findings = @($r.findings | Where-Object { ($_.target | ConvertTo-Json) -match
 $r | ConvertTo-Json -Depth 20 | Set-Content mine.json
 $env:RESIDUE_PREVIEW_REPORT = "$PWD\mine.json"
 
-$p = Start-Process target\release\residue-app.exe -PassThru
+$env:SLINT_DEBUG_PERFORMANCE = 'refresh_lazy,console'
+$p = Start-Process target\release\residue-app.exe -PassThru -RedirectStandardError err.txt -RedirectStandardOutput out.txt
+Remove-Item Env:SLINT_DEBUG_PERFORMANCE
 Start-Sleep 6
+Get-Content err.txt, out.txt | Select-Object -First 12 | ForEach-Object { "app says: $_" }
 $p.Refresh(); $h = $p.MainWindowHandle
 [W]::SetWindowPos($h, [IntPtr]::Zero, 40, 40, 1120, 800, 0x0040) | Out-Null
 [W]::SetForegroundWindow($h) | Out-Null
@@ -108,6 +111,7 @@ try {
   Press 'View details' -last
   Shot '3-details'
   Press 'Select for removal'
+  Wheel 20
   Press 'Review 3 items'
   Shot '4-review'
   Press 'Move to Quarantine'
