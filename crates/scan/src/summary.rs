@@ -32,6 +32,27 @@ fn group_key(app: &str) -> String {
         .collect()
 }
 
+/// Dotted heads that name a vendor or a namespace rather than one app.
+const SHARED_HEADS: [&str; 8] = [
+    "com",
+    "org",
+    "net",
+    "io",
+    "app",
+    "microsoft",
+    "windows",
+    "google",
+];
+
+/// The app a dotted name belongs to, such as `OneDrive` for
+/// `OneDrive.Sync.Service`. Only joined when that app has its own group, so
+/// `Vendor.A` and `Vendor.B` stay apart.
+fn dotted_parent(app: &str) -> Option<String> {
+    let (head, _) = app.split_once('.')?;
+    let key = group_key(head);
+    (key.len() >= 3 && !SHARED_HEADS.contains(&key.as_str())).then_some(key)
+}
+
 pub fn summarize(report: &Report) -> Summary {
     let mut groups: Vec<(String, AppGroup)> = Vec::new();
     let mut protected = Vec::new();
@@ -59,6 +80,23 @@ pub fn summarize(report: &Report) -> Summary {
                     items: vec![i],
                 },
             )),
+        }
+    }
+    // Fold `OneDrive.Sync.Service` into `OneDrive` when both are there.
+    let mut i = 0;
+    while i < groups.len() {
+        let target = dotted_parent(&groups[i].1.app)
+            .and_then(|k| groups.iter().position(|(gk, _)| *gk == k));
+        match target {
+            Some(t) if t != i => {
+                let (_, g) = groups.remove(i);
+                let t = if t > i { t - 1 } else { t };
+                let into = &mut groups[t].1;
+                into.items.extend(g.items);
+                into.size_bytes += g.size_bytes;
+                into.class = into.class.min(g.class);
+            }
+            _ => i += 1,
         }
     }
     let mut groups: Vec<AppGroup> = groups.into_iter().map(|(_, g)| g).collect();
@@ -216,6 +254,88 @@ mod tests {
         assert_eq!(s.groups[0].size_bytes, 1 << 20);
         assert_eq!(s.protected, vec![3]);
         assert_eq!(s.total_bytes, 4 << 20);
+    }
+
+    #[test]
+    fn dotted_names_join_their_app() {
+        let key = |p: &str| Target::RegKey {
+            hive: Hive::CurrentUser,
+            view: RegView::Native64,
+            key: p.into(),
+        };
+        let report = Report {
+            schema_version: SCHEMA_VERSION,
+            tool_version: "t".into(),
+            channel: residue_core::channel::Channel::Staging,
+            scanned_at: "t".into(),
+            machine: MachineInfo {
+                os: "t".into(),
+                elevated: false,
+            },
+            coverage: vec![],
+            findings: vec![
+                f(
+                    "OneDrive.Sync.Service",
+                    EvidenceClass::Strong,
+                    key("a"),
+                    None,
+                    false,
+                ),
+                f("OneDrive", EvidenceClass::Strong, key("b"), None, false),
+            ],
+        };
+        let s = summarize(&report);
+        assert_eq!(s.groups.len(), 1);
+        assert_eq!(s.groups[0].app, "OneDrive");
+        assert_eq!(s.groups[0].items.len(), 2);
+
+        // Names that only share a vendor or namespace stay apart.
+        let mut apart = report.clone();
+        apart.findings = vec![
+            f(
+                "Microsoft.Teams",
+                EvidenceClass::Weak,
+                key("a"),
+                None,
+                false,
+            ),
+            f(
+                "Microsoft.Todos",
+                EvidenceClass::Weak,
+                key("b"),
+                None,
+                false,
+            ),
+            f(
+                "com.vendor.notes",
+                EvidenceClass::Weak,
+                key("c"),
+                None,
+                false,
+            ),
+            f(
+                "com.vendor.paint",
+                EvidenceClass::Weak,
+                key("d"),
+                None,
+                false,
+            ),
+            f(
+                "Northwind.Notes",
+                EvidenceClass::Weak,
+                key("e"),
+                None,
+                false,
+            ),
+            f(
+                "Northwind.Paint",
+                EvidenceClass::Weak,
+                key("f"),
+                None,
+                false,
+            ),
+        ];
+        assert_eq!(summarize(&apart).groups.len(), 6);
     }
 
     #[test]

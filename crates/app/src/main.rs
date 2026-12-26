@@ -71,50 +71,83 @@ fn show_report(app: &MainWindow, report: &Report) {
             level: lvl,
         }
     };
-    let mut cards: Vec<AppCard> = s
-        .groups
-        .iter()
-        .map(|g| {
-            let items: Vec<Item> = g
+    // One card per app and label, so a card's label and size only speak for
+    // its own items: an app's safe entry and its "check first" folder sit in
+    // their own sections.
+    const LABEL: [&str; 3] = ["Safe to remove", "Check first", "Your call"];
+    let mut sized: Vec<(i32, u64, AppCard)> = Vec::new();
+    for g in &s.groups {
+        let levels: Vec<i32> = {
+            let mut v: Vec<i32> = g
                 .items
+                .iter()
+                .map(|&i| level(report.findings[i].class))
+                .collect();
+            v.sort();
+            v.dedup();
+            v
+        };
+        for &lvl in &levels {
+            let mine: Vec<usize> = g
+                .items
+                .iter()
+                .copied()
+                .filter(|&i| level(report.findings[i].class) == lvl)
+                .collect();
+            let items: Vec<Item> = mine
                 .iter()
                 .map(|&i| {
                     let f = &report.findings[i];
                     let why: Vec<&str> = f.evidence.iter().map(|e| e.detail.as_str()).collect();
-                    item(
-                        i,
-                        level(f.class),
-                        format!("{}. {}", why.join(". "), f.verdict),
-                    )
+                    item(i, lvl, format!("{}. {}", why.join(". "), f.verdict))
                 })
                 .collect();
             let mut kinds: Vec<&str> = Vec::new();
-            for &i in &g.items {
+            for &i in &mine {
                 let k = kind_label(&report.findings[i]);
                 if !kinds.contains(&k) {
                     kinds.push(k);
                 }
             }
-            AppCard {
-                app: g.app.clone().into(),
-                ini: initials(&g.app).into(),
-                tint: tint(&g.app),
-                sub: format!(
-                    "{} · {}",
-                    plural(g.items.len(), "item", "items"),
-                    kinds.join(", ")
-                )
-                .into(),
-                size: if g.size_bytes > 0 {
-                    format_size(g.size_bytes).into()
-                } else {
-                    SharedString::from("No files")
-                },
-                level: level(g.class),
-                items: ModelRc::new(VecModel::from(items)),
+            let mut sub = format!(
+                "{} · {}",
+                plural(mine.len(), "item", "items"),
+                kinds.join(", ")
+            );
+            let others: Vec<&str> = levels
+                .iter()
+                .filter(|&&l| l != lvl)
+                .map(|&l| LABEL[l as usize])
+                .collect();
+            if !others.is_empty() {
+                sub.push_str(&format!(" · more under {}", others.join(", ")));
             }
-        })
-        .collect();
+            let bytes: u64 = mine
+                .iter()
+                .filter_map(|&i| report.findings[i].size_bytes)
+                .sum();
+            sized.push((
+                lvl,
+                bytes,
+                AppCard {
+                    app: g.app.clone().into(),
+                    ini: initials(&g.app).into(),
+                    tint: tint(&g.app),
+                    sub: sub.into(),
+                    size: if bytes > 0 {
+                        format_size(bytes).into()
+                    } else {
+                        SharedString::from("No files")
+                    },
+                    level: lvl,
+                    items: ModelRc::new(VecModel::from(items)),
+                },
+            ));
+        }
+    }
+    // Within a label, the biggest first.
+    sized.sort_by_key(|(lvl, bytes, _)| (*lvl, std::cmp::Reverse(*bytes)));
+    let mut cards: Vec<AppCard> = sized.into_iter().map(|(_, _, c)| c).collect();
     if !s.protected.is_empty() {
         let items: Vec<Item> = s
             .protected
@@ -153,11 +186,65 @@ fn show_report(app: &MainWindow, report: &Report) {
     );
     app.set_total_mb(s.total_bytes as f32 / 1_048_576.0);
     app.set_app_count(s.groups.len() as i32);
-    let left: Vec<AppCard> = cards.iter().step_by(2).cloned().collect();
-    let right: Vec<AppCard> = cards.iter().skip(1).step_by(2).cloned().collect();
-    app.set_cards_left(ModelRc::new(VecModel::from(left)));
-    app.set_cards_right(ModelRc::new(VecModel::from(right)));
-    app.set_cards(ModelRc::new(VecModel::from(cards)));
+    app.set_sections(ModelRc::new(VecModel::from(sections(cards))));
+}
+
+/// Splits the app cards by label, in the order Safe to remove, Check first,
+/// Your call, Left alone. Your call and Left alone start folded.
+fn sections(cards: Vec<AppCard>) -> Vec<Section> {
+    const LABELS: [(&str, &str, bool); 4] = [
+        (
+            "Safe to remove",
+            "What these point to was checked and is gone.",
+            false,
+        ),
+        (
+            "Check first",
+            "Several signs agree, but have a look before removing.",
+            false,
+        ),
+        (
+            "Your call",
+            "Hints only, such as a folder no installed app claims.",
+            true,
+        ),
+        (
+            "Left alone",
+            "Windows or shared software uses these, so Residue never offers them.",
+            true,
+        ),
+    ];
+    let model = |v: Vec<AppCard>| ModelRc::new(VecModel::from(v));
+    LABELS
+        .iter()
+        .enumerate()
+        .filter_map(|(lvl, (title, note, folded))| {
+            let mine: Vec<AppCard> = cards
+                .iter()
+                .filter(|c| c.level == lvl as i32)
+                .cloned()
+                .collect();
+            if mine.is_empty() {
+                return None;
+            }
+            // Left alone is one card; its count is in items, not apps.
+            let count = if lvl == 3 {
+                mine[0].size.to_string()
+            } else {
+                plural(mine.len(), "app", "apps")
+            };
+            Some(Section {
+                title: (*title).into(),
+                note: (*note).into(),
+                count: count.into(),
+                level: lvl as i32,
+                folded: *folded,
+                left: model(mine.iter().step_by(2).cloned().collect()),
+                right: model(mine.iter().skip(1).step_by(2).cloned().collect()),
+                cards: model(mine),
+            })
+        })
+        .collect()
 }
 
 /// Runs the scan on this thread, reporting progress to the window, and keeps
@@ -334,10 +421,18 @@ fn main() -> Result<(), slint::PlatformError> {
     }
 
     app.show()?;
-    // Mica needs the native window, which exists once the window is shown.
-    let accepted = win::apply_effects(&app, dark, mica);
-    if mica && !accepted {
-        app.global::<Ui>().set_mica(false);
+    // Mica needs the native window, and winit makes it only once the event
+    // loop runs. Applied straight after show() there is no window yet, Mica
+    // reads as refused and the app falls back to its solid fill.
+    {
+        let weak = app.as_weak();
+        slint::Timer::single_shot(std::time::Duration::from_millis(50), move || {
+            let Some(app) = weak.upgrade() else { return };
+            let accepted = win::apply_effects(&app, dark, mica);
+            if mica && !accepted {
+                app.global::<Ui>().set_mica(false);
+            }
+        });
     }
     slint::run_event_loop()?;
     app.hide()
