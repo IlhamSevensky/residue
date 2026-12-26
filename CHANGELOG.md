@@ -48,12 +48,18 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   Installer and drive types.
 - `residue scan` command with a summary and a JSON report. Protected findings are
   labelled Protected with the reason, and not counted as safe to remove.
+- Program names that say nothing (`setup.exe`, `unins000.exe`, `update.exe`)
+  are named after their folder, and a dotted name such as
+  `OneDrive.Sync.Service` joins its app's card when that app has one.
 - The Residue app (Slint, Option B "Bold"): a Scan screen with the big scan
   button and "Run as administrator", a progress ring with what is being read, and
-  a Results screen with one card per app (Safe to remove, Check first, Your call),
-  the items behind each card, what they take up, and a separate "Left alone"
-  card for protected items. Export report saves the JSON and shows it in File
-  Explorer. Mica on Windows 11, the Windows light or dark theme, Windows 11 style
+  a Results screen grouped by label (Safe to remove, Check first, Your call, Left
+  alone; the last two start folded), one card per app and label with the items
+  behind it and what they take up, a note that this version only looks, and a
+  "Scroll for more" hint. The Results screen fits the window: two columns on a
+  wide window, one on a narrow one, long paths wrap, and the window can be made
+  as small as 720 x 560. Export report saves the JSON and shows it in File
+  Explorer. Mica on Windows 11 22H2 and later, the Windows light or dark theme, Windows 11 style
   card hover, and no animations when Windows turns them off. About shows the
   version, the data folder and the Slint attribution.
 - App icon: the scan ring. Staging builds carry an amber "S" badge.
