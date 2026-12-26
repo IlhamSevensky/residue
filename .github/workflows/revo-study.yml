@@ -10,63 +10,23 @@ env:
   GH_TOKEN: ${{ github.token }}
   CI_RUN: '51995177411'
 jobs:
-  residue:
-    runs-on: windows-latest
-    timeout-minutes: 8
-    strategy:
-      fail-fast: false
-      matrix:
-        x: ["e"]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - shell: pwsh
-        run: ./.github/wip/residue.ps1 ${{ matrix.x }}
-        timeout-minutes: 6
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: residue-${{ matrix.x }}
-          path: out
-          retention-days: 3
   tool:
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: 13
     strategy:
       fail-fast: false
       matrix:
-        x: ["hibit-b", "geek-obs", "wise-obs", "geek-githubdesktop", "wise-githubdesktop", "iobit-githubdesktop", "iobit-obs"]
+        x: ["hibit-b", "hibit-obs", "hibit-githubdesktop", "geek-epic", "wise-epic", "iobit-epic", "hibit-epic", "geek-vscode", "wise-vscode", "iobit-vscode", "hibit-vscode"]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - shell: pwsh
         run: ./.github/wip/tool.ps1 ${{ matrix.x }}
-        timeout-minutes: 10
+        timeout-minutes: 11
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: tool-${{ matrix.x }}
-          path: out
-          retention-days: 3
-  revo:
-    runs-on: windows-latest
-    timeout-minutes: 14
-    strategy:
-      fail-fast: false
-      matrix:
-        x: ["Moderate-githubdesktop", "Moderate-obs"]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - shell: pwsh
-        run: ./.github/wip/revo.ps1 ${{ matrix.x }}
-        timeout-minutes: 12
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: revo-${{ matrix.x }}
           path: out
           retention-days: 3
