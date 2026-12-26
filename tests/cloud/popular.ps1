@@ -155,7 +155,11 @@ try {
     for ($i = 0; $i -lt 90 -and !(Get-Entries | Where-Object { $_.DisplayName -match $a.main }); $i++) { Start-Sleep 2 }
     $row.notes += 'installed without a recording: its setup refuses administrator rights'
   } elseif ($a.record -eq $false) {
-    if ($setup.file -match '\.msi$') { Run-Setup msiexec.exe "/i `"$($setup.file)`" $($setup.args)" } else { Run-Setup $setup.file $setup.args }
+    if ($setup.file -match '\.msi$') { Run-Setup msiexec.exe "/i `"$($setup.file)`" $($setup.args)" } else {
+      # Opened through the shell, as with a double click, because then Windows remembers it.
+      $p = Start-Process $setup.file $setup.args -Verb open -PassThru
+      if (!$p.WaitForExit(600000)) { throw 'the setup did not end in 600 s' }
+    }
     $row.notes += 'installed without a recording, as before Residue was there'
   } else {
     $code = Run-Residue "record `"$($setup.file)`" --args `"$($setup.args)`" --until-done" 'record' 900
