@@ -217,10 +217,6 @@ const NOT_APPS: [&str; 14] = [
 
 /// Whether a program name says nothing about its app, such as `setup`.
 pub fn is_generic_name(stem: &str) -> bool {
-    is_generic(stem)
-}
-
-fn is_generic(stem: &str) -> bool {
     let l = stem.to_lowercase();
     GENERIC.contains(&l.as_str()) || l.starts_with("unins") || l.starts_with("setup_")
 }
@@ -243,7 +239,7 @@ fn is_version_dir(seg: &str) -> bool {
 /// nothing about the app.
 pub fn name_from_entry(exe_name: &str, path: &str) -> String {
     let own = name_from_path(exe_name);
-    if is_generic(&own) && !path.trim().is_empty() {
+    if is_generic_name(&own) && !path.trim().is_empty() {
         name_from_path(path.trim().trim_matches('"'))
     } else {
         own
@@ -260,7 +256,7 @@ pub fn name_from_path(path: &str) -> String {
         Some((stem, _)) if !stem.is_empty() => stem.to_string(),
         _ => f.to_string(),
     };
-    if !is_generic(&stem) {
+    if !is_generic_name(&stem) {
         return stem;
     }
     let mut dir = crate::paths::parent(path);
@@ -279,7 +275,7 @@ pub fn name_from_path(path: &str) -> String {
         {
             break;
         }
-        if !is_version_dir(seg) && !is_generic(seg) {
+        if !is_version_dir(seg) && !is_generic_name(seg) {
             return seg.to_string();
         }
         dir = up;
@@ -289,6 +285,8 @@ pub fn name_from_path(path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn whole_words_only() {
         let like = |a: &str, b: &str| {
@@ -338,8 +336,6 @@ mod tests {
         assert!(Name::of("zephyrnote").is_plain());
         assert!(!Name::of("Zephyrnote").is_plain());
     }
-
-    use super::*;
 
     #[test]
     fn app_names() {

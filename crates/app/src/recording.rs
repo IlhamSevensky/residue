@@ -15,15 +15,15 @@ use residue_record::recording::Output;
 use residue_record::{Status, Step};
 use residue_removal::OpError;
 use residue_scan::summary::{format_size, initials};
-use slint::{ComponentHandle, ModelRc, VecModel, Weak};
+use slint::{ComponentHandle, Weak};
 
 use crate::removal::{kind_of, when};
 use crate::results::{plural, tint};
 use crate::tape::{self, Tape};
-use crate::{life, win, MainWindow, Rec, RecordedApp, RecordedItem};
+use crate::ui::list;
+use crate::{life, win, MainWindow, Rec, RecordedApp, RecordedItem, Screen};
 
 /// The Record screen's number in the window.
-const SCREEN: i32 = 20;
 /// How often the window hears how the recording goes.
 const TICK: Duration = Duration::from_millis(400);
 
@@ -105,14 +105,10 @@ fn lower_today(s: &str) -> String {
     s.replacen("Today", "today", 1)
 }
 
-fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
-    ModelRc::new(VecModel::from(v))
-}
-
-fn show_list(app: &MainWindow, list: Vec<(AppRecord, Option<bool>)>) {
-    let cards = list.iter().map(|(r, there)| card(r, *there)).collect();
-    rec(app).set_apps(model(cards));
-    with(|s| s.list = list);
+fn show_list(app: &MainWindow, all: Vec<(AppRecord, Option<bool>)>) {
+    let cards = all.iter().map(|(r, there)| card(r, *there));
+    rec(app).set_apps(list(cards));
+    with(|s| s.list = all);
 }
 
 fn show_unfinished(app: &MainWindow) {
@@ -244,7 +240,7 @@ fn not_started(app: &MainWindow, listen: bool, e: OpError) {
     r.set_view(0);
     if listen && e == OpError::AccessDenied {
         r.set_no_permission_open(true);
-        app.set_screen(SCREEN);
+        app.set_screen(Screen::Record);
     } else {
         say(app, format!("The recording didn't start. {e}"));
     }
@@ -262,10 +258,10 @@ fn leave_if_asked(app: &MainWindow) {
 fn ended(
     app: &MainWindow,
     result: Option<Result<Output, OpError>>,
-    list: Vec<(AppRecord, Option<bool>)>,
+    all: Vec<(AppRecord, Option<bool>)>,
 ) {
     with(|s| s.tape = None);
-    show_list(app, list);
+    show_list(app, all);
     let r = rec(app);
     r.set_ending(false);
     match result {
@@ -384,8 +380,8 @@ fn view(app: &MainWindow, id: Option<String>) {
     head.note = "".into();
     ui.set_item_app(head);
     ui.set_item_notes(note_of(&r).into());
-    ui.set_items(model(r.items.iter().map(row).collect()));
-    ui.set_unsure(model(r.unconfirmed.iter().map(row).collect()));
+    ui.set_items(list(r.items.iter().map(row)));
+    ui.set_unsure(list(r.unconfirmed.iter().map(row)));
     with(|s| s.shown = id);
     ui.set_items_open(true);
 }
@@ -410,66 +406,58 @@ pub fn keeps_open(app: &MainWindow) -> bool {
 /// Shows the Record screen when something is being recorded.
 pub fn show_if_on(app: &MainWindow) -> bool {
     if is_on() {
-        app.set_screen(SCREEN);
+        app.set_screen(Screen::Record);
     }
     is_on()
 }
 
 /// Connects the buttons of the Record screen.
 pub fn connect(app: &MainWindow) {
-    macro_rules! on {
-        ($obj:expr, $set:ident, |$app:ident $(, $arg:ident)*| $body:expr) => {{
-            let weak = app.as_weak();
-            $obj.$set(move |$($arg),*| {
-                if let Some($app) = weak.upgrade() {
-                    let $app = &$app;
-                    $body;
-                }
-            });
-        }};
-    }
     let r = rec(app);
-    on!(app, on_show_record, |app| {
-        if app.get_screen() == 1 || crate::removal::is_busy() {
+    on!(app, app.on_show_record, |app| {
+        if app.get_screen() == Screen::Scanning || crate::removal::is_busy() {
             return;
         }
-        if !is_on() && app.get_screen() != SCREEN {
+        if !is_on() && app.get_screen() != Screen::Record {
             rec(app).set_view(0);
             say(app, "");
             refresh(app);
         }
-        app.set_screen(SCREEN);
+        app.set_screen(Screen::Record);
     });
-    on!(r, on_choose_setup, |app| {
+    on!(app, r.on_choose_setup, |app| {
         if let Some(p) = win::ask_setup_file(app) {
             start(app, Some(p), true);
         }
     });
-    on!(r, on_other_way, |app| start(app, None, true));
-    on!(r, on_ask_again, |app| {
+    on!(app, r.on_other_way, |app| start(app, None, true));
+    on!(app, r.on_ask_again, |app| {
         let setup = with(|s| s.setup.clone());
         start(app, setup, true)
     });
-    on!(r, on_record_anyway, |app| {
+    on!(app, r.on_record_anyway, |app| {
         let setup = with(|s| s.setup.clone());
         start(app, setup, false)
     });
-    on!(r, on_finish, |app| {
+    on!(app, r.on_finish, |app| {
         rec(app).set_ending(true);
         rec(app).set_step(step_text(Step::Comparing).into());
         order(Say::Finish)
     });
-    on!(r, on_discard, |app| {
+    on!(app, r.on_discard, |app| {
         rec(app).set_ending(true);
         rec(app).set_step("Discarding…".into());
         order(Say::Discard)
     });
-    on!(r, on_view_items, |app, i| {
+    on!(app, r.on_view_items, |app, i| {
         let id = with(|s| s.list.get(i as usize).map(|(r, _)| r.app.id.clone()));
         view(app, id)
     });
-    on!(r, on_view_result, |app| view(app, with(|s| s.last.clone())));
-    on!(r, on_delete_recording, |app| {
+    on!(app, r.on_view_result, |app| view(
+        app,
+        with(|s| s.last.clone())
+    ));
+    on!(app, r.on_delete_recording, |app| {
         let Some(id) = with(|s| s.shown.take()) else {
             return;
         };
@@ -480,7 +468,7 @@ pub fn connect(app: &MainWindow) {
         rec(app).set_view(0);
         refresh(app);
     });
-    on!(r, on_finish_unfinished, |app| {
+    on!(app, r.on_finish_unfinished, |app| {
         if is_on() {
             return;
         }
@@ -500,7 +488,7 @@ pub fn connect(app: &MainWindow) {
             let _ = weak.upgrade_in_event_loop(move |app| ended(&app, Some(result), list));
         });
     });
-    on!(r, on_discard_unfinished, |app| {
+    on!(app, r.on_discard_unfinished, |app| {
         tape::discard_unfinished();
         say(
             app,
@@ -508,13 +496,13 @@ pub fn connect(app: &MainWindow) {
         );
         show_unfinished(app);
     });
-    on!(r, on_leave, |app, finish| {
+    on!(app, r.on_leave, |app, finish| {
         with(|s| s.leave = !finish);
         rec(app).set_ending(true);
         if finish {
             rec(app).set_step(step_text(Step::Comparing).into());
         }
-        app.set_screen(SCREEN);
+        app.set_screen(Screen::Record);
         order(if finish { Say::Finish } else { Say::Discard })
     });
     // An interrupted recording is worth a word at once, not only on this screen.

@@ -8,6 +8,7 @@
 //! Residue never ends an uninstaller: one that stops halfway leaves a broken app.
 
 use std::collections::HashMap;
+use std::ffi::OsStr;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -24,7 +25,7 @@ use windows::Win32::System::Threading::*;
 use windows::Win32::UI::Shell::{
     ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
 };
-use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+use windows::Win32::UI::WindowsAndMessaging::{SW_HIDE, SW_SHOWNORMAL};
 
 use crate::account::folder;
 use crate::{code, from_win, wide, Handle};
@@ -236,24 +237,55 @@ fn follow_in_job(info: &PROCESS_INFORMATION) -> First {
     }
 }
 
-/// Lets the shell start or open something. `None` when the user says no.
-pub(crate) fn shell(verb: &str, file: &str, args: &str) -> Result<Option<Handle>, OpError> {
-    let (verb, file, args) = (wide(verb), wide(file), wide(args));
-    let mut info = SHELLEXECUTEINFOW {
-        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
-        fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
-        lpVerb: PCWSTR(verb.as_ptr()),
-        lpFile: PCWSTR(file.as_ptr()),
-        lpParameters: PCWSTR(args.as_ptr()),
-        nShow: SW_SHOWNORMAL.0,
-        ..Default::default()
-    };
-    // SAFETY: every string is zero-terminated and outlives the call.
-    match unsafe { ShellExecuteExW(&mut info) } {
-        Ok(()) => Ok(Some(Handle(info.hProcess))),
-        Err(e) if code(&e) == ERROR_CANCELLED.0 => Ok(None),
-        Err(e) => Err(from_win(e)),
+/// What the shell is asked to start or open.
+pub(crate) struct Shell<'a> {
+    /// `None` does what a double-click does.
+    pub verb: Option<&'a str>,
+    pub file: &'a OsStr,
+    pub args: &'a str,
+    pub dir: Option<&'a Path>,
+    pub hidden: bool,
+}
+
+impl Shell<'_> {
+    /// `None` when the user says no to one of Windows' questions. The handle is empty
+    /// when a program that already runs opened the file.
+    pub fn start(&self) -> Result<Option<Handle>, OpError> {
+        let text = |t: Option<&OsStr>| t.map(wide);
+        let at = |t: &Option<Vec<u16>>| t.as_ref().map_or(PCWSTR::null(), |t| PCWSTR(t.as_ptr()));
+        let verb = text(self.verb.map(OsStr::new));
+        let file = text(Some(self.file));
+        let args = text(Some(OsStr::new(self.args)));
+        let dir = text(self.dir.map(Path::as_os_str));
+        let mut info = SHELLEXECUTEINFOW {
+            cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+            fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
+            lpVerb: at(&verb),
+            lpFile: at(&file),
+            lpParameters: at(&args),
+            lpDirectory: at(&dir),
+            nShow: if self.hidden { SW_HIDE } else { SW_SHOWNORMAL }.0,
+            ..Default::default()
+        };
+        // SAFETY: every string is zero-terminated and outlives the call.
+        match unsafe { ShellExecuteExW(&mut info) } {
+            Ok(()) => Ok(Some(Handle(info.hProcess))),
+            Err(e) if code(&e) == ERROR_CANCELLED.0 => Ok(None),
+            Err(e) => Err(from_win(e)),
+        }
     }
+}
+
+/// Lets the shell start or open something in a window. `None` when the user says no.
+pub(crate) fn shell(verb: &str, file: &str, args: &str) -> Result<Option<Handle>, OpError> {
+    let what = Shell {
+        verb: Some(verb),
+        file: OsStr::new(file),
+        args,
+        dir: None,
+        hidden: false,
+    };
+    what.start()
 }
 
 /// One running process: who started it and what it is.

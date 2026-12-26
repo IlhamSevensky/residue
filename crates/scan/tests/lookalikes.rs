@@ -272,6 +272,28 @@ fn an_install_folder_that_may_be_shared() {
     }));
 }
 
+/// Its line in Installed apps is still there, though its uninstaller and folder are gone.
+/// That says enough about whose the folder is, also without an earlier scan.
+#[test]
+fn an_app_of_which_only_the_line_is_left() {
+    let mut pc = Pc::new();
+    pc.installed("Zephyr", "Northfold Software", "zephyr.exe")
+        .folder(&format!(r"{LOCAL}\Zephyrnote"));
+    pc.f.uninstall.push(UninstallEntry {
+        hive: Some(Hive::CurrentUser),
+        view: Some(RegView::Native64),
+        key: r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Zephyrnote".into(),
+        key_name: "Zephyrnote".into(),
+        display_name: "Zephyrnote".into(),
+        install_location: format!(r"{PF}\Zephyrnote"),
+        uninstall_string: format!(r"{PF}\Zephyrnote\uninstall.exe"),
+        ..Default::default()
+    });
+    let (report, _) = scan_with_history(&pc.f, &config());
+    let folder = format!(r"{LOCAL}\Zephyrnote");
+    assert!(has(&offered(&report.findings), &folder));
+}
+
 /// "Zephyr", whose name is the beginning of many others: its own things are found, those
 /// with a longer name are at most possible, and while it is installed nothing that may be
 /// its own is offered.

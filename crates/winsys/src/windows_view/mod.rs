@@ -18,7 +18,7 @@ use winreg::enums::*;
 use winreg::RegKey;
 
 pub use folders::facts as folder_facts;
-use registry::{describe, get_string, get_u32, open, places, root, shown_path, verb_commands};
+use registry::{describe, number_value, open, places, root, shown_path, text_value, verb_commands};
 
 const RUN_KEYS: [&str; 2] = [
     r"Software\Microsoft\Windows\CurrentVersion\Run",
@@ -136,27 +136,27 @@ impl SystemView for WindowsView {
                         continue;
                     }
                 };
-                let release_type = get_string(&k, "ReleaseType").to_lowercase();
+                let release_type = text_value(&k, "ReleaseType").to_lowercase();
                 out.items.push(UninstallEntry {
                     hive: Some(hive),
                     view: Some(view),
                     key: shown_path(view, hive, &format!(r"{UNINSTALL_KEY}\{name}")),
                     key_name: name.clone(),
-                    display_name: get_string(&k, "DisplayName"),
-                    publisher: get_string(&k, "Publisher"),
-                    install_location: get_string(&k, "InstallLocation"),
-                    uninstall_string: get_string(&k, "UninstallString"),
-                    quiet_uninstall_string: get_string(&k, "QuietUninstallString"),
-                    windows_installer: get_u32(&k, "WindowsInstaller") == 1,
-                    system_component: get_u32(&k, "SystemComponent") == 1,
-                    is_update: !get_string(&k, "ParentKeyName").is_empty()
+                    display_name: text_value(&k, "DisplayName"),
+                    publisher: text_value(&k, "Publisher"),
+                    install_location: text_value(&k, "InstallLocation"),
+                    uninstall_string: text_value(&k, "UninstallString"),
+                    quiet_uninstall_string: text_value(&k, "QuietUninstallString"),
+                    windows_installer: number_value(&k, "WindowsInstaller") == 1,
+                    system_component: number_value(&k, "SystemComponent") == 1,
+                    is_update: !text_value(&k, "ParentKeyName").is_empty()
                         || release_type.contains("update")
                         || release_type.contains("hotfix"),
-                    version: get_string(&k, "DisplayVersion"),
-                    estimated_kb: get_u32(&k, "EstimatedSize"),
-                    install_date: get_string(&k, "InstallDate"),
-                    no_remove: get_u32(&k, "NoRemove") == 1,
-                    display_icon: get_string(&k, "DisplayIcon"),
+                    version: text_value(&k, "DisplayVersion"),
+                    estimated_kb: number_value(&k, "EstimatedSize"),
+                    install_date: text_value(&k, "InstallDate"),
+                    no_remove: number_value(&k, "NoRemove") == 1,
+                    display_icon: text_value(&k, "DisplayIcon"),
                 });
             }
         }
@@ -184,18 +184,18 @@ impl SystemView for WindowsView {
             let Ok(kind) = k.get_value::<u32, _>("Type") else {
                 continue;
             };
-            let image_path = get_string(&k, "ImagePath");
+            let image_path = text_value(&k, "ImagePath");
             if image_path.is_empty() {
                 continue;
             }
             let service_dll = k
                 .open_subkey_with_flags("Parameters", KEY_READ)
                 .ok()
-                .map(|p| get_string(&p, "ServiceDll"))
+                .map(|p| text_value(&p, "ServiceDll"))
                 .unwrap_or_default();
             out.items.push(ServiceEntry {
                 name: name.clone(),
-                display_name: get_string(&k, "DisplayName"),
+                display_name: text_value(&k, "DisplayName"),
                 image_path: image_path.trim_start_matches(r"\??\").to_string(),
                 service_dll,
                 // SERVICE_KERNEL_DRIVER 1, FILE_SYSTEM_DRIVER 2, ADAPTER 4, RECOGNIZER_DRIVER 8
@@ -234,7 +234,7 @@ impl SystemView for WindowsView {
                             view,
                             key: shown_path(view, hive, &full),
                             exe_name: name,
-                            path: get_string(&sub, ""),
+                            path: text_value(&sub, ""),
                         });
                     }
                     Err(e) => out.errors.push(format!(
@@ -398,7 +398,7 @@ impl SystemView for WindowsView {
                     key: format!(r"{KEY}\{app}\{current}"),
                     app: app.clone(),
                     event,
-                    file: get_string(&k, ""),
+                    file: text_value(&k, ""),
                 });
             }
         }
@@ -447,7 +447,7 @@ impl SystemView for WindowsView {
             };
             let name = k
                 .open_subkey_with_flags(format!(r"{packed}\InstallProperties"), KEY_READ)
-                .map(|p| get_string(&p, "DisplayName"))
+                .map(|p| text_value(&p, "DisplayName"))
                 .unwrap_or_default();
             out.push(MsiRecord {
                 key: format!(r"{KEY}\{packed}"),
@@ -623,8 +623,8 @@ impl SystemView for WindowsView {
         let k = RegKey::predef(HKEY_LOCAL_MACHINE)
             .open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
         let Ok(k) = k else { return "Windows".into() };
-        let build: u32 = get_string(&k, "CurrentBuildNumber").parse().unwrap_or(0);
-        let display = get_string(&k, "DisplayVersion");
+        let build: u32 = text_value(&k, "CurrentBuildNumber").parse().unwrap_or(0);
+        let display = text_value(&k, "DisplayVersion");
         let name = if build >= 22000 {
             "Windows 11"
         } else {

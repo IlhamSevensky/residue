@@ -3,7 +3,7 @@
 use winreg::enums::KEY_READ;
 use winreg::RegKey;
 
-use super::registry::get_string;
+use super::registry::text_value;
 
 /// Where Explorer looks for menu entries, below Classes.
 const MENUS: [&str; 6] = [
@@ -27,7 +27,7 @@ pub(super) fn classes_in(classes: &RegKey, flag: u32) -> Vec<(String, Vec<String
         let mut all: Vec<String> = ["InprocServer32", "LocalServer32"]
             .iter()
             .filter_map(|n| open(&k, n))
-            .map(|s| get_string(&s, ""))
+            .map(|s| text_value(&s, ""))
             .filter(|c| !c.trim().is_empty())
             .collect();
         // Runs inside another program: there is more to it than a path.
@@ -49,7 +49,7 @@ pub(super) fn classes_in(classes: &RegKey, flag: u32) -> Vec<(String, Vec<String
     let verbs = |shell: &RegKey| -> Vec<String> {
         let mut all = Vec::new();
         for verb in shell.enum_keys().flatten() {
-            match open(shell, &format!(r"{verb}\command")).map(|c| get_string(&c, "")) {
+            match open(shell, &format!(r"{verb}\command")).map(|c| text_value(&c, "")) {
                 Some(c) if !c.trim().is_empty() => all.push(c),
                 _ => return Vec::new(),
             }
@@ -72,7 +72,7 @@ pub(super) fn classes_in(classes: &RegKey, flag: u32) -> Vec<(String, Vec<String
             .flat_map(|k| k.enum_keys().flatten())
         {
             let place = format!(r"{menu}\shell\{verb}");
-            let command = open(classes, &format!(r"{place}\command")).map(|c| get_string(&c, ""));
+            let command = open(classes, &format!(r"{place}\command")).map(|c| text_value(&c, ""));
             if let Some(c) = command.filter(|c| !c.trim().is_empty()) {
                 out.push((place, vec![c]));
             }
@@ -82,7 +82,7 @@ pub(super) fn classes_in(classes: &RegKey, flag: u32) -> Vec<(String, Vec<String
             .flat_map(|k| k.enum_keys().flatten())
         {
             let place = format!(r"{menu}\shellex\ContextMenuHandlers\{name}");
-            let id = open(classes, &place).map(|k| get_string(&k, ""));
+            let id = open(classes, &place).map(|k| text_value(&k, ""));
             // Its value is the component, or its name is.
             let id = id.filter(|i| i.starts_with('{')).unwrap_or(name);
             let all = servers(id.trim());

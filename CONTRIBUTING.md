@@ -48,34 +48,22 @@ Never push to `main` directly. The one exception is the security patch rule belo
 
 ## Conventions
 
-- **English only**: code, comments, commit messages, documentation and text in the app.
+[Coding guidelines](docs/coding-guidelines.md) say how the code is written: architecture,
+names, errors, unsafe code, tests and comments. The rules that matter most:
+
 - **Only `residue-winops` changes the machine**, and only through
   `residue-quarantine`, which writes the undo record first. Scanning stays read-only.
-- **No real people's data** in code, tests, pictures or docs: made-up app and user
-  names only (`C:\Users\Ann`).
-- **Rights are given back.** Residue runs as administrator, so everything it opens for
-  someone (a setup, an uninstaller, a folder, a web page) goes through
-  `residue_winops::rights`, which starts it with the desktop's own rights.
-- **Text in the app is whole sentences**, never pieces put together, so that it can be
-  translated.
-- **Tests that change the machine** use made-up items only, are gated by
-  `RESIDUE_PLANT_TESTS=1` and clean up after themselves.
-- **Threads of the app go through `life::guard`**, or `guard_work` when they change the PC,
-  so an error in one doesn't take the window along and nothing ends in the middle of an
-  item.
-- **Small files of our own** (settings, history, lists) are read and written with
-  `residue_core::keep`, which never leaves half a file.
-- **Comments say why**, not what. Each module starts with a short comment on its job.
-- **Rules live in one place.** Detectors work against the `SystemView` trait in
-  `residue-core`, so they can be tested on any OS with a fake machine. Only
-  `residue-winsys` talks to Windows.
 - **Proof means checked.** A finding is `proof` only when the thing it points to was
   checked and is gone. Anything unreadable, on a removable or network drive, or run
-  through a shell or script is never proof.
-- **A recording is not proof.** What only an install recording says is at most a
-  "Likely leftover".
+  through a shell or script is never proof. A recording of an installation isn't proof
+  either: what only a recording says is at most a "Likely leftover".
 - **Protected rules first.** A new detector runs every finding through
   `protect::check` before it is added.
+- **English only**: code, comments, commit messages, documentation and text in the app.
+- **No real people's data** in code, tests, pictures or docs: made-up app and user
+  names only (`C:\Users\Ann`).
+- **Tests that change the machine** use made-up items only, are gated by
+  `RESIDUE_PLANT_TESTS=1` and clean up after themselves.
 - **UI changes** come with a screenshot or mockup in the pull request, for light and
   dark themes, with Mica on and off. Use made-up apps, not your own.
 - **Dependencies**: pin exact versions in the workspace `Cargo.toml`, keep

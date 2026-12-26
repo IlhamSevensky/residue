@@ -6,9 +6,10 @@ use std::time::SystemTime;
 
 use residue_core::release::{Newest, Version};
 use residue_core::settings::Settings;
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, ModelRc, SharedString};
 
 use crate::own::{self, Role};
+use crate::ui::list;
 use crate::{about, setup, About, MainWindow};
 
 pub fn settings() -> Settings {
@@ -125,7 +126,7 @@ fn show_coming(app: &MainWindow) {
                     } else {
                         SharedString::new()
                     });
-                    about.set_coming(ModelRc::new(VecModel::from(news)));
+                    about.set_coming(list(news));
                 }
                 Err(e) => about.set_coming_note(e.to_string().into()),
             }
@@ -140,28 +141,17 @@ pub fn connect(app: &MainWindow) {
     about.set_auto_check(s.check_for_updates);
     about.set_as_admin(s.start_as_admin);
     show(app, &s);
-    macro_rules! on {
-        ($set:ident, |$app:ident $(, $arg:ident)*| $body:expr) => {{
-            let weak = app.as_weak();
-            about.$set(move |$($arg),*| {
-                if let Some($app) = weak.upgrade() {
-                    let $app = &$app;
-                    $body;
-                }
-            });
-        }};
-    }
-    on!(on_set_auto_check, |app, on| {
+    on!(app, about.on_set_auto_check, |app, on| {
         change(|s| s.check_for_updates = on);
         app.global::<About>().set_auto_check(on)
     });
-    on!(on_set_as_admin, |app, on| {
+    on!(app, about.on_set_as_admin, |app, on| {
         change(|s| s.start_as_admin = on);
         app.global::<About>().set_as_admin(on)
     });
-    on!(on_check_now, |app| look(app, true));
-    on!(on_update, |app| update(app));
-    on!(on_later, |app| {
+    on!(app, about.on_check_now, |app| look(app, true));
+    on!(app, about.on_update, |app| update(app));
+    on!(app, about.on_later, |app| {
         let s = change(|s| {
             let v = s.newest.as_ref().map(|n| n.version);
             let now = residue_core::time::rfc3339(SystemTime::now());
@@ -169,8 +159,8 @@ pub fn connect(app: &MainWindow) {
         });
         show(app, &s)
     });
-    on!(on_show_coming, |app| show_coming(app));
-    on!(on_remove, |app| {
+    on!(app, about.on_show_coming, |app| show_coming(app));
+    on!(app, about.on_remove, |app| {
         if !is_working(app) {
             app.global::<About>().set_open(0);
             setup::ask_to_remove(app)

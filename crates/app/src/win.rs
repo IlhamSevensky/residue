@@ -1,6 +1,8 @@
 //! Windows look and feel: Mica, dark title bar, the system's theme and
 //! animation settings, and its own dialogs. Read-only apart from the app's own window.
 
+use std::path::{Path, PathBuf};
+
 use slint::ComponentHandle;
 
 use crate::MainWindow;
@@ -195,105 +197,131 @@ pub fn apps_use_dark() -> Option<bool> {
     std::env::var_os("RESIDUE_PREVIEW_LIGHT").map(|_| false)
 }
 
-/// Asks where to save, with Windows' own Save As dialog. Starts in `folder`
-/// the first time; after that Windows remembers the folder last used. Returns
-/// None when the dialog is cancelled.
 #[cfg(windows)]
-pub fn ask_save_path(
-    app: &MainWindow,
-    folder: &std::path::Path,
-    name: &str,
-) -> Option<std::path::PathBuf> {
-    use windows::core::{HSTRING, PCWSTR};
+mod dialog {
+    use std::path::{Path, PathBuf};
+
+    use slint::ComponentHandle;
+    use windows::core::{GUID, HSTRING, PCWSTR};
     use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Com::*;
     use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
     use windows::Win32::UI::Shell::*;
-    let owner = hwnd(app).map(|h| HWND(h as _));
-    // SAFETY: COM calls on this (UI) thread; every string outlives its call.
-    unsafe {
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        let dialog: IFileSaveDialog =
-            CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER).ok()?;
-        let json = HSTRING::from("JSON report (*.json)");
-        let pattern = HSTRING::from("*.json");
-        let types = [COMDLG_FILTERSPEC {
-            pszName: PCWSTR(json.as_ptr()),
-            pszSpec: PCWSTR(pattern.as_ptr()),
-        }];
-        let _ = dialog.SetFileTypes(&types);
-        let _ = dialog.SetDefaultExtension(&HSTRING::from("json"));
-        let _ = dialog.SetFileName(&HSTRING::from(name));
-        let _ = dialog.SetTitle(&HSTRING::from("Export report"));
-        if let Ok(opts) = dialog.GetOptions() {
-            let _ = dialog.SetOptions(opts | FOS_OVERWRITEPROMPT | FOS_FORCEFILESYSTEM);
+
+    /// One of Windows' own dialogs for a file or folder.
+    pub struct Dialog(IFileDialog);
+
+    impl Dialog {
+        /// `kind` is `FileSaveDialog` or `FileOpenDialog`.
+        pub fn new(kind: &GUID, title: &str, options: FILEOPENDIALOGOPTIONS) -> Option<Self> {
+            // SAFETY: COM calls on this (UI) thread; every string outlives its call.
+            let dialog: IFileDialog = unsafe {
+                let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+                CoCreateInstance(kind, None, CLSCTX_INPROC_SERVER).ok()?
+            };
+            // SAFETY: as above.
+            unsafe {
+                let _ = dialog.SetTitle(&HSTRING::from(title));
+                if let Ok(now) = dialog.GetOptions() {
+                    let _ = dialog.SetOptions(now | options | FOS_FORCEFILESYSTEM);
+                }
+            }
+            Some(Dialog(dialog))
         }
-        if let Ok(item) = SHCreateItemFromParsingName::<_, _, IShellItem>(
-            &HSTRING::from(folder.as_os_str()),
-            None,
-        ) {
-            let _ = dialog.SetDefaultFolder(&item);
+
+        /// Shows only files like `pattern`, such as `*.json`.
+        pub fn only(self, name: &str, pattern: &str) -> Self {
+            let (name, pattern) = (HSTRING::from(name), HSTRING::from(pattern));
+            let types = [COMDLG_FILTERSPEC {
+                pszName: PCWSTR(name.as_ptr()),
+                pszSpec: PCWSTR(pattern.as_ptr()),
+            }];
+            // SAFETY: the dialog copies the strings.
+            let _ = unsafe { self.0.SetFileTypes(&types) };
+            self
         }
-        // Err here is also how a cancel comes back.
-        dialog.Show(owner).ok()?;
-        let item = dialog.GetResult().ok()?;
-        let raw = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
-        let path = raw.to_string().ok();
-        CoTaskMemFree(Some(raw.0 as _));
-        path.map(std::path::PathBuf::from)
+
+        /// Suggests a file name, and an extension for a name without one.
+        pub fn named(self, name: &str, extension: &str) -> Self {
+            // SAFETY: the dialog copies the strings.
+            unsafe {
+                let _ = self.0.SetDefaultExtension(&HSTRING::from(extension));
+                let _ = self.0.SetFileName(&HSTRING::from(name));
+            }
+            self
+        }
+
+        /// Remembers the folder that was used last apart from other dialogs.
+        pub fn remembered_as(self, id: u128) -> Self {
+            // SAFETY: a plain call on the live dialog.
+            let _ = unsafe { self.0.SetClientGuid(&GUID::from_u128(id)) };
+            self
+        }
+
+        /// Starts in `folder`: always, or only until another one was used.
+        pub fn starting_in(self, folder: &Path, always: bool) -> Self {
+            // SAFETY: the item lives until the call returns.
+            unsafe {
+                let name = HSTRING::from(folder.as_os_str());
+                if let Ok(item) = SHCreateItemFromParsingName::<_, _, IShellItem>(&name, None) {
+                    let _ = match always {
+                        true => self.0.SetFolder(&item),
+                        false => self.0.SetDefaultFolder(&item),
+                    };
+                }
+            }
+            self
+        }
+
+        /// `None` when it is cancelled.
+        pub fn ask<T: ComponentHandle>(self, app: &T) -> Option<PathBuf> {
+            let owner = super::hwnd(app).map(|h| HWND(h as _));
+            // SAFETY: the window is open; Windows allocates the path, freed once.
+            unsafe {
+                // Err here is also how a cancel comes back.
+                self.0.Show(owner).ok()?;
+                let raw = self.0.GetResult().ok()?.GetDisplayName(SIGDN_FILESYSPATH);
+                let raw = raw.ok()?;
+                let path = raw.to_string().ok();
+                CoTaskMemFree(Some(raw.0 as _));
+                path.map(PathBuf::from)
+            }
+        }
     }
 }
 
+/// Asks where to save, with Windows' own Save As dialog. Starts in `folder`
+/// the first time; after that Windows remembers the folder last used. Returns
+/// None when the dialog is cancelled.
+#[cfg(windows)]
+pub fn ask_save_path(app: &MainWindow, folder: &Path, name: &str) -> Option<PathBuf> {
+    use windows::Win32::UI::Shell::{FileSaveDialog, FOS_OVERWRITEPROMPT};
+    dialog::Dialog::new(&FileSaveDialog, "Export report", FOS_OVERWRITEPROMPT)?
+        .only("JSON report (*.json)", "*.json")
+        .named(name, "json")
+        .starting_in(folder, false)
+        .ask(app)
+}
+
 #[cfg(not(windows))]
-pub fn ask_save_path(
-    _app: &MainWindow,
-    folder: &std::path::Path,
-    name: &str,
-) -> Option<std::path::PathBuf> {
+pub fn ask_save_path(_app: &MainWindow, folder: &Path, name: &str) -> Option<PathBuf> {
     Some(folder.join(name))
 }
 
 /// Asks for a setup program or package, with Windows' own Open dialog, which
 /// starts in the folder that was used last. None when it is cancelled.
 #[cfg(windows)]
-pub fn ask_setup_file(app: &MainWindow) -> Option<std::path::PathBuf> {
-    use windows::core::{HSTRING, PCWSTR};
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::System::Com::*;
-    use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
-    use windows::Win32::UI::Shell::*;
-    let owner = hwnd(app).map(|h| HWND(h as _));
-    // SAFETY: COM calls on this (UI) thread; every string outlives its call.
-    unsafe {
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        let dialog: IFileOpenDialog =
-            CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
-        let name = HSTRING::from("Setup files (*.exe, *.msi)");
-        let pattern = HSTRING::from("*.exe;*.msi");
-        let types = [COMDLG_FILTERSPEC {
-            pszName: PCWSTR(name.as_ptr()),
-            pszSpec: PCWSTR(pattern.as_ptr()),
-        }];
-        let _ = dialog.SetFileTypes(&types);
-        let _ = dialog.SetTitle(&HSTRING::from("Choose the setup file"));
+pub fn ask_setup_file(app: &MainWindow) -> Option<PathBuf> {
+    use windows::Win32::UI::Shell::{FileOpenDialog, FOS_FILEMUSTEXIST};
+    dialog::Dialog::new(&FileOpenDialog, "Choose the setup file", FOS_FILEMUSTEXIST)?
+        .only("Setup files (*.exe, *.msi)", "*.exe;*.msi")
         // A folder of its own memory, apart from where reports are saved.
-        let _ = dialog.SetClientGuid(&windows::core::GUID::from_u128(
-            0x5b1e_0c3a_6f0d_4d27_9a52_31c7_8e44_a1f6,
-        ));
-        if let Ok(opts) = dialog.GetOptions() {
-            let _ = dialog.SetOptions(opts | FOS_FILEMUSTEXIST | FOS_FORCEFILESYSTEM);
-        }
-        dialog.Show(owner).ok()?;
-        let item = dialog.GetResult().ok()?;
-        let raw = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
-        let path = raw.to_string().ok();
-        CoTaskMemFree(Some(raw.0 as _));
-        path.map(std::path::PathBuf::from)
-    }
+        .remembered_as(0x5b1e_0c3a_6f0d_4d27_9a52_31c7_8e44_a1f6)
+        .ask(app)
 }
 
 #[cfg(not(windows))]
-pub fn ask_setup_file(_app: &MainWindow) -> Option<std::path::PathBuf> {
+pub fn ask_setup_file(_app: &MainWindow) -> Option<PathBuf> {
     Some(r"Harbor Sketch Setup.exe".into())
 }
 
@@ -301,7 +329,7 @@ pub fn ask_setup_file(_app: &MainWindow) -> Option<std::path::PathBuf> {
 /// shell, not `explorer /select,...`: a path with a space (such as
 /// "Residue Staging") made that argument unreadable and Explorer opened
 /// Documents instead.
-pub fn show_in_explorer(path: &std::path::Path) {
+pub fn show_in_explorer(path: &Path) {
     #[cfg(windows)]
     {
         use windows::core::HSTRING;
@@ -326,7 +354,7 @@ pub fn show_in_explorer(path: &std::path::Path) {
 }
 
 /// Opens a folder in File Explorer.
-pub fn open_folder(path: &std::path::Path) {
+pub fn open_folder(path: &Path) {
     if path.is_dir() {
         let _ = crate::own::open(&path.to_string_lossy());
     }
@@ -340,46 +368,18 @@ pub fn open_page(url: &'static str) {
 /// Asks for a folder, with Windows' own dialog, starting near `from`. None when it is
 /// cancelled.
 #[cfg(windows)]
-pub fn ask_folder<T: ComponentHandle>(
-    app: &T,
-    from: &std::path::Path,
-) -> Option<std::path::PathBuf> {
-    use windows::core::HSTRING;
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::System::Com::*;
-    use windows::Win32::UI::Shell::*;
-    let owner = hwnd(app).map(|h| HWND(h as _));
-    // SAFETY: COM calls on this (UI) thread; every string outlives its call.
-    unsafe {
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        let dialog: IFileOpenDialog =
-            CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
-        let _ = dialog.SetTitle(&HSTRING::from("Choose where to install Residue"));
-        if let Ok(opts) = dialog.GetOptions() {
-            let _ = dialog.SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
-        }
-        let near = from.ancestors().find(|p| p.is_dir());
-        let item = near.and_then(|p| {
-            SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(p.as_os_str()), None)
-                .ok()
-        });
-        if let Some(item) = item {
-            let _ = dialog.SetFolder(&item);
-        }
-        dialog.Show(owner).ok()?;
-        let item = dialog.GetResult().ok()?;
-        let raw = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
-        let path = raw.to_string().ok();
-        CoTaskMemFree(Some(raw.0 as _));
-        path.map(std::path::PathBuf::from)
+pub fn ask_folder<T: ComponentHandle>(app: &T, from: &Path) -> Option<PathBuf> {
+    use windows::Win32::UI::Shell::{FileOpenDialog, FOS_PICKFOLDERS};
+    let title = "Choose where to install Residue";
+    let mut dialog = dialog::Dialog::new(&FileOpenDialog, title, FOS_PICKFOLDERS)?;
+    if let Some(near) = from.ancestors().find(|p| p.is_dir()) {
+        dialog = dialog.starting_in(near, true);
     }
+    dialog.ask(app)
 }
 
 #[cfg(not(windows))]
-pub fn ask_folder<T: ComponentHandle>(
-    _app: &T,
-    _from: &std::path::Path,
-) -> Option<std::path::PathBuf> {
+pub fn ask_folder<T: ComponentHandle>(_app: &T, _from: &Path) -> Option<PathBuf> {
     let next = std::env::var("RESIDUE_PREVIEW_FOLDER").unwrap_or(r"D:\Apps".into());
     Some(next.into())
 }

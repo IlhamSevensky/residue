@@ -13,6 +13,9 @@ use residue_core::channel::Channel;
 use residue_core::Report;
 use slint::ComponentHandle;
 
+#[macro_use]
+mod ui;
+
 mod about;
 mod apps;
 mod desk;
@@ -21,6 +24,7 @@ mod own;
 mod recording;
 mod removal;
 mod results;
+mod scanning;
 mod setup;
 mod tape;
 mod updates;
@@ -32,38 +36,16 @@ pub const AS_IS: &str = "--as-is";
 
 /// Whether something is going on that an update or a removal would break.
 fn is_working(app: &MainWindow) -> bool {
-    app.get_screen() == 1 || removal::is_busy() || recording::is_on() || apps::is_uninstalling()
+    app.get_screen() == Screen::Scanning
+        || removal::is_busy()
+        || recording::is_on()
+        || apps::is_uninstalling()
 }
 
 /// %LOCALAPPDATA%\Residue (or Residue Staging): reports and owner history.
 fn data_dir() -> Option<PathBuf> {
     std::env::var_os("LOCALAPPDATA")
         .map(|b| PathBuf::from(b).join(Channel::current().data_dir_name()))
-}
-
-/// Runs the scan on this thread, reporting progress to the window, and keeps
-/// the owner history for next time. Runs on a worker thread.
-#[cfg(windows)]
-fn run_scan(progress: &dyn Fn(f32, &str)) -> Result<Report, NoScan> {
-    use residue_removal::NoScan as Why;
-    residue_removal::full_scan(progress).map_err(|e| match e {
-        Why::Memory => NoScan::Memory,
-        Why::Other(why) => NoScan::Other(why),
-    })
-}
-
-#[cfg(not(windows))]
-fn run_scan(_progress: &dyn Fn(f32, &str)) -> Result<Report, NoScan> {
-    if std::env::var_os("RESIDUE_PREVIEW_MEMORY").is_some() {
-        return Err(NoScan::Memory);
-    }
-    Err(NoScan::Other("Residue scans Windows only".into()))
-}
-
-/// Why there is no result.
-enum NoScan {
-    Memory,
-    Other(String),
 }
 
 #[cfg(windows)]
@@ -192,6 +174,24 @@ fn choose_renderer() -> Result<(), slint::PlatformError> {
     Ok(())
 }
 
+fn connect(app: &MainWindow) {
+    on!(app, app.on_run_as_admin, |app| {
+        // What is going on would end with this window.
+        if !is_working(app) && own::restart_as_admin(AS_IS).unwrap_or(false) {
+            let _ = slint::quit_event_loop();
+        }
+    });
+    on!(app, app.on_show_report, |app| {
+        let path = app.get_oops_report();
+        win::show_in_explorer(path.as_str().as_ref());
+    });
+    app.on_open_storage(|| {
+        let _ = own::open("ms-settings:storagesense");
+    });
+    let setup = app.global::<Setup>();
+    on!(app, setup.on_retry, |app| setup::retry(app));
+}
+
 /// Residue's window, from start to end.
 fn window(
     role: own::Role,
@@ -225,124 +225,8 @@ fn window(
             .into(),
     );
 
-    {
-        let weak = app.as_weak();
-        app.on_start_scan(move || {
-            let Some(app) = weak.upgrade() else { return };
-            if app.get_screen() == 1 || removal::is_busy() {
-                return;
-            }
-            // Half an app looks like leftovers: first that, then a scan.
-            if apps::is_uninstalling() {
-                app.set_screen(7);
-                return;
-            }
-            if recording::show_if_on(&app) {
-                return;
-            }
-            app.set_screen(1);
-            app.set_progress(0.0);
-            app.set_scan_where("Starting…".into());
-            app.set_notice("".into());
-            app.set_scan_error("".into());
-            let weak = app.as_weak();
-            std::thread::spawn(move || {
-                let _awake = life::stay_awake();
-                let w = weak.clone();
-                let progress = move |p: f32, what: &str| {
-                    let what = what.to_string();
-                    let _ = w.upgrade_in_event_loop(move |app| {
-                        app.set_progress(p);
-                        app.set_scan_where(what.into());
-                    });
-                };
-                let result = life::guard("scan", || run_scan(&progress));
-                let _ = slint::invoke_from_event_loop(move || {
-                    let Some(app) = weak.upgrade() else { return };
-                    match result {
-                        None => {
-                            app.set_screen(0);
-                            life::tell(&app, "The scan stopped. Nothing on this PC was changed.");
-                        }
-                        Some(Err(NoScan::Memory)) => app.set_screen(9),
-                        Some(Ok(report)) => {
-                            removal::new_report(&app, report);
-                            app.set_progress(1.0);
-                            app.set_screen(2);
-                        }
-                        Some(Err(NoScan::Other(e))) => {
-                            app.set_scan_error(e.into());
-                            app.set_screen(0);
-                        }
-                    }
-                });
-            });
-        });
-    }
-    {
-        let weak = app.as_weak();
-        app.on_restart(move || {
-            if let Some(app) = weak.upgrade() {
-                if app.get_screen() != 1 && !removal::is_busy() {
-                    app.set_screen(0);
-                }
-            }
-        });
-    }
-    {
-        let weak = app.as_weak();
-        app.on_export_report(move || {
-            let Some(app) = weak.upgrade() else { return };
-            let Some(report) = removal::last_report() else {
-                return;
-            };
-            let stamp = residue_core::time::file_stamp(std::time::SystemTime::now());
-            let Some(folder) = data_dir().map(|d| d.join("reports")) else {
-                app.set_notice("Couldn't save the report: LOCALAPPDATA is not set".into());
-                return;
-            };
-            // The suggested folder has to exist for the dialog to start in it.
-            let _ = std::fs::create_dir_all(&folder);
-            // Cancelled: nothing is saved and nothing is said.
-            let Some(path) = win::ask_save_path(&app, &folder, &format!("scan-{stamp}.json"))
-            else {
-                return;
-            };
-            let saved = serde_json::to_string_pretty(&report)
-                .map_err(|e| e.to_string())
-                .and_then(|text| std::fs::write(&path, text).map_err(|e| e.to_string()))
-                .map(|()| path);
-            match saved {
-                Ok(path) => {
-                    app.set_notice(format!("Report saved to {}", path.display()).into());
-                    win::show_in_explorer(&path);
-                }
-                Err(e) => app.set_notice(format!("Couldn't save the report: {e}").into()),
-            }
-        });
-    }
-    {
-        let weak = app.as_weak();
-        app.on_run_as_admin(move || {
-            let Some(app) = weak.upgrade() else { return };
-            // What is going on would end with this window.
-            if !is_working(&app) && own::restart_as_admin(AS_IS).unwrap_or(false) {
-                let _ = slint::quit_event_loop();
-            }
-        });
-    }
-    {
-        let weak = app.as_weak();
-        app.on_show_report(move || {
-            let Some(app) = weak.upgrade() else { return };
-            let path = app.get_oops_report();
-            win::show_in_explorer(path.as_str().as_ref());
-        });
-    }
-    app.on_open_storage(|| {
-        let _ = own::open("ms-settings:storagesense");
-    });
-
+    scanning::connect(&app);
+    connect(&app);
     app.global::<About>().set_kind(
         match role {
             own::Role::Installed => "Installed",
@@ -353,14 +237,6 @@ fn window(
     about::connect(&app);
     updates::connect(&app);
     setup::connect(&app);
-    {
-        let weak = app.as_weak();
-        app.global::<Setup>().on_retry(move || {
-            if let Some(app) = weak.upgrade() {
-                setup::retry(&app);
-            }
-        });
-    }
     removal::connect(&app);
     if before.crashed && !removal::was_cut_off() {
         app.set_crashed(
@@ -401,7 +277,7 @@ fn window(
         }
         if let Ok(report) = parsed {
             removal::new_report(&app, report);
-            app.set_screen(2);
+            app.set_screen(Screen::Results);
         }
     }
 

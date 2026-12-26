@@ -297,24 +297,13 @@ fn first_page(w: &SetupWindow) {
 /// Connects the pages in either window.
 pub fn connect<T: Pages>(w: &T) {
     let s = w.setup();
-    macro_rules! on {
-        ($set:ident, |$w:ident| $body:expr) => {{
-            let weak = w.as_weak();
-            s.$set(move || {
-                if let Some($w) = weak.upgrade() {
-                    let $w = &$w;
-                    $body;
-                }
-            });
-        }};
-    }
-    on!(on_install, |w| install(w));
-    on!(on_stop, |w| {
+    on!(w, s.on_install, |w| install(w));
+    on!(w, s.on_stop, |w| {
         STATE.with(|s| s.borrow().stop.store(true, Ordering::SeqCst));
         w.setup().set_can_stop(false);
         w.setup().set_doing("Stopping…".into())
     });
-    on!(on_uninstall, |w| {
+    on!(w, s.on_uninstall, |w| {
         let h = own::holding();
         if h.items == 0 || w.setup().get_shared() {
             uninstall(w, Held::Empty)
@@ -331,7 +320,7 @@ pub fn connect<T: Pages>(w: &T) {
             w.setup().set_page(HELD)
         }
     });
-    on!(on_uninstall_held, |w| {
+    on!(w, s.on_uninstall_held, |w| {
         let held = if w.setup().get_delete_held() {
             Held::Delete
         } else {
@@ -339,7 +328,7 @@ pub fn connect<T: Pages>(w: &T) {
         };
         uninstall(w, held)
     });
-    on!(on_close, |w| {
+    on!(w, s.on_close, |w| {
         if w.setup().get_page() == REMOVED {
             goodbye();
             let _ = slint::quit_event_loop();

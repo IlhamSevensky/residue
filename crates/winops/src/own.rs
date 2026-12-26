@@ -13,6 +13,7 @@ use residue_core::acl;
 use residue_core::channel::Channel;
 use residue_core::paths::{file_name, is_judgeable, is_within, normalize, parent};
 use residue_core::release;
+use residue_core::time::nanos;
 use residue_core::{Hive, RegView};
 use residue_quarantine::OpError;
 use windows::core::{Interface, BOOL, PCWSTR};
@@ -456,7 +457,7 @@ pub fn install(i: &Install, say: Say) -> Result<(), OpError> {
     }
 
     say(0.6, "Putting the program in place…");
-    let old = dir.join(format!("{}.old-{:x}", exe_name(), stamp()));
+    let old = dir.join(format!("{}.old-{:x}", exe_name(), nanos()));
     if fsops::present(&exe)? {
         {
             let (exe, old) = (exe.clone(), old.clone());
@@ -528,12 +529,6 @@ fn replace(new: &Path, exe: &Path, old: &Path) -> Result<(), OpError> {
     fs::rename(exe, old).map_err(fsops::io)?;
     fail_for_test("swap")?;
     fs::rename(new, exe).map_err(fsops::io)
-}
-
-fn stamp() -> u128 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::SystemTime::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos())
 }
 
 /// Removes what an earlier update or a power cut left. What still runs stays.
@@ -763,7 +758,7 @@ pub fn uninstall(i: &Installed, say: Say) -> Result<(), OpError> {
     // one that gets deleted.
     let mut last = Vec::new();
     if i.exe().exists() {
-        let old = dir.join(format!("{}.old-{:x}", exe_name(), stamp()));
+        let old = dir.join(format!("{}.old-{:x}", exe_name(), nanos()));
         fs::rename(i.exe(), &old).map_err(fsops::io)?;
         if fs::remove_file(&old).is_err() {
             last.push(old);

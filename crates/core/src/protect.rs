@@ -315,11 +315,6 @@ fn check_key(hive: Hive, key: &str, value: Option<&str>) -> Option<String> {
     }
 }
 
-/// The hive must be HKLM or HKCU; the model already only allows those two.
-pub fn hive_allowed(_h: Hive) -> bool {
-    true
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

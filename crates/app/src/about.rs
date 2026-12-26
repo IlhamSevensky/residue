@@ -3,9 +3,10 @@
 use residue_core::channel::Channel;
 use residue_core::release::Version;
 use serde::Deserialize;
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::ComponentHandle;
 
 use crate::desk::desk;
+use crate::ui::list;
 use crate::{win, About, MainWindow, News, NewsPart, Remembered};
 
 const NEWS: &str = include_str!("../../../whats-new.json");
@@ -42,12 +43,6 @@ fn releases(channel: Channel) -> Vec<Release> {
         .collect()
 }
 
-fn text(v: Vec<String>) -> ModelRc<SharedString> {
-    ModelRc::new(VecModel::from(
-        v.into_iter().map(SharedString::from).collect::<Vec<_>>(),
-    ))
-}
-
 fn news(channel: Channel) -> Vec<News> {
     to_show(releases(channel))
 }
@@ -77,7 +72,7 @@ fn to_show(all: Vec<Release>) -> Vec<News> {
             .into_iter()
             .map(|(title, lines)| NewsPart {
                 title: if alone { "" } else { title }.into(),
-                lines: text(lines),
+                lines: crate::ui::lines(lines),
             })
             .collect();
         News {
@@ -90,7 +85,7 @@ fn to_show(all: Vec<Release>) -> Vec<News> {
             .into(),
             date: r.date.unwrap_or_default().into(),
             upcoming: !r.released,
-            parts: ModelRc::new(VecModel::from(parts)),
+            parts: list(parts),
         }
     };
     all.into_iter().map(one).collect()
@@ -122,14 +117,13 @@ fn show_remembered(app: &MainWindow) {
             seen: format!("Seen {}", o.last_seen).into(),
         })
         .collect();
-    app.global::<About>()
-        .set_remembered(ModelRc::new(VecModel::from(rows)));
+    app.global::<About>().set_remembered(list(rows));
 }
 
 pub fn connect(app: &MainWindow) {
     let channel = Channel::current();
     let about = app.global::<About>();
-    about.set_news(ModelRc::new(VecModel::from(news(channel))));
+    about.set_news(list(news(channel)));
     let seen = crate::data_dir().and_then(|d| std::fs::read_to_string(d.join(SEEN)).ok());
     if seen.is_none() {
         note_seen();

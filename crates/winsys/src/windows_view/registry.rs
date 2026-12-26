@@ -34,11 +34,11 @@ pub(super) fn shown_path(view: RegView, hive: Hive, path: &str) -> String {
     }
 }
 
-pub(super) fn get_string(k: &RegKey, name: &str) -> String {
+pub(super) fn text_value(k: &RegKey, name: &str) -> String {
     k.get_value::<String, _>(name).unwrap_or_default()
 }
 
-pub(super) fn get_u32(k: &RegKey, name: &str) -> u32 {
+pub(super) fn number_value(k: &RegKey, name: &str) -> u32 {
     k.get_value::<u32, _>(name).unwrap_or(0)
 }
 
@@ -71,7 +71,7 @@ pub(super) fn verb_commands(shell: &RegKey, flag: u32) -> Vec<String> {
             let command = format!(r"{verb}\command");
             shell.open_subkey_with_flags(command, KEY_READ | flag).ok()
         })
-        .map(|c| get_string(&c, ""))
+        .map(|c| text_value(&c, ""))
         .filter(|c| !c.trim().is_empty())
         .collect()
 }

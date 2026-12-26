@@ -463,7 +463,7 @@ pub mod fake {
                         "2026-11-02",
                     ),
                 ] {
-                    h.record(path, app, day);
+                    h.record(path, app, day, false);
                 }
             }
             h

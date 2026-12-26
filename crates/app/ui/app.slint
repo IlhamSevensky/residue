@@ -14,6 +14,23 @@ import { Setup, SetupWindow, RemoveDialog } from "setup.slint";
 export { Setup, SetupWindow }
 import { Rec, RecordView, RecordDialogs, RecordedApp, RecordedItem } from "record.slint";
 
+export enum Screen {
+    home,
+    scanning,
+    results,
+    moving,
+    // What came of it.
+    moved,
+    quarantine,
+    apps,
+    uninstalling,
+    // How the uninstall ended.
+    uninstalled,
+    // Too little memory for a scan.
+    no-memory,
+    record,
+}
+
 export struct Item {
     kind: string,
     path: string,
@@ -405,10 +422,9 @@ export component MainWindow inherits Window {
     default-font-family: "Segoe UI Variable Text";
 
     in property <[Section]> sections;
-    // 0 home, 1 scanning, 2 results, 3 removing, 4 removal complete, 5 Quarantine,
-    // 6 installed apps, 7 uninstalling, 8 how the uninstall ended, 9 no memory to scan,
-    // 20 record an installation
-    in-out property <int> screen: 0;
+    in-out property <Screen> screen: Screen.home;
+    // From the list of findings to what became of them.
+    property <bool> on-findings: root.screen == Screen.results || root.screen == Screen.moving || root.screen == Screen.moved;
     in property <float> progress;
     in property <string> scan-where;
     in property <float> total-mb;
@@ -568,19 +584,19 @@ export component MainWindow inherits Window {
     property <bool> cards-in: false;
     Timer {
         interval: 50ms;
-        running: root.screen == 2 && !root.cards-in;
+        running: root.screen == Screen.results && !root.cards-in;
         triggered => { root.cards-in = true; }
     }
     changed screen => {
-        if self.screen != 2 { self.cards-in = false; }
+        if self.screen != Screen.results { self.cards-in = false; }
     }
     // Results total counts up when the results screen opens.
-    property <float> shown-total: root.screen == 2 ? root.total-mb : 0;
+    property <float> shown-total: root.screen == Screen.results ? root.total-mb : 0;
     animate shown-total { duration: 900ms; easing: ease-out; enabled: Ui.motion; }
 
     Timer {
         interval: 800ms;
-        running: Ui.motion && root.screen == 0;
+        running: Ui.motion && root.screen == Screen.home;
         triggered => { root.pulse = !root.pulse; }
     }
 
@@ -597,7 +613,7 @@ export component MainWindow inherits Window {
                 RailButton {
                     label: "Scan";
                     glyph: "\u{E721}";
-                    on: root.screen < 2 || root.screen == 9;
+                    on: root.screen == Screen.home || root.screen == Screen.scanning || root.screen == Screen.no-memory;
                     clicked => { root.restart(); }
                 }
             }
@@ -607,7 +623,7 @@ export component MainWindow inherits Window {
                     label: "Apps";
                     glyph: "\u{E71D}";
                     badge: root.apps-badge;
-                    on: (root.screen >= 6 && root.screen <= 8) || (root.of-app && root.screen >= 2 && root.screen <= 4);
+                    on: root.screen == Screen.apps || root.screen == Screen.uninstalling || root.screen == Screen.uninstalled || (root.of-app && root.on-findings);
                     clicked => { root.show-apps(); }
                 }
             }
@@ -616,7 +632,7 @@ export component MainWindow inherits Window {
                 RailButton {
                     label: "Leftovers";
                     glyph: "\u{E74D}";
-                    on: !root.of-app && root.screen >= 2 && root.screen <= 4;
+                    on: !root.of-app && root.on-findings;
                     clicked => { root.show-leftovers(); }
                 }
             }
@@ -625,7 +641,7 @@ export component MainWindow inherits Window {
                 RailButton {
                     label: Rec.view == 2 ? "Recording" : "Record";
                     glyph: "\u{E7C8}";
-                    on: root.screen == 20;
+                    on: root.screen == Screen.record;
                     clicked => { root.show-record(); }
                 }
             }
@@ -636,7 +652,7 @@ export component MainWindow inherits Window {
                     glyph: "\u{E7B8}";
                     tone: P.qt;
                     badge: root.quarantine-count;
-                    on: root.screen == 5;
+                    on: root.screen == Screen.quarantine;
                     clicked => { root.show-quarantine(); }
                 }
             }
@@ -659,8 +675,8 @@ export component MainWindow inherits Window {
 
             // Home: big Scan button
             VerticalLayout {
-                visible: root.screen == 0;
-                opacity: root.screen == 0 ? 1 : 0;
+                visible: root.screen == Screen.home;
+                opacity: root.screen == Screen.home ? 1 : 0;
                 animate opacity { duration: 300ms; enabled: Ui.motion; }
                 alignment: center;
                 spacing: 28px;
@@ -807,7 +823,7 @@ export component MainWindow inherits Window {
 
             // Scanning: progress ring
             VerticalLayout {
-                visible: root.screen == 1;
+                visible: root.screen == Screen.scanning;
                 alignment: center;
                 spacing: 28px;
                 HorizontalLayout {
@@ -853,7 +869,7 @@ export component MainWindow inherits Window {
             }
 
             // Results: total and app cards
-            if root.screen == 2: VerticalLayout {
+            if root.screen == Screen.results: VerticalLayout {
               sv := ScrollView {
                 // Content is exactly as wide as the window shows, so nothing
                 // can push it sideways: long paths wrap instead.
@@ -1030,7 +1046,7 @@ export component MainWindow inherits Window {
               }
             }
 
-            if root.screen == 3: ProgressView {
+            if root.screen == Screen.moving: ProgressView {
                 rows: root.work-rows;
                 heading: root.work-heading;
                 note: root.work-note;
@@ -1039,7 +1055,7 @@ export component MainWindow inherits Window {
                 stopping: root.work-stopping;
                 stop => { root.stop-removal(); }
             }
-            if root.screen == 4: ResultView {
+            if root.screen == Screen.moved: ResultView {
                 heading: root.result-heading;
                 big: root.result-big;
                 note: root.result-note;
@@ -1056,7 +1072,7 @@ export component MainWindow inherits Window {
                 quarantine => { root.show-quarantine(); }
                 back => { root.back-to-results(); }
             }
-            if root.screen == 5: QuarantineView {
+            if root.screen == Screen.quarantine: QuarantineView {
                 entries: root.quarantine;
                 total: root.quarantine-total;
                 hint: root.quarantine-hint;
@@ -1067,7 +1083,7 @@ export component MainWindow inherits Window {
                 open-folder(e) => { root.open-quarantined(e); }
                 save-copy(e) => { root.save-copy(e); }
             }
-            if root.screen == 6: AppsView {
+            if root.screen == Screen.apps: AppsView {
                 rows: root.app-rows;
                 total: root.apps-total;
                 note: root.apps-note;
@@ -1081,7 +1097,7 @@ export component MainWindow inherits Window {
                 pending-review => { root.pending-review(); }
                 pending-dismiss => { root.pending-dismiss(); }
             }
-            if root.screen == 7: UninstallingView {
+            if root.screen == Screen.uninstalling: UninstallingView {
                 data: root.ask;
                 note: root.uninstall-note;
                 hint: root.uninstall-hint;
@@ -1089,17 +1105,17 @@ export component MainWindow inherits Window {
                 stopping: root.uninstall-stopping;
                 stop => { root.stop-waiting(); }
             }
-            if root.screen == 8: EndingView {
+            if root.screen == Screen.uninstalled: EndingView {
                 data: root.ending;
                 back => { root.back-to-apps(); }
                 retry => { root.retry-uninstall(); }
                 force => { root.force-uninstall(); }
             }
-            if root.screen == 9: MemoryView {
+            if root.screen == Screen.no-memory: MemoryView {
                 again => { root.start-scan(); }
-                back => { root.screen = 0; }
+                back => { root.screen = Screen.home; }
             }
-            if root.screen == 20: RecordView { width: parent.width; height: parent.height; }
+            if root.screen == Screen.record: RecordView { width: parent.width; height: parent.height; }
         }
     }
 

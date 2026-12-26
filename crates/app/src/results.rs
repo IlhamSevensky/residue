@@ -3,9 +3,10 @@
 use residue_core::app::RecordState;
 use residue_core::{EvidenceClass, EvidenceKind, Finding, Report, Target};
 use residue_scan::summary::{format_size, initials, kind_label, summarize};
-use slint::{Color, ModelRc, SharedString, VecModel};
+use slint::{Color, ModelRc, SharedString};
 
 use crate::removal::Left;
+use crate::ui::list;
 use crate::{AppCard, Column, Item, MainWindow, Section};
 
 /// The level of a developer cache's card.
@@ -64,7 +65,7 @@ fn cache_cards(
             sub: f.target.display().into(),
             size: f.size_bytes.map(format_size).unwrap_or_default().into(),
             level: CACHES,
-            items: ModelRc::new(VecModel::from(vec![item(i, CACHES, f.verdict.clone())])),
+            items: list([item(i, CACHES, f.verdict.clone())]),
             small: false,
         }
     };
@@ -186,7 +187,7 @@ pub fn show_report(
                         SharedString::from("0 bytes")
                     },
                     level: lvl,
-                    items: ModelRc::new(VecModel::from(items)),
+                    items: list(items),
                     small: bytes < 1_048_576,
                 },
             ));
@@ -213,7 +214,7 @@ pub fn show_report(
             sub: "Used by Windows or shared components".into(),
             size: plural(items.len(), "item", "items").into(),
             level: 3,
-            items: ModelRc::new(VecModel::from(items)),
+            items: list(items),
             small: false,
         });
     }
@@ -250,7 +251,7 @@ pub fn show_report(
         .caches
         .iter()
         .filter_map(|&i| report.findings[i].size_bytes);
-    app.set_sections(ModelRc::new(VecModel::from(sections(cards, cached.sum()))));
+    app.set_sections(list(sections(cards, cached.sum())));
     behind
 }
 
@@ -307,7 +308,7 @@ pub fn show_left_items(
             sub: f.target.display().into(),
             size: size.clone(),
             level: lvl,
-            items: ModelRc::new(VecModel::from(vec![Item {
+            items: list([Item {
                 kind: kind_label(f).into(),
                 path: f.target.display().into(),
                 reason: match &f.protected {
@@ -323,7 +324,7 @@ pub fn show_left_items(
                     (None, Some(why)) => why.into(),
                     _ => SharedString::new(),
                 },
-            }])),
+            }]),
             small: false,
         });
         behind.push(if f.protected.is_some() || f.view_only.is_some() {
@@ -370,7 +371,7 @@ pub fn show_left_items(
             cols2: columns(&mine, 2),
             cols3: columns(&mine, 3),
             cols4: columns(&mine, 4),
-            cards: ModelRc::new(VecModel::from(mine)),
+            cards: list(mine),
         })
         .collect();
     let bytes: u64 = report
@@ -420,7 +421,7 @@ pub fn show_left_items(
         _ => Default::default(),
     });
     app.set_app_count(1);
-    app.set_sections(ModelRc::new(VecModel::from(sections)));
+    app.set_sections(list(sections));
     behind
 }
 
@@ -429,12 +430,10 @@ pub fn show_left_items(
 fn columns(cards: &[AppCard], n: usize) -> ModelRc<Column> {
     let cols: Vec<Column> = (0..n)
         .map(|k| Column {
-            cards: ModelRc::new(VecModel::from(
-                cards.iter().skip(k).step_by(n).cloned().collect::<Vec<_>>(),
-            )),
+            cards: list(cards.iter().skip(k).step_by(n).cloned()),
         })
         .collect();
-    ModelRc::new(VecModel::from(cols))
+    list(cols)
 }
 
 /// Splits the app cards by label, in the order Safe to remove, Likely
@@ -442,7 +441,6 @@ fn columns(cards: &[AppCard], n: usize) -> ModelRc<Column> {
 /// a folded section of their own; Possible leftovers, Protected and Developer caches
 /// start folded. `cached` is what those caches take together.
 fn sections(cards: Vec<AppCard>, cached: u64) -> Vec<Section> {
-    let model = |v: Vec<AppCard>| ModelRc::new(VecModel::from(v));
     let of = |lvl: i32, small: Option<bool>| -> Vec<AppCard> {
         cards
             .iter()
@@ -523,7 +521,7 @@ fn sections(cards: Vec<AppCard>, cached: u64) -> Vec<Section> {
                 cols2: columns(&mine, 2),
                 cols3: columns(&mine, 3),
                 cols4: columns(&mine, 4),
-                cards: model(mine),
+                cards: list(mine),
             }
         })
         .collect()
