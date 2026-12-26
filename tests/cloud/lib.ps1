@@ -337,7 +337,9 @@ function Answer-Windows($done, $seconds = 120) {
       try {
         if ($w.Current.ProcessId -in $script:quiet) { continue }
         $all = @($w.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition))
+        # Windows' own kind of buttons, or, in a window that has none, any button that says what it does.
         $buttons = @($all | Where-Object { $_.Current.ClassName -in 'Button', 'TNewButton', 'TButton' -and $_.Current.IsEnabled -and !$_.Current.IsOffscreen })
+        if (!$buttons.Count) { $buttons = @($all | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and $_.Current.Name -match '^(Uninstall|Yes|OK)$' -and $_.Current.IsEnabled }) }
         $pick = $null
         foreach ($n in $order) { $pick = $buttons | Where-Object { ($_.Current.Name -replace '[&<>]', '').Trim() -eq $n } | Select-Object -First 1; if ($pick) { break } }
         if (!$pick) { continue }

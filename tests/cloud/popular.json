@@ -1,0 +1,25 @@
+{
+  "about": "Popular apps for the per-app cloud test. winget fetches each from its publisher and checks it against the SHA-256 in its reviewed manifest. The version is the newest one and is written in the results, because several publishers only offer that. 'licence' marks apps that are not open source: installing one accepts its licence, so only the maintainer may add one here. No app is ever signed in to.",
+  "apps": [
+    { "id": "firefox", "name": "Firefox", "winget": "Mozilla.Firefox", "match": "firefox|mozilla", "main": "^Mozilla Firefox", "run": ["C:\\Program Files\\Mozilla Firefox\\firefox.exe"] },
+    { "id": "libreoffice", "name": "LibreOffice", "winget": "TheDocumentFoundation.LibreOffice", "match": "libreoffice|document ?foundation", "main": "^LibreOffice", "run": ["C:\\Program Files\\LibreOffice\\program\\soffice.exe"] },
+    { "id": "obs", "name": "OBS Studio", "winget": "OBSProject.OBSStudio", "match": "\\bobs\\b|obs-?studio", "main": "^OBS Studio", "run": ["C:\\Program Files\\obs-studio\\bin\\64bit\\obs64.exe"] },
+    { "id": "gimp", "name": "GIMP", "winget": "GIMP.GIMP.3", "match": "\\bgimp", "main": "^GIMP", "run": ["C:\\Program Files\\GIMP*\\bin\\gimp-3*.exe", "%LOCALAPPDATA%\\Programs\\GIMP*\\bin\\gimp-3*.exe"] },
+    { "id": "blender", "name": "Blender", "winget": "BlenderFoundation.Blender", "match": "blender", "main": "^Blender", "run": ["C:\\Program Files\\Blender Foundation\\Blender*\\blender.exe"] },
+    { "id": "audacity", "name": "Audacity", "winget": "Audacity.Audacity", "match": "audacity", "main": "^Audacity", "run": ["C:\\Program Files\\Audacity\\Audacity.exe"] },
+    { "id": "qbittorrent", "name": "qBittorrent", "winget": "qBittorrent.qBittorrent", "match": "qbittorrent", "main": "^qBittorrent", "run": ["C:\\Program Files\\qBittorrent\\qbittorrent.exe"] },
+    { "id": "inkscape", "name": "Inkscape", "winget": "Inkscape.Inkscape", "match": "inkscape", "main": "^Inkscape", "run": ["C:\\Program Files\\Inkscape\\bin\\inkscape.exe"] },
+    { "id": "sharex", "name": "ShareX", "winget": "ShareX.ShareX", "match": "sharex", "main": "^ShareX", "run": ["C:\\Program Files\\ShareX\\ShareX.exe"] },
+    { "id": "githubdesktop", "name": "GitHub Desktop", "winget": "GitHub.GitHubDesktop", "match": "github ?-?desktop", "main": "^GitHub Desktop", "type": "exe", "run": ["%LOCALAPPDATA%\\GitHubDesktop\\GitHubDesktop.exe"] },
+    { "id": "vscodium", "name": "VSCodium", "winget": "VSCodium.VSCodium", "match": "vscodium|codium", "main": "^VSCodium", "scope": "user", "run": ["%LOCALAPPDATA%\\Programs\\VSCodium\\VSCodium.exe"] },
+    { "id": "nanazip", "name": "NanaZip", "winget": "M2Team.NanaZip", "match": "nanazip", "main": "^NanaZip" },
+
+    { "id": "chrome", "name": "Google Chrome", "winget": "Google.Chrome", "licence": true, "match": "chrome|\\bgoogle\\b", "main": "^Google Chrome", "run": ["C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"] },
+    { "id": "vscode", "name": "Visual Studio Code", "winget": "Microsoft.VisualStudioCode", "licence": true, "match": "visual studio code|vs ?code|\\\\code\\b|microsoft vs code", "main": "^Microsoft Visual Studio Code", "scope": "user", "run": ["%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe"] },
+    { "id": "discord", "name": "Discord", "winget": "Discord.Discord", "licence": true, "match": "discord", "main": "^Discord", "run": ["%LOCALAPPDATA%\\Discord\\app-*\\Discord.exe"] },
+    { "id": "spotify", "name": "Spotify", "winget": "Spotify.Spotify", "licence": true, "match": "spotify", "main": "^Spotify", "limited": true, "run": ["%APPDATA%\\Spotify\\Spotify.exe"] },
+    { "id": "zoom", "name": "Zoom", "winget": "Zoom.Zoom", "licence": true, "match": "zoom", "main": "^Zoom", "run": ["C:\\Program Files\\Zoom\\bin\\Zoom.exe", "%APPDATA%\\Zoom\\bin\\Zoom.exe"] },
+    { "id": "steam", "name": "Steam", "winget": "Valve.Steam", "licence": true, "match": "steam|valve", "main": "^Steam$", "run": ["C:\\Program Files (x86)\\Steam\\steam.exe"] },
+    { "id": "epic", "name": "Epic Games Launcher", "winget": "EpicGames.EpicGamesLauncher", "licence": true, "match": "epic ?games|unrealengine|epic online|\\\\epic\\b", "main": "^Epic Games Launcher", "run": ["C:\\Program Files (x86)\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesLauncher.exe", "C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesLauncher.exe"] }
+  ]
+}

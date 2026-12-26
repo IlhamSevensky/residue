@@ -13,20 +13,25 @@ on:
       part:
         description: 'What to test'
         type: choice
-        options: [all, remove, uninstall, record]
+        options: [all, remove, uninstall, record, popular]
         default: all
+      apps:
+        description: 'For popular: ids from tests/cloud/popular.json, with commas (empty: all)'
+        required: false
 
 permissions:
   contents: read
   actions: read
 
-concurrency: cloud-test
+concurrency: cloud-test-${{ inputs.part == 'popular' && 'popular' || 'main' }}
 
 jobs:
   # Cheap Linux minutes, so a typing mistake never costs a Windows run.
   scripts:
     name: Read the test scripts (Linux)
     runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.pick.outputs.apps }}
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@v4
@@ -39,10 +44,16 @@ jobs:
             $e | ForEach-Object { "$($f.Name):$($_.Extent.StartLineNumber) $($_.Message)" }
           }
           if ($bad) { $bad; exit 1 }
+      - id: pick
+        env:
+          WANTED: ${{ inputs.apps }}
+        run: |
+          jq -c --arg w "$WANTED" '[.apps[].id] | if $w == "" then . else map(select(. as $i | $w | split(",") | map(gsub(" "; "")) | index($i))) end' tests/cloud/popular.json | sed 's/^/apps=/' >> "$GITHUB_OUTPUT"
 
   windows:
     name: Real apps (Windows)
     needs: scripts
+    if: inputs.part != 'popular'
     runs-on: windows-latest
     timeout-minutes: 32
     steps:
@@ -98,3 +109,71 @@ jobs:
           git add -A
           git commit -q -m "Cloud test results of run ${{ github.run_id }}"
           git -c credential.helper='!f() { echo username=x; echo "password=$GH_TOKEN"; }; f' push -q -f "https://github.com/${{ github.repository }}" cloud-test-results
+
+  popular:
+    name: ${{ matrix.app }}
+    needs: scripts
+    if: inputs.part == 'popular'
+    runs-on: windows-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.scripts.outputs.apps) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Get the staging build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_RUN: ${{ inputs.ci_run }}
+        run: |
+          $run = $env:CI_RUN
+          if (!$run) { $run = gh run list --workflow ci.yml --branch staging --status success --limit 1 --json databaseId --jq '.[0].databaseId' }
+          gh run download $run --name residue-staging-windows --dir dist
+      - name: Test
+        shell: pwsh
+        timeout-minutes: 30
+        env:
+          APP: ${{ matrix.app }}
+        run: ./tests/cloud/popular.ps1 -App $env:APP -Dist dist -Out cloud-out
+      # Reports and pictures only; the apps' own files never leave the machine.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: popular-${{ matrix.app }}
+          path: cloud-out
+          retention-days: 14
+
+  popular-results:
+    name: Publish the table
+    needs: popular
+    if: always() && needs.popular.result != 'cancelled' && needs.popular.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: repo
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: popular-*
+          path: out
+      - name: Put it on the branch cloud-test-popular
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 repo/tests/cloud/table.py out >> "$GITHUB_STEP_SUMMARY"
+          cd out
+          echo "Run ${{ github.run_id }}" > run.txt
+          git init -q -b cloud-test-popular
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -q -m "Popular apps, run ${{ github.run_id }}"
+          git -c credential.helper='!f() { echo username=x; echo "password=$GH_TOKEN"; }; f' push -q -f "https://github.com/${{ github.repository }}" cloud-test-popular
