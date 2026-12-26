@@ -20,6 +20,12 @@ The pictures show a made-up sample report
 were taken on a Windows build machine that runs as administrator; on your PC the window has Mica behind it
 on Windows 11 22H2 or later, and the text uses your Windows fonts.
 
+| Apps | After an uninstall |
+|---|---|
+| ![Apps screen](docs/images/apps.png) | ![What an app left behind](docs/images/app-left.png) |
+
+The apps in these two are made up as well.
+
 ## What it finds
 
 Residue gives every item one of three labels, by how sure it is that the item

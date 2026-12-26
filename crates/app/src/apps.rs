@@ -223,7 +223,7 @@ fn show_pending(app: &MainWindow) {
             match l.record.state {
                 RecordState::Gone {
                     without_uninstaller: true,
-                } => format!("{name} isn't removed yet. You can go on with its review."),
+                } => format!("You can still review what {name} has on this PC."),
                 _ => format!("{name} was uninstalled. You can still review what it left."),
             }
         })
