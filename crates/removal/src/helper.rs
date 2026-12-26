@@ -60,6 +60,14 @@ impl Watch for Link {
     fn share(&self, done: f32, what: &str) {
         self.say(&FromHelper::Share(done, what.to_string()));
     }
+    fn before_last(&self) -> Result<(), OpError> {
+        self.say(&FromHelper::BeforeLast);
+        let answer = self.pipe.borrow_mut().wait();
+        match answer {
+            Ok(line) if line == GO => Ok(()),
+            _ => Err(OpError::Refused("Stopped.".into())),
+        }
+    }
     fn stop(&self) -> bool {
         match self.pipe.borrow_mut().poll() {
             Ok(Some(line)) if line == STOP => self.stop.set(true),

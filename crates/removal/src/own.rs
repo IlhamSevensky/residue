@@ -10,12 +10,14 @@ use std::path::{Path, PathBuf};
 use residue_core::channel::{self, Channel};
 use residue_core::release::{self, Newest, Version};
 use residue_quarantine::{OpError, Scope};
-use residue_winops::own::{self, Held as HeldFile};
+use residue_winops::own::{self, delete_when_free, Held as HeldFile};
 pub use residue_winops::own::{
-    another_is_open, delete_when_free, free_space, has_machine_part, installed,
-    load_only_windows_own, mark_open, place_in, usual_place, Installed, Open, Place,
+    another_is_open, free_space, has_machine_part, installed, is_running_in, load_only_windows_own,
+    mark_open, place_in, usual_place, Installed, Open, Place,
 };
-pub use residue_winops::rights::{can_ask, open, restart_as_admin, run_if_opening, start_again};
+pub use residue_winops::rights::{
+    can_ask, open, open_program, restart_as_admin, run_if_opening, start_again,
+};
 use residue_winops::{fsops, net};
 
 use crate::engine::{data_dir, Engine};
@@ -24,6 +26,13 @@ use crate::view::Entry;
 
 fn refuse<T>(why: impl Into<String>) -> Result<T, OpError> {
     Err(OpError::Refused(why.into()))
+}
+
+/// Removes what an earlier update of an installed Residue left behind.
+pub fn tidy_up() {
+    if let Some(i) = installed().filter(|i| i.is_this()) {
+        own::sweep(Path::new(&i.dir));
+    }
 }
 
 /// What this program file is.
@@ -91,6 +100,7 @@ pub(crate) fn install_here(
             version: &channel::version(),
             desktop,
             spare,
+            stop: &|| watch.stop(),
         },
         &|done, what| watch.share(done, what),
     )
@@ -279,30 +289,76 @@ pub fn uninstall(role: Role, held: Held, keep: bool, watch: &dyn Watch) -> Resul
         watch.share(0.05, "Restoring your items…");
         settle_store(&engine, Scope::User, Held::Restore, watch)?;
     }
-    if role == Role::Installed || has_machine_part() {
-        let job = Job::Uninstall {
-            held,
-            program: role == Role::Installed,
-            from: std::process::id(),
-        };
-        engine.run(Scope::Machine, job, watch)?;
+    // Data first and the program last, so that an uninstall that was cut off can be
+    // started again from where it is.
+    let ours = || forget_own_part(&engine, held, keep, watch);
+    if role != Role::Installed && !has_machine_part() {
+        return ours();
+    }
+    let job = Job::Uninstall {
+        held,
+        program: role == Role::Installed,
+        from: std::process::id(),
+    };
+    engine
+        .run(Scope::Machine, job, &WithOwnPart { watch, ours: &ours })
+        .map(|_| ())
+}
+
+/// Follows a job, and does this account's part when the job is ready for it.
+struct WithOwnPart<'a> {
+    watch: &'a dyn Watch,
+    ours: &'a dyn Fn() -> Result<(), OpError>,
+}
+
+impl Watch for WithOwnPart<'_> {
+    fn phase(&self, p: Phase) {
+        self.watch.phase(p);
+    }
+    fn share(&self, done: f32, what: &str) {
+        self.watch.share(done, what);
+    }
+    fn before_last(&self) -> Result<(), OpError> {
+        (self.ours)()
+    }
+}
+
+/// Removes what Residue keeps in this account's own folders.
+fn forget_own_part(
+    engine: &Engine,
+    held: Held,
+    keep: bool,
+    watch: &dyn Watch,
+) -> Result<(), OpError> {
+    if another_is_open() {
+        return refuse("Another Residue is open. Close it, then try again.");
     }
     if held == Held::Delete {
-        settle_store(&engine, Scope::User, Held::Delete, watch)?;
+        settle_store(engine, Scope::User, Held::Delete, watch)?;
     }
-    watch.share(0.95, "Removing what Residue keeps…");
+    if held == Held::Stay {
+        return Ok(());
+    }
+    watch.share(0.6, "Removing what Residue keeps…");
     let Some(dir) = data_dir() else { return Ok(()) };
-    let quarantine = dir.join("quarantine");
-    if held != Held::Stay {
-        if !entries(&engine, Scope::User).is_empty() {
-            return refuse("Something is still in Quarantine, so Residue keeps it.");
-        }
-        fsops::delete_tree(&quarantine)?;
-        if !keep {
-            fsops::delete_tree(&dir)?;
-        }
+    if !entries(engine, Scope::User).is_empty() {
+        return refuse("Something is still in Quarantine, so Residue keeps it.");
+    }
+    fsops::delete_tree(&dir.join("quarantine"))?;
+    if !keep {
+        fsops::delete_tree(&dir)?;
     }
     Ok(())
+}
+
+/// A portable Residue deletes its own file once it has ended. An installed one is
+/// taken care of by the administrator's part.
+pub fn delete_own_file(role: Role) -> Result<(), OpError> {
+    if role != Role::Portable {
+        return Ok(());
+    }
+    let me = std::env::current_exe().map_err(|e| OpError::Io(e.to_string()))?;
+    delete_when_free(&me, None)
 }
 
 fn entries(engine: &Engine, scope: Scope) -> Vec<Entry> {
@@ -383,20 +439,24 @@ pub(crate) fn uninstall_here(
     from: u32,
     watch: &dyn Watch,
 ) -> Result<(), OpError> {
-    settle_store(engine, Scope::Machine, held, watch)?;
-    if program {
-        let Some(i) = installed() else {
-            return refuse("Residue is not in Installed apps any more.");
-        };
-        let me = std::process::id();
-        own::uninstall(&i, &[from, me], &|done, what| {
-            watch.share(0.1 + 0.8 * done, what)
-        })?;
+    let program = match (program, installed()) {
+        (true, None) => return refuse("Residue is not in Installed apps any more."),
+        (true, there) => there,
+        (false, _) => None,
+    };
+    if let Some(i) = &program {
+        watch.share(0.1, "Closing Residue…");
+        own::close_installed(i, &[from, std::process::id()])?;
     }
+    settle_store(engine, Scope::Machine, held, watch)?;
     if entries(engine, Scope::Machine).is_empty() {
         own::forget_machine_part()?;
     }
-    Ok(())
+    watch.before_last()?;
+    match &program {
+        Some(i) => own::uninstall(i, &|done, what| watch.share(done, what)),
+        None => Ok(()),
+    }
 }
 
 /// The command lines without a window, for tools that manage many PCs.
@@ -406,6 +466,7 @@ pub enum Quiet {
         desktop: bool,
         spare: Vec<u32>,
     },
+    Update,
     Uninstall {
         held: Held,
         keep: bool,
@@ -434,8 +495,11 @@ pub fn quiet_job(role: Role, args: &[String]) -> Result<Option<(Quiet, Option<Pa
             result,
         )));
     }
-    if role != Role::Installed || !has("--uninstall") {
-        return Err("--quiet goes with a setup file, or with --uninstall.".into());
+    if role == Role::Installed && has("--update") {
+        return Ok(Some((Quiet::Update, result)));
+    }
+    if role == Role::Setup || !has("--uninstall") {
+        return Err("--quiet goes with a setup file, --update or --uninstall.".into());
     }
     let held = match (has("--restore-quarantine"), has("--delete-quarantine")) {
         (true, true) => return Err("Choose one: restore or delete.".into()),
@@ -466,7 +530,10 @@ pub fn run_quiet(role: Role, job: Quiet, result: Option<PathBuf>) -> i32 {
                 install(&dir, desktop, &Silent)
             }
         }
-        Quiet::Uninstall { held, keep } => uninstall(role, held, keep, &Silent),
+        Quiet::Update => update(&Silent),
+        Quiet::Uninstall { held, keep } => {
+            uninstall(role, held, keep, &Silent).and_then(|()| delete_own_file(role))
+        }
     };
     match done {
         Ok(()) => 0,
@@ -509,7 +576,10 @@ mod tests {
         let both = "--uninstall --quiet --restore-quarantine --delete-quarantine";
         assert!(read(Role::Installed, both).is_err());
         assert!(matches!(read(Role::Installed, "--uninstall"), Ok(None)));
-        assert!(read(Role::Portable, "--uninstall --quiet").is_err());
+        assert!(read(Role::Setup, "--uninstall --quiet").is_err());
+        assert!(read(Role::Portable, "--quiet").is_err());
+        let update = read(Role::Installed, "--update --quiet");
+        assert!(matches!(update, Ok(Some((Quiet::Update, None)))));
         let Ok(Some((Quiet::Install { dir, spare, .. }, result))) = read(
             Role::Setup,
             r"--quiet --spare 12,x,16 --dir D:\Apps --result C:\r.txt",

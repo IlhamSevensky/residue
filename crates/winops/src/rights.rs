@@ -219,6 +219,21 @@ pub fn restart_as_admin(args: &str) -> Result<bool, OpError> {
     Ok(crate::launch::shell("runas", &me.to_string_lossy(), args)?.is_some())
 }
 
+/// Starts a program with the desktop's rights when this one has more.
+pub fn open_program(exe: &Path) -> Result<(), OpError> {
+    let path = exe.to_string_lossy();
+    match suspended(&path, &format!("\"{path}\"")) {
+        Some(made) => {
+            let info = made.map_err(from_win)?;
+            let (_process, thread) = (Handle(info.hProcess), Handle(info.hThread));
+            // SAFETY: a live handle of a thread that waits.
+            unsafe { ResumeThread(thread.0) };
+            Ok(())
+        }
+        None => start_again(exe, ""),
+    }
+}
+
 /// Starts a program with the same rights as this one.
 pub fn start_again(exe: &Path, args: &str) -> Result<(), OpError> {
     std::process::Command::new(exe)

@@ -7,6 +7,7 @@
 use std::collections::HashSet;
 
 use residue_core::app::*;
+use residue_core::channel::Channel;
 use residue_core::cmdline::CmdTarget;
 use residue_core::names::{clean_app_name, clean_publisher, is_generic_name};
 use residue_core::paths::{expand_env, file_name, is_judgeable, is_within, normalize, parent};
@@ -129,6 +130,11 @@ pub(crate) fn list(s: &Scan) -> AppList {
             for e in &r.items {
                 let name = e.display_name.trim();
                 if e.is_update || e.system_component || name.is_empty() {
+                    continue;
+                }
+                // Residue removes itself from About, or from Windows' Installed apps.
+                let own = [Channel::Prod, Channel::Staging].map(|c| c.app_name());
+                if own.contains(&e.key_name.as_str()) {
                     continue;
                 }
                 let steam_id = e.key_name.strip_prefix("Steam App ");

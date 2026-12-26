@@ -1,6 +1,7 @@
 //! Windows look and feel: Mica, dark title bar, the system's theme and
-//! animation settings, and relaunching as administrator. Read-only apart from
-//! the app's own window.
+//! animation settings, and its own dialogs. Read-only apart from the app's own window.
+
+use slint::ComponentHandle;
 
 use crate::MainWindow;
 
@@ -42,18 +43,6 @@ mod ffi {
         pub fn SystemParametersInfoW(action: u32, param: u32, value: *mut c_void, ini: u32) -> i32;
     }
 
-    #[link(name = "shell32")]
-    extern "system" {
-        pub fn ShellExecuteW(
-            hwnd: isize,
-            op: *const u16,
-            file: *const u16,
-            params: *const u16,
-            dir: *const u16,
-            show: i32,
-        ) -> isize;
-    }
-
     #[link(name = "ntdll")]
     extern "system" {
         pub fn RtlGetVersion(info: *mut OsVersionInfoW) -> i32;
@@ -78,7 +67,6 @@ mod ffi {
     pub const SPI_GETCLIENTAREAANIMATION: u32 = 0x1042;
     pub const HKEY_CURRENT_USER: isize = 0x8000_0001u32 as i32 as isize;
     pub const RRF_RT_REG_DWORD: u32 = 0x10;
-    pub const SW_SHOWNORMAL: i32 = 1;
 
     pub fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -86,9 +74,8 @@ mod ffi {
 }
 
 #[cfg(windows)]
-fn hwnd(app: &MainWindow) -> Option<isize> {
+fn hwnd<T: ComponentHandle>(app: &T) -> Option<isize> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    use slint::ComponentHandle;
     let handle = app.window().window_handle();
     match handle.window_handle().ok()?.as_raw() {
         RawWindowHandle::Win32(h) => Some(h.hwnd.get()),
@@ -121,7 +108,7 @@ pub fn mica_supported() -> bool {
 /// Applies Mica (when `mica`) and the title bar colour. Returns whether Windows
 /// accepted Mica, so the window can fall back to its own fill.
 #[cfg(windows)]
-pub fn apply_effects(app: &MainWindow, dark: bool, mica: bool) -> bool {
+pub fn apply_effects<T: ComponentHandle>(app: &T, dark: bool, mica: bool) -> bool {
     use ffi::*;
     let Some(h) = hwnd(app) else { return false };
     let dark = dark as u32;
@@ -154,7 +141,7 @@ pub fn apply_effects(app: &MainWindow, dark: bool, mica: bool) -> bool {
 }
 
 #[cfg(not(windows))]
-pub fn apply_effects(_app: &MainWindow, _dark: bool, _mica: bool) -> bool {
+pub fn apply_effects<T: ComponentHandle>(_app: &T, _dark: bool, _mica: bool) -> bool {
     false
 }
 
@@ -205,34 +192,6 @@ pub fn apps_use_dark() -> Option<bool> {
 #[cfg(not(windows))]
 pub fn apps_use_dark() -> Option<bool> {
     std::env::var_os("RESIDUE_PREVIEW_LIGHT").map(|_| false)
-}
-
-/// Starts this program again as administrator (Windows asks first). Returns
-/// whether it started, so this instance can close.
-#[cfg(windows)]
-pub fn relaunch_as_admin() -> bool {
-    let Ok(exe) = std::env::current_exe() else {
-        return false;
-    };
-    let op = ffi::wide("runas");
-    let file = ffi::wide(&exe.to_string_lossy());
-    // SAFETY: all strings are NUL-terminated and live through the call.
-    let r = unsafe {
-        ffi::ShellExecuteW(
-            0,
-            op.as_ptr(),
-            file.as_ptr(),
-            core::ptr::null(),
-            core::ptr::null(),
-            ffi::SW_SHOWNORMAL,
-        )
-    };
-    r > 32
-}
-
-#[cfg(not(windows))]
-pub fn relaunch_as_admin() -> bool {
-    false
 }
 
 /// Asks where to save, with Windows' own Save As dialog. Starts in `folder`
@@ -367,44 +326,61 @@ pub fn show_in_explorer(path: &std::path::Path) {
 
 /// Opens a folder in File Explorer.
 pub fn open_folder(path: &std::path::Path) {
-    #[cfg(windows)]
     if path.is_dir() {
-        let (verb, path) = (ffi::wide("explore"), ffi::wide(&path.to_string_lossy()));
-        // SAFETY: both strings are zero-terminated and outlive the call.
-        unsafe {
-            ffi::ShellExecuteW(
-                0,
-                verb.as_ptr(),
-                path.as_ptr(),
-                std::ptr::null(),
-                std::ptr::null(),
-                ffi::SW_SHOWNORMAL,
-            );
-        }
+        let _ = crate::own::open(&path.to_string_lossy());
     }
-    #[cfg(not(windows))]
-    let _ = path;
 }
 
 /// Opens one of Residue's own fixed links in the browser.
 pub fn open_page(url: &'static str) {
-    #[cfg(windows)]
-    {
-        let (verb, url) = (ffi::wide("open"), ffi::wide(url));
-        // SAFETY: both strings are zero-terminated and outlive the call.
-        unsafe {
-            ffi::ShellExecuteW(
-                0,
-                verb.as_ptr(),
-                url.as_ptr(),
-                std::ptr::null(),
-                std::ptr::null(),
-                ffi::SW_SHOWNORMAL,
-            );
+    let _ = crate::own::open(url);
+}
+
+/// Asks for a folder, with Windows' own dialog, starting near `from`. None when it is
+/// cancelled.
+#[cfg(windows)]
+pub fn ask_folder<T: ComponentHandle>(
+    app: &T,
+    from: &std::path::Path,
+) -> Option<std::path::PathBuf> {
+    use windows::core::HSTRING;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::System::Com::*;
+    use windows::Win32::UI::Shell::*;
+    let owner = hwnd(app).map(|h| HWND(h as _));
+    // SAFETY: COM calls on this (UI) thread; every string outlives its call.
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let dialog: IFileOpenDialog =
+            CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let _ = dialog.SetTitle(&HSTRING::from("Choose where to install Residue"));
+        if let Ok(opts) = dialog.GetOptions() {
+            let _ = dialog.SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
         }
+        let near = from.ancestors().find(|p| p.is_dir());
+        let item = near.and_then(|p| {
+            SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(p.as_os_str()), None)
+                .ok()
+        });
+        if let Some(item) = item {
+            let _ = dialog.SetFolder(&item);
+        }
+        dialog.Show(owner).ok()?;
+        let item = dialog.GetResult().ok()?;
+        let raw = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let path = raw.to_string().ok();
+        CoTaskMemFree(Some(raw.0 as _));
+        path.map(std::path::PathBuf::from)
     }
-    #[cfg(not(windows))]
-    let _ = url;
+}
+
+#[cfg(not(windows))]
+pub fn ask_folder<T: ComponentHandle>(
+    _app: &T,
+    _from: &std::path::Path,
+) -> Option<std::path::PathBuf> {
+    let next = std::env::var("RESIDUE_PREVIEW_FOLDER").unwrap_or(r"D:\Apps".into());
+    Some(next.into())
 }
 
 /// Year, month, day, hour and minute of a UTC time, on this PC's clock.

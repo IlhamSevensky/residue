@@ -139,6 +139,12 @@ enum Command {
 fn main() -> Result<()> {
     use clap::{CommandFactory, FromArgMatches};
     #[cfg(windows)]
+    residue_removal::own::load_only_windows_own(false);
+    #[cfg(windows)]
+    if let Some(code) = residue_removal::own::run_if_opening() {
+        std::process::exit(code);
+    }
+    #[cfg(windows)]
     if let Some(code) = residue_removal::run_if_helper() {
         std::process::exit(code);
     }

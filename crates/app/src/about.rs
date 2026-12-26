@@ -1,6 +1,7 @@
 //! About, What's new and the remembered folders.
 
 use residue_core::channel::Channel;
+use residue_core::release::Version;
 use serde::Deserialize;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -48,7 +49,19 @@ fn text(v: Vec<String>) -> ModelRc<SharedString> {
 }
 
 fn news(channel: Channel) -> Vec<News> {
-    let all = releases(channel);
+    to_show(releases(channel))
+}
+
+/// The released versions after `mine` in another version's `whats-new.json`.
+pub fn news_after(text: &str, mine: Version) -> Vec<News> {
+    let Ok(file) = serde_json::from_str::<File>(text) else {
+        return Vec::new();
+    };
+    let newer = |r: &Release| r.released && Version::parse(&r.version).is_some_and(|v| v > mine);
+    to_show(file.releases.into_iter().filter(newer).collect())
+}
+
+fn to_show(all: Vec<Release>) -> Vec<News> {
     let first = !all.iter().any(|r| r.released);
     let one = |r: Release| {
         let parts = [
@@ -162,6 +175,24 @@ mod tests {
             assert!(lines.iter().any(|l| !l.is_empty()), "{}", r.version);
             assert!(!r.released || r.date.is_some(), "{}", r.version);
         }
+    }
+
+    #[test]
+    fn only_newer_released_versions_are_told_about() {
+        let r = |v: &str, released: bool| {
+            format!(r#"{{"version":"{v}","released":{released},"date":null,"added":["x"]}}"#)
+        };
+        let text = format!(
+            r#"{{"releases":[{},{},{},{}]}}"#,
+            r("0.4.0", false),
+            r("0.3.0", true),
+            r("0.2.0", true),
+            r("0.1.0", true)
+        );
+        let news = news_after(&text, Version([0, 1, 0]));
+        let titles: Vec<_> = news.iter().map(|n| n.title.to_string()).collect();
+        assert_eq!(titles, ["Version 0.3.0", "Version 0.2.0"]);
+        assert!(news_after("no", Version([0, 1, 0])).is_empty());
     }
 
     #[test]

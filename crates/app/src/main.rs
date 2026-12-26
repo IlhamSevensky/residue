@@ -14,11 +14,23 @@ use slint::ComponentHandle;
 mod about;
 mod apps;
 mod desk;
+mod own;
 mod recording;
 mod removal;
 mod results;
+mod setup;
 mod tape;
+mod updates;
 mod win;
+
+/// Tells a Residue that it was started with the rights it should have, so that it
+/// doesn't ask Windows for more.
+pub const AS_IS: &str = "--as-is";
+
+/// Whether something is going on that an update or a removal would break.
+fn is_working(app: &MainWindow) -> bool {
+    app.get_screen() == 1 || removal::is_busy() || recording::is_on() || apps::is_uninstalling()
+}
 
 /// %LOCALAPPDATA%\Residue (or Residue Staging): reports and owner history.
 fn data_dir() -> Option<PathBuf> {
@@ -46,7 +58,18 @@ fn elevated() -> bool {
 
 #[cfg(not(windows))]
 fn elevated() -> bool {
-    false
+    own::is_elevated()
+}
+
+/// Asks Windows to start Residue again as administrator, when it doesn't run as one,
+/// the person wants that, and their account is an administrator's. Returns whether it
+/// started, so this one can end. After a no it goes on with what it may do.
+fn starts_as_admin(args: &[String]) -> bool {
+    !args.iter().any(|a| a == AS_IS)
+        && !elevated()
+        && own::can_ask()
+        && updates::settings().start_as_admin
+        && own::restart_as_admin(AS_IS).unwrap_or(false)
 }
 
 /// Turns on see-through dialogs where the renderer can blur what is behind
@@ -84,6 +107,8 @@ fn use_glass_where_it_blurs(app: &MainWindow) {
 }
 
 fn main() -> Result<(), slint::PlatformError> {
+    #[cfg(windows)]
+    own::load_only_windows_own(false);
     // Started by Windows as administrator for one job: no window then.
     #[cfg(windows)]
     if let Some(code) = residue_removal::run_if_helper() {
@@ -93,6 +118,23 @@ fn main() -> Result<(), slint::PlatformError> {
     if let Some(code) = residue_record::run_if_recorder() {
         std::process::exit(code);
     }
+    #[cfg(windows)]
+    if let Some(code) = own::run_if_opening() {
+        std::process::exit(code);
+    }
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let role = own::role();
+    #[cfg(windows)]
+    match own::quiet_job(role, &args) {
+        Ok(None) => {}
+        Ok(Some((job, result))) => std::process::exit(own::run_quiet(role, job, result)),
+        Err(_) => std::process::exit(2),
+    }
+    let removing = args.iter().any(|a| a == "--uninstall") && role == own::Role::Installed;
+    let own_window = role == own::Role::Setup || removing;
+    if !own_window && starts_as_admin(&args) {
+        return Ok(());
+    }
     // OpenGL (FemtoVG) in an opaque window: Windows draws Mica behind it.
     #[cfg(windows)]
     slint::BackendSelector::new()
@@ -100,6 +142,16 @@ fn main() -> Result<(), slint::PlatformError> {
         .renderer_name("femtovg".into())
         .with_winit_window_attributes_hook(|a| a.with_transparent(false))
         .select()?;
+
+    if own_window {
+        return setup::run(removing);
+    }
+    // Setup and other copies see that this one is open.
+    let _mark = own::mark_open();
+    #[cfg(windows)]
+    if elevated() && !own::another_is_open() {
+        own::tidy_up();
+    }
 
     let app = MainWindow::new()?;
     let channel = Channel::current();
@@ -213,12 +265,29 @@ fn main() -> Result<(), slint::PlatformError> {
     }
     app.on_run_as_admin(|| {
         // A recording would end with this window.
-        if !recording::is_on() && win::relaunch_as_admin() {
+        if !recording::is_on() && own::restart_as_admin(AS_IS).unwrap_or(false) {
             let _ = slint::quit_event_loop();
         }
     });
 
+    app.global::<About>().set_kind(
+        match role {
+            own::Role::Installed => "Installed",
+            _ => "Portable",
+        }
+        .into(),
+    );
     about::connect(&app);
+    updates::connect(&app);
+    setup::connect(&app);
+    {
+        let weak = app.as_weak();
+        app.global::<Setup>().on_retry(move || {
+            if let Some(app) = weak.upgrade() {
+                setup::retry(&app);
+            }
+        });
+    }
     removal::connect(&app);
     apps::connect(&app);
     recording::connect(&app);
@@ -226,7 +295,11 @@ fn main() -> Result<(), slint::PlatformError> {
         let weak = app.as_weak();
         app.window()
             .on_close_requested(move || match weak.upgrade() {
-                Some(app) if removal::keeps_open(&app) || recording::keeps_open(&app) => {
+                Some(app)
+                    if removal::keeps_open(&app)
+                        || recording::keeps_open(&app)
+                        || setup::keeps_open(&app) =>
+                {
                     slint::CloseRequestResponse::KeepWindowShown
                 }
                 _ => slint::CloseRequestResponse::HideWindow,

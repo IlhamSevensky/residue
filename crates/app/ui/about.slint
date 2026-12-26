@@ -1,7 +1,7 @@
 // About, What's new and the folders Residue remembers: dialogs over the window.
 
 import { AboutSlint, ScrollView } from "std-widgets.slint";
-import { Ui, P, Pill, GhostButton, PrimaryButton } from "theme.slint";
+import { Ui, P, Pill, GhostButton, PrimaryButton, Bar } from "theme.slint";
 import { Dialog, Title, Body, PathText } from "removal.slint";
 
 // One version's worth of news.
@@ -25,13 +25,37 @@ export struct Remembered {
 }
 
 export global About {
-    // 0 closed, 1 About, 2 What's new, 3 remembered folders
+    // 0 closed, 1 About, 2 What's new, 3 remembered folders, 4 what the new version has
     in-out property <int> open;
     in property <[News]> news;
     // Something new since this person last looked.
     in property <bool> unread;
     in property <[Remembered]> remembered;
     in property <string> data-folder;
+    // Installed or portable, in a word.
+    in property <string> kind;
+    // Choices that are kept.
+    in property <bool> auto-check;
+    in property <bool> as-admin;
+    // Whether this build looks for new versions at all.
+    in property <bool> can-update;
+    in property <bool> checking;
+    // Residue is in the middle of something, so it can't be updated or removed now.
+    in-out property <bool> working;
+    // What the last look found, in words.
+    in property <string> check-note;
+    // The new version to tell about on the start screen; empty when there is none.
+    in property <string> new-version;
+    // What is new in the version that isn't installed yet.
+    in property <[News]> coming;
+    in property <string> coming-note;
+    callback set-auto-check(bool);
+    callback set-as-admin(bool);
+    callback check-now();
+    callback update();
+    callback later();
+    callback show-coming();
+    callback remove();
     callback show-news();
     callback show-remembered();
     callback forget-remembered();
@@ -49,9 +73,64 @@ component Bullet inherits HorizontalLayout {
     Body { horizontal-stretch: 1; text: root.text; color: P.tx; }
 }
 
+export component Switch inherits Rectangle {
+    in property <bool> on;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback toggled();
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.toggled(); } }
+    width: 42px;
+    height: 22px;
+    border-radius: 11px;
+    opacity: root.enabled ? 1 : 0.5;
+    background: root.on ? P.ac : P.lob;
+    border-width: root.on ? 0px : 1px;
+    border-color: P.tx2;
+    animate background { duration: 150ms; enabled: Ui.motion; }
+    Rectangle {
+        x: root.on ? 23px : 3px;
+        animate x { duration: 150ms; easing: ease-out; enabled: Ui.motion; }
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: root.on ? P.onac : P.tx2;
+    }
+    TouchArea {
+        enabled: root.enabled;
+        clicked => { root.toggled(); }
+    }
+}
+
+// A choice with a line about what it does, and a switch.
+component Setting inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> text;
+    in property <bool> on;
+    in property <bool> enabled: true;
+    callback toggled();
+    spacing: 14px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: 2px;
+        Text { text: root.title; font-size: 14px; font-weight: 600; color: P.tx; wrap: word-wrap; min-width: 0px; }
+        Text { text: root.text; font-size: 12px; color: P.tx2; wrap: word-wrap; min-width: 0px; }
+    }
+    VerticalLayout {
+        alignment: center;
+        Switch { on: root.on; label: root.title; enabled: root.enabled; toggled => { root.toggled(); } }
+    }
+}
+
+component Line inherits Rectangle { height: 1px; background: P.ln; }
+
 component AboutBox inherits Dialog {
     label: "About " + Ui.app-name;
-    wanted: 540px;
+    wanted: 600px;
     HorizontalLayout {
         spacing: 14px;
         Image {
@@ -63,42 +142,108 @@ component AboutBox inherits Dialog {
             alignment: center;
             horizontal-stretch: 1;
             Title { text: Ui.app-name; }
-            Body { text: "Version " + Ui.version; font-size: 13px; }
+            Body { text: "Version " + Ui.version + (About.kind == "" ? "" : " · " + About.kind); font-size: 13px; }
         }
-    }
-    Body { text: "Finds files and settings left behind by removed apps. Items you remove wait in Quarantine until you restore or delete them."; }
-    if Ui.staging: Body {
-        text: "Test build. It uses a separate data folder from Residue.";
-        font-size: 13px;
-        color: P.mdt;
-    }
-    HorizontalLayout {
-        spacing: 10px;
-        alignment: start;
-        if About.news.length > 0: GhostButton {
-            text: "What's new";
-            clicked => { About.show-news(); }
-        }
-        GhostButton {
-            text: "Remembered folders";
-            clicked => { About.show-remembered(); }
-        }
-    }
-    Body { text: "Data folder: " + About.data-folder; font-size: 12px; }
-    Body { text: "MIT License. Third-party notices are in THIRD_PARTY_NOTICES.md in the source."; font-size: 12px; }
-    HorizontalLayout {
-        spacing: 10px;
-        Body { horizontal-stretch: 1; text: "The list of known apps is adapted from Winapp2 by its contributors (CC BY-SA 4.0)."; font-size: 12px; vertical-alignment: center; }
-        VerticalLayout {
+        if About.news.length > 0: VerticalLayout {
             alignment: center;
             GhostButton {
-                text: "Open Winapp2";
-                label: "Open the Winapp2 project in the browser";
-                clicked => { About.open-known-apps(); }
+                text: "What's new";
+                clicked => { About.show-news(); }
             }
         }
     }
-    HorizontalLayout { alignment: start; AboutSlint { width: 170px; } }
+    list := ScrollView {
+        content-width: self.visible-width;
+        // As much as the window has room for, then it scrolls.
+        preferred-height: min(box.preferred-height, root.height - 230px);
+        min-height: 60px;
+        box := VerticalLayout {
+            width: list.visible-width;
+            alignment: start;
+            padding-right: 14px;
+            spacing: 16px;
+            Body { text: "Finds files and settings left behind by removed apps. Items you remove wait in Quarantine until you restore or delete them."; }
+            if Ui.staging: Body {
+                text: "Test build. It uses a separate data folder from Residue.";
+                font-size: 13px;
+                color: P.mdt;
+            }
+            Bar {
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 14px;
+                    Setting {
+                        title: "Check for updates automatically";
+                        text: About.can-update ? "At most once a day. Only asks GitHub for the newest version; nothing about this PC is sent." : "Test builds don't look for updates, because they have no releases.";
+                        on: About.auto-check && About.can-update;
+                        enabled: About.can-update;
+                        toggled => { About.set-auto-check(!About.auto-check); }
+                    }
+                    if About.can-update: HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        GhostButton { text: "Check now"; enabled: !About.checking; clicked => { About.check-now(); } }
+                        Text { text: About.checking ? "Asking GitHub…" : About.check-note; font-size: 13px; color: P.tx2; vertical-alignment: center; wrap: word-wrap; }
+                    }
+                    Line { }
+                    Setting {
+                        title: "Always start as administrator";
+                        text: "Windows asks once when Residue opens. Without it, some places can't be scanned.";
+                        on: About.as-admin;
+                        toggled => { About.set-as-admin(!About.as-admin); }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 14px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 2px;
+                    Text { text: "Remembered folders"; font-size: 14px; font-weight: 600; color: P.tx; }
+                    Text { text: "Which installed app uses which folder, for later scans."; font-size: 12px; color: P.tx2; wrap: word-wrap; min-width: 0px; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    GhostButton { text: "Show"; label: "Show the remembered folders"; clicked => { About.show-remembered(); } }
+                }
+            }
+            Line { }
+            HorizontalLayout {
+                spacing: 14px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 2px;
+                    Text { text: "Remove Residue from this PC"; font-size: 14px; font-weight: 600; color: P.tx; }
+                    Text { text: "Deletes this program and everything it keeps. Asks first when Quarantine isn't empty."; font-size: 12px; color: P.tx2; wrap: word-wrap; min-width: 0px; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    GhostButton { text: "Remove…"; clicked => { About.remove(); } }
+                }
+            }
+            if About.working: Body {
+                text: "Residue is still working. Let it finish, then try again.";
+                font-size: 13px;
+                color: P.mdt;
+            }
+            Line { }
+            Body { text: "Data folder: " + About.data-folder; font-size: 12px; }
+            Body { text: "MIT License. Third-party notices are in THIRD_PARTY_NOTICES.md in the source."; font-size: 12px; }
+            HorizontalLayout {
+                spacing: 10px;
+                Body { horizontal-stretch: 1; text: "The list of known apps is adapted from Winapp2 by its contributors (CC BY-SA 4.0)."; font-size: 12px; vertical-alignment: center; }
+                VerticalLayout {
+                    alignment: center;
+                    GhostButton {
+                        text: "Open Winapp2";
+                        label: "Open the Winapp2 project in the browser";
+                        clicked => { About.open-known-apps(); }
+                    }
+                }
+            }
+            HorizontalLayout { alignment: start; AboutSlint { width: 170px; } }
+        }
+    }
     HorizontalLayout {
         alignment: end;
         GhostButton { text: "Close"; clicked => { root.dismiss(); } }
@@ -106,9 +251,14 @@ component AboutBox inherits Dialog {
 }
 
 component NewsBox inherits Dialog {
-    label: "What's new";
+    in property <[News]> news;
+    in property <string> heading: "What's new";
+    // Shown instead of an empty list.
+    in property <string> note;
+    label: root.heading;
     wanted: 600px;
-    Title { text: "What's new"; }
+    Title { text: root.heading; }
+    if root.note != "": Body { text: root.note; }
     list := ScrollView {
         content-width: self.visible-width;
         preferred-height: min(box.preferred-height, 420px);
@@ -118,7 +268,7 @@ component NewsBox inherits Dialog {
             alignment: start;
             padding-right: 14px;
             spacing: 22px;
-            for n in About.news: VerticalLayout {
+            for n in root.news: VerticalLayout {
                 spacing: 12px;
                 HorizontalLayout {
                     spacing: 10px;
@@ -188,6 +338,7 @@ component RememberedBox inherits Dialog {
 
 export component AboutDialogs inherits Rectangle {
     if About.open == 1: AboutBox { width: root.width; height: root.height; dismiss => { About.open = 0; } }
-    if About.open == 2: NewsBox { width: root.width; height: root.height; dismiss => { About.open = 0; } }
+    if About.open == 2: NewsBox { news: About.news; width: root.width; height: root.height; dismiss => { About.open = 0; } }
+    if About.open == 4: NewsBox { news: About.coming; heading: "What's new in Residue " + About.new-version; note: About.coming-note; width: root.width; height: root.height; dismiss => { About.open = 0; } }
     if About.open == 3: RememberedBox { width: root.width; height: root.height; dismiss => { About.open = 0; } }
 }

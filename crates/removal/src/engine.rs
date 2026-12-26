@@ -211,7 +211,7 @@ impl Engine {
         Engine {
             allow: allow_list(),
             profile: folder("USERPROFILE").unwrap_or_default(),
-            elevated: residue_winsys::WindowsView::new().is_elevated(),
+            elevated: residue_winsys::WindowsView::new().is_elevated() && !helper_for_test(),
             own_account: account::is_desktop_user(),
         }
     }
@@ -609,6 +609,7 @@ impl Engine {
         helper.pipe.send(&text)?;
         let stopped = Cell::new(false);
         let last = RefCell::new(None);
+        let mut ours = None;
         loop {
             if watch.stop() && !stopped.replace(true) {
                 let _ = helper.pipe.send(STOP);
@@ -621,7 +622,11 @@ impl Engine {
                         *last.borrow_mut() = Some(m);
                     }
                     Ok(FromHelper::Share(done, what)) => watch.share(done, &what),
-                    Ok(FromHelper::Done(r)) => return r,
+                    Ok(FromHelper::BeforeLast) => {
+                        ours = watch.before_last().err();
+                        helper.pipe.send(if ours.is_none() { GO } else { STOP })?;
+                    }
+                    Ok(FromHelper::Done(r)) => return ours.map_or(r, Err),
                     Err(_) => return Err(lost("the administrator step")),
                 },
                 Ok(None) if helper.is_running() => {
@@ -721,6 +726,14 @@ fn crash_for_test(step: Step) {
         std::process::exit(99);
     }
     let _ = step;
+}
+
+/// Debug builds use the administrator helper where it isn't needed when a test asks
+/// for it. The helper itself has to know that it is an administrator.
+fn helper_for_test() -> bool {
+    cfg!(debug_assertions)
+        && std::env::var_os("RESIDUE_USE_HELPER").is_some()
+        && std::env::args().nth(1).as_deref() != Some(crate::HELPER_ARG)
 }
 
 fn new_group() -> String {

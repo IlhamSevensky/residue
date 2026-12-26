@@ -1,0 +1,591 @@
+//! Residue's own setup from start to end, with the real program: install, replace,
+//! update from a made-up GitHub, go back when something fails, and leave nothing
+//! behind. It installs for real, so it only runs where `RESIDUE_PLANT_TESTS=1` is set
+//! (CI). `RESIDUE_USE_HELPER` makes the program ask its administrator helper, as it
+//! does for someone who isn't running it as administrator.
+#![cfg(windows)]
+
+use std::collections::HashMap;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use residue_core::release;
+use residue_removal::{own, Engine, Entry, Picked, Quiet};
+use winreg::enums::*;
+use winreg::RegKey;
+
+const NAME: &str = "Residue Staging";
+const EXE: &str = "residue-staging.exe";
+
+fn var(n: &str) -> PathBuf {
+    PathBuf::from(std::env::var(n).unwrap())
+}
+
+fn powershell(script: &str) -> String {
+    let out = Command::new("powershell")
+        .args(["-NoProfile", "-Command", script])
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let errors = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{script}\n{text}\n{errors}");
+    text
+}
+
+/// Exit code and what the program said.
+fn run(exe: &Path, args: &[&str], env: &[(&str, &str)]) -> (i32, String) {
+    let said = var("TEMP").join("residue-setup-said.txt");
+    let _ = std::fs::remove_file(&said);
+    let start = Instant::now();
+    let code = Command::new(exe)
+        .args(args)
+        .arg("--result")
+        .arg(&said)
+        .envs(env.iter().copied())
+        .status()
+        .unwrap()
+        .code()
+        .unwrap_or(-1);
+    let said = std::fs::read_to_string(said).unwrap_or_default();
+    println!(
+        "{} {args:?} {env:?}: {code} {said:?} in {:.1} s",
+        exe.file_name().unwrap().to_string_lossy(),
+        start.elapsed().as_secs_f32()
+    );
+    (code, said)
+}
+
+fn entry() -> Option<RegKey> {
+    let key = format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{NAME}");
+    RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(key).ok()
+}
+
+fn said_there(name: &str) -> String {
+    entry()
+        .and_then(|k| k.get_value::<String, _>(name).ok())
+        .unwrap_or_default()
+}
+
+fn start_menu() -> PathBuf {
+    var("ProgramData").join(format!(r"Microsoft\Windows\Start Menu\Programs\{NAME}.lnk"))
+}
+
+fn desktop() -> PathBuf {
+    var("PUBLIC").join(format!(r"Desktop\{NAME}.lnk"))
+}
+
+fn names_in(dir: &Path) -> Vec<String> {
+    let mut all: Vec<String> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    all.sort();
+    all
+}
+
+/// A program's own file goes a moment after it has ended.
+fn gone_soon(path: &Path) {
+    let start = Instant::now();
+    while path.exists() {
+        assert!(
+            start.elapsed() < Duration::from_secs(40),
+            "{} is still there: {:?}",
+            path.display(),
+            names_in(path)
+        );
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
+fn no_program(dir: &Path) {
+    gone_soon(dir);
+    assert!(entry().is_none(), "still in Installed apps");
+    assert!(!start_menu().exists() && !desktop().exists(), "a shortcut");
+}
+
+fn no_data() {
+    for base in ["LOCALAPPDATA", "ProgramData"] {
+        let dir = var(base).join(NAME);
+        assert!(!dir.exists(), "{}: {:?}", dir.display(), names_in(&dir));
+    }
+    let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+    assert!(hklm.open_subkey(format!(r"SOFTWARE\{NAME}")).is_err());
+}
+
+/// Whether ordinary programs may not change anything in the folder.
+fn is_locked(dir: &Path) {
+    let acl = powershell(&format!(
+        "(Get-Acl -LiteralPath '{}').Access | ForEach-Object {{ \"$($_.IdentityReference)=$($_.FileSystemRights)\" }}",
+        dir.display()
+    ));
+    println!("{}: {}", dir.display(), acl.replace("\r\n", "; "));
+    for line in acl.lines() {
+        let trusted = ["Administrators", "SYSTEM", "TrustedInstaller"];
+        assert!(
+            trusted.iter().any(|t| line.contains(t)) || line.contains("ReadAndExecute"),
+            "{line}"
+        );
+    }
+}
+
+/// Answers like GitHub does, for as long as the test runs.
+struct GitHub {
+    base: String,
+    pages: Arc<Mutex<HashMap<String, Vec<u8>>>>,
+}
+
+impl GitHub {
+    fn new() -> Self {
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", server.local_addr().unwrap());
+        let pages: Arc<Mutex<HashMap<String, Vec<u8>>>> = Arc::default();
+        let serve = pages.clone();
+        std::thread::spawn(move || {
+            for mut c in server.incoming().flatten() {
+                let mut asked = Vec::new();
+                let mut buf = [0u8; 4096];
+                while !asked.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match c.read(&mut buf) {
+                        Ok(n) if n > 0 => asked.extend_from_slice(&buf[..n]),
+                        _ => break,
+                    }
+                }
+                let asked = String::from_utf8_lossy(&asked).into_owned();
+                println!("asked: {}", asked.replace("\r\n", " | "));
+                let path = asked.split(' ').nth(1).unwrap_or_default().to_string();
+                let body = serve.lock().unwrap().get(&path).cloned();
+                let status = if body.is_some() {
+                    "200 OK"
+                } else {
+                    "404 Not Found"
+                };
+                let body = body.unwrap_or_default();
+                let head = format!(
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = c.write_all(head.as_bytes());
+                let _ = c.write_all(&body);
+            }
+        });
+        GitHub { base, pages }
+    }
+
+    /// Publishes `setup` as version 0.2.0; `sent` is what a download gives.
+    fn publish(&self, setup: &[u8], sent: &[u8]) {
+        let v = release::Version::parse("0.2.0").unwrap();
+        let name = release::setup_name(v);
+        let path = format!("/releases/download/v0.2.0/{name}");
+        let answer = serde_json::json!({
+            "tag_name": "v0.2.0",
+            "assets": [{
+                "name": name,
+                "size": setup.len(),
+                "digest": format!("sha256:{}", release::hex(&release::sha256(setup))),
+                "browser_download_url": format!("{}{path}", self.base),
+            }],
+        });
+        let mut pages = self.pages.lock().unwrap();
+        pages.insert("/latest".into(), answer.to_string().into_bytes());
+        pages.insert(path, sent.to_vec());
+    }
+}
+
+/// Puts one folder of the person's own and one of everyone in Quarantine.
+fn fill_quarantine() -> [PathBuf; 2] {
+    let folders = ["LOCALAPPDATA", "ProgramData"].map(|b| var(b).join("ZqLanternKeeper"));
+    for f in &folders {
+        std::fs::create_dir_all(f).unwrap();
+        std::fs::write(f.join("notes.dat"), b"keep me").unwrap();
+    }
+    let report = residue_removal::full_scan(&|_, _| {}).unwrap();
+    let picked: Vec<Picked> = report
+        .findings
+        .iter()
+        .filter(|f| f.target.display().contains("ZqLanternKeeper"))
+        .map(Picked::from)
+        .collect();
+    assert_eq!(picked.len(), 2, "{picked:?}");
+    let out = Engine::new().remove(picked, &Quiet);
+    assert!(out.refused.is_empty(), "{:?}", out.refused);
+    assert_eq!(out.records.len(), 2);
+    assert!(folders.iter().all(|f| !f.exists()));
+    folders
+}
+
+fn held() -> usize {
+    let list = Engine::new().list();
+    let count = |e: &Entry| match e {
+        Entry::Removal(r) => r.held().count(),
+        Entry::Damaged { .. } => 1,
+    };
+    list.iter().map(count).sum()
+}
+
+struct Files {
+    portable: PathBuf,
+    first: PathBuf,
+    second: PathBuf,
+    program: Vec<u8>,
+    newer: Vec<u8>,
+}
+
+fn files(dir: &Path) -> Files {
+    let program = std::fs::read(env!("CARGO_BIN_EXE_residue-app")).unwrap();
+    // The same program with a different fingerprint.
+    let newer = [&program[..], b"a newer Residue"].concat();
+    let f = Files {
+        portable: dir.join("Residue-Portable.exe"),
+        first: dir.join("Residue-Setup-1.exe"),
+        second: dir.join("Residue-Setup-2.exe"),
+        program,
+        newer,
+    };
+    std::fs::write(&f.portable, &f.program).unwrap();
+    std::fs::write(&f.first, release::pack(&f.program)).unwrap();
+    std::fs::write(&f.second, release::pack(&f.newer)).unwrap();
+    f
+}
+
+#[test]
+fn installs_updates_goes_back_and_leaves_nothing() {
+    if std::env::var("RESIDUE_PLANT_TESTS").as_deref() != Ok("1") {
+        return;
+    }
+    let temp = var("TEMP").join("residue own setup");
+    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::create_dir_all(&temp).unwrap();
+    let f = files(&temp);
+    let usual = PathBuf::from(own::usual_place());
+    assert!(own::installed().is_none(), "Residue is installed here");
+    // Whatever other tests of this run left behind.
+    let _ = run(
+        &f.portable,
+        &[
+            "--uninstall",
+            "--quiet",
+            "--remove-data",
+            "--delete-quarantine",
+        ],
+        &[],
+    );
+    gone_soon(&f.portable);
+    no_data();
+    std::fs::write(&f.portable, &f.program).unwrap();
+
+    installing(&f, &usual);
+    going_back(&f, &usual);
+    updating(&f, &usual);
+    keeping_and_removing(&f, &usual);
+    a_portable_one(&f);
+    another_drive(&f, &temp, &usual);
+    let _ = std::fs::remove_dir_all(&temp);
+}
+
+fn installing(f: &Files, usual: &Path) {
+    // Files that would run instead of Windows' own, if Residue looked for them here.
+    let next_to_it = f.first.parent().unwrap();
+    let planted = [
+        "version",
+        "uxtheme",
+        "dwmapi",
+        "vcruntime140",
+        "winhttp",
+        "opengl32",
+        "propsys",
+        "cryptbase",
+        "profapi",
+        "userenv",
+        "dbghelp",
+        "wtsapi32",
+        "netapi32",
+        "imm32",
+        "winmm",
+        "bcrypt",
+        "oleacc",
+        "uiautomationcore",
+        "d3d11",
+        "dxgi",
+        "msimg32",
+        "shcore",
+        "dcomp",
+        "secur32",
+        "sspicli",
+        "ntmarta",
+        "textshaping",
+        "coremessaging",
+    ]
+    .map(|n| next_to_it.join(format!("{n}.dll")));
+    for p in &planted {
+        std::fs::write(p, b"MZ not a real library").unwrap();
+    }
+    let (code, said) = run(&f.first, &["--quiet"], &[("RESIDUE_USE_HELPER", "1")]);
+    assert_eq!((code, said.as_str()), (0, ""));
+    for p in &planted {
+        // Nothing holds it, so nothing loaded it.
+        std::fs::remove_file(p).unwrap();
+    }
+    assert_eq!(names_in(usual), [EXE]);
+    assert_eq!(std::fs::read(usual.join(EXE)).unwrap(), f.program);
+    is_locked(usual);
+    assert!(start_menu().exists() && !desktop().exists());
+    assert_eq!(said_there("DisplayName"), NAME);
+    assert_eq!(said_there("InstallLocation"), usual.to_string_lossy());
+    let exe = usual.join(EXE).display().to_string();
+    assert_eq!(
+        said_there("UninstallString"),
+        format!("\"{exe}\" --uninstall")
+    );
+    // Another setup replaces it in the same place, whatever folder it is given.
+    let args = ["--quiet", "--dir", r"C:\Elsewhere", "--desktop-shortcut"];
+    assert_eq!(run(&f.second, &args, &[]).0, 0);
+    assert_eq!(names_in(usual), [EXE]);
+    assert_eq!(std::fs::read(usual.join(EXE)).unwrap(), f.newer);
+    assert!(desktop().exists() && !Path::new(r"C:\Elsewhere").exists());
+    assert_eq!(run(&f.first, &["--quiet"], &[]).0, 0);
+    assert_eq!(std::fs::read(usual.join(EXE)).unwrap(), f.program);
+    // An older setup leaves a newer Residue alone.
+    let key = format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{NAME}");
+    let (k, _) = RegKey::predef(HKEY_LOCAL_MACHINE)
+        .create_subkey(key)
+        .unwrap();
+    let real = said_there("DisplayVersion");
+    k.set_value("DisplayVersion", &"9.8.7").unwrap();
+    let (code, said) = run(&f.second, &["--quiet"], &[]);
+    assert_eq!(code, 1);
+    assert!(said.contains("9.8.7"), "{said}");
+    assert_eq!(std::fs::read(usual.join(EXE)).unwrap(), f.program);
+    k.set_value("DisplayVersion", &real).unwrap();
+    // A damaged setup installs nothing.
+    let mut bytes = release::pack(&f.newer);
+    let at = bytes.len() - 100;
+    bytes[at] ^= 1;
+    let bad = next_to_it.join("Residue-Setup-bad.exe");
+    std::fs::write(&bad, bytes).unwrap();
+    let (code, said) = run(&bad, &["--quiet"], &[]);
+    assert_eq!(code, 1);
+    assert!(said.contains("damaged"), "{said}");
+}
+
+const STEPS: [&str; 7] = ["folder", "copy", "swap", "placed", "entry", "links", "none"];
+
+fn going_back(f: &Files, usual: &Path) {
+    let link = std::fs::read(start_menu()).unwrap();
+    let day = said_there("InstallDate");
+    for step in &STEPS[..6] {
+        let (code, said) = run(&f.second, &["--quiet"], &[("RESIDUE_FAIL_AT", step)]);
+        assert_eq!(code, 1, "{step}");
+        assert!(said.contains(step), "{said}");
+        assert_eq!(names_in(usual), [EXE], "{step}");
+        assert_eq!(std::fs::read(usual.join(EXE)).unwrap(), f.program, "{step}");
+        assert_eq!(std::fs::read(start_menu()).unwrap(), link, "{step}");
+        assert_eq!(said_there("InstallDate"), day, "{step}");
+    }
+    let (code, _) = run(&usual.join(EXE), &["--uninstall", "--quiet"], &[]);
+    assert_eq!(code, 0);
+    no_program(usual);
+    for step in &STEPS[..6] {
+        if *step == "swap" {
+            continue; // Nothing to swap with.
+        }
+        let args = ["--quiet", "--desktop-shortcut"];
+        let (code, _) = run(&f.first, &args, &[("RESIDUE_FAIL_AT", step)]);
+        assert_eq!(code, 1, "{step}");
+        no_program(usual);
+    }
+}
+
+fn updating(f: &Files, usual: &Path) {
+    assert_eq!(run(&f.first, &["--quiet"], &[]).0, 0);
+    let exe = usual.join(EXE);
+    let web = GitHub::new();
+    let feed = web.base.clone();
+    let update = |more: &[(&str, &str)]| {
+        let env = [&[("RESIDUE_TEST_FEED", feed.as_str())], more].concat();
+        run(&exe, &["--update", "--quiet"], &env)
+    };
+    // No release yet.
+    assert_eq!(update(&[]).0, 1);
+    let setup = release::pack(&f.newer);
+    // A download that was changed, or cut off.
+    let mut wrong = setup.clone();
+    wrong[5000] ^= 1;
+    for sent in [&wrong[..], &setup[..setup.len() / 2]] {
+        web.publish(&setup, sent);
+        let (code, said) = update(&[]);
+        assert_eq!(code, 1, "{said}");
+        assert_eq!(names_in(usual), [EXE]);
+        assert_eq!(std::fs::read(&exe).unwrap(), f.program);
+    }
+    web.publish(&setup, &setup);
+    for step in ["copy", "swap", "links"] {
+        assert_eq!(update(&[("RESIDUE_FAIL_AT", step)]).0, 1);
+        assert_eq!(names_in(usual).len(), 1, "{step}: {:?}", names_in(usual));
+        assert_eq!(std::fs::read(&exe).unwrap(), f.program, "{step}");
+    }
+    let (code, said) = update(&[("RESIDUE_USE_HELPER", "1")]);
+    assert_eq!((code, said.as_str()), (0, ""));
+    assert_eq!(std::fs::read(&exe).unwrap(), f.newer);
+    println!("after the update: {:?}", names_in(usual));
+    is_locked(usual);
+    // The old program ran during the update; the next setup or start clears it up.
+    assert_eq!(run(&f.second, &["--quiet"], &[]).0, 0);
+    assert_eq!(names_in(usual), [EXE]);
+}
+
+fn keeping_and_removing(f: &Files, usual: &Path) {
+    let exe = usual.join(EXE);
+    let data = var("LOCALAPPDATA").join(NAME);
+    let folders = fill_quarantine();
+    assert_eq!(held(), 2);
+    // Removing data is refused while something is in Quarantine.
+    let (code, said) = run(&exe, &["--uninstall", "--quiet", "--remove-data"], &[]);
+    assert_eq!(code, 1);
+    assert!(said.contains("Quarantine"), "{said}");
+    assert!(exe.exists() && entry().is_some());
+    assert_eq!(held(), 2);
+    // Without a word about data, all of it stays.
+    assert_eq!(run(&exe, &["--uninstall", "--quiet"], &[]).0, 0);
+    no_program(usual);
+    assert_eq!(held(), 2);
+    assert!(data.join("history.json").exists());
+    // Installed again, it still has them, and gives them back when asked to.
+    assert_eq!(run(&f.first, &["--quiet"], &[]).0, 0);
+    let args = [
+        "--uninstall",
+        "--quiet",
+        "--remove-data",
+        "--restore-quarantine",
+    ];
+    let (code, said) = run(&exe, &args, &[("RESIDUE_USE_HELPER", "1")]);
+    assert_eq!((code, said.as_str()), (0, ""));
+    no_program(usual);
+    no_data();
+    for d in &folders {
+        assert_eq!(std::fs::read(d.join("notes.dat")).unwrap(), b"keep me");
+    }
+    // One that can't go back keeps Residue there, with everything else.
+    assert_eq!(run(&f.first, &["--quiet"], &[]).0, 0);
+    fill_quarantine();
+    std::fs::create_dir_all(&folders[1]).unwrap();
+    std::fs::write(folders[1].join("other.txt"), b"in the way").unwrap();
+    let (code, said) = run(&exe, &args, &[]);
+    assert_eq!(code, 1);
+    assert!(said.contains("couldn't be restored"), "{said}");
+    assert!(exe.exists() && entry().is_some());
+    assert_eq!(held(), 1);
+    assert!(folders[0].join("notes.dat").exists());
+    std::fs::remove_dir_all(&folders[1]).unwrap();
+    std::fs::remove_dir_all(&folders[0]).unwrap();
+    let args = [
+        "--uninstall",
+        "--quiet",
+        "--remove-data",
+        "--delete-quarantine",
+    ];
+    assert_eq!(run(&exe, &args, &[]).0, 0);
+    no_program(usual);
+    no_data();
+    assert!(!folders[1].exists());
+}
+
+fn a_portable_one(f: &Files) {
+    fill_quarantine();
+    let args = [
+        "--uninstall",
+        "--quiet",
+        "--remove-data",
+        "--delete-quarantine",
+    ];
+    let (code, said) = run(&f.portable, &args, &[("RESIDUE_USE_HELPER", "1")]);
+    assert_eq!((code, said.as_str()), (0, ""));
+    gone_soon(&f.portable);
+    no_data();
+}
+
+fn another_drive(f: &Files, temp: &Path, usual: &Path) {
+    let disk = temp.join("drive.vhd");
+    let part = |script: &str| {
+        let file = temp.join("disk.txt");
+        std::fs::write(&file, script).unwrap();
+        let out = Command::new("diskpart")
+            .arg("/s")
+            .arg(&file)
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert!(out.status.success(), "{text}");
+    };
+    let select = format!("select vdisk file=\"{}\"\n", disk.display());
+    part(&format!(
+        "create vdisk file=\"{}\" maximum=700 type=expandable\n{select}attach vdisk\n\
+         create partition primary size=500\nformat fs=ntfs quick label=Second\nassign letter=R\n\
+         create partition primary\nformat fs=exfat quick label=Third\nassign letter=S\n",
+        disk.display()
+    ));
+    let second = PathBuf::from(format!(r"R:\{NAME}"));
+    let place = |chosen: &str| own::place_in(chosen);
+    println!("R: {:?}\nS: {:?}", place(r"R:\"), place(r"S:\"));
+    assert!(place(r"S:\").unwrap_err().to_string().contains("exFAT"));
+    assert!(place(r"Q:\Apps")
+        .unwrap_err()
+        .to_string()
+        .contains("isn't connected"));
+    assert!(place(r"\\localhost\C$\Apps").is_err());
+    // Anyone may change a plain folder on another drive, so Residue goes next to it.
+    std::fs::create_dir(r"R:\Apps").unwrap();
+    let p = place(r"R:\Apps").unwrap();
+    assert_eq!(Path::new(&p.dir), second);
+    assert!(p.note.unwrap().contains(r"R:\Apps"));
+    // Someone else's files are in the way.
+    std::fs::create_dir(&second).unwrap();
+    std::fs::write(second.join("mine.txt"), b"x").unwrap();
+    assert!(place(r"R:\")
+        .unwrap_err()
+        .to_string()
+        .contains("other files"));
+    assert_eq!(run(&f.first, &["--quiet", "--dir", r"R:\"], &[]).0, 1);
+    assert_eq!(names_in(&second), ["mine.txt"]);
+    assert!(entry().is_none());
+    std::fs::remove_file(second.join("mine.txt")).unwrap();
+    // An empty folder that anyone can change is replaced by a locked one.
+    assert_eq!(run(&f.first, &["--quiet", "--dir", r"R:\"], &[]).0, 0);
+    assert_eq!(names_in(&second), [EXE]);
+    is_locked(&second);
+    assert!(!usual.exists());
+    assert_eq!(said_there("InstallLocation"), second.to_string_lossy());
+    // Updates and removal follow it there.
+    let web = GitHub::new();
+    let setup = release::pack(&f.newer);
+    web.publish(&setup, &setup);
+    let feed = [("RESIDUE_TEST_FEED", web.base.as_str())];
+    assert_eq!(run(&second.join(EXE), &["--update", "--quiet"], &feed).0, 0);
+    assert_eq!(std::fs::read(second.join(EXE)).unwrap(), f.newer);
+    // Files that someone put there later stay, and so does their folder.
+    std::fs::write(second.join("mine.txt"), b"x").unwrap();
+    let args = ["--uninstall", "--quiet", "--remove-data"];
+    assert_eq!(run(&second.join(EXE), &args, &[]).0, 0);
+    gone_soon(&second.join(EXE));
+    assert!(entry().is_none());
+    no_data();
+    let start = Instant::now();
+    while names_in(&second) != ["mine.txt"] {
+        assert!(start.elapsed().as_secs() < 40, "{:?}", names_in(&second));
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    std::fs::remove_dir_all(&second).unwrap();
+    // The drive is gone: Windows still lists Residue, and a setup installs a new one.
+    assert_eq!(run(&f.first, &["--quiet", "--dir", r"R:\"], &[]).0, 0);
+    part(&format!("{select}detach vdisk\n"));
+    assert!(own::installed().is_some_and(|i| !i.is_there() && !i.drive_is_there()));
+    assert_eq!(run(&f.first, &["--quiet"], &[]).0, 0);
+    assert_eq!(said_there("InstallLocation"), usual.to_string_lossy());
+    assert_eq!(run(&usual.join(EXE), &args, &[]).0, 0);
+    no_program(usual);
+    no_data();
+}

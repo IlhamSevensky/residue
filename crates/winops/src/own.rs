@@ -22,6 +22,7 @@ use windows::Win32::System::Com::*;
 use windows::Win32::System::LibraryLoader::{
     SetDefaultDllDirectories, SetDllDirectoryW, LOAD_LIBRARY_SEARCH_SYSTEM32,
 };
+use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -348,6 +349,9 @@ pub struct Install<'a> {
     pub desktop: bool,
     /// Programs that may keep running: the setup, and a Residue that is updating.
     pub spare: &'a [u32],
+    /// Asked until the new program goes in place; from there on it is quicker to
+    /// finish than to go back.
+    pub stop: &'a dyn Fn() -> bool,
 }
 
 /// Steps back in reverse order unless everything worked.
@@ -421,7 +425,7 @@ pub fn install(i: &Install, say: Say) -> Result<(), OpError> {
     fail_for_test("folder")?;
 
     say(0.15, "Closing Residue…");
-    close(i.dir, i.spare)?;
+    close(i.dir, i.spare, i.stop)?;
 
     say(0.3, "Copying the program…");
     sweep(dir);
@@ -439,18 +443,24 @@ pub fn install(i: &Install, say: Say) -> Result<(), OpError> {
         return Err(OpError::Io("The copy is not the same.".into()));
     }
     fail_for_test("copy")?;
+    if (i.stop)() {
+        return refuse("Stopped. Nothing was changed.");
+    }
 
     say(0.6, "Putting the program in place…");
     let old = dir.join(format!("{}.old-{:x}", exe_name(), stamp()));
     if fsops::present(&exe)? {
-        // A program that runs can't be overwritten, but it can be renamed.
-        fs::rename(&exe, &old).map_err(fsops::io)?;
-        let (exe, old) = (exe.clone(), old.clone());
-        undo.add(move || drop(fs::rename(old, exe)));
-    }
-    fail_for_test("swap")?;
-    fs::rename(&new, &exe).map_err(fsops::io)?;
-    {
+        {
+            let (exe, old) = (exe.clone(), old.clone());
+            undo.add(move || {
+                if old.exists() {
+                    let _ = fs::rename(old, exe);
+                }
+            });
+        }
+        replace(&new, &exe, &old)?;
+    } else {
+        fs::rename(&new, &exe).map_err(fsops::io)?;
         let exe = exe.clone();
         undo.add(move || drop(fs::remove_file(exe)));
     }
@@ -491,6 +501,25 @@ pub fn install(i: &Install, say: Say) -> Result<(), OpError> {
     }
     say(1.0, "Done");
     Ok(())
+}
+
+/// Puts `new` in place of `exe`, which goes on as `old`.
+///
+/// The old program gets a second name first and the new one then takes its place in a
+/// single step, so there is a whole program under the usual name at every moment, also
+/// when the power goes. Windows may refuse that step while the old program runs; then
+/// the old one is renamed first, and [`sweep`] knows how to go back from there.
+fn replace(new: &Path, exe: &Path, old: &Path) -> Result<(), OpError> {
+    if fs::hard_link(exe, old).is_ok() {
+        fail_for_test("swap")?;
+        if fs::rename(new, exe).is_ok() {
+            return Ok(());
+        }
+        fs::remove_file(old).map_err(fsops::io)?;
+    }
+    fs::rename(exe, old).map_err(fsops::io)?;
+    fail_for_test("swap")?;
+    fs::rename(new, exe).map_err(fsops::io)
 }
 
 fn stamp() -> u128 {
@@ -628,7 +657,7 @@ fn target_of(at: &Path) -> Option<String> {
 }
 
 /// Asks every Residue that runs from this folder to close, and waits a little.
-fn close(dir: &str, spare: &[u32]) -> Result<(), OpError> {
+fn close(dir: &str, spare: &[u32], stop: &dyn Fn() -> bool) -> Result<(), OpError> {
     let running = || -> Vec<u32> {
         inuse::processes_inside(dir)
             .into_iter()
@@ -641,6 +670,15 @@ fn close(dir: &str, spare: &[u32]) -> Result<(), OpError> {
         if now.is_empty() {
             return Ok(());
         }
+        // Another person's window can't be asked from here, and it isn't ours to end.
+        if now.iter().any(|p| !is_in_this_session(*p)) {
+            return refuse(
+                "Residue is open in another user's session. Close it there, then try again.",
+            );
+        }
+        if stop() {
+            return refuse("Stopped. Nothing was changed.");
+        }
         if start.elapsed() > Duration::from_secs(15) {
             return refuse(
                 "Residue is still open. Let it finish what it is doing, close it, then try again.",
@@ -649,6 +687,24 @@ fn close(dir: &str, spare: &[u32]) -> Result<(), OpError> {
         ask_to_close(&now);
         std::thread::sleep(Duration::from_millis(500));
     }
+}
+
+fn is_in_this_session(pid: u32) -> bool {
+    let session = |pid: u32| {
+        let mut s = 0u32;
+        // SAFETY: a live out pointer.
+        unsafe { ProcessIdToSessionId(pid, &mut s) }
+            .ok()
+            .map(|()| s)
+    };
+    // One that has just ended belongs to nobody any more.
+    let theirs = session(pid);
+    theirs.is_none() || theirs == session(std::process::id())
+}
+
+/// Whether a program runs from this folder now.
+pub fn is_running_in(dir: &str) -> bool {
+    !inuse::processes_inside(dir).is_empty()
 }
 
 fn ask_to_close(programs: &[u32]) {
@@ -668,11 +724,14 @@ fn ask_to_close(programs: &[u32]) {
     let _ = unsafe { EnumWindows(Some(each), LPARAM(&raw const programs as isize)) };
 }
 
+/// Asks a Residue that runs from there to close, so that [`uninstall`] can go on.
+pub fn close_installed(i: &Installed, spare: &[u32]) -> Result<(), OpError> {
+    close(&i.dir, spare, &|| false)
+}
+
 /// Takes out the program, its shortcuts and its line in Installed apps. The files
 /// go last, when the programs that run from there have ended.
-pub fn uninstall(i: &Installed, spare: &[u32], say: Say) -> Result<(), OpError> {
-    say(0.2, "Closing Residue…");
-    close(&i.dir, spare)?;
+pub fn uninstall(i: &Installed, say: Say) -> Result<(), OpError> {
     say(0.5, "Removing Residue…");
     let exe = i.exe().to_string_lossy().into_owned();
     for (link, _) in links() {
@@ -779,8 +838,10 @@ pub fn has_machine_part() -> bool {
 /// Tells every other Residue on this PC that this one is open, until it is dropped.
 pub struct Open {
     _mark: crate::Handle,
-    number: u32,
 }
+
+/// The number of this program's own mark.
+static MINE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(MOST);
 
 const MOST: u32 = 32;
 
@@ -813,13 +874,14 @@ pub fn mark_open() -> Option<Open> {
     let w = mark_name(number);
     // SAFETY: a zero-terminated name that outlives the call.
     let mark = unsafe { CreateMutexW(None, false, PCWSTR(w.as_ptr())) }.ok()?;
+    MINE.store(number, std::sync::atomic::Ordering::SeqCst);
     Some(Open {
         _mark: crate::Handle(mark),
-        number,
     })
 }
 
-/// Whether another Residue is open, besides `me`.
-pub fn another_is_open(me: Option<&Open>) -> bool {
-    (0..MOST).any(|n| me.is_none_or(|m| m.number != n) && is_marked(n))
+/// Whether another Residue is open, of anyone on this PC.
+pub fn another_is_open() -> bool {
+    let mine = MINE.load(std::sync::atomic::Ordering::SeqCst);
+    (0..MOST).any(|n| n != mine && is_marked(n))
 }

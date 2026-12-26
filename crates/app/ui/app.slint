@@ -9,6 +9,8 @@ export { AppRow, Ask, Ending }
 export { Ui, P, Pick, Rec, RecordedApp, RecordedItem, Details, InsideRow, ReviewRow, WorkRow, SkippedRow, QuarantineEntry, Conflict }
 import { About, AboutDialogs, News, NewsPart, Remembered } from "about.slint";
 export { About, News, NewsPart, Remembered }
+import { Setup, SetupWindow, RemoveDialog } from "setup.slint";
+export { Setup, SetupWindow }
 import { Rec, RecordView, RecordDialogs, RecordedApp, RecordedItem } from "record.slint";
 
 export struct Item {
@@ -465,6 +467,8 @@ export component MainWindow inherits Window {
     in property <string> scan-error;
     in property <string> ignored-note;
     // Removal
+    // The questions about removing Residue itself, or its update, over everything.
+    in-out property <bool> removing-open;
     in-out property <bool> details-open;
     in property <Details> details;
     in-out property <bool> review-open;
@@ -614,7 +618,7 @@ export component MainWindow inherits Window {
                     glyph: "\u{E946}";
                     dot: About.unread;
                     on: About.open > 0;
-                    clicked => { About.open = 1; }
+                    clicked => { About.working = false; About.open = 1; }
                 }
             }
         }
@@ -637,6 +641,28 @@ export component MainWindow inherits Window {
                         text: root.interrupted;
                         restore => { root.interrupted-restore(); }
                         dismiss => { root.interrupted-dismiss(); }
+                    }
+                }
+                if About.new-version != "": HorizontalLayout {
+                    padding-left: 24px;
+                    padding-right: 40px;
+                    Bar {
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 2px;
+                            Text { text: "Residue " + About.new-version + " is available"; font-size: 15px; font-weight: 600; color: P.tx; }
+                            Text { text: "You have " + Ui.version + "."; font-size: 13px; color: P.tx2; }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                GhostButton { text: "What's new"; clicked => { About.show-coming(); } }
+                                GhostButton { text: "Later"; clicked => { About.later(); } }
+                                GhostButton { text: "Update"; clicked => { About.update(); } }
+                            }
+                        }
                     }
                 }
                 if root.scan-error != "": HorizontalLayout {
@@ -702,17 +728,30 @@ export component MainWindow inherits Window {
                     }
                 }
                 if !Ui.elevated: HorizontalLayout {
-                    alignment: center;
-                    spacing: 12px;
-                    Text {
-                        text: "Some locations can only be scanned with administrator rights.";
-                        font-size: 13px;
-                        color: P.tx2;
-                        vertical-alignment: center;
-                    }
-                    GhostButton {
-                        text: "Run as administrator";
-                        clicked => { root.run-as-admin(); }
+                    padding-left: 24px;
+                    padding-right: 40px;
+                    Bar {
+                        warn: true;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 2px;
+                            Text { text: "Limited mode"; font-size: 14px; font-weight: 600; color: P.tx; }
+                            Text {
+                                text: "Residue runs without administrator permission, so some places can't be scanned.";
+                                font-size: 13px;
+                                color: P.tx;
+                                wrap: word-wrap;
+                                min-width: 0px;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            GhostButton {
+                                text: "Run as administrator";
+                                clicked => { root.run-as-admin(); }
+                            }
+                        }
                     }
                 }
             }
@@ -1037,4 +1076,6 @@ export component MainWindow inherits Window {
     RecordDialogs { width: root.width; height: root.height; }
 
     AboutDialogs { width: root.width; height: root.height; }
+
+    if root.removing-open: RemoveDialog { width: root.width; height: root.height; }
 }

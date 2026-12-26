@@ -1,0 +1,4 @@
+# Residue is one file that has to start on any PC, also one without Microsoft's C++
+# runtime, and it must not load a copy of that runtime from the folder it lies in.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

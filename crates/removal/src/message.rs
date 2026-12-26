@@ -77,11 +77,14 @@ pub enum FromHelper {
     Phase(Phase),
     Progress(Manifest),
     Share(f32, String),
+    /// Everything but the last step is done; the helper waits for [`GO`] or [`STOP`].
+    BeforeLast,
     Done(Result<Reply, OpError>),
 }
 
-/// The only thing the app says after the job.
+/// What the app may say after the job.
 pub const STOP: &str = "stop";
+pub const GO: &str = "go";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Reply {
@@ -109,6 +112,11 @@ pub trait Watch {
     fn progress(&self, _: &Manifest) {}
     /// How far an installation is, from 0 to 1, and what it is doing.
     fn share(&self, _: f32, _: &str) {}
+    /// The caller's own part, right before the step after which nothing can be done
+    /// again. An error ends the job there.
+    fn before_last(&self) -> Result<(), OpError> {
+        Ok(())
+    }
     fn stop(&self) -> bool {
         false
     }

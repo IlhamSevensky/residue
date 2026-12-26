@@ -10,6 +10,8 @@ fn main() {
     if !(windows && msvc) {
         return;
     }
+    // The DLLs the program needs come from System32 only, never from next to it.
+    println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
     let prod = std::env::var("RESIDUE_CHANNEL").as_deref() == Ok("prod");
     let (name, icon) = if prod {
         ("Residue", "assets/residue.ico")
