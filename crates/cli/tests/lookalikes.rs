@@ -186,65 +186,33 @@ fn a_removed_app_with_a_similar_neighbour() {
         .all(|b| b.contains(HOME) || b.contains("5B0D8C52")));
 
     for helper in ["", "--use-helper"] {
-        let extra: Vec<&str> = Some(helper).filter(|h| !h.is_empty()).into_iter().collect();
-        let (out, all) = scan();
-        let key = |f: &Value| f["target"]["key"].as_str().unwrap_or_default().to_string();
-        for t in TRAPS {
-            let t = format!(r"{CLASSES}\{t}");
-            assert!(
-                !all.iter().any(|f| key(f).eq_ignore_ascii_case(&t)),
-                "{t} is offered"
-            );
-        }
-        let mut ids: Vec<&str> = Vec::new();
-        for k in OWN {
-            let k = format!(r"{CLASSES}\{k}");
-            let f = all.iter().find(|f| key(f).eq_ignore_ascii_case(&k));
-            let f = f.unwrap_or_else(|| panic!("{k} isn't found"));
-            assert_eq!(f["class"], "strong", "{f:#}");
-            assert_eq!(f["would_preselect"], false, "{f:#}");
-            assert!(
-                f["protected"].is_null() && f["view_only"].is_null(),
-                "{f:#}"
-            );
-            ids.push(f["id"].as_str().unwrap());
-        }
-        let is_data =
-            |f: &&Value| f["target"]["path"].as_str().map(Path::new) == Some(data().as_path());
-        let folder = all.iter().find(is_data).expect("its data is found");
-        println!("{folder:#}");
-        assert_eq!(folder["would_preselect"], false);
-        assert!(folder["protected"].is_null() && folder["view_only"].is_null());
-        let evidence = folder["evidence"].as_array().unwrap();
-        assert!(evidence.iter().any(|e| e["kind"] == "similar_name"));
-        let data_id = folder["id"].as_str().unwrap();
-
-        // Only the cache: the links stay, and so does what they lead to.
-        let mut args = vec!["remove", &out, data_id, "--only-cache"];
-        args.extend(&extra);
-        let only_cache = group(&residue(&args));
+        let run = |args: &[&str]| {
+            let mut args = args.to_vec();
+            args.extend(Some(helper).filter(|h| !h.is_empty()));
+            residue(&args)
+        };
+        let (out, ids) = findings();
+        // Only the clean cache: the links stay, and so does what they lead to.
+        let only_cache = group(&run(&["remove", &out, &ids[0], "--only-cache"]));
         letter_is_there();
         assert!(!data().join(CLEAN).exists());
         assert!(data().join(LINKED).exists());
         assert!(data().join("GPUCache").join("letter.txt").exists());
-        let mut args = vec!["restore", &only_cache];
-        args.extend(&extra);
-        residue(&args);
+        run(&["restore", &only_cache]);
         letter_is_there();
         assert!(data().join(CLEAN).exists());
 
         // All of it, there and back, then for good.
         for last in [false, true] {
-            let mut args = vec!["remove", &out, data_id];
-            args.extend(&ids);
-            args.extend(&extra);
-            let g = group(&residue(&args));
+            // The folder has changed since the last scan.
+            let (out, ids) = findings();
+            let mut args = vec!["remove", &out];
+            args.extend(ids.iter().map(String::as_str));
+            let g = group(&run(&args));
             letter_is_there();
             assert!(!data().exists());
             assert!(OWN.iter().all(|k| content(k).is_empty()));
-            let mut args = vec![if last { "delete" } else { "restore" }, &g];
-            args.extend(&extra);
-            residue(&args);
+            run(&[if last { "delete" } else { "restore" }, &g]);
             letter_is_there();
             if last {
                 assert!(!data().exists());
@@ -256,4 +224,37 @@ fn a_removed_app_with_a_similar_neighbour() {
         }
         plant();
     }
+}
+
+/// Scans and checks what it says. Returns the report and the ids of what is
+/// Zephyrnote's: its data first, then its keys.
+fn findings() -> (String, Vec<String>) {
+    let (out, all) = scan();
+    let key = |f: &Value| f["target"]["key"].as_str().unwrap_or_default().to_string();
+    let id = |f: &Value| f["id"].as_str().unwrap().to_string();
+    for t in TRAPS {
+        let t = format!(r"{CLASSES}\{t}");
+        let offered = all.iter().any(|f| key(f).eq_ignore_ascii_case(&t));
+        assert!(!offered, "{t} is offered");
+    }
+    let is_data =
+        |f: &&Value| f["target"]["path"].as_str().map(Path::new) == Some(data().as_path());
+    let folder = all.iter().find(is_data).expect("its data is found");
+    println!("{folder:#}");
+    let evidence = folder["evidence"].as_array().unwrap();
+    assert!(evidence.iter().any(|e| e["kind"] == "similar_name"));
+    let mut mine = vec![folder];
+    for k in OWN {
+        let k = format!(r"{CLASSES}\{k}");
+        let f = all.iter().find(|f| key(f).eq_ignore_ascii_case(&k));
+        let f = f.unwrap_or_else(|| panic!("{k} isn't found"));
+        assert_eq!(f["class"], "strong", "{f:#}");
+        mine.push(f);
+    }
+    for f in &mine {
+        assert_eq!(f["would_preselect"], false, "{f:#}");
+        assert!(f["protected"].is_null(), "{f:#}");
+        assert!(f["view_only"].is_null(), "{f:#}");
+    }
+    (out, mine.into_iter().map(id).collect())
 }
