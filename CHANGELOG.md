@@ -98,3 +98,5 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   "Residue Staging" (`residue-staging.exe`), show `-staging+<commit>` in their
   version and keep their data in `%LOCALAPPDATA%\Residue Staging`. Reports have a
   new `channel` field (`staging` or `prod`).
+- The Review button moves to a bar under the list once it has scrolled out of view,
+  and a total under 1 MB is shown in KB.
