@@ -233,6 +233,14 @@ try {
   if ($other.Count) { $row.notes += "also new on the machine: $(($other | Select-Object -First 12).path -join '; ')" }
   $L = [pscustomobject]@{ findings = @() }
   $review = "$Out\left.json"
+  if ($mui) {
+    $kept = (Get-Item $mui).GetValueNames() -contains "$($setup.file).FriendlyAppName"
+    $row.notes += "after the uninstall the setup file is $((Test-Path -LiteralPath $setup.file) ? 'there' : 'gone') and Windows $($kept ? 'remembers' : 'forgot') it"
+    if (!$kept) {
+      New-ItemProperty $mui "$($setup.file).FriendlyAppName" -Value $a.name -Force | Out-Null
+      & $cli leftovers $main.identity.id --out $review *> "$Out\leftovers-remembered.txt"
+    }
+  }
   if (Test-Path $review) { $L = Read-Report $review }
   # Its own folders held back as someone else's. With a recording Residue knows the
   # setup file. Without one it may hold them back, but has to name that file.
