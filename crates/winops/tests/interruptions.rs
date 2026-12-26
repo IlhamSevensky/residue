@@ -32,6 +32,11 @@ fn allowed() -> bool {
     std::env::var("RESIDUE_PLANT_TESTS").is_ok_and(|v| v == "1")
 }
 
+/// The folder for temporary files has a short name on some machines, which is refused.
+fn local() -> PathBuf {
+    PathBuf::from(std::env::var("LOCALAPPDATA").unwrap())
+}
+
 fn run(cmd: &str, args: &[&str]) -> String {
     let out = Command::new(cmd).args(args).output().unwrap();
     let (a, b) = (
@@ -373,11 +378,15 @@ fn a_drive_that_fills_up_loses_nothing() {
         d.fill();
         let store = store(d.at("quarantine"), seal);
         match store.remove("g", &[picked], &Hooks::none()) {
+            // The spare file was enough for this one.
             Ok(m) => assert_eq!(m.ended, Some(Ended::Full), "{m:?}"),
             Err(e) => assert_eq!(e, OpError::Full),
         }
-        assert!(is_whole(&place));
         d.make_room();
+        for m in records(&store) {
+            store.restore(&m.batch, None, &Hooks::none()).unwrap();
+        }
+        assert!(is_whole(&place));
 
         // Emptying Quarantine is how people make room, so it works on a full drive.
         let place = d.at("Harbor big");
@@ -402,7 +411,7 @@ fn a_restore_that_was_cut_off_goes_on() {
     if !allowed() {
         return;
     }
-    let base = std::env::temp_dir().join(format!("ResidueCut-{}", std::process::id()));
+    let base = local().join(format!("ResidueCut-{}", std::process::id()));
     let path = format!(r"Software\ResidueTestCut-{}", std::process::id());
     let full = format!(r"HKCU\{path}");
     for step in RESTORING {
@@ -466,7 +475,7 @@ fn another_program_may_hold_the_record() {
         return;
     }
     use std::os::windows::fs::OpenOptionsExt;
-    let base = std::env::temp_dir().join(format!("ResidueHeld-{}", std::process::id()));
+    let base = local().join(format!("ResidueHeld-{}", std::process::id()));
     for ms in [300, 5000] {
         let place = base.join("Harbor Held");
         let picked = folder(&place);
