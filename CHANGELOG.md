@@ -1,9 +1,13 @@
 # Changelog
 
-Developer changelog. The version only changes on production releases (merges
-into `main` with a `vX.Y.Z` tag); work on `staging` is listed under Unreleased.
+All notable changes to Residue. Entries are grouped as **Added**, **Changed**,
+**Fixed**, **Removed** and **Security**, always compared with the last production
+release. Work lands on `staging` under **Unreleased**. A release moves that list
+under a new version, bumps the version, merges `staging` into `main` and tags the
+commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Unreleased
+## [Unreleased]
 
 ### Added
 - Workspace with `residue-core`, `residue-scan`, `residue-winsys` and `residue-cli`.
@@ -20,3 +24,6 @@ into `main` with a `vX.Y.Z` tag); work on `staging` is listed under Unreleased.
 - Windows readers for the registry (64-bit and 32-bit views), services, Windows
   Installer and drive types.
 - `residue scan` command with a summary and a JSON report.
+- Branch and release rules (CONTRIBUTING.md), a Release workflow that tags and
+  publishes `residue.exe`, a daily `cargo audit` check, and `whats-new.json` for
+  the in-app "What's new".

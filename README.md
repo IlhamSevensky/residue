@@ -71,9 +71,14 @@ runs with `RESIDUE_PLANT_TESTS=1` (CI sets it on a throwaway runner).
 
 ## Branches and releases
 
-- `staging` gets day-to-day work.
-- `main` is production. A release is a merge into `main`, a version bump and a
-  `vX.Y.Z` tag. The version does not change for staging-only work.
+| Branch | Build | Purpose |
+|---|---|---|
+| `staging` | CI artifact `residue-windows` | Everything lands here first and is tested |
+| `main` | GitHub Release `vX.Y.Z` | Only receives releases merged from `staging` |
+
+The version only changes in a release (`0.0.0` means nothing is released yet).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the release steps, format versions and
+the security patch rule, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 ## Credits
 

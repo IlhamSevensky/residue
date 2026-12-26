@@ -1,0 +1,13 @@
+{
+  "_comment": "In-app \"What's new\". Keep in sync with CHANGELOG.md, newest first. One entry per production release; work only on staging goes in the upcoming entry with released: false. A security release says only \"Security update.\".",
+  "releases": [
+    {
+      "version": "0.1.0",
+      "released": false,
+      "date": null,
+      "added": [
+        "Scan your PC for what old apps left behind: startup entries, uninstall entries and services that point to programs that are gone. Nothing is changed."
+      ]
+    }
+  ]
+}

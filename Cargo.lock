@@ -160,7 +160,7 @@ dependencies = [
 
 [[package]]
 name = "residue-cli"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -173,14 +173,14 @@ dependencies = [
 
 [[package]]
 name = "residue-core"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "residue-scan"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "residue-core",
  "serde_json",
@@ -188,7 +188,7 @@ dependencies = [
 
 [[package]]
 name = "residue-winsys"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "residue-core",
  "windows",
