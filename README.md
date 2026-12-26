@@ -5,7 +5,7 @@
 <h1 align="center">Residue</h1>
 
 <p align="center">
-  Finds files and settings left behind by removed Windows apps.<br>
+  Uninstalls Windows apps one at a time, and finds what removed apps left behind.<br>
   Removed items wait in Quarantine, so you can restore them.
 </p>
 
@@ -57,6 +57,20 @@ Residue also remembers, on your PC only, which app used which folder. When you
 later uninstall that app and the folder stays, it shows up as **Likely leftovers**
 with the app's name.
 
+## Uninstalling an app
+
+The **Apps** screen lists what is installed, whichever way it came: a classic
+installer, Windows Installer, the Microsoft Store, Steam or the Epic Games Launcher.
+Residue starts the app's own uninstaller, waits until it is really done, and then shows
+what it left. It knows what belonged to the app because it wrote that down before the
+uninstall, so nothing here is guessed.
+
+- An app that is still in the installed apps list afterwards counts as not uninstalled,
+  whatever its uninstaller said, and nothing is offered for removal.
+- Data folders and settings are never selected for you.
+- What another installed app also uses is **Protected** and names that app.
+- An app whose uninstaller is missing can be moved to Quarantine and restored.
+
 ## Install
 
 Residue is a single program with no installer. Put it anywhere and run it.
@@ -98,7 +112,10 @@ program and the folders `%LOCALAPPDATA%\Residue` and `%ProgramData%\Residue` (or
 5. Changed your mind? Press **Undo**, or open **Quarantine** and restore one item or
    a whole removal. Disk space is freed when you hold **Hold to delete permanently**.
    Residue never deletes by itself.
-6. Press **Export report** to save everything as a JSON file. Windows asks where
+6. To uninstall an app, open **Apps** and press **Uninstall**. Residue says first what
+   can't be undone and which files may be yours. Then the app's own uninstaller opens.
+   If Windows has to restart, the review opens the next time you start Residue after it.
+7. Press **Export report** to save everything as a JSON file. Windows asks where
    to save it (the reports folder at first), then File Explorer opens with the
    file selected.
 
@@ -114,6 +131,10 @@ residue-cli scan              # summary; report saved to %LOCALAPPDATA%\Residue\
 residue-cli scan --json       # print the full report as JSON
 residue-cli scan --out x.json # choose where the report goes
 residue-cli remove x.json f-0001 f-0002  # move items from that report to Quarantine
+residue-cli apps              # list the installed apps and their ids
+residue-cli uninstall <app> --show        # what belongs to an app; changes nothing
+residue-cli uninstall <app> --out left.json  # uninstall it, then list what it left
+residue-cli remove left.json u-0001 --app <id>  # move some of that to Quarantine
 residue-cli quarantine        # list what is in Quarantine
 residue-cli restore <removal> # put a removal back
 residue-cli delete <removal>  # delete it permanently
@@ -142,7 +163,8 @@ policies, Windows' own scheduled tasks, and a list of system folder names.
 
 The report format and every source are described in
 [docs/phase-1.md](docs/phase-1.md). How removal, Quarantine and restore work is in
-[docs/phase-2.md](docs/phase-2.md).
+[docs/phase-2.md](docs/phase-2.md), and uninstalling in
+[docs/phase-3.md](docs/phase-3.md).
 
 ## Building
 
@@ -166,7 +188,7 @@ runner). To look at the Results screen without scanning, run the app with
 | `crates/winsys` | `SystemView` for real Windows: registry, services, tasks, shortcuts, folders |
 | `crates/quarantine` | Records, order of steps and crash recovery of a removal |
 | `crates/winops` | The only crate that changes the machine |
-| `crates/removal` | Checks again, picks the quarantine, runs the administrator helper |
+| `crates/removal` | Checks again, picks the quarantine, runs the administrator helper, uninstalls an app |
 | `crates/cli` | The command line (`residue-cli.exe`) |
 | `crates/app` | The app (`residue.exe`): Slint UI, Mica, icon |
 

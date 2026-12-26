@@ -31,16 +31,16 @@ function Plant($name, $command) {
   Set-ItemProperty "HKCU:\Software\$name" Volume 70
   New-Item "$base\$name" -Force | Out-Null
   Set-ItemProperty "$base\$name" DisplayName $name
-  Set-ItemProperty "$base\$name" Publisher 'Zq Harbor'
+  Set-ItemProperty "$base\$name" Publisher 'Pinecone Studio'
   Set-ItemProperty "$base\$name" DisplayVersion '1.4'
   Set-ItemProperty "$base\$name" EstimatedSize 5000 -Type DWord
   Set-ItemProperty "$base\$name" InstallLocation $dir
   Set-ItemProperty "$base\$name" UninstallString $command
 }
-$apps = 'Zqbrindle', 'Zqcorvid', 'Zqdapple'
-Plant 'Zqbrindle' "cmd.exe /c ping -n 6 127.0.0.1 >nul & del `"$env:ProgramFiles\Zqbrindle\main.exe`" & reg delete $plain\Zqbrindle /f /reg:64"
-Plant 'Zqcorvid' 'cmd.exe /c exit 2'
-Plant 'Zqdapple' "`"$env:ProgramFiles\Zqdapple\unins000.exe`""
+$apps = 'Orbitcast Recorder', 'Quillmark', 'Bluefin Photo Editor'
+Plant 'Orbitcast Recorder' "cmd.exe /c ping -n 6 127.0.0.1 >nul & del `"$env:ProgramFiles\Orbitcast Recorder\main.exe`" & reg delete `"$plain\Orbitcast Recorder`" /f /reg:64"
+Plant 'Quillmark' 'cmd.exe /c exit 2'
+Plant 'Bluefin Photo Editor' "`"$env:ProgramFiles\Bluefin Photo Editor\unins000.exe`""
 function There($name) {
   "$(Test-Path "$base\$name") $(Test-Path "$env:ProgramFiles\$name") $(Test-Path "$env:APPDATA\$name\settings.ini") $(Test-Path "HKCU:\Software\$name")"
 }
@@ -112,9 +112,9 @@ try {
   Press 'Apps'
   Start-Sleep 5
   Shot '1-apps'
-  Search 'zq harbor'
+  Search 'pinecone'
   Shot '2-search'
-  Press 'Uninstall Zqbrindle'
+  Press 'Uninstall Orbitcast Recorder'
   Start-Sleep 12
   Shot '3-ask'
   Press 'Uninstall'
@@ -123,40 +123,40 @@ try {
   Find 'Back to apps' | Out-Null
   Start-Sleep 2
   Shot '5-left'
-  Expect 'Zqbrindle' 'False True True True'
+  Expect 'Orbitcast Recorder' 'False True True True'
   Press 'Review 1 item'
   Shot '6-review'
   Press 'Move to Quarantine'
   Find 'Undo' | Out-Null
   Start-Sleep 1
   Shot '7-moved'
-  Expect 'Zqbrindle' 'False False True True'
+  Expect 'Orbitcast Recorder' 'False False True True'
   Press 'Undo'
   Start-Sleep 3
   Shot '8-undone'
-  Expect 'Zqbrindle' 'False True True True'
+  Expect 'Orbitcast Recorder' 'False True True True'
   Press 'Back to apps'
   Start-Sleep 4
   Shot '9-later'
-  Press 'Uninstall Zqcorvid'
+  Press 'Uninstall Quillmark'
   Start-Sleep 12
   Press 'Uninstall'
   Find 'Try again' | Out-Null
   Shot '10-failed'
-  Expect 'Zqcorvid' 'True True True True'
+  Expect 'Quillmark' 'True True True True'
   Press 'Back to apps'
   Start-Sleep 4
-  Press 'Remove Zqdapple'
+  Press 'Remove Bluefin Photo Editor'
   Start-Sleep 12
   Shot '11-missing'
   Press 'Review items'
   Start-Sleep 12
   Shot '12-forced'
-  Expect 'Zqdapple' 'True True True True'
+  Expect 'Bluefin Photo Editor' 'True True True True'
   Press 'Review 2 items'
   Press 'Move to Quarantine'
   Find 'Undo' | Out-Null
-  Expect 'Zqdapple' 'False False True True'
+  Expect 'Bluefin Photo Editor' 'False False True True'
   Press 'Back to leftovers'
   Start-Sleep 1
   Press 'Back to apps'
@@ -167,4 +167,22 @@ try {
   foreach ($n in $apps) {
     Remove-Item "$base\$n", "HKCU:\Software\$n", "$env:ProgramFiles\$n", "$env:APPDATA\$n" -Recurse -Force -ErrorAction SilentlyContinue
   }
+}
+
+# README pictures of the made-up sample report. Nothing is pressed that moves anything.
+$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+New-Item -Path $key -Force | Out-Null
+foreach ($set in @(@('home-dark', 0, $false), @('results-dark', 0, $true), @('results-light', 1, $true), @('home-light', 1, $false))) {
+  Set-ItemProperty -Path $key -Name AppsUseLightTheme -Value $set[1] -Type DWord
+  if ($set[2]) { $env:RESIDUE_PREVIEW_REPORT = "$PWD\docs\sample-report.json" } else { Remove-Item Env:RESIDUE_PREVIEW_REPORT -ErrorAction SilentlyContinue }
+  $p = Start-Process target\release\residue-app.exe -PassThru
+  Start-Sleep 5
+  $p.Refresh(); $h = $p.MainWindowHandle
+  [W]::SetWindowPos($h, [IntPtr]::Zero, 40, 40, 1120, 760, 0x0040) | Out-Null
+  [W]::SetForegroundWindow($h) | Out-Null
+  [W]::SetCursorPos(1500, 1000) | Out-Null
+  Start-Sleep 3
+  Shot $set[0]
+  Stop-Process -Id $p.Id -Force
+  Start-Sleep 1
 }
