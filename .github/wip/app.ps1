@@ -111,7 +111,7 @@ try {
   Press 'View details' -last
   Shot '3-details'
   Press 'Select for removal'
-  Wheel 20
+  Shot '3b-bar'                   # still scrolled down: Review is in the bar
   Press 'Review 3 items'
   Shot '4-review'
   Press 'Move to Quarantine'
