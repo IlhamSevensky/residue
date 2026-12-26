@@ -126,6 +126,18 @@ pub struct ShortcutEntry {
     pub msi_product: Option<String>,
 }
 
+/// One scheduled task.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TaskEntry {
+    /// Full task path, for example `\Vendor\Updater`.
+    pub path: String,
+    /// Program of each "start a program" action, as stored (may be quoted or
+    /// hold environment variables).
+    pub programs: Vec<String>,
+    /// Number of actions of other kinds (COM handlers, mail, message).
+    pub other_actions: usize,
+}
+
 /// Everything the scan needs from the machine. All methods are read-only.
 pub trait SystemView {
     fn path_state(&self, path: &str) -> PathState;
@@ -138,6 +150,8 @@ pub trait SystemView {
     /// Shortcuts in the Start menu, on the desktop and in Startup folders
     /// (current user and all users).
     fn shortcuts(&self) -> Result<Read<ShortcutEntry>, SourceError>;
+    /// Scheduled tasks the current user can see (all of them when elevated).
+    fn tasks(&self) -> Result<Read<TaskEntry>, SourceError>;
     /// Product codes registered with Windows Installer, upper case with braces.
     fn msi_product_codes(&self) -> Result<Vec<String>, SourceError>;
     fn os_description(&self) -> String;

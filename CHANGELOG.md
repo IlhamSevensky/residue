@@ -24,6 +24,9 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
 - Shortcut detector: Start menu, desktop and Startup folder shortcuts (current
   user and all users) whose target is gone, or whose Windows Installer product is
   no longer registered. Folder links and junctions are not followed.
+- Scheduled task detector: tasks whose every action starts a program that is
+  gone. Tasks with actions that can't be checked are left out; tasks under
+  `\Microsoft` are shown but protected.
 - Windows readers for the registry (64-bit and 32-bit views), services, Windows
   Installer and drive types.
 - `residue scan` command with a summary and a JSON report.

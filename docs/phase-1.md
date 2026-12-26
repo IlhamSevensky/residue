@@ -19,11 +19,11 @@ Phase 1 finds leftovers and explains them. It never changes the system.
 | `Run` / `RunOnce` values | The program the value starts is missing |
 | Uninstall entries | The uninstaller is missing (or its Windows Installer product is no longer registered) and the install folder is empty or missing |
 | Services | The service program (or `ServiceDll` for svchost services) is missing |
+| Scheduled tasks | Every action starts a program that is missing (tasks with other kinds of actions are skipped) |
 | Shortcuts (Start menu, desktop, Startup folders) | The target is missing, or an advertised shortcut's Windows Installer product is no longer registered |
 
 ## Still to do in 1a
 
-- Scheduled tasks whose action is gone
 - App Paths, SharedDLLs, file types and "Open with" entries, fonts, sounds
 - Leftover folders with no owner (weak), with cloud placeholder files skipped
 - Owner history: remember which app owned a path while it was installed

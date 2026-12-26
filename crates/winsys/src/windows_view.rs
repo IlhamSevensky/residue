@@ -242,6 +242,10 @@ impl SystemView for WindowsView {
         shortcuts::read()
     }
 
+    fn tasks(&self) -> Result<Read<TaskEntry>, SourceError> {
+        tasks::read()
+    }
+
     fn msi_product_codes(&self) -> Result<Vec<String>, SourceError> {
         use windows::Win32::System::ApplicationInstallationAndServicing::MsiEnumProductsW;
         let mut out = Vec::new();
@@ -345,7 +349,14 @@ mod shortcuts {
         }
     }
 
-    struct Com(bool);
+    /// COM for this thread while it lives. S_OK and S_FALSE both need a matching
+    /// CoUninitialize; a thread already in another mode still works.
+    pub(super) struct Com(bool);
+    impl Com {
+        pub(super) fn init() -> Self {
+            Com(unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok())
+        }
+    }
     impl Drop for Com {
         fn drop(&mut self) {
             if self.0 {
@@ -355,9 +366,7 @@ mod shortcuts {
     }
 
     pub fn read() -> Result<Read<ShortcutEntry>, SourceError> {
-        // S_OK and S_FALSE both need a matching CoUninitialize; a thread already in
-        // another mode still works for the in-process link reader.
-        let _com = Com(unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok());
+        let _com = Com::init();
 
         let startup: Vec<String> = [&FOLDERID_Startup, &FOLDERID_CommonStartup]
             .into_iter()
@@ -473,6 +482,107 @@ mod shortcuts {
                 .map_err(|e| e.message())?;
             let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
             Ok((String::from_utf16_lossy(&buf[..len]), None))
+        }
+    }
+}
+
+mod tasks {
+    //! Scheduled tasks through the Task Scheduler service. Without administrator
+    //! rights only the tasks this user may read are returned; folders that can't
+    //! be read are listed in the coverage.
+
+    use residue_core::system::*;
+    use windows::core::{Interface, BSTR};
+    use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
+    use windows::Win32::System::TaskScheduler::{
+        IExecAction, ITaskFolder, ITaskService, TaskScheduler, TASK_ACTION_EXEC, TASK_ACTION_TYPE,
+        TASK_ENUM_HIDDEN,
+    };
+    use windows::Win32::System::Variant::VARIANT;
+
+    use super::shortcuts::Com;
+
+    const MAX_DEPTH: usize = 12;
+
+    pub fn read() -> Result<Read<TaskEntry>, SourceError> {
+        let _com = Com::init();
+        let root = unsafe {
+            let svc: ITaskService = CoCreateInstance(&TaskScheduler, None, CLSCTX_INPROC_SERVER)
+                .map_err(|e| SourceError::new(format!("Task Scheduler: {}", e.message())))?;
+            let none = VARIANT::default();
+            svc.Connect(&none, &none, &none, &none)
+                .map_err(|e| SourceError::new(format!("Task Scheduler: {}", e.message())))?;
+            svc.GetFolder(&BSTR::from("\\"))
+                .map_err(|e| SourceError::new(format!("Task Scheduler: {}", e.message())))?
+        };
+        let mut out = Read::default();
+        folder(&root, 0, &mut out);
+        Ok(out)
+    }
+
+    fn folder(f: &ITaskFolder, depth: usize, out: &mut Read<TaskEntry>) {
+        let name = unsafe { f.Path() }
+            .map(|b| String::from_utf16_lossy(&b))
+            .unwrap_or_default();
+        match unsafe { f.GetTasks(TASK_ENUM_HIDDEN.0) } {
+            Ok(tasks) => {
+                let n = unsafe { tasks.Count() }.unwrap_or(0);
+                for i in 1..=n {
+                    match unsafe { tasks.get_Item(&VARIANT::from(i)) }.and_then(|t| entry(&t)) {
+                        Ok(e) => out.items.push(e),
+                        Err(e) => out.errors.push(format!("{name} task {i}: {}", e.message())),
+                    }
+                }
+            }
+            Err(e) => out.errors.push(format!("{name}: {}", e.message())),
+        }
+        if depth >= MAX_DEPTH {
+            return;
+        }
+        match unsafe { f.GetFolders(0) } {
+            Ok(subs) => {
+                let n = unsafe { subs.Count() }.unwrap_or(0);
+                for i in 1..=n {
+                    if let Ok(sub) = unsafe { subs.get_Item(&VARIANT::from(i)) } {
+                        folder(&sub, depth + 1, out);
+                    }
+                }
+            }
+            Err(e) => out
+                .errors
+                .push(format!("{name} subfolders: {}", e.message())),
+        }
+    }
+
+    fn entry(
+        t: &windows::Win32::System::TaskScheduler::IRegisteredTask,
+    ) -> windows::core::Result<TaskEntry> {
+        unsafe {
+            let path = String::from_utf16_lossy(&t.Path()?);
+            let actions = t.Definition()?.Actions()?;
+            let mut count = 0i32;
+            actions.Count(&mut count)?;
+            let mut programs = Vec::new();
+            let mut other_actions = 0;
+            // Action collections are 1-based.
+            for i in 1..=count {
+                let a = actions.get_Item(i)?;
+                let mut kind = TASK_ACTION_TYPE::default();
+                a.Type(&mut kind)?;
+                if kind == TASK_ACTION_EXEC {
+                    let exec: IExecAction = a.cast()?;
+                    let mut p = BSTR::new();
+                    exec.Path(&mut p)?;
+                    programs.push(String::from_utf16_lossy(&p));
+                } else {
+                    other_actions += 1;
+                }
+            }
+            Ok(TaskEntry {
+                path,
+                programs,
+                other_actions,
+            })
         }
     }
 }

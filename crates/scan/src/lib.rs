@@ -2,7 +2,7 @@
 //! builds the [`Report`]. Read-only: nothing on the machine is changed.
 //!
 //! Milestone 1a: proof detectors for startup (Run/RunOnce) values, Uninstall
-//! entries, services and shortcuts (Start menu, desktop, Startup folders).
+//! entries, services, shortcuts (Start menu, desktop, Startup folders) and scheduled tasks.
 
 use std::collections::HashSet;
 use std::time::SystemTime;
@@ -36,6 +36,7 @@ pub fn scan(view: &dyn SystemView, config: &ScanConfig) -> Report {
     s.uninstall_entries(msi.as_ref());
     s.services();
     s.shortcuts(msi.as_ref());
+    s.tasks();
 
     let mut findings = s.findings;
     findings.sort_by(|a, b| {
@@ -381,6 +382,50 @@ impl Scan<'_> {
             let extra = pointed
                 .filter(|t| self.in_windows_dir(t))
                 .map(|_| "Points into the Windows folder; may be a Windows feature".to_string());
+            self.add_with(f, extra);
+        }
+    }
+
+    /// Scheduled tasks whose every action starts a program that is gone.
+    fn tasks(&mut self) {
+        let read = self.view.tasks();
+        self.cover("scheduled_tasks", read.as_ref());
+        let Ok(read) = read else { return };
+        'task: for t in read.items {
+            if t.programs.is_empty() || t.other_actions > 0 {
+                continue;
+            }
+            let mut gone_programs = Vec::new();
+            for raw in &t.programs {
+                let quoted = format!("\"{}\"", raw.trim().trim_matches('"'));
+                let CmdTarget::Path(exe) = self.resolve(&quoted) else {
+                    continue 'task;
+                };
+                if !gone(self.view, raw, &exe) {
+                    continue 'task;
+                }
+                gone_programs.push(exe);
+            }
+            let name = t.path.rsplit('\\').next().unwrap_or(&t.path).to_string();
+            let evidence = gone_programs
+                .iter()
+                .map(|exe| Evidence {
+                    kind: EvidenceKind::TargetMissing,
+                    detail: format!("Starts {exe}, which no longer exists"),
+                })
+                .collect();
+            let f = Finding::new(
+                Target::Task { path: t.path.clone() },
+                clean_app_name(&name),
+                EvidenceClass::Proof,
+                95,
+                evidence,
+                "Scheduled task for a program that no longer exists, so it fails every time it runs. Removing it stops the failed runs.".into(),
+            );
+            let extra = gone_programs
+                .iter()
+                .any(|e| self.in_windows_dir(e))
+                .then(|| "Points into the Windows folder; may be a Windows feature".to_string());
             self.add_with(f, extra);
         }
     }

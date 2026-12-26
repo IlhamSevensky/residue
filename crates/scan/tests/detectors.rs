@@ -15,6 +15,7 @@ struct Fake {
     uninstall: Vec<UninstallEntry>,
     services: Vec<ServiceEntry>,
     shortcuts: Vec<ShortcutEntry>,
+    tasks: Vec<TaskEntry>,
     msi: Option<Vec<String>>,
 }
 
@@ -77,6 +78,9 @@ impl SystemView for Fake {
     }
     fn shortcuts(&self) -> Result<Read<ShortcutEntry>, SourceError> {
         Ok(Read::ok(self.shortcuts.clone()))
+    }
+    fn tasks(&self) -> Result<Read<TaskEntry>, SourceError> {
+        Ok(Read::ok(self.tasks.clone()))
     }
     fn msi_product_codes(&self) -> Result<Vec<String>, SourceError> {
         self.msi
@@ -371,4 +375,53 @@ fn shortcuts() {
         .unwrap();
     assert!(old.protected.is_some());
     assert!(!old.would_preselect);
+}
+
+fn task(path: &str, programs: &[&str], other: usize) -> TaskEntry {
+    TaskEntry {
+        path: path.into(),
+        programs: programs.iter().map(|p| p.to_string()).collect(),
+        other_actions: other,
+    }
+}
+
+#[test]
+fn scheduled_tasks() {
+    let mut f = Fake::new().exists(r"C:\Program Files\Kept\kept.exe");
+    f.tasks = vec![
+        // Every program gone: proof.
+        task(
+            r"\OldVendor UpdateTask",
+            &[r#""C:\Program Files\OldVendor\update.exe""#],
+            0,
+        ),
+        // One of two programs still there: nothing.
+        task(
+            r"\Mixed",
+            &[r"D:\gone.exe", r"C:\Program Files\Kept\kept.exe"],
+            0,
+        ),
+        // A COM handler action we can't check: nothing.
+        task(r"\WithHandler", &[r"D:\gone.exe"], 1),
+        // Only COM handlers, or a bare program name: nothing.
+        task(r"\HandlerOnly", &[], 1),
+        task(r"\Bare", &["cmd.exe"], 0),
+        // Under \Microsoft: shown but protected.
+        task(r"\Microsoft\Windows\OldThing", &[r"D:\old.exe"], 0),
+    ];
+    let r = scan(&f, &config());
+    let paths: Vec<String> = r.findings.iter().map(|x| x.target.display()).collect();
+    assert_eq!(r.findings.len(), 2, "{paths:?}");
+    let old = r
+        .findings
+        .iter()
+        .find(|x| x.app_guess == "OldVendor UpdateTask")
+        .unwrap();
+    assert!(old.would_preselect);
+    let ms = r
+        .findings
+        .iter()
+        .find(|x| x.app_guess == "OldThing")
+        .unwrap();
+    assert!(ms.protected.is_some() && !ms.would_preselect);
 }

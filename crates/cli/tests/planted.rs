@@ -15,6 +15,7 @@ const UNINSTALL: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall";
 const RUN_NAME: &str = "ResidueTestTray";
 const ENTRY: &str = "ResidueTestApp";
 const KEPT_ENTRY: &str = "ResidueTestKept";
+const TASK: &str = "ResidueTestTask";
 
 struct Cleanup;
 
@@ -30,6 +31,9 @@ impl Drop for Cleanup {
             let _ = k.delete_value(RUN_NAME);
         }
         let _ = std::fs::remove_file(start_menu_link());
+        let _ = Command::new("schtasks")
+            .args(["/Delete", "/TN", TASK, "/F"])
+            .status();
         for e in [ENTRY, KEPT_ENTRY] {
             let _ = hkcu.delete_subkey_all(format!(r"{UNINSTALL}\{e}"));
         }
@@ -95,6 +99,16 @@ fn planted_leftovers_are_found() {
         made.success() && link.exists(),
         "could not make the test shortcut"
     );
+
+    // A scheduled task that starts a program that is gone.
+    let made = Command::new("schtasks")
+        .args([
+            "/Create", "/TN", TASK, "/SC", "ONCE", "/ST", "23:59", "/F", "/TR",
+        ])
+        .arg(format!(r"{missing_dir}\task.exe"))
+        .status()
+        .unwrap();
+    assert!(made.success(), "could not make the test task");
 
     let out = std::env::temp_dir().join("residue-planted-report.json");
     let status = Command::new(env!("CARGO_BIN_EXE_residue"))

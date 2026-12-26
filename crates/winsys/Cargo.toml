@@ -20,4 +20,7 @@ windows = { workspace = true, features = [
     "Win32_UI_Shell",
     "Win32_System_SystemInformation",
     "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_System_Variant",
+    "Win32_System_TaskScheduler",
 ] }

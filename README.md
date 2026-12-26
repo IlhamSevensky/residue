@@ -32,8 +32,9 @@ unreadable path or a removable or network drive never counts as proof.
 - Uninstall entries, including Windows Installer products
 - Services (drivers are skipped)
 - Shortcuts in the Start menu, on the desktop and in Startup folders
+- Scheduled tasks
 
-More sources (scheduled tasks, file associations, App Paths, leftover
+More sources (file associations, App Paths, leftover
 folders) are planned; see [docs/phase-1.md](docs/phase-1.md).
 
 ## Usage
