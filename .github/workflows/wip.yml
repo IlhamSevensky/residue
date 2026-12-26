@@ -1,0 +1,20 @@
+name: wip
+on:
+  push:
+    branches: ['wip/remaining']
+permissions:
+  contents: read
+env:
+  RESIDUE_PLANT_TESTS: '1'
+  RESIDUE_COMMIT: ${{ github.sha }}
+jobs:
+  one:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked -p residue-winsys --test speed -- --nocapture
+      - if: always()
+        run: cargo test --locked -p residue-cli --test lookalikes -- --nocapture
