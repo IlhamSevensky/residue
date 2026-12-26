@@ -72,9 +72,14 @@ function Get-Setup {
   if ($a.scope) { $opt += '--scope', $a.scope }
   if ($a.type) { $opt += '--installer-type', $a.type }
   if ($a.licence) { $opt += '--accept-package-agreements' }
-  $said = winget @opt 2>&1
-  $yaml = @(Get-ChildItem $dir -Filter *.yaml)[0]
-  if ($LASTEXITCODE -or !$yaml) { throw "winget could not get $($a.name): $(($said | Select-Object -Last 4) -join ' ')" }
+  # winget's list of apps sometimes fails to load on a fresh machine.
+  foreach ($try in 1..3) {
+    $said = winget @opt 2>&1; $code = $LASTEXITCODE
+    $yaml = @(Get-ChildItem $dir -Filter *.yaml)[0]
+    if (!$code -and $yaml) { break }
+    Start-Sleep 10; winget source update --name winget --disable-interactivity | Out-Null
+  }
+  if ($code -or !$yaml) { throw "winget could not get $($a.name): $(($said | Select-Object -Last 4) -join ' ')" }
   $text = Get-Content $yaml.FullName -Raw
   $read = { param($n) if ($text -match "(?m)^\s*(?:- )?$n\s*:\s*(.+?)\s*$") { $Matches[1].Trim("'", '"') } }
   $type = & $read 'NestedInstallerType'; if (!$type) { $type = & $read 'InstallerType' }
