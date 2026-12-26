@@ -103,7 +103,8 @@ Check 'After cleaning, only settings keys and empty Start menu folders of the re
 foreach ($d in Get-ChildItem "$env:ProgramData\Microsoft\Windows\Start Menu\Programs", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Directory) {
   if (!(Get-ChildItem $d -Recurse -File -Force) -and ($gone | Where-Object { $d.Name -match $_.match })) {
     $f = @(Offered $r | Where-Object { $_.target.path -eq $d.FullName })[0]
-    Check "The empty Start menu folder $($d.Name) is found" ([bool]$f)
+    $menu = @(Get-AppxPackage | Where-Object { $_.Name -match ($gone.match -join '|') } | ForEach-Object Name)
+    Check "The empty Start menu folder $($d.Name) is found" ([bool]$f) ($menu.Count ? "still registered with Windows: the Store package $($menu -join ', ')" : 'no Store package of it is left')
     if ($f) {
       & $cli remove "$Out\scan-4-cleaned.json" $f.id | Out-Null
       Check "The empty Start menu folder $($d.Name) can be removed" ($LASTEXITCODE -eq 0 -and !(Test-Path -LiteralPath $d.FullName))
