@@ -55,11 +55,13 @@ rules, the check that no installed app uses it, and the allow-list again.
       "started_at": "2026-12-20T09:00:00Z",
       "finished_at": "2026-12-20T09:04:00Z",
       "setup": "orbitcast-setup.exe",
+      "setup_path": "C:\\Users\\Ann\\Downloads\\orbitcast-setup.exe",
       "version": "4.2.0",
       "complete": true
     }
   ],
-  "programs": ["C:\\Program Files\\Orbitcast\\orbitcast.exe"]
+  "programs": ["C:\\Program Files\\Orbitcast\\orbitcast.exe"],
+  "names": ["orbitcast", "orbitcastrecorder"]
 }
 ```
 
@@ -76,6 +78,8 @@ rules, the check that no installed app uses it, and the allow-list again.
 | `unconfirmed` | Optional. Items that were new during a recorded installation, but not seen being made by it. Never the app's own |
 | `installs` | Optional. The recorded installations and updates, oldest first. An app with at least one counts as recorded |
 | `programs` | Optional. Programs in the recorded folders. For a `RECORDED:` app they tell whether it is still there |
+| `installs[].setup_path` | Optional. Where the setup file was, so that it isn't taken for an app that uses the folders |
+| `names` | Optional. What the app's folders and settings can be called, for another look after the uninstall |
 
 ## What it proves
 

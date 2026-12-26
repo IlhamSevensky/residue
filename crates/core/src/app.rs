@@ -121,6 +121,11 @@ pub struct AppRecord {
     /// apps, they tell whether it is still there.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub programs: Vec<String>,
+    /// What the app's folders and settings are called: its name and those of its
+    /// programs and folder, in small letters without spaces. For another look
+    /// after the uninstall, when the programs are gone.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub names: Vec<String>,
 }
 
 /// One recorded installation or update.
@@ -132,6 +137,10 @@ pub struct InstallNote {
     /// File name of the setup program, when one was chosen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setup: Option<String>,
+    /// Where that file was. It is only a setup, so it doesn't count as a program
+    /// that still uses the app's folders.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setup_path: Option<String>,
     #[serde(default)]
     pub version: String,
     /// False when something could not be seen; `not_read` says what.
@@ -152,6 +161,7 @@ impl AppRecord {
             unconfirmed: Vec::new(),
             installs: Vec::new(),
             programs: Vec::new(),
+            names: Vec::new(),
         }
     }
 
@@ -211,6 +221,19 @@ impl AppRecord {
                 self.programs.push(p);
             }
         }
+        for n in earlier.names {
+            if !self.names.contains(&n) {
+                self.names.push(n);
+            }
+        }
+    }
+
+    /// The setup files of its recorded installations, by full path. Empty for an
+    /// app without a line in Installed apps, whose "setup" may be the app itself.
+    pub fn setup_files(&self) -> impl Iterator<Item = &str> {
+        let known = !self.app.id.starts_with("RECORDED:");
+        let paths = self.installs.iter().filter_map(|n| n.setup_path.as_deref());
+        paths.filter(move |p| known && !self.programs.iter().any(|q| normalize(q) == normalize(p)))
     }
 
     pub fn has(&self, target: &Target) -> bool {

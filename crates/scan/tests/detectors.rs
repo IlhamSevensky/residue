@@ -1044,7 +1044,8 @@ fn cloud_test_findings_with_real_apps() {
     assert!(find("Thingamahoochie").is_some(), "{shown:?}");
     // 3. The empty Start menu folder is found; Startup and Kept are not.
     let empty = find("Old Viewer").expect("empty Start menu folder");
-    assert_eq!(empty.class, EvidenceClass::Proof);
+    // Whose it was is not known, so it isn't selected.
+    assert_eq!(empty.class, EvidenceClass::Strong);
     assert!(empty.protected.is_none(), "{:?}", empty.protected);
     assert!(
         find("Startup").is_none() && find("Kept").is_none(),

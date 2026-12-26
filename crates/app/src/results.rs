@@ -246,6 +246,7 @@ pub fn show_left_items(
     for (i, f) in report.findings.iter().enumerate() {
         let lvl = match &f.protected {
             Some(_) => 3,
+            None if f.view_only.is_some() => 4,
             None => level(f.class),
         };
         let title = item_name(f);
@@ -278,7 +279,7 @@ pub fn show_left_items(
             }])),
             small: false,
         });
-        behind.push(if f.protected.is_some() {
+        behind.push(if f.protected.is_some() || f.view_only.is_some() {
             Vec::new()
         } else {
             vec![i]
@@ -302,7 +303,12 @@ pub fn show_left_items(
             1,
         ),
         ("Possible leftovers", "These may contain your own files.", 2),
-        ("Protected", "Another installed app uses these.", 3),
+        (
+            "View only",
+            "Residue lists these but doesn't remove this kind of item.",
+            4,
+        ),
+        ("Protected", "These stay. Each one says why.", 3),
     ];
     let sections: Vec<Section> = parts
         .into_iter()

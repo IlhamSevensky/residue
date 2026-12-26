@@ -277,6 +277,9 @@ impl Recorder {
             setup: setup
                 .and_then(|p| p.file_name())
                 .map(|n| n.to_string_lossy().into_owned()),
+            setup_path: setup
+                .and_then(|p| std::path::absolute(p).ok())
+                .map(|p| p.to_string_lossy().into_owned()),
             baseline: baseline::take(&view),
         };
         files.begin(&active).map_err(io_error)?;
@@ -444,6 +447,7 @@ fn conclude(
             after: &after,
             ledger: seen.map(|s| &s.ledger),
             setup: active.setup.clone(),
+            setup_path: active.setup_path.clone(),
             setup_process: seen.and_then(|s| s.setup_process),
             lost: seen.map_or(0, |s| s.lost),
             interrupted,

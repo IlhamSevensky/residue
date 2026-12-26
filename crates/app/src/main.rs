@@ -45,7 +45,8 @@ fn run_scan(progress: &dyn Fn(f32, &str)) -> Result<Report, String> {
         recordings: residue_removal::recordings(),
     };
     let view = residue_winsys::WindowsView::new();
-    let (report, history) = residue_scan::scan_with_progress(&view, &config, progress);
+    let (mut report, history) = residue_scan::scan_with_progress(&view, &config, progress);
+    residue_removal::Engine::new().mark_view_only(&mut report, None);
     if let (Some(dir), Some(path)) = (data_dir(), history_path) {
         let _ = std::fs::create_dir_all(dir);
         if let Ok(text) = serde_json::to_string_pretty(&history) {

@@ -121,6 +121,9 @@ impl Uninstaller {
             others = self.others(record).same;
         }
         let waiting = self.restart_changes(record) > waiting_before;
+        if installed == Some(false) && others.is_empty() {
+            self.look_again(record);
+        }
         let result = judge(record.app.source, answer, installed, waiting, others);
         record.state = match &result {
             Uninstalled::Gone => RecordState::Gone {
@@ -211,6 +214,7 @@ impl Uninstaller {
     /// Treats the app as gone though it is still listed, because its uninstaller
     /// is missing or did not work. Changes nothing but the record.
     pub fn without_uninstaller(&self, record: &mut AppRecord) -> Result<(), OpError> {
+        self.look_again(record);
         record.state = RecordState::Gone {
             without_uninstaller: true,
         };
@@ -224,7 +228,14 @@ impl Uninstaller {
 
     /// [`Uninstaller::leftovers`] as a report, for `Engine::remove_for`.
     pub fn report(&self, record: &AppRecord) -> residue_core::Report {
-        review::report(&self.view, &scan_config(None), record)
+        let mut report = review::report(&self.view, &scan_config(None), record);
+        crate::Engine::new().mark_view_only(&mut report, Some(record));
+        report
+    }
+
+    /// Adds what is only found now that the app is gone.
+    fn look_again(&self, record: &mut AppRecord) {
+        apps::look_again(&self.view, &scan_config(Some(Vec::new())), record);
     }
 
     pub fn records(&self) -> &Records {
@@ -253,6 +264,7 @@ impl Uninstaller {
             match self.installed(&r.app) {
                 Some(false) if !self.others(&r).same.is_empty() => {}
                 Some(false) => {
+                    self.look_again(&mut r);
                     r.state = RecordState::Gone {
                         without_uninstaller: false,
                     };

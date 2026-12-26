@@ -181,6 +181,10 @@ pub struct Finding {
     pub verdict: String,
     /// Set when a protected rule applies; the item is shown but never selectable.
     pub protected: Option<String>,
+    /// Set when Residue lists the item but doesn't remove things of its kind or
+    /// in its place; says why.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view_only: Option<String>,
     /// Size on disk for folders, when it could be measured.
     #[serde(default)]
     pub size_bytes: Option<u64>,
@@ -208,6 +212,7 @@ impl Finding {
             evidence,
             verdict,
             protected: None,
+            view_only: None,
             size_bytes: None,
             contents: None,
         }
@@ -215,7 +220,9 @@ impl Finding {
 
     /// Applies the selection rule: only unprotected proof is preselected.
     pub fn settle(mut self) -> Self {
-        self.would_preselect = self.class == EvidenceClass::Proof && self.protected.is_none();
+        self.would_preselect = self.class == EvidenceClass::Proof
+            && self.protected.is_none()
+            && self.view_only.is_none();
         self
     }
 }

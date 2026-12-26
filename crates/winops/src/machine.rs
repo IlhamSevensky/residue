@@ -40,6 +40,17 @@ impl Descriptor {
     pub fn as_ptr(&self) -> PSECURITY_DESCRIPTOR {
         self.0
     }
+
+    /// Whether this program may set the owner that the descriptor names.
+    pub fn may_set_owner(&self) -> bool {
+        let mut owner = PSID::default();
+        let mut by_default = Default::default();
+        // SAFETY: the owner points into this descriptor, which outlives the check.
+        unsafe {
+            GetSecurityDescriptorOwner(self.0, &mut owner, &mut by_default).is_ok()
+                && crate::account::may_give_to((!owner.0.is_null()).then_some(owner))
+        }
+    }
 }
 
 impl Drop for Descriptor {

@@ -69,7 +69,8 @@ apps share, such as CEF, Unity or Unreal Engine. They are shown with the reason.
 `channel` (`staging` or `prod`). Each finding has an `id`, a `target` (tagged by `kind`:
 `file`, `folder`, `shortcut`, `reg_key`, `reg_value`, `service` or `task`), an
 `app_guess`, a `class`, a `score`, `would_preselect`, the `evidence` list, a
-plain-language `verdict`, and `protected` (the reason, or null). `coverage` says which
+plain-language `verdict`, `protected` (the reason, or null) and, when Residue lists the
+item but doesn't remove its kind, `view_only` (the reason). `coverage` says which
 sources were read, read in part, or skipped and why.
 
 [`sample-report.json`](sample-report.json) is a made-up example. A real report lists

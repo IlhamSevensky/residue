@@ -245,6 +245,7 @@ fn allow() -> AllowList {
             r"C:\Users\ann\AppData\Local".into(),
             r"C:\ProgramData".into(),
         ],
+        menu_roots: vec![r"C:\ProgramData\Microsoft\Windows\Start Menu\Programs".into()],
         shortcut_roots: vec![r"C:\Users\ann\Desktop".into()],
     }
 }
@@ -577,6 +578,30 @@ fn only_listed_places_are_allowed() {
         (LocalMachine, r"SYSTEM\CurrentControlSet\Services\x"),
     ] {
         assert!(key(h, k).is_err(), "{k}");
+    }
+    // Directly in the Start menu, but not Windows' own or anything deeper.
+    let menu = r"C:\ProgramData\Microsoft\Windows\Start Menu\Programs";
+    assert!(folder(&format!(r"{menu}\Old Tools")).is_ok());
+    for p in [
+        menu.to_string(),
+        format!(r"{menu}\Startup"),
+        format!(r"{menu}\Old Tools\More"),
+    ] {
+        assert!(folder(&p).is_err(), "{p}");
+    }
+    // A link type many apps open: never moved, but it may come back.
+    let mail = Target::RegKey {
+        hive: CurrentUser,
+        view: RegView::Native64,
+        key: r"Software\Classes\mailto".into(),
+    };
+    for (reach, ok) in [
+        (Reach::Scan, false),
+        (Reach::App(vec![mail.clone()]), false),
+        (Reach::Restore, true),
+    ] {
+        let a = AllowList { reach, ..allow() };
+        assert_eq!(a.check(&mail).is_ok(), ok);
     }
     let lnk = |p: &str| a.check(&Target::Shortcut { path: p.into() });
     assert!(lnk(r"C:\Users\ann\Desktop\Old.lnk").is_ok());

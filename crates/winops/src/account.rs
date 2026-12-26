@@ -4,7 +4,10 @@ use residue_quarantine::OpError;
 use windows::core::{GUID, PWSTR};
 use windows::Win32::Foundation::{LocalFree, HLOCAL};
 use windows::Win32::Security::Authorization::ConvertSidToStringSidW;
-use windows::Win32::Security::{GetTokenInformation, TokenUser, TOKEN_QUERY, TOKEN_USER};
+use windows::Win32::Security::{
+    EqualSid, GetTokenInformation, TokenGroups, TokenUser, PSID, SID_AND_ATTRIBUTES, TOKEN_GROUPS,
+    TOKEN_INFORMATION_CLASS, TOKEN_QUERY, TOKEN_USER,
+};
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::Shell::*;
@@ -42,6 +45,49 @@ fn sid_of(process: windows::Win32::Foundation::HANDLE) -> Result<String, OpError
 pub fn own_sid() -> Result<String, OpError> {
     // SAFETY: a pseudo handle that needs no closing.
     sid_of(unsafe { GetCurrentProcess() })
+}
+
+/// Whether Windows lets this program make someone the owner of something: its own
+/// account, or a group it may hand things to, which is what administrators have.
+/// `owner` is `None` for a descriptor that names no owner.
+pub(crate) fn may_give_to(owner: Option<PSID>) -> bool {
+    const SE_GROUP_OWNER: u32 = 8;
+    let Some(owner) = owner else { return true };
+    // SAFETY: `owner` is live; the sizes are asked for first, and the SIDs point
+    // into buffers that outlive their use.
+    unsafe {
+        let mut token = Default::default();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).is_err() {
+            return false;
+        }
+        let token = Handle(token);
+        let read = |what: TOKEN_INFORMATION_CLASS| -> Option<Vec<u64>> {
+            let mut need = 0u32;
+            let _ = GetTokenInformation(token.0, what, None, 0, &mut need);
+            let mut buf = vec![0u64; (need as usize).div_ceil(8).max(1)];
+            GetTokenInformation(
+                token.0,
+                what,
+                Some(buf.as_mut_ptr().cast()),
+                need,
+                &mut need,
+            )
+            .ok()?;
+            Some(buf)
+        };
+        let me = read(TokenUser).is_some_and(|b| {
+            let user = &*b.as_ptr().cast::<TOKEN_USER>();
+            EqualSid(user.User.Sid, owner).is_ok()
+        });
+        me || read(TokenGroups).is_some_and(|b| {
+            let g = b.as_ptr().cast::<TOKEN_GROUPS>();
+            let count = (*g).GroupCount as usize;
+            let first = std::ptr::addr_of!((*g).Groups).cast::<SID_AND_ATTRIBUTES>();
+            std::slice::from_raw_parts(first, count)
+                .iter()
+                .any(|x| x.Attributes & SE_GROUP_OWNER != 0 && EqualSid(x.Sid, owner).is_ok())
+        })
+    }
 }
 
 /// Whether this program runs in the account of the person at the desktop. With

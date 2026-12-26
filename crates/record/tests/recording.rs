@@ -283,6 +283,7 @@ impl Tape {
                 after: &baseline::take(&self.pc),
                 ledger: heard.then_some(&self.ledger),
                 setup: Some("aurora-setup.exe".into()),
+                setup_path: Some(r"C:\Users\Ann\Downloads\aurora-setup.exe".into()),
                 setup_process: self.ledger.first_new(SETUP).filter(|_| heard),
                 lost: 0,
                 interrupted,

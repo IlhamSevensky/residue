@@ -164,6 +164,7 @@ mod here {
             started_at: now.clone(),
             finished_at: now,
             setup: Some(format!("{name} Setup.exe")),
+            setup_path: None,
             version: version.into(),
             complete: heard,
         }];

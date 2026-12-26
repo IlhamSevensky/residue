@@ -339,20 +339,30 @@ fn set_sddl(k: &Key, sddl: &str) -> Result<(), OpError> {
         None => sddl.to_string(),
     };
     let d = Descriptor::parse(&text)?;
-    // SAFETY: an empty sub key name opens the same key again with more rights.
-    let mut again = HKEY::default();
-    check(unsafe {
-        RegOpenKeyExW(
-            k.0,
-            PCWSTR::null(),
-            Some(REG_OPTION_OPEN_LINK.0),
-            KEY_READ | REG_SAM_FLAGS(windows::Win32::Storage::FileSystem::WRITE_DAC.0),
-            &mut again,
-        )
-    })?;
-    let again = Key(again);
-    // SAFETY: the descriptor lives until the end of this function.
-    check(unsafe { RegSetKeySecurity(again.0, DACL_SECURITY_INFORMATION, d.as_ptr()) })
+    let set = |rights: u32, what: windows::Win32::Security::OBJECT_SECURITY_INFORMATION| {
+        // SAFETY: an empty sub key name opens the same key again with more rights.
+        let mut again = HKEY::default();
+        check(unsafe {
+            RegOpenKeyExW(
+                k.0,
+                PCWSTR::null(),
+                Some(REG_OPTION_OPEN_LINK.0),
+                KEY_READ | REG_SAM_FLAGS(rights),
+                &mut again,
+            )
+        })?;
+        let again = Key(again);
+        // SAFETY: the descriptor lives until the end of this function.
+        check(unsafe { RegSetKeySecurity(again.0, what, d.as_ptr()) })
+    };
+    use windows::Win32::Storage::FileSystem::{WRITE_DAC, WRITE_OWNER};
+    // As administrator, a new key belongs to the administrators. The person whose
+    // key it was gets it back, where Windows allows that.
+    let (dac, own) = (DACL_SECURITY_INFORMATION, OWNER_SECURITY_INFORMATION);
+    if d.may_set_owner() && set(WRITE_DAC.0 | WRITE_OWNER.0, dac | own).is_ok() {
+        return Ok(());
+    }
+    set(WRITE_DAC.0, dac)
 }
 
 fn get(k: &Key, name: &str) -> Result<Option<ValueSnapshot>, OpError> {

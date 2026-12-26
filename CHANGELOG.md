@@ -42,6 +42,19 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   are treated as a part of the app.
 - The empty folder an uninstalled app's folder was in (`Program Files\<maker>`) is
   offered too, and restoring an empty folder works when the folder exists again.
+- From the test with popular apps: another app that the same setup installed keeps its
+  line, services, tasks and folders while it is installed; what starts a program in a
+  folder that stays, stays too; link types such as `mailto` and Squirrel's temporary
+  folder are nobody's leftovers; the setup file that a recording names no longer holds
+  the app's folders back, and without a recording the reason names the file in Downloads;
+  data named after the program, settings made by the uninstaller and the 32-bit half of a
+  settings key are listed; items that can't be removed are marked "View only" (new
+  optional report field `view_only`), and `residue remove` passes over them.
+- An empty Start menu folder can be removed. It is only selected when the app whose
+  shortcuts were in it was just uninstalled.
+- A scheduled task whose owner Residue couldn't set again is no longer moved, one that was
+  moved before can be restored, and a restored settings key belongs to the user again when
+  Residue runs as administrator.
 - In that review only, an app's settings key under `HKCU\Software` and folders one level
   deeper (`AppData\<maker>\<app>`) can be moved to Quarantine. Neither is preselected.
 - `residue apps`, `uninstall` and `leftovers` commands, and `remove --app`.

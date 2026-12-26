@@ -227,8 +227,9 @@ fn run_scan() -> Result<Report> {
         measure: None,
         recordings: residue_removal::recordings(),
     };
-    let (report, history) =
+    let (mut report, history) =
         residue_scan::scan_with_history(&residue_winsys::WindowsView::new(), &config);
+    residue_removal::Engine::new().mark_view_only(&mut report, None);
     std::fs::create_dir_all(data_dir()?)?;
     std::fs::write(&history_path, serde_json::to_string_pretty(&history)?)
         .with_context(|| format!("writing {}", history_path.display()))?;

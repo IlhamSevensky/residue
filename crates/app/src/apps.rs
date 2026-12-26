@@ -554,14 +554,42 @@ fn uninstall(app: &MainWindow, stop: &Arc<AtomicBool>) {
 }
 
 fn can_remove(l: &Left) -> bool {
-    l.report.findings.iter().any(|f| f.protected.is_none())
+    let mut all = l.report.findings.iter();
+    all.any(|f| f.protected.is_none() && f.view_only.is_none())
+}
+
+/// What stays after an uninstall that left nothing to remove, in one line.
+fn what_stays(left: &Left) -> String {
+    let items = &left.report.findings;
+    if items.is_empty() {
+        return match left.beside.as_slice() {
+            [] => String::new(),
+            others => format!("Still installed: {}.", others.join(", ")),
+        };
+    }
+    let mut lines: Vec<String> = items
+        .iter()
+        .take(3)
+        .map(|f| {
+            let why = match (&f.protected, &f.view_only) {
+                (Some(why), _) => why.as_str(),
+                (None, Some(_)) => "can only be viewed",
+                (None, None) => "you chose to ignore it",
+            };
+            format!("{}: {why}.", f.target.display())
+        })
+        .collect();
+    if items.len() > lines.len() {
+        lines.push(format!("And {} more.", items.len() - lines.len()));
+    }
+    lines.join("\n")
 }
 
 fn ended(app: &MainWindow, end: End) {
     let name = app.get_ask().app;
     let mut show = 8;
     let ending = match end {
-        End::Gone(left) if can_remove(&left) => {
+        End::Gone(left) if removal::can_still_move(&left) > 0 => {
             with(|s| {
                 s.pending.retain(|l| l.record.app.id != left.record.app.id);
                 s.pending.insert(0, *left)
@@ -571,16 +599,17 @@ fn ended(app: &MainWindow, end: End) {
         }
         End::Gone(left) => Ending {
             eyebrow: "Uninstall complete".into(),
-            heading: "Nothing left behind".into(),
-            text: format!("{name} is gone and Residue found nothing it left.").into(),
-            note: match left.report.findings.len() {
-                0 if !left.beside.is_empty() => {
-                    format!("Still installed: {}.", left.beside.join(", ")).into()
-                }
-                0 => SharedString::new(),
-                1 => "1 item stays because another installed app uses it.".into(),
-                n => format!("{n} items stay because other installed apps use them.").into(),
+            heading: if left.report.findings.is_empty() {
+                "Nothing left behind".into()
+            } else {
+                "Nothing to remove".into()
             },
+            text: if left.report.findings.is_empty() {
+                format!("{name} is gone and Residue found nothing it left.").into()
+            } else {
+                format!("{name} is gone. What is still there is not for Residue to remove.").into()
+            },
+            note: what_stays(&left).into(),
             ..Default::default()
         },
         End::Other(Ok(Uninstalled::NeedsRestart)) => Ending {
@@ -941,7 +970,20 @@ mod fake {
         fn report(&self, record: &AppRecord) -> Report {
             let n = &record.app.name;
             let mut findings: Vec<Finding> = Vec::new();
-            if !n.starts_with("Quill") {
+            if n.starts_with("Quill") {
+                findings.push(Finding::new(
+                    Target::RegKey {
+                        hive: residue_core::Hive::LocalMachine,
+                        view: residue_core::RegView::Wow32,
+                        key: format!(r"SOFTWARE\WOW6432Node\{n}"),
+                    },
+                    n.clone(),
+                    EvidenceClass::Strong,
+                    75,
+                    vec![],
+                    "Settings of the app.".into(),
+                ));
+            } else {
                 let mut add = |target: Target, class, item: Option<&RecordItem>, text: &str| {
                     let mut f = Finding::new(
                         target,
@@ -992,6 +1034,16 @@ mod fake {
                     "Settings of the app.",
                 );
                 add(
+                    Target::RegKey {
+                        hive: residue_core::Hive::LocalMachine,
+                        view: residue_core::RegView::Wow32,
+                        key: format!(r"SOFTWARE\WOW6432Node\{}\{n}", record.app.publisher),
+                    },
+                    EvidenceClass::Strong,
+                    None,
+                    "Settings of the app.",
+                );
+                add(
                     Target::Folder {
                         path: format!(r"C:\ProgramData\{n} Shared"),
                     },
@@ -1001,6 +1053,11 @@ mod fake {
                 );
                 if let Some(f) = findings.last_mut() {
                     f.protected = Some(format!("Used by {n} Player"));
+                }
+            }
+            for f in &mut findings {
+                if f.target.display().starts_with("HKLM") {
+                    f.view_only = Some("This settings key can only be viewed.".into());
                 }
             }
             // What was moved isn't there any more, and leaves its parent empty.

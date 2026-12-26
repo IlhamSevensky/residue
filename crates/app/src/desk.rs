@@ -141,8 +141,11 @@ pub mod fake {
                 return Some(format!("Protected: {why}."));
             }
             match &f.target {
-                Target::RegKey { key, .. } if app.is_none() && key.split('\\').count() == 2 => {
-                    Some("Settings keys can only be viewed in this version.".into())
+                Target::RegKey { hive, key, .. }
+                    if *hive == residue_core::Hive::LocalMachine
+                        || (app.is_none() && key.split('\\').count() == 2) =>
+                {
+                    Some("This settings key can only be viewed.".into())
                 }
                 _ => None,
             }

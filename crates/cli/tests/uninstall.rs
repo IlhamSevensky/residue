@@ -292,6 +292,10 @@ Name: "{{commonprograms}}\Quillbarn"; Filename: "{{app}}\quillbarn.exe"
     write(&app.join("crash.log"), "log");
     write(&data.join("settings.ini"), "theme=dark");
     settings(key);
+    // Settings for everyone that its uninstaller doesn't know: only to look at.
+    let machine = r"HKLM\SOFTWARE\WOW6432Node\Zq Quill\Quillbarn";
+    let made = run("reg", &["add", machine, "/f", "/reg:64"]);
+    assert_eq!(made.0, Some(0));
 
     let (code, shown) = residue(&["uninstall", "Quillbarn version 1.2", "--show"]);
     assert_eq!(code, Some(0));
@@ -313,7 +317,12 @@ Name: "{{commonprograms}}\Quillbarn"; Filename: "{{app}}\quillbarn.exe"
     let mut targets: Vec<&str> = left.iter().map(|(_, _, t)| t.as_str()).collect();
     targets.sort();
     let hkcu = format!(r"HKCU\{key}");
-    let mut want = [app.to_str().unwrap(), data.to_str().unwrap(), &hkcu];
+    let mut want = [
+        app.to_str().unwrap(),
+        data.to_str().unwrap(),
+        &hkcu,
+        machine,
+    ];
     want.sort();
     assert_eq!(targets, want, "the shortcut and the entry are gone already");
 
@@ -322,11 +331,19 @@ Name: "{{commonprograms}}\Quillbarn"; Filename: "{{app}}\quillbarn.exe"
     let mut args = vec!["remove", report];
     args.extend(&ids);
     let _alone = REMOVING.lock().unwrap_or_else(|e| e.into_inner());
-    // Without the app's record these are not for Residue to remove.
-    assert_ne!(residue(&args).0, Some(0));
+    // Without the app's record its folder is not for Residue to remove.
+    let own = left
+        .iter()
+        .find(|(_, _, t)| t == app.to_str().unwrap())
+        .unwrap();
+    assert_ne!(residue(&["remove", report, &own.0]).0, Some(0));
+    assert!(app.exists());
     args.extend(["--app", id]);
+    // What can only be viewed is passed over, and the rest goes.
     let (code, text) = residue(&args);
-    assert_eq!(code, Some(0));
+    assert_eq!(code, Some(1));
+    assert!(text.contains(&format!("Skipped  {machine}")), "{text}");
+    assert!(text.contains("1 skipped"), "{text}");
     assert!(!app.exists() && !data.exists() && !has_settings(key));
     let first = quarantined_as(&text);
 
@@ -334,9 +351,10 @@ Name: "{{commonprograms}}\Quillbarn"; Filename: "{{app}}\quillbarn.exe"
     let (code, _) = residue(&["leftovers", id, "--out", report]);
     assert_eq!(code, Some(0));
     let left = findings(Path::new(report));
-    assert_eq!(left.len(), 1, "{left:?}");
-    assert_eq!(left[0].2, maker.to_str().unwrap());
-    let (code, text) = residue(&["remove", report, &left[0].0, "--app", id]);
+    let empty = left.iter().find(|(_, _, t)| t == maker.to_str().unwrap());
+    let empty = &empty.expect("the empty folder").0;
+    assert_eq!(left.len(), 2, "that and the key to look at: {left:?}");
+    let (code, text) = residue(&["remove", report, empty, "--app", id]);
     assert_eq!(code, Some(0));
     assert!(!maker.exists());
     // Whichever comes back first, both come back.
@@ -351,7 +369,16 @@ Name: "{{commonprograms}}\Quillbarn"; Filename: "{{app}}\quillbarn.exe"
     // Shown again later, from the record.
     let (code, text) = residue(&["leftovers", id]);
     assert_eq!(code, Some(0));
-    assert!(text.contains(&hkcu));
+    assert!(text.contains(&hkcu) && text.contains("View only"), "{text}");
+    run(
+        "reg",
+        &[
+            "delete",
+            r"HKLM\SOFTWARE\WOW6432Node\Zq Quill",
+            "/f",
+            "/reg:64",
+        ],
+    );
 }
 
 #[test]
@@ -708,15 +735,29 @@ fn an_app_with_a_menu_package_is_one_app() {
     }
     let app = env("ProgramFiles").join("ZqLantern");
     let dir = work("package");
+    let menu = env("ProgramData").join(r"Microsoft\Windows\Start Menu\Programs\ZqLantern");
     let _clean = Cleanup {
-        folders: vec![app.clone(), dir.clone()],
+        folders: vec![app.clone(), dir.clone(), menu.clone()],
         entries: vec!["ZqLantern"],
         keys: vec![],
     };
     fs::create_dir_all(&app).unwrap();
     payload(&app, "lanternfish.exe");
-    // This uninstaller forgets the package.
-    let command = format!(r#"cmd.exe /c "{}""#, unlist("ZqLantern"));
+    fs::create_dir_all(&menu).unwrap();
+    let link = menu.join("Lanternfish.lnk");
+    let script = format!(
+        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{}'); $s.TargetPath='{}'; $s.Save()",
+        link.display(),
+        app.join("lanternfish.exe").display()
+    );
+    let made = run("powershell", &["-NoProfile", "-Command", &script]);
+    assert_eq!(made.0, Some(0));
+    // This uninstaller forgets the package and the folder of its shortcut.
+    let command = format!(
+        r#"cmd.exe /c "del "{}" & {}""#,
+        link.display(),
+        unlist("ZqLantern")
+    );
     entry("ZqLantern", "Lanternfish x64", &app, &command);
     register(&dir, "Lanternfish", Some(&app));
 
@@ -745,7 +786,19 @@ fn an_app_with_a_menu_package_is_one_app() {
     assert_eq!(rest[0].source, AppSource::Store);
     assert_eq!(residue(&["uninstall", &rest[0].id]).0, Some(0));
     assert!(named().is_empty());
-    let (code, text) = residue(&["leftovers", id]);
+    let report = dir.join("left.json");
+    let report = report.to_str().unwrap();
+    let (code, text) = residue(&["leftovers", id, "--out", report]);
     assert_eq!(code, Some(0));
     assert!(text.contains(app.to_str().unwrap()), "{text}");
+    // The empty Start menu folder its shortcut was in goes, and comes back.
+    let left = findings(Path::new(report));
+    let empty = left.iter().find(|(_, _, t)| t == menu.to_str().unwrap());
+    let empty = &empty.unwrap_or_else(|| panic!("{left:?}")).0;
+    let _alone = REMOVING.lock().unwrap_or_else(|e| e.into_inner());
+    let (code, text) = residue(&["remove", report, empty, "--app", id]);
+    assert_eq!(code, Some(0));
+    assert!(!menu.exists());
+    assert_eq!(residue(&["restore", &quarantined_as(&text)]).0, Some(0));
+    assert!(menu.exists());
 }

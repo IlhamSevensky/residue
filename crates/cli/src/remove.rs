@@ -43,17 +43,23 @@ pub fn remove(report: &Path, ids: &[String], app: Option<&str>, use_helper: bool
         })
         .transpose()?;
     let mut picked = Vec::new();
+    let mut skipped = 0;
     for id in ids {
         let Some(f) = report.findings.iter().find(|f| f.id == *id) else {
             bail!("no item {id} in this report");
         };
         if let Some(why) = engine.blocked_for(f, record.as_ref()) {
-            bail!("{id} ({}) can't be removed: {why}", f.target.display());
+            println!("Skipped  {}: {why}", f.target.display());
+            skipped += 1;
+            continue;
         }
         picked.push(Picked::from(f));
     }
+    if picked.is_empty() {
+        bail!("nothing to move; {skipped} skipped");
+    }
     let out = engine.remove_for(record.as_ref(), picked, &Print);
-    let mut skipped = out.refused.len();
+    skipped += out.refused.len();
     for (p, why) in &out.refused {
         println!("Skipped  {}: {why}", p.target.display());
     }

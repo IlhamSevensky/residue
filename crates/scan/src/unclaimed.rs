@@ -170,12 +170,17 @@ pub(crate) struct Alive {
     /// Names that claim only a folder or key of exactly that name: programs
     /// found on PATH and the tools in [`TOOL_DATA`].
     exact: HashSet<String>,
+    /// Programs in Downloads that were started before: name and file name.
+    downloads: Vec<(String, String)>,
 }
 
 /// Why a folder counts as in use.
 pub(crate) enum Claim {
     /// An installed app uses it: remembered in the owner history.
     App(String),
+    /// Only a program in Downloads has this name. That can be the app's setup
+    /// file or an app that is kept there. Its file name.
+    Download(String),
     Other,
 }
 
@@ -230,22 +235,35 @@ impl Alive {
             other = true;
         }
         for (n, app) in &self.names {
-            let hit = n == &k
-                || (k.len() >= 4 && n.starts_with(&k))
-                || (n.len() >= 4 && k.starts_with(n.as_str()));
-            if hit {
+            if alike(n, &k) {
                 match app {
                     Some(app) => return Some(Claim::App(app.clone())),
                     None => other = true,
                 }
             }
         }
-        other.then_some(Claim::Other)
+        if other {
+            return Some(Claim::Other);
+        }
+        let mut downloads = self.downloads.iter();
+        downloads
+            .find(|(n, _)| alike(n, &k))
+            .map(|(_, file)| Claim::Download(file.clone()))
     }
 
     fn claims(&self, path: Option<&str>, name: &str) -> bool {
         self.claim(path, name).is_some()
     }
+}
+
+/// Whether two names can be the same app's: the same, or one begins with the other.
+fn alike(n: &str, k: &str) -> bool {
+    n == k || (k.len() >= 4 && n.starts_with(k)) || (n.len() >= 4 && k.starts_with(n))
+}
+
+/// Whether a file is in a folder called Downloads.
+fn in_downloads(program: &str) -> bool {
+    parent(program).is_some_and(|d| normalize(&d).split('\\').any(|p| p == "downloads"))
 }
 
 /// Whether a program that Windows remembers starting is itself an installer or
@@ -425,10 +443,32 @@ pub(crate) fn alive(s: &Scan) -> Alive {
         a.file(p, None);
         a.name(&name_from_path(p), None);
     }
+    // The very files that recordings know to be setups. Any other program in
+    // Downloads can be an app that is kept there.
+    let setups: HashSet<String> = s
+        .recorded
+        .iter()
+        .map(|(r, _)| r)
+        .chain(s.without)
+        .flat_map(|r| r.setup_files())
+        .map(normalize)
+        .collect();
     for p in remembered.iter().filter(|p| !windows(p)) {
-        if !is_installer(p) && s.view.path_state(p) == residue_core::system::PathState::Exists {
+        if is_installer(p)
+            || setups.contains(&normalize(p))
+            || s.view.path_state(p) != residue_core::system::PathState::Exists
+        {
+            continue;
+        }
+        let name = name_from_path(p);
+        if in_downloads(p) {
+            let file = residue_core::paths::file_name(p).to_string();
+            if key(&name).len() >= 3 {
+                a.downloads.push((key(&name), file));
+            }
+        } else {
             a.file(p, None);
-            a.name(&name_from_path(p), None);
+            a.name(&name, None);
         }
     }
     // Every installed app's own folder: the names of the programs in it.
@@ -495,21 +535,11 @@ pub(crate) fn detect(s: &mut Scan, progress: &dyn Fn(f32, &str)) {
         .retain(|o| view.path_state(&o.path) != residue_core::system::PathState::Missing);
     store_packages(s);
     user_keys(s, &alive);
-    empty_start_menu_folders(s);
+    empty_start_menu_folders(s, &alive);
 }
 
-/// Start menu folders Windows itself keeps, even when empty.
-const START_MENU_KEEP: &[&str] = &[
-    "startup",
-    "accessibility",
-    "accessories",
-    "administrativetools",
-    "maintenance",
-    "systemtools",
-];
-
 /// Whether a folder holds no files at any depth (up to a few levels).
-fn holds_no_files(s: &Scan, dir: &str, depth: u8) -> bool {
+pub(crate) fn holds_no_files(s: &Scan, dir: &str, depth: u8) -> bool {
     if !s.view.list_files(dir).is_empty() {
         return false;
     }
@@ -524,14 +554,20 @@ fn holds_no_files(s: &Scan, dir: &str, depth: u8) -> bool {
     }
 }
 
-/// Folders in the Start menu that hold no shortcuts or files at all, such as
-/// the one an app's shortcuts were in after they were removed.
-fn empty_start_menu_folders(s: &mut Scan) {
-    let roots: Vec<String> = ["APPDATA", "ProgramData"]
+/// The Start menu's folders for shortcuts: the user's and everyone's.
+pub(crate) fn menu_roots(s: &Scan) -> Vec<String> {
+    ["APPDATA", "ProgramData"]
         .iter()
         .filter_map(|v| s.view.env(v))
         .map(|base| format!(r"{base}\Microsoft\Windows\Start Menu\Programs"))
-        .collect();
+        .collect()
+}
+
+/// Folders in the Start menu that hold no shortcuts or files at all, such as
+/// the one an app's shortcuts were in after they were removed. Whose it was is
+/// not known here, so none starts selected.
+fn empty_start_menu_folders(s: &mut Scan, alive: &Alive) {
+    let roots = menu_roots(s);
     let mut items = 0;
     for root in roots {
         let Ok(dirs) = s.view.list_dirs(&root) else {
@@ -539,8 +575,13 @@ fn empty_start_menu_folders(s: &mut Scan) {
         };
         items += dirs.len();
         for d in dirs {
-            let k = key(&d.name);
-            if d.is_link || START_MENU_KEEP.contains(&k.as_str()) || is_system_dir(&d.name) {
+            // One with the name of an app that is still installed may be filled again.
+            let used = alive.claim(Some(&d.path), &d.name);
+            if d.is_link
+                || residue_core::protect::is_windows_menu_folder(&d.name)
+                || is_system_dir(&d.name)
+                || matches!(used, Some(Claim::App(_) | Claim::Other))
+            {
                 continue;
             }
             if !holds_no_files(s, &d.path, 3) {
@@ -551,8 +592,8 @@ fn empty_start_menu_folders(s: &mut Scan) {
                     path: d.path.clone(),
                 },
                 d.name.clone(),
-                EvidenceClass::Proof,
-                90,
+                EvidenceClass::Strong,
+                80,
                 vec![Evidence {
                     kind: EvidenceKind::EmptyFolder,
                     detail: "It holds no shortcuts or files".into(),
@@ -620,7 +661,7 @@ fn folders(s: &mut Scan, alive: &Alive, progress: &dyn Fn(f32, &str)) {
                     s.history.record(&d.path, &app, &today);
                     continue;
                 }
-                Some(Claim::Other) => continue,
+                Some(Claim::Other | Claim::Download(_)) => continue,
                 None => {}
             }
             let mut evidence = vec![Evidence {

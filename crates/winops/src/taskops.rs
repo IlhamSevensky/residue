@@ -7,7 +7,7 @@ use windows::Win32::System::Com::*;
 use windows::Win32::System::TaskScheduler::*;
 use windows::Win32::System::Variant::VARIANT;
 
-use crate::{code, from_win, regops::changed};
+use crate::{code, from_win, machine::Descriptor, regops::changed};
 
 fn plain(b: &BSTR) -> String {
     String::from_utf16_lossy(b)
@@ -105,6 +105,13 @@ fn read(svc: &ITaskService, path: &str) -> Result<Saved, OpError> {
         }
         // Owner, group and permissions.
         let sddl = task.GetSecurityDescriptor(7).map_err(from_win)?;
+        // Checked before the move: a task whose owner can't be set again would
+        // not come back.
+        if !Descriptor::parse(&plain(&sddl))?.may_set_owner() {
+            return Err(OpError::Refused(
+                "It belongs to another account, so Residue could not restore it.".into(),
+            ));
+        }
         Ok(Saved::Task {
             xml: plain(&task.Xml().map_err(from_win)?),
             sddl: Some(plain(&sddl)),
@@ -132,6 +139,11 @@ pub fn restore(path: &str, xml: &str, sddl: Option<&str>) -> Result<(), OpError>
     with_service(|svc| register(svc, path, xml, sddl))
 }
 
+/// A descriptor's text from its permissions on.
+fn without_owner(sddl: &str) -> Option<&str> {
+    sddl.find("D:").map(|i| &sddl[i..])
+}
+
 fn register(svc: &ITaskService, path: &str, xml: &str, sddl: Option<&str>) -> Result<(), OpError> {
     match find(svc, path) {
         Ok(_) => return Err(OpError::Exists),
@@ -152,8 +164,13 @@ fn register(svc: &ITaskService, path: &str, xml: &str, sddl: Option<&str>) -> Re
                 .and_then(|r| r.CreateFolder(&BSTR::from(up.trim_start_matches('\\')), &none))
                 .map_err(from_win)?,
         };
-        let text = sddl;
-        let sddl = sddl.map_or_else(VARIANT::default, VARIANT::from);
+        // A task that was moved before its owner was checked comes back as this
+        // program's own, with its permissions.
+        let text = match sddl {
+            Some(t) if !Descriptor::parse(t)?.may_set_owner() => without_owner(t),
+            t => t,
+        };
+        let sddl = text.map_or_else(VARIANT::default, VARIANT::from);
         let task = folder
             .RegisterTask(
                 &BSTR::from(name),

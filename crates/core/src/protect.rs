@@ -70,6 +70,48 @@ pub const CLASSES_NEVER: [&str; 16] = [
     "unknown",
 ];
 
+/// Link types that many apps can open, such as `mailto`. Under Software\Classes
+/// each has one key that every such app writes to, so it is nobody's own.
+const SHARED_LINKS: [&str; 34] = [
+    "callto", "facetime", "feed", "file", "ftp", "ftps", "geo", "http", "https", "im", "irc",
+    "ircs", "ldap", "ldaps", "magnet", "mailto", "maps", "mms", "news", "nntp", "rtmp", "rtsp",
+    "sftp", "sip", "sips", "sms", "smsto", "snews", "ssh", "tel", "telnet", "webcal", "webcals",
+    "xmpp",
+];
+
+/// Why a link type's key is left alone, or `None` for any other key. Not part of
+/// [`check`], which also decides what may be put back.
+pub fn shared_link(target: &Target) -> Option<String> {
+    let Target::RegKey { key, .. } = target else {
+        return None;
+    };
+    let k = normalize(key);
+    let parts: Vec<&str> = k.split('\\').filter(|p| *p != "wow6432node").collect();
+    match parts.as_slice() {
+        ["software", "classes", name, ..] if SHARED_LINKS.contains(name) => {
+            Some(format!("Every app that opens {name} links uses this key"))
+        }
+        _ => None,
+    }
+}
+
+/// Start menu folders Windows itself keeps, even when empty.
+const START_MENU_KEEP: [&str; 7] = [
+    "startup",
+    "accessibility",
+    "accessories",
+    "administrative tools",
+    "maintenance",
+    "system tools",
+    "windows powershell",
+];
+
+/// Whether a folder directly in the Start menu is one of Windows' own.
+pub fn is_windows_menu_folder(name: &str) -> bool {
+    let n = name.to_lowercase();
+    START_MENU_KEEP.contains(&n.as_str()) || n.starts_with("windows ")
+}
+
 /// More keys under HKCU\Software that Windows itself keeps.
 const HKCU_NEVER_KEYS: [&str; 1] = ["appdatalow"];
 
@@ -189,6 +231,21 @@ mod tests {
                 r"C:\Users\Ann\AppData\Roaming".into(),
             ],
         }
+    }
+
+    #[test]
+    fn link_types_many_apps_open() {
+        let key = |key: &str| Target::RegKey {
+            hive: Hive::CurrentUser,
+            view: RegView::Native64,
+            key: key.into(),
+        };
+        assert!(shared_link(&key(r"Software\Classes\MailTo")).is_some());
+        assert!(shared_link(&key(r"Software\Classes\tel")).is_some());
+        assert!(shared_link(&key(r"Software\Classes\HarborCall")).is_none());
+        assert!(shared_link(&key(r"Software\Tel")).is_none());
+        // One that was moved before this rule can still come back.
+        assert!(check(&key(r"Software\Classes\mailto"), &roots()).is_none());
     }
 
     #[test]

@@ -106,6 +106,7 @@ fn allow_list() -> AllowList {
         reach: Reach::Scan,
         protected,
         folder_parents: parents,
+        menu_roots: pick(&["PROGRAMS", "COMMONPROGRAMS"]),
         shortcut_roots: pick(&[
             "PROGRAMS",
             "COMMONPROGRAMS",
@@ -171,6 +172,17 @@ impl Engine {
     /// Why an item can't be selected, or `None` when it can.
     pub fn blocked(&self, f: &Finding) -> Option<String> {
         self.blocked_for(f, None)
+    }
+
+    /// Notes which items are only listed, because Residue doesn't remove things of
+    /// their kind or in their place. `app` as in [`Engine::blocked_for`].
+    pub fn mark_view_only(&self, report: &mut Report, app: Option<&AppRecord>) {
+        for f in report.findings.iter_mut().filter(|f| f.protected.is_none()) {
+            if let Err(e) = self.guard(&f.target, reach_of(app)) {
+                f.view_only = Some(e.to_string());
+                f.would_preselect = false;
+            }
+        }
     }
 
     /// Like [`Engine::blocked`], for what the app on a record left behind.
@@ -572,7 +584,13 @@ fn check_now(fresh: &Report, p: &Picked, strict: bool) -> Result<(), OpError> {
         )?;
     }
     if let Target::Folder { path } = &p.target {
-        same_folder(p, residue_winsys::folder_facts(path).as_ref())?;
+        let facts = residue_winsys::folder_facts(path);
+        same_folder(p, facts.as_ref())?;
+        // A Start menu folder goes only while it is empty.
+        let in_menu = allow_list().is_menu_folder(path);
+        if in_menu && facts.is_none_or(|c| c.files > 0) {
+            return Err(OpError::Refused("There is something in it again.".into()));
+        }
         let inside = inuse::running_inside(path);
         if !inside.is_empty() {
             return Err(OpError::InUse(inuse::names(&inside)));

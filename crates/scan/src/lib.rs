@@ -767,7 +767,8 @@ impl Scan<'_> {
                 evidence,
                 format!("File type \"{}\" that opens with a program that no longer exists. Another app might still use this file type.", e.name),
             );
-            self.add_with(f, None);
+            let why = protect::shared_link(&f.target);
+            self.add_with(f, why);
         }
     }
 

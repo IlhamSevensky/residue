@@ -397,6 +397,38 @@ fn a_registry_key_comes_back_exactly() {
 }
 
 #[test]
+fn a_persons_key_stays_theirs() {
+    if !allowed() {
+        return;
+    }
+    let ops = WindowsOps;
+    let k = TestKey::new(Hive::CurrentUser, RegView::Native64, "own");
+    let (t, slot) = (k.target(), Path::new("unused"));
+    ops.put_back(&t, &Saved::RegKey { key: odd_key() }, slot, false)
+        .unwrap();
+    // As an administrator the test makes keys that belong to the administrators.
+    let script = format!(
+        "$p='HKCU:\\{}'; $a=Get-Acl $p; $a.SetOwner([System.Security.Principal.WindowsIdentity]::GetCurrent().User); Set-Acl $p $a",
+        k.2
+    );
+    let out = Command::new("powershell")
+        .args(["-NoProfile", "-Command", &script])
+        .env_remove("PSModulePath")
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let saved = ops.capture(&t).unwrap();
+    let Saved::RegKey { key } = &saved else {
+        panic!()
+    };
+    let owner = key.sddl.clone().unwrap();
+    assert!(!owner.starts_with("O:BA"), "{owner}");
+    ops.take(&t, &saved, slot).unwrap();
+    ops.put_back(&t, &saved, slot, false).unwrap();
+    assert_eq!(ops.capture(&t).unwrap(), saved);
+}
+
+#[test]
 fn registry_permissions_and_half_removed_keys_come_back() {
     if !allowed() {
         return;
@@ -539,6 +571,69 @@ fn a_task_comes_back_exactly() {
         run("schtasks", &["/delete", "/f", "/tn", &path]);
         assert_eq!(comparable(&again), comparable(&saved));
     }
+}
+
+/// Some updaters give their task to Windows itself. An administrator can delete
+/// such a task but not make it again with that owner, so it has to stay.
+#[test]
+fn a_task_that_could_not_come_back_stays() {
+    if !allowed() {
+        return;
+    }
+    let room = Room::new("owner");
+    let id = std::process::id();
+    let path = format!(r"\ResidueOwner-{id}");
+    let make = |name: &str, tr: &str| {
+        let args = ["/create", "/f", "/tn", name, "/tr", tr, "/ru", "SYSTEM"];
+        run("schtasks", &[&args[..], &["/sc", "onstart"]].concat());
+    };
+    make(&path, r"C:\Gone App\old.exe");
+    // Only Windows' own account can make itself the owner.
+    let script = room.0.join("own.ps1");
+    let sddl = "O:SYG:SYD:(A;;FA;;;BA)(A;;FA;;;SY)";
+    fs::write(
+        &script,
+        format!(
+            "$s = New-Object -ComObject Schedule.Service; $s.Connect(); $s.GetFolder('\\').GetTask('{path}').SetSecurityDescriptor('{sddl}', 0)"
+        ),
+    )
+    .unwrap();
+    let helper = format!("{path}-helper");
+    make(
+        &helper,
+        &format!(
+            "powershell -NoProfile -ExecutionPolicy Bypass -File {}",
+            script.display()
+        ),
+    );
+    run("schtasks", &["/run", "/tn", &helper]);
+    let ops = WindowsOps;
+    let t = Target::Task { path: path.clone() };
+    let mut said = ops.capture(&t).map(|_| ());
+    for _ in 0..60 {
+        if said.is_err() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        said = ops.capture(&t).map(|_| ());
+    }
+    let there = ops.present(&t).unwrap();
+    run("schtasks", &["/delete", "/f", "/tn", &helper]);
+    let xml = run("schtasks", &["/query", "/tn", &path, "/xml"]);
+    run("schtasks", &["/delete", "/f", "/tn", &path]);
+    assert!(there);
+    let why = said.expect_err("its owner can't be set again").to_string();
+    assert!(why.contains("belongs to another account"), "{why}");
+
+    // One that an older Residue did move still comes back.
+    let saved = Saved::Task {
+        xml: xml.replace("\r\r\n", "\r\n").trim().to_string(),
+        sddl: Some(sddl.into()),
+    };
+    ops.put_back(&t, &saved, Path::new("unused"), false)
+        .unwrap();
+    assert!(ops.present(&t).unwrap());
+    run("schtasks", &["/delete", "/f", "/tn", &path]);
 }
 
 /// A task's XML without the copy of its permissions that some tools leave in it

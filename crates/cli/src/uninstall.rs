@@ -136,12 +136,14 @@ fn left(u: &Uninstaller, record: &AppRecord, out: Option<PathBuf>) -> Result<()>
     }
     println!("Left behind:");
     for f in &report.findings {
-        let label = match f.protected {
-            Some(_) => "Protected",
-            None => f.class.label(),
+        let why = f.protected.as_ref().or(f.view_only.as_ref());
+        let label = match (&f.protected, &f.view_only) {
+            (Some(_), _) => "Protected",
+            (None, Some(_)) => "View only",
+            (None, None) => f.class.label(),
         };
         println!("  {}  {label:<18} {}", f.id, f.target.display());
-        if let Some(why) = &f.protected {
+        if let Some(why) = why {
             println!("          {why}");
         }
     }

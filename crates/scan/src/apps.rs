@@ -15,7 +15,8 @@ use residue_core::*;
 
 use crate::launchers::{games, still_has, Game, Launcher};
 use crate::unclaimed::{
-    alive, is_system_dir, key, left_alone_by_name, program_names, roots, Claim,
+    alive, holds_no_files, is_system_dir, key, left_alone_by_name, menu_roots, program_names,
+    roots, Claim,
 };
 use crate::{surely_missing, Inventory, Scan, ScanConfig};
 
@@ -669,7 +670,15 @@ pub fn record_app(view: &dyn SystemView, config: &ScanConfig, app: &InstalledApp
         UninstallWay::Msi(code) => Some(code.as_str()),
         _ => None,
     };
-    for (target, e) in starters(&s, own.as_ref().map(|(d, _)| d.as_str()), msi).found {
+    // The folder its entry names tells what its programs are, also when that folder
+    // itself is never offered, such as one that begins with "Microsoft".
+    let home = own.as_ref().map(|(d, _)| d.clone()).or_else(|| {
+        app.install_dir.clone().filter(|d| {
+            let t = Target::Folder { path: d.clone() };
+            protect::check(&t, &config.roots).is_none() && view.path_state(d) == PathState::Exists
+        })
+    });
+    for (target, e) in starters(&s, home.as_deref(), msi).found {
         rec.add(RecordItem {
             target,
             evidence: vec![e],
@@ -682,16 +691,21 @@ pub fn record_app(view: &dyn SystemView, config: &ScanConfig, app: &InstalledApp
     if app.identity.source == AppSource::Store {
         store_data(&s, &mut rec);
     } else {
-        let mut names = vec![key(&clean_app_name(&app.identity.name))];
-        if let Some((dir, _)) = &own {
-            if !is_generic_name(file_name(dir)) {
+        let mut names = Vec::new();
+        if let Some(dir) = &home {
+            if !is_generic_name(file_name(dir)) && !is_system_dir(file_name(dir)) {
                 names.push(key(file_name(dir)));
             }
             names.extend(program_names(&s, dir).iter().map(|p| key(p)));
         }
-        names.retain(|n| n.len() >= 3);
-        names.sort();
-        names.dedup();
+        // A recording of its installation knows its programs too.
+        let recordings = s.recorded.iter().map(|(r, _)| r);
+        for r in recordings.filter(|r| r.app.id.eq_ignore_ascii_case(&app.identity.id)) {
+            names.extend(recorded_names(r));
+        }
+        rec.names = names;
+        let names = names_of(&rec);
+        rec.names.clone_from(&names);
         let vendor = key(&clean_publisher(&app.identity.publisher));
         data_folders(&s, &mut rec, &names, &vendor);
         settings_keys(&s, &mut rec, &names, &vendor);
@@ -699,13 +713,319 @@ pub fn record_app(view: &dyn SystemView, config: &ScanConfig, app: &InstalledApp
 
     // Who else uses any of it: everyone but this app.
     let look_past = rec.clone();
-    s.inv.forget(&look_past);
+    s.inv.forget(&look_past, &[]);
     s.without = Some(&look_past);
     let others = alive(&s);
     for i in &mut rec.items {
         i.used_by = users_of(&others, i);
     }
     rec
+}
+
+/// Names of the programs in the folders of a recorded app.
+fn recorded_names(r: &AppRecord) -> Vec<String> {
+    let stem = |p: &String| {
+        let f = file_name(p).to_lowercase();
+        f.strip_suffix(".exe").map(str::to_string)
+    };
+    let programs = r.programs.iter().filter_map(stem);
+    programs
+        .filter(|n| !is_generic_name(n))
+        .map(|n| key(&n))
+        .collect()
+}
+
+/// What the folders and settings of the app on a record are called.
+fn names_of(rec: &AppRecord) -> Vec<String> {
+    let mut names = rec.names.clone();
+    names.push(key(&clean_app_name(&rec.app.name)));
+    names.extend(recorded_names(rec));
+    names.retain(|n| n.len() >= 3);
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// Looks once more after an uninstall, for what is not on the record: folders and
+/// settings with the app's name that were made later or that its uninstaller made,
+/// and the 32-bit or 64-bit half of a settings key.
+pub fn look_again(view: &dyn SystemView, config: &ScanConfig, rec: &mut AppRecord) {
+    if matches!(
+        rec.app.source,
+        AppSource::Store | AppSource::Steam | AppSource::Epic
+    ) {
+        return;
+    }
+    let s = Scan::looking(view, config, Inventory::uninstall_only(view));
+    let mut new = AppRecord::new(rec.app.clone(), rec.origin, String::new());
+    let vendor = key(&clean_publisher(&rec.app.publisher));
+    let names = names_of(rec);
+    data_folders(&s, &mut new, &names, &vendor);
+    settings_keys(&s, &mut new, &names, &vendor);
+    other_halves(&s, rec, &mut new);
+    let covered = |t: &Target| {
+        rec.items.iter().any(|i| match (&i.target, t) {
+            (Target::Folder { path: have }, Target::Folder { path }) => {
+                is_within(path, have) || is_within(have, path)
+            }
+            (
+                Target::RegKey {
+                    hive: h, key: have, ..
+                },
+                Target::RegKey { hive, key, .. },
+            ) => h == hive && (is_within(key, have) || is_within(have, key)),
+            _ => false,
+        })
+    };
+    new.items.retain(|i| !covered(&i.target));
+    for i in new.items {
+        rec.add(i);
+    }
+}
+
+/// Settings for everyone are kept twice, for 64-bit and for 32-bit programs. An
+/// app with a key in one place, or with settings of the user, often has the other.
+fn other_halves(s: &Scan, rec: &AppRecord, new: &mut AppRecord) {
+    for i in &rec.items {
+        let Target::RegKey { key: from, .. } = &i.target else {
+            continue;
+        };
+        let mut parts: Vec<&str> = from.split('\\').filter(|p| !p.is_empty()).collect();
+        parts.retain(|p| !p.eq_ignore_ascii_case("wow6432node"));
+        let [top, rest @ ..] = parts.as_slice() else {
+            continue;
+        };
+        // Windows shares these between both, or keeps its own things in them.
+        let shared = ["classes", "clients", "microsoft", "policies"];
+        if !top.eq_ignore_ascii_case("software")
+            || rest.is_empty()
+            || shared.contains(&&*rest[0].to_lowercase())
+            || is_system_dir(rest[0])
+        {
+            continue;
+        }
+        let rest = rest.join("\\");
+        for (reg, path) in [
+            (RegView::Native64, format!(r"SOFTWARE\{rest}")),
+            (RegView::Wow32, format!(r"SOFTWARE\WOW6432Node\{rest}")),
+        ] {
+            if s.view.key_exists(Hive::LocalMachine, &path) != Some(true) {
+                continue;
+            }
+            new.add(RecordItem {
+                target: Target::RegKey {
+                    hive: Hive::LocalMachine,
+                    view: reg,
+                    key: path,
+                },
+                evidence: vec![Evidence {
+                    kind: EvidenceKind::NamedAfterApp,
+                    detail: format!("Has the same name as {}", i.target.display()),
+                }],
+                used_by: vec![],
+                contents: None,
+            });
+        }
+    }
+}
+
+/// Another installed app that the same setup brought along, such as a runtime.
+/// It has a line of its own in Installed apps, and other apps may need it.
+pub(crate) struct Guest {
+    pub id: String,
+    name: String,
+    line: Target,
+    dirs: Vec<String>,
+    files: Vec<String>,
+}
+
+pub(crate) fn guests(s: &Scan, rec: &AppRecord) -> Vec<Guest> {
+    let msi: Option<HashSet<String>> = s
+        .view
+        .msi_product_codes()
+        .ok()
+        .map(|c| c.iter().map(|c| c.to_uppercase()).collect());
+    let mut out = Vec::new();
+    for e in s.inv.uninstall.iter().flat_map(|r| &r.items) {
+        let Some(line) = uninstall_target(e).filter(|t| rec.has(t)) else {
+            continue;
+        };
+        let dir = local_dir(&e.install_location);
+        // A line that outlived its app: nothing it points to is there.
+        let dead = !e.uninstall_string.trim().is_empty()
+            && way_of(s, e, msi.as_ref()) == UninstallWay::Missing
+            && dir.as_deref().is_none_or(|d| surely_missing(s.view, d));
+        if entry_id(e).eq_ignore_ascii_case(&rec.app.id) || dead {
+            continue;
+        }
+        let name = clean_app_name(&e.display_name);
+        let files: Vec<String> = match way_of(s, e, None) {
+            UninstallWay::Msi(code) => s.view.msi_product_files(&code),
+            _ => Vec::new(),
+        };
+        let usable = |d: &String| {
+            let t = Target::Folder { path: d.clone() };
+            protect::check(&t, &s.config.roots).is_none()
+        };
+        let mut dirs: Vec<String> = files.iter().filter_map(|f| parent(f)).collect();
+        dirs.extend(dir);
+        dirs.retain(usable);
+        out.push(Guest {
+            id: entry_id(e),
+            name: if name.is_empty() {
+                e.key_name.clone()
+            } else {
+                name
+            },
+            line,
+            dirs,
+            files,
+        });
+    }
+    out
+}
+
+impl Guest {
+    /// Why an item of the record stays: it is a part of this app. `programs` are
+    /// what the item starts.
+    pub fn claims(&self, t: &Target, programs: &[String]) -> Option<String> {
+        let mine = |p: &str| {
+            self.dirs.iter().any(|d| is_within(p, d))
+                || self.files.iter().any(|f| normalize(f) == normalize(p))
+        };
+        let holds = |p: &str| {
+            let all = self.dirs.iter().chain(&self.files);
+            mine(p) || all.into_iter().any(|x| is_within(x, p))
+        };
+        let part = match t {
+            Target::Folder { path } | Target::File { path } => holds(path),
+            t => same_target(t, &self.line) || programs.iter().any(|p| mine(p)),
+        };
+        part.then(|| format!("Part of {}, which is installed", self.name))
+    }
+}
+
+/// The programs that something on a record starts or points to.
+pub(crate) fn programs_of(s: &Scan, t: &Target) -> Vec<String> {
+    let command = |c: &str| match s.resolve(c) {
+        CmdTarget::Path(p) => Some(p),
+        _ => None,
+    };
+    let file = |p: &str| {
+        let p = expand_env(p.trim().trim_matches('"'), &|n| s.view.env(n));
+        (!p.is_empty()).then_some(p)
+    };
+    let key_is = |hive: Hive, view: RegView, key: &str| {
+        let k = Target::RegKey {
+            hive,
+            view,
+            key: key.into(),
+        };
+        same_target(t, &k)
+    };
+    let i = &s.inv;
+    match t {
+        Target::Service { name } => {
+            let all = i.services.iter().flat_map(|r| &r.items);
+            all.filter(|v| v.name.eq_ignore_ascii_case(name))
+                .flat_map(|v| [command(&v.image_path), command(&v.service_dll)])
+                .flatten()
+                .collect()
+        }
+        Target::Task { path } => {
+            let all = i.tasks.iter().flat_map(|r| &r.items);
+            all.filter(|v| v.path.eq_ignore_ascii_case(path))
+                .flat_map(|v| v.programs.iter().filter_map(|p| file(p)))
+                .collect()
+        }
+        Target::Shortcut { path } => {
+            let all = i.shortcuts.iter().flat_map(|r| &r.items);
+            all.filter(|v| normalize(&v.path) == normalize(path))
+                .filter_map(|v| file(&v.target))
+                .collect()
+        }
+        Target::RegValue {
+            hive, key, name, ..
+        } => {
+            let all = i.run.iter().flat_map(|r| &r.items);
+            all.filter(|v| {
+                v.hive == *hive
+                    && normalize(&v.key) == normalize(key)
+                    && v.name.eq_ignore_ascii_case(name)
+            })
+            .filter_map(|v| command(&v.command))
+            .collect()
+        }
+        Target::RegKey { .. } => {
+            let paths = i.app_paths.iter().flat_map(|r| &r.items);
+            let opens = i.open_with.iter().flat_map(|r| &r.items);
+            let types = i.file_types.iter().flat_map(|r| &r.items);
+            let mut out: Vec<String> = paths
+                .filter(|e| key_is(e.hive, e.view, &e.key))
+                .filter_map(|e| file(&e.path))
+                .collect();
+            out.extend(
+                opens
+                    .filter(|e| key_is(e.hive, e.view, &e.key))
+                    .flat_map(|e| &e.commands)
+                    .chain(
+                        types
+                            .filter(|e| key_is(Hive::CurrentUser, RegView::Native64, &e.key))
+                            .flat_map(|e| &e.commands),
+                    )
+                    .filter_map(|c| command(c)),
+            );
+            out
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// Why something on a record is nobody's own, by its name. The folder an app's
+/// entry names is the app's, whatever it is called.
+pub(crate) fn shared_by_name(s: &Scan, i: &RecordItem) -> Option<String> {
+    let name = match &i.target {
+        Target::Folder { path } => {
+            let direct = parent(path)
+                .is_some_and(|p| roots(s).iter().any(|r| normalize(r) == normalize(&p)));
+            let own = i
+                .evidence
+                .iter()
+                .any(|e| e.kind == EvidenceKind::InstallFolder);
+            if !direct || own {
+                return None;
+            }
+            file_name(path)
+        }
+        Target::RegKey { key, .. } if is_settings(key) => file_name(key),
+        t => return protect::shared_link(t),
+    };
+    left_alone_by_name(name)
+        .or_else(|| is_system_dir(name).then(|| "Windows or other apps may use it".to_string()))
+}
+
+/// Start menu folders that the app's shortcuts were in and that are empty now.
+pub(crate) fn empty_menu_folders(s: &Scan, rec: &AppRecord) -> Vec<(String, FolderFacts)> {
+    let menus: Vec<String> = menu_roots(s).iter().map(|r| normalize(r)).collect();
+    let mut out: Vec<(String, FolderFacts)> = Vec::new();
+    for i in &rec.items {
+        let Target::Shortcut { path } = &i.target else {
+            continue;
+        };
+        let Some(dir) = parent(path) else { continue };
+        if !parent(&dir).is_some_and(|p| menus.contains(&normalize(&p)))
+            || out.iter().any(|(p, _)| normalize(p) == normalize(&dir))
+            || protect::is_windows_menu_folder(file_name(&dir))
+            || is_system_dir(file_name(&dir))
+            || !holds_no_files(s, &dir, 3)
+        {
+            continue;
+        }
+        if let Some(c) = s.view.folder_facts(&dir) {
+            out.push((dir, c));
+        }
+    }
+    out
 }
 
 /// Other apps that use something on a record, by name.
@@ -729,6 +1049,10 @@ pub(crate) fn users_of(others: &crate::unclaimed::Alive, i: &RecordItem) -> Vec<
         // entry named the install folder, so that one is fine.
         Some(Claim::Other) if short_name(i) => vec![],
         Some(Claim::Other) => vec!["another app".into()],
+        // Said in full, because the user can settle it.
+        Some(Claim::Download(file)) => vec![format!(
+            "{file} in Downloads. If that is only its setup file, delete it and look again"
+        )],
         None => vec![],
     }
 }
@@ -901,12 +1225,15 @@ impl Inventory {
     }
 
     /// Takes out what is on a record, so that an app's own entries don't count
-    /// as someone else using its folder.
-    pub(crate) fn forget(&mut self, rec: &AppRecord) {
+    /// as someone else using its folder. The lines of other apps that its setup
+    /// brought along stay.
+    pub(crate) fn forget(&mut self, rec: &AppRecord, guests: &[Guest]) {
         let has = |t: Target| rec.has(&t);
         if let Ok(r) = &mut self.uninstall {
-            r.items
-                .retain(|e| uninstall_target(e).is_none_or(|t| !rec.has(&t)));
+            r.items.retain(|e| {
+                uninstall_target(e).is_none_or(|t| !rec.has(&t))
+                    || guests.iter().any(|g| g.id == entry_id(e))
+            });
         }
         if let Ok(r) = &mut self.run {
             r.items.retain(|v| {

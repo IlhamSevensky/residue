@@ -4,7 +4,7 @@
 //! before a restore.
 
 use residue_core::app::same_target;
-use residue_core::paths::{is_judgeable, is_within, normalize, parent};
+use residue_core::paths::{file_name, is_judgeable, is_within, normalize, parent};
 use residue_core::protect::{self, ProtectedRoots, CLASSES_NEVER};
 use residue_core::{Hive, Target};
 
@@ -17,6 +17,9 @@ pub struct AllowList {
     /// Folders whose direct subfolders may be removed: Program Files, ProgramData,
     /// the AppData folders and the Store app data folder.
     pub folder_parents: Vec<String>,
+    /// The Start menu's own folders. A folder directly in one may be removed when
+    /// it is empty, which is checked right before.
+    pub menu_roots: Vec<String>,
     /// Folders that hold shortcuts: Start menu, desktop, Startup.
     pub shortcut_roots: Vec<String>,
     /// How far this one job may reach.
@@ -37,6 +40,15 @@ pub enum Reach {
 }
 
 impl AllowList {
+    /// Whether this is a folder directly in the Start menu.
+    pub fn is_menu_folder(&self, path: &str) -> bool {
+        let up = parent(path).filter(|_| is_judgeable(path));
+        up.is_some_and(|p| {
+            let p = normalize(&p);
+            self.menu_roots.iter().any(|r| normalize(r) == p)
+        })
+    }
+
     pub fn check(&self, target: &Target) -> Result<(), OpError> {
         let no = |why: &str| Err(OpError::Refused(why.to_string()));
         if let Some(why) = protect::check(target, &self.protected) {
@@ -47,7 +59,21 @@ impl AllowList {
             Reach::App(own) => own.iter().any(|t| same_target(t, target)),
             Reach::Restore => true,
         };
+        // What was moved before this rule may still go back.
+        if let (Some(why), false) = (
+            protect::shared_link(target),
+            matches!(self.reach, Reach::Restore),
+        ) {
+            return Err(OpError::Refused(format!("Protected: {why}.")));
+        }
         match target {
+            Target::Folder { path } if self.is_menu_folder(path) => {
+                if protect::is_windows_menu_folder(file_name(path)) {
+                    no("Windows keeps this Start menu folder.")
+                } else {
+                    Ok(())
+                }
+            }
             Target::Folder { path } => {
                 let is_root = |p: &str| {
                     let p = normalize(p);
@@ -59,7 +85,7 @@ impl AllowList {
                 if direct || (named && deeper) {
                     Ok(())
                 } else {
-                    no("Not in a folder where apps keep their data.")
+                    no("Folders in this place can only be viewed.")
                 }
             }
             Target::Shortcut { path } => {
@@ -73,12 +99,12 @@ impl AllowList {
                     no("Not a Start menu, desktop or Startup shortcut.")
                 }
             }
-            Target::File { .. } => no("Single files are not removed."),
+            Target::File { .. } => no("Single files can only be viewed."),
             Target::RegKey { hive, key, .. } => {
                 if key_allowed(*hive, key) || (named && is_settings(*hive, key)) {
                     Ok(())
                 } else {
-                    no("Settings keys can only be viewed in this version.")
+                    no("This settings key can only be viewed.")
                 }
             }
             Target::RegValue { key, .. } => {

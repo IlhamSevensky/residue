@@ -29,12 +29,17 @@ machine to see what really happened.
    at least as strong as what the user saw.
 2. The item must be on the allow-list (`crates/quarantine/src/allow.rs`): direct
    subfolders of Program Files, ProgramData, AppData and the Store app data folder;
-   shortcuts; the registry entries the scan knows; services; tasks. Everything else
-   is refused, whatever the scan says. Settings keys can only be viewed.
+   empty folders directly in the Start menu; shortcuts; the registry entries the scan
+   knows; services; tasks. Everything else is refused, whatever the scan says, and is
+   marked "View only": settings keys, single files and folders elsewhere.
 3. A folder must hold exactly what the scan saw (bytes, files, last change at any
    depth), be readable in full and hold no files that are only in the cloud.
 4. No program may run from inside it, and no file inside it may be open. Windows
    lets a folder move while a program in it runs, so Residue looks for that itself.
+
+5. A scheduled task must have an owner that Residue can set again. Windows lets an
+   administrator delete a task that belongs to Windows' own account, but not make it
+   again with that owner, so such a task stays.
 
 An item that fails a check is skipped with the reason. Files in use are never
 scheduled for the next restart.

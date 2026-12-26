@@ -7,7 +7,10 @@ use residue_core::app::*;
 use residue_core::system::*;
 use residue_core::*;
 
-use crate::apps::{any_installed, empty_parents, is_settings, list, users_of};
+use crate::apps::{
+    any_installed, empty_menu_folders, empty_parents, guests, is_settings, list, programs_of,
+    shared_by_name, users_of,
+};
 use crate::unclaimed::alive;
 use crate::{Inventory, Scan, ScanConfig};
 
@@ -42,15 +45,62 @@ pub(crate) fn left_by<'a>(
     without_uninstaller: bool,
 ) -> Vec<Finding> {
     let there: Vec<&RecordItem> = rec.items.iter().filter(|i| present(&s, i)).collect();
-    s.inv.forget(rec);
+    let app = &rec.app.name;
+    let guests = guests(&s, rec);
+    let starts: Vec<Vec<String>> = there.iter().map(|i| programs_of(&s, &i.target)).collect();
+    s.inv.forget(rec, &guests);
     s.without = Some(rec);
     let others = alive(&s);
-    let mut out: Vec<Finding> = there
-        .into_iter()
-        .filter_map(|i| finding(&s, rec, i, &others, without_uninstaller))
+    let mut found: Vec<(Finding, Vec<String>)> = Vec::new();
+    for (i, starts) in there.into_iter().zip(starts) {
+        let Some(mut f) = finding(&s, rec, i, &others, without_uninstaller) else {
+            continue;
+        };
+        let guest = guests.iter().find_map(|g| g.claims(&i.target, &starts));
+        if let Some(why) = guest.or_else(|| shared_by_name(&s, i)) {
+            f.protected = Some(why);
+            f = f.settle();
+        }
+        found.push((f, starts));
+    }
+    // What starts a program in a folder that stays has to stay too.
+    let stays: Vec<(String, String)> = found
+        .iter()
+        .filter_map(|(f, _)| match (&f.target, &f.protected) {
+            (Target::Folder { path }, Some(why)) => Some((path.clone(), why.clone())),
+            _ => None,
+        })
         .collect();
+    let mut out: Vec<Finding> = Vec::new();
+    for (mut f, starts) in found {
+        let used = stays.iter().find(|(dir, _)| {
+            let there =
+                |p: &String| paths::is_within(p, dir) && s.view.path_state(p) != PathState::Missing;
+            starts.iter().any(there)
+        });
+        if let (None, Some((dir, _))) = (&f.protected, used) {
+            f.protected = Some(format!("Starts a program in {dir}, which stays"));
+            f = f.settle();
+        }
+        out.push(f);
+    }
+    for (path, contents) in empty_menu_folders(&s, rec) {
+        let mut f = Finding::new(
+            Target::Folder { path },
+            app.clone(),
+            EvidenceClass::Proof,
+            90,
+            vec![Evidence {
+                kind: EvidenceKind::EmptyFolder,
+                detail: format!("It is empty, and the shortcuts of {app} were in it"),
+            }],
+            "Empty Start menu folder.".into(),
+        );
+        f.size_bytes = Some(contents.bytes);
+        f.contents = Some(contents);
+        out.push(f.settle());
+    }
     for (path, contents) in empty_parents(&s, rec, &others) {
-        let app = &rec.app.name;
         let mut f = Finding::new(
             Target::Folder { path },
             app.clone(),

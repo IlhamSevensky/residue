@@ -17,7 +17,7 @@ if (!$a) { throw "no app '$App' in popular.json" }
 $row = [ordered]@{ id = $a.id; name = $a.name; residue = "$(& $cli --version)"; version = ''; type = ''; recorded = $null; asked = 0; result = 'not run'; left = @(); shown = @(); missed = @(); held = @(); wrong = @(); restored = $null; notes = @() }
 
 function Mine($text) { $text -match $a.match }
-function Offered($report) { @($report.findings | Where-Object { !$_.protected }) }
+function Offered($report) { @($report.findings | Where-Object { !$_.protected -and !$_.view_only }) }
 function Scan($name) {
   & $cli scan --out "$Out\$name.json" | Out-Null
   if ($LASTEXITCODE) { throw "the scan '$name' failed" }
@@ -254,7 +254,7 @@ try {
   foreach ($x in $left) {
     if (& $hit $offer $x.path) { continue }
     $f = & $hit $L.findings $x.path
-    if ($f) { $row.held += "$($x.path): $($f.protected)" } else { $missed += $x.path }
+    if ($f) { $row.held += "$($x.path): $($f.protected)$($f.view_only)" } else { $missed += $x.path }
   }
   $row.missed = $missed
   Check 'Everything it left is shown' (!$missed.Count) ($missed -join '; ')

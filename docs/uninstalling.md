@@ -11,7 +11,8 @@ One app at a time; there is no bulk uninstall.
 2. **Uninstall.** The app's own uninstaller runs with its own windows. Residue never
    adds a silent switch, never ends an uninstaller and never restarts Windows.
 3. **Look.** Whether the app is gone is for the installed apps to say, not for the
-   uninstaller's answer.
+   uninstaller's answer. Then Residue looks once more for folders and settings with the
+   app's name, because some are only made on first use or by the uninstaller itself.
 4. **Review.** Only things on the record that are still there are shown.
 
 | Kind of app | How it is uninstalled | How Residue knows it is done |
@@ -68,7 +69,12 @@ share is protected.
 | The empty folder that the app's folder was in | Safe to remove | Yes |
 | Data folders, an install folder with personal files, settings keys | Likely leftovers | No |
 | What only an [install recording](install-recording.md) names | Likely leftovers | No |
+| The empty Start menu folder that its shortcuts were in | Safe to remove | Yes |
+| Single files, settings for everyone (`HKLM`), folders outside the usual places | View only | Never |
 | Anything another installed app uses | Protected, with that app's name | Never |
+| Another app that the same setup installed, with its services, tasks and folders | Protected while that app is installed | Never |
+| What starts a program in a folder that stays | Protected | Never |
+| Names that many apps share: link types such as `mailto` or `tel`, `SquirrelTemp` | Protected | Never |
 
 A settings key under `HKCU\Software` can be moved to Quarantine here, and only here: in a
 normal scan it stays view-only. Folders one level deeper than a scan would touch
@@ -83,6 +89,15 @@ Quarantine, so Residue looks again after each removal.
 
 A game's folder inside a Steam or Epic library belongs to the launcher and is never
 offered.
+
+### Setup files in Downloads
+
+Residue counts programs that were started before as apps that may still use a folder,
+because that is the only trace of a portable app. A setup file has the app's name too.
+When the installation was recorded, Residue knows that very file as the setup and looks
+past it. Without a recording it can't tell a setup from a portable app, so the folder
+stays protected and the reason names the file. After you delete the file, the folder can
+be removed.
 
 ## Without an uninstaller
 

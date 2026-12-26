@@ -22,6 +22,9 @@ pub struct Active {
     pub booted_at: String,
     /// File name of the setup program, when one was chosen.
     pub setup: Option<String>,
+    /// Its full path. Missing in recordings started by an older version.
+    #[serde(default)]
+    pub setup_path: Option<String>,
     pub baseline: Baseline,
 }
 

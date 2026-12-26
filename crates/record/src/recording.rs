@@ -22,6 +22,8 @@ pub struct Input<'a> {
     pub ledger: Option<&'a Ledger>,
     /// The setup program's file name, when one was chosen.
     pub setup: Option<String>,
+    /// Where that file is.
+    pub setup_path: Option<String>,
     /// Its process, as a place in the ledger.
     pub setup_process: Option<usize>,
     /// Reports that Windows had to drop.
@@ -511,6 +513,7 @@ impl Build<'_> {
             started_at: self.i.before.taken_at.clone(),
             finished_at: self.i.finished_at.clone(),
             setup: self.i.setup.clone(),
+            setup_path: self.i.setup_path.clone(),
             version: String::new(),
             complete: not_read.is_empty(),
         };

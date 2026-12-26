@@ -7,7 +7,7 @@ use residue_core::app::*;
 use residue_core::protect::ProtectedRoots;
 use residue_core::system::*;
 use residue_core::*;
-use residue_scan::apps::{installed_apps, others, record_app, still_installed, Others};
+use residue_scan::apps::{installed_apps, look_again, others, record_app, still_installed, Others};
 use residue_scan::review::{freed, leftovers};
 use residue_scan::ScanConfig;
 
@@ -34,6 +34,9 @@ struct Pc {
     msi_files: Vec<String>,
     /// Folders with nothing in them.
     empty: Vec<String>,
+    /// Programs that were started before.
+    remembered: Vec<String>,
+    machine_keys: Vec<String>,
 }
 
 fn under(path: &str, dir: &str) -> bool {
@@ -211,6 +214,13 @@ impl SystemView for Pc {
     }
     fn msi_product_files(&self, _: &str) -> Vec<String> {
         self.msi_files.clone()
+    }
+    fn remembered_programs(&self) -> Vec<String> {
+        self.remembered.clone()
+    }
+    fn key_exists(&self, hive: Hive, key: &str) -> Option<bool> {
+        let mut keys = self.machine_keys.iter();
+        Some(hive == Hive::LocalMachine && keys.any(|k| k.eq_ignore_ascii_case(key)))
     }
     fn os_description(&self) -> String {
         "test".into()
@@ -756,5 +766,298 @@ fn an_empty_folder_of_the_maker_goes_too() {
     pc.uninstall.clear();
     pc.files.clear();
     pc.empty = vec![shared];
+    assert!(leftovers(&pc, &config(), &r).is_empty());
+}
+
+fn recorded(target: Target) -> RecordItem {
+    RecordItem {
+        target,
+        evidence: vec![Evidence {
+            kind: EvidenceKind::CreatedDuringInstall,
+            detail: "Created by the installer".into(),
+        }],
+        used_by: vec![],
+        contents: None,
+    }
+}
+
+fn why(f: &[Finding], shown: &str) -> Option<String> {
+    let f = f.iter().find(|f| f.target.display() == shown);
+    f.unwrap_or_else(|| panic!("{shown} is not shown"))
+        .protected
+        .clone()
+}
+
+#[test]
+fn parts_of_another_app_from_the_same_setup_stay() {
+    let own = format!(r"{PF}\Harbor");
+    let drv = format!(r"{PF}\Padlink");
+    let mut pc = Pc::default()
+        .app("Harbor Launcher", &own)
+        .file(&format!(r"{drv}\padlink.exe"));
+    // It only has a Windows Installer line, which says nothing about its folder.
+    let line = UninstallEntry {
+        hive: Some(Hive::LocalMachine),
+        view: Some(RegView::Native64),
+        key: format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{MSI}"),
+        key_name: MSI.into(),
+        display_name: "Padlink".into(),
+        windows_installer: true,
+        uninstall_string: format!("MsiExec.exe /X{MSI}"),
+        ..Default::default()
+    };
+    pc.msi_files = vec![format!(r"{drv}\padlink.exe")];
+    pc.uninstall.push(line.clone());
+    let service = |name: &str, p: String| ServiceEntry {
+        name: name.into(),
+        image_path: format!("\"{p}\""),
+        ..Default::default()
+    };
+    pc.services = vec![
+        service("PadSvc", format!(r"{drv}\padlink.exe")),
+        service("HarborSvc", format!(r"{own}\svc.exe")),
+    ];
+    pc.tasks.push(TaskEntry {
+        path: r"\Pad\Check".into(),
+        programs: vec![format!(r"{drv}\padlink.exe")],
+        other_actions: 0,
+    });
+    let mut r = record_app(&pc, &config(), &find(&pc, "Harbor Launcher"));
+    let key = Target::RegKey {
+        hive: Hive::LocalMachine,
+        view: RegView::Native64,
+        key: line.key.clone(),
+    };
+    for t in [
+        key.clone(),
+        Target::Folder { path: drv.clone() },
+        Target::Service {
+            name: "PadSvc".into(),
+        },
+        Target::Task {
+            path: r"\Pad\Check".into(),
+        },
+    ] {
+        r.add(recorded(t));
+    }
+    let r = gone(r);
+    pc.remove_entry("Harbor Launcher");
+    pc.remove_dir(&own);
+    let left = leftovers(&pc, &config(), &r);
+    let part = Some("Part of Padlink, which is installed".to_string());
+    for t in [&key.display(), &drv, "Service PadSvc", r"Task \Pad\Check"] {
+        assert_eq!(why(&left, t), part, "{t}");
+    }
+    assert_eq!(why(&left, "Service HarborSvc"), None, "the app's own");
+    assert!(left
+        .iter()
+        .all(|f| f.protected.is_none() || !f.would_preselect));
+
+    // Once that app is gone as well, its things are only what the setup left.
+    pc.uninstall.clear();
+    let left = leftovers(&pc, &config(), &r);
+    assert_eq!(why(&left, "Service PadSvc"), None);
+    assert_eq!(why(&left, &drv), None);
+}
+
+#[test]
+fn what_starts_a_program_in_a_folder_that_stays_does_too() {
+    let own = format!(r"{PF}\Harbor");
+    let shared = format!(r"{PF}\Pinecone Updater");
+    let mut pc = Pc::default()
+        .app("Harbor", &own)
+        .app("Quillmark", &format!(r"{shared}\Quillmark"))
+        .file(&format!(r"{shared}\up.exe"));
+    pc.tasks.push(TaskEntry {
+        path: r"\Pinecone\Up".into(),
+        programs: vec![format!(r"{shared}\up.exe")],
+        other_actions: 0,
+    });
+    let mut r = record_app(&pc, &config(), &find(&pc, "Harbor"));
+    r.add(recorded(Target::Folder {
+        path: shared.clone(),
+    }));
+    r.add(recorded(Target::Task {
+        path: r"\Pinecone\Up".into(),
+    }));
+    pc.remove_entry("Harbor");
+    let left = leftovers(&pc, &config(), &gone(r.clone()));
+    assert_eq!(why(&left, &shared), Some("Used by Quillmark".into()));
+    assert_eq!(
+        why(&left, r"Task \Pinecone\Up"),
+        Some(format!("Starts a program in {shared}, which stays"))
+    );
+    // With nobody else there, both can go.
+    pc.remove_entry("Quillmark");
+    let left = leftovers(&pc, &config(), &gone(r));
+    assert_eq!(why(&left, r"Task \Pinecone\Up"), None);
+}
+
+#[test]
+fn names_that_many_apps_share_are_nobodys_leftovers() {
+    let own = format!(r"{PF}\Harbor");
+    let squirrel = format!(r"{LOCAL}\SquirrelTemp");
+    let mut pc = Pc::default()
+        .app("Harbor", &own)
+        .file(&format!(r"{squirrel}\setup.log"));
+    let class = |n: &str| ProgIdEntry {
+        name: n.into(),
+        key: format!(r"Software\Classes\{n}"),
+        commands: vec![format!(r#""{own}\Harbor.exe" "%1""#)],
+    };
+    pc.file_types = vec![class("mailto"), class("tel"), class("HarborCall")];
+    let mut r = record_app(&pc, &config(), &find(&pc, "Harbor"));
+    r.add(recorded(Target::Folder {
+        path: squirrel.clone(),
+    }));
+    for n in ["mailto", "tel", "HarborCall"] {
+        r.add(recorded(Target::RegKey {
+            hive: Hive::CurrentUser,
+            view: RegView::Native64,
+            key: format!(r"Software\Classes\{n}"),
+        }));
+    }
+    pc.remove_entry("Harbor");
+    pc.remove_dir(&own);
+    let left = leftovers(&pc, &config(), &gone(r));
+    assert!(why(&left, &squirrel).is_some());
+    assert!(why(&left, r"HKCU\Software\Classes\mailto").is_some());
+    assert!(why(&left, r"HKCU\Software\Classes\tel").is_some());
+    assert_eq!(why(&left, r"HKCU\Software\Classes\HarborCall"), None);
+    // A normal scan says the same.
+    let scan = residue_scan::scan(&pc, &config()).findings;
+    assert!(why(&scan, r"HKCU\Software\Classes\mailto").is_some());
+    assert_eq!(why(&scan, r"HKCU\Software\Classes\HarborCall"), None);
+}
+
+#[test]
+fn a_setup_file_is_not_an_app_that_uses_the_folders() {
+    let down = r"C:\Users\Ann\Downloads";
+    let setup = format!(r"{down}\Harbor_2.0_x64.exe");
+    let data = format!(r"{ROAM}\Harbor");
+    let mut pc = Pc::default()
+        .app("Harbor", &format!(r"{PF}\Harbor"))
+        .file(&format!(r"{data}\settings.ini"))
+        .file(&setup);
+    pc.remembered = vec![setup.clone()];
+    let r = gone(record_app(&pc, &config(), &find(&pc, "Harbor")));
+    pc.uninstall.clear();
+    pc.remove_dir(&format!(r"{PF}\Harbor"));
+
+    // Nobody knows what the file is, so it holds the folder, and is named.
+    let said = why(&leftovers(&pc, &config(), &r), &data).unwrap();
+    assert!(said.contains("Harbor_2.0_x64.exe in Downloads"), "{said}");
+
+    // A recording knows that very file as the setup.
+    let mut known = r.clone();
+    known.installs = vec![InstallNote {
+        started_at: String::new(),
+        finished_at: String::new(),
+        setup: Some("Harbor_2.0_x64.exe".into()),
+        setup_path: Some(setup.to_uppercase()),
+        version: "2.0".into(),
+        complete: true,
+    }];
+    assert_eq!(why(&leftovers(&pc, &config(), &known), &data), None);
+
+    // Another program there can be a portable copy.
+    let portable = format!(r"{down}\Harbor Portable\Harbor.exe");
+    pc = pc.file(&portable);
+    pc.remembered.push(portable);
+    assert!(why(&leftovers(&pc, &config(), &known), &data).is_some());
+    // One elsewhere is simply another app.
+    let usb = r"C:\Tools\Harbor.exe";
+    pc = pc.file(usb);
+    pc.remembered = vec![usb.into()];
+    assert_eq!(
+        why(&leftovers(&pc, &config(), &known), &data),
+        Some("Used by another app".into())
+    );
+}
+
+#[test]
+fn data_named_after_its_program_is_found() {
+    // Installed in a folder that begins with a name Windows uses.
+    let dir = format!(r"{LOCAL}\Programs\Microsoft Quill");
+    let mut pc = Pc::default()
+        .app("Microsoft Quill Studio", &dir)
+        .file(&format!(r"{dir}\Inkpot.exe"))
+        .file(&format!(r"{ROAM}\Inkpot\settings.json"));
+    let r = record_app(&pc, &config(), &find(&pc, "Microsoft Quill Studio"));
+    pc.uninstall.clear();
+    pc.remove_dir(&dir);
+    let left = shown(&leftovers(&pc, &config(), &gone(r)));
+    let data = format!(r"{ROAM}\Inkpot");
+    assert_eq!(left, [(data, EvidenceClass::Strong, None)]);
+}
+
+#[test]
+fn a_second_look_finds_what_came_later() {
+    let dir = format!(r"{PF}\Harbor");
+    let mut pc = Pc::default().app("Harbor Workplace", &dir);
+    pc.keys = vec![("Pinecone Studio".into(), vec!["Harbor".into()])];
+    pc.machine_keys = vec![
+        r"SOFTWARE\Pinecone Studio\Harbor".into(),
+        r"SOFTWARE\WOW6432Node\Pinecone Studio\Harbor".into(),
+        r"SOFTWARE\WOW6432Node\Unrelated".into(),
+    ];
+    let mut r = record_app(&pc, &config(), &find(&pc, "Harbor Workplace"));
+    let before = r.items.len();
+    // Its uninstaller writes a last setting under another name of the app.
+    pc.uninstall.clear();
+    pc.remove_dir(&dir);
+    pc.keys.push(("Harbor".into(), vec![]));
+    pc.keys.push(("Somebody".into(), vec![]));
+    look_again(&pc, &config(), &mut r);
+    let new: Vec<String> = r.items[before..]
+        .iter()
+        .map(|i| i.target.display())
+        .collect();
+    assert_eq!(
+        new,
+        [
+            r"HKCU\Software\Harbor",
+            r"HKLM\SOFTWARE\Pinecone Studio\Harbor",
+            r"HKLM\SOFTWARE\WOW6432Node\Pinecone Studio\Harbor",
+        ]
+    );
+    let left = leftovers(&pc, &config(), &gone(r.clone()));
+    assert!(left.iter().all(|f| !f.would_preselect), "{left:#?}");
+    // Looking twice adds nothing.
+    let n = r.items.len();
+    look_again(&pc, &config(), &mut r);
+    assert_eq!(r.items.len(), n);
+}
+
+#[test]
+fn the_empty_start_menu_folder_of_its_shortcuts_goes_too() {
+    let menu = r"C:\ProgramData\Microsoft\Windows\Start Menu\Programs";
+    let dir = format!(r"{PF}\Harbor");
+    let mut pc = Pc::default().app("Harbor", &dir);
+    for (folder, name) in [("Harbor Tools", "Harbor"), ("Accessories", "Harbor Pad")] {
+        let path = format!(r"{menu}\{folder}\{name}.lnk");
+        pc.shortcuts.push(ShortcutEntry {
+            path: path.clone(),
+            place: ShortcutPlace::StartMenu,
+            target: format!(r"{dir}\Harbor.exe"),
+            msi_product: None,
+        });
+        pc = pc.file(&path);
+    }
+    let r = gone(record_app(&pc, &config(), &find(&pc, "Harbor")));
+    pc.uninstall.clear();
+    pc.remove_dir(&dir);
+    pc.remove_dir(menu);
+    pc.shortcuts.clear();
+    let own = format!(r"{menu}\Harbor Tools");
+    pc.empty = vec![own.clone(), format!(r"{menu}\Accessories")];
+    let left = leftovers(&pc, &config(), &r);
+    assert_eq!(
+        shown(&left),
+        [(own.clone(), EvidenceClass::Proof, None)],
+        "not Windows' own folder"
+    );
+    // Something is in it again.
+    pc = pc.file(&format!(r"{own}\Other.lnk"));
     assert!(leftovers(&pc, &config(), &r).is_empty());
 }
