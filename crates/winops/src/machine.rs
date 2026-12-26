@@ -153,19 +153,21 @@ pub fn lock_down(base: &Path) -> Result<(), OpError> {
         Ok(()) | Err(OpError::Exists) => {}
         Err(e) => return Err(e),
     }
-    let real = std::fs::symlink_metadata(base)
-        .map(|m| {
-            use std::os::windows::fs::MetadataExt;
-            m.is_dir() && m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 == 0
-        })
-        .unwrap_or(false);
-    if real && is_locked(&path_sddl(base)?) {
+    if is_locked_folder(base) {
         Ok(())
     } else {
         Err(OpError::Refused(
-            "Residue's quarantine folder was changed by something else.".into(),
+            "Residue's own folder was changed by something else.".into(),
         ))
     }
+}
+
+/// Whether this is a real folder with the permissions that [`lock_down`] gives.
+pub fn is_locked_folder(base: &Path) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    let real = std::fs::symlink_metadata(base)
+        .is_ok_and(|m| m.is_dir() && m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 == 0);
+    real && path_sddl(base).is_ok_and(|s| is_locked(&s))
 }
 
 /// Owned by administrators or Windows, protected from ProgramData's permissions,

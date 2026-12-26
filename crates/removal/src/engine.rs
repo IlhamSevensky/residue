@@ -19,6 +19,7 @@ use residue_winops::{inuse, WindowsOps};
 
 use crate::helper::command_line;
 use crate::message::*;
+use crate::own;
 use crate::view::{merge, Entry, Removal};
 
 /// How this PC is scanned, measuring only the folders in `measure` (all when none).
@@ -104,7 +105,7 @@ fn known(name: &str) -> Option<String> {
 }
 
 /// `%LOCALAPPDATA%\Residue`, or `Residue Staging`.
-pub(crate) fn data_dir() -> Option<PathBuf> {
+pub fn data_dir() -> Option<PathBuf> {
     Some(PathBuf::from(folder("LOCALAPPDATA")?).join(Channel::current().data_dir_name()))
 }
 
@@ -466,7 +467,7 @@ impl Engine {
         merge(lists)
     }
 
-    fn run(&self, scope: Scope, job: Job, watch: &dyn Watch) -> Result<Reply, OpError> {
+    pub(crate) fn run(&self, scope: Scope, job: Job, watch: &dyn Watch) -> Result<Reply, OpError> {
         if scope == Scope::User || self.elevated {
             watch.phase(Phase::Working);
             self.run_here(scope, job, watch)
@@ -514,6 +515,20 @@ impl Engine {
                     problems: Vec::new(),
                 })
             }),
+            Job::Install {
+                dir,
+                desktop,
+                sha256,
+            } => own::install_here(&dir, desktop, Some(&sha256), &[], watch)
+                .map(|()| Reply::default()),
+            Job::Update { feed, from } => {
+                own::update_here(feed.as_deref(), from, watch).map(|()| Reply::default())
+            }
+            Job::Uninstall {
+                held,
+                program,
+                from,
+            } => own::uninstall_here(self, held, program, from, watch).map(|()| Reply::default()),
         }
     }
 
@@ -605,6 +620,7 @@ impl Engine {
                         watch.progress(&m);
                         *last.borrow_mut() = Some(m);
                     }
+                    Ok(FromHelper::Share(done, what)) => watch.share(done, &what),
                     Ok(FromHelper::Done(r)) => return r,
                     Err(_) => return Err(lost("the administrator step")),
                 },

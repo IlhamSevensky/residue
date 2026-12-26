@@ -5,6 +5,7 @@
 //! [`system::SystemView`] trait, so the same logic runs against a real machine
 //! or a recorded snapshot in tests.
 
+pub mod acl;
 pub mod app;
 pub mod caches;
 pub mod channel;
@@ -15,6 +16,8 @@ pub mod model;
 pub mod names;
 pub mod paths;
 pub mod protect;
+pub mod release;
+pub mod settings;
 pub mod system;
 pub mod time;
 pub mod trace;

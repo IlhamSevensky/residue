@@ -160,13 +160,19 @@ fn known_apps_inside_a_makers_folder() {
     fake.files
         .insert(r"d:\apps\paint\unins.exe".into(), PathState::Exists);
     let r = scan(&fake, &list);
-    let mine: Vec<_> = r
-        .findings
-        .iter()
-        .map(|f| (f.target.display(), f.class))
-        .collect();
-    assert_eq!(mine, [(notes.clone(), EvidenceClass::Strong)]);
+    let mine = |r: &Report| -> Vec<_> {
+        r.findings
+            .iter()
+            .map(|f| (f.target.display(), f.class))
+            .collect()
+    };
+    assert_eq!(mine(&r), [(notes.clone(), EvidenceClass::Strong)]);
     assert!(!r.findings[0].would_preselect);
+    // An app whose program lies loose in AppData\Local owns nothing else there.
+    let loose = format!(r"{LOCAL}\unins.exe").to_lowercase();
+    fake.files.insert(loose, PathState::Exists);
+    fake.uninstall.push(installed("Loose", "", LOCAL));
+    assert_eq!(mine(&scan(&fake, &list)), mine(&r));
 
     // That app is in the maker's folder itself: anything in there can be its part.
     fake.uninstall = vec![installed("Harbor Paint", "Harbor", &maker)];

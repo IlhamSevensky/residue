@@ -51,6 +51,9 @@ pub struct Follow<'a> {
     pub app_dir: Option<&'a str>,
     /// Whether the user stopped waiting.
     pub stop: &'a dyn Fn() -> bool,
+    /// Whether to start it with the desktop's rights even when Residue has more: for
+    /// apps that one person installed for themselves.
+    pub normal: bool,
 }
 
 /// Runs the command an app registered. The program is looked up first, so that a
@@ -58,7 +61,7 @@ pub struct Follow<'a> {
 /// `C:\Program.exe`.
 pub fn command(line: &str, follow: &Follow) -> Result<Ended, OpError> {
     let (program, args) = parts(line)?;
-    let started = start(&program, &args)?;
+    let started = start(&program, &args, follow.normal)?;
     match started {
         Some(first) => Ok(wait(first, follow)),
         None => Ok(Ended::NotAllowed),
@@ -88,13 +91,13 @@ pub fn open(address: &str) -> Result<(), OpError> {
     if !safe || !known.iter().any(|k| address.starts_with(k)) {
         return Err(OpError::Refused("Not a launcher's address.".into()));
     }
-    shell("open", address, "").map(|_| ())
+    crate::rights::open(address)
 }
 
 /// Starts a launcher's registered command without waiting for the launcher.
 pub fn start_only(line: &str) -> Result<bool, OpError> {
     let (program, args) = parts(line)?;
-    Ok(start(&program, &args)?.is_some())
+    Ok(start(&program, &args, true)?.is_some())
 }
 
 /// Removes a Store app for the current user. Windows closes it when it runs and
@@ -161,7 +164,19 @@ struct First {
 
 /// Starts it, with Windows' administrator question when it needs one. `None`
 /// when the user says no.
-fn start(program: &str, args: &str) -> Result<Option<First>, OpError> {
+fn start(program: &str, args: &str, normal: bool) -> Result<Option<First>, OpError> {
+    let line = format!("\"{program}\" {args}");
+    if let Some(made) = normal
+        .then(|| crate::rights::suspended(program, line.trim_end()))
+        .flatten()
+    {
+        match made {
+            Ok(info) => return Ok(Some(follow_in_job(&info))),
+            // It wants an administrator, which Residue is already.
+            Err(e) if code(&e) == ERROR_ELEVATION_REQUIRED.0 => {}
+            Err(e) => return Err(from_win(e)),
+        }
+    }
     let exe = wide(program);
     let mut line = wide(format!("\"{program}\" {args}").trim_end());
     // Not the app's folder: a program's current folder can't be deleted.
@@ -199,22 +214,30 @@ fn start(program: &str, args: &str) -> Result<Option<First>, OpError> {
             }
             Err(e) => return Err(from_win(e)),
         }
-        let (process, thread) = (Handle(info.hProcess), Handle(info.hThread));
+    }
+    Ok(Some(follow_in_job(&info)))
+}
+
+/// Puts a program that waits to start in a job of its own, and lets it run.
+fn follow_in_job(info: &PROCESS_INFORMATION) -> First {
+    let (process, thread) = (Handle(info.hProcess), Handle(info.hThread));
+    // SAFETY: live handles of a process that hasn't run yet.
+    unsafe {
         let job = CreateJobObjectW(None, None)
             .ok()
             .map(Handle)
             .filter(|j| AssignProcessToJobObject(j.0, process.0).is_ok());
         ResumeThread(thread.0);
-        Ok(Some(First {
+        First {
             pid: info.dwProcessId,
             process,
             job,
-        }))
+        }
     }
 }
 
 /// Lets the shell start or open something. `None` when the user says no.
-fn shell(verb: &str, file: &str, args: &str) -> Result<Option<Handle>, OpError> {
+pub(crate) fn shell(verb: &str, file: &str, args: &str) -> Result<Option<Handle>, OpError> {
     let (verb, file, args) = (wide(verb), wide(file), wide(args));
     let mut info = SHELLEXECUTEINFOW {
         cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,

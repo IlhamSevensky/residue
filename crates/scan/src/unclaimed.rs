@@ -280,9 +280,11 @@ impl Alive {
             .map(|(_, file)| Claim::Download(file.clone()))
     }
 
-    /// Whether the folder that holds `path` (or one above it) is itself an app's own.
-    fn is_part(&self, path: &str) -> bool {
-        self.paths.iter().any(|(a, _)| is_within(path, a))
+    /// Whether this folder is itself an app's own. A program that lies loose in the
+    /// folder above it, such as AppData\Local, says nothing about this one.
+    fn is_own(&self, path: &str) -> bool {
+        let path = normalize(path);
+        self.paths.iter().any(|(a, _)| *a == path)
     }
 
     /// A program that Windows remembers starting and that no longer exists, from this
@@ -1151,7 +1153,7 @@ fn of_a_used_maker(
 ) {
     if !s.config.known.is_maker(place, &maker.name)
         || left_alone_by_name(&maker.name).is_some()
-        || alive.is_part(&maker.path)
+        || alive.is_own(&maker.path)
     {
         return;
     }

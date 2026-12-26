@@ -17,7 +17,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetShellWindow, GetWindowThreadPro
 
 use crate::{from_win, Handle};
 
-fn sid_of(process: windows::Win32::Foundation::HANDLE) -> Result<String, OpError> {
+pub(crate) fn sid_of(process: windows::Win32::Foundation::HANDLE) -> Result<String, OpError> {
     // SAFETY: the size is asked for first; the SID points into the live buffer.
     unsafe {
         let mut token = Default::default();

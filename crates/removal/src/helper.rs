@@ -57,6 +57,9 @@ impl Watch for Link {
     fn progress(&self, m: &Manifest) {
         self.say(&FromHelper::Progress(m.clone()));
     }
+    fn share(&self, done: f32, what: &str) {
+        self.say(&FromHelper::Share(done, what.to_string()));
+    }
     fn stop(&self) -> bool {
         match self.pipe.borrow_mut().poll() {
             Ok(Some(line)) if line == STOP => self.stop.set(true),
@@ -68,6 +71,7 @@ impl Watch for Link {
 }
 
 fn run(pipe: &str, sha: &str) -> Result<(), OpError> {
+    residue_winops::own::load_only_windows_own(true);
     let mut pipe = Pipe::connect(pipe)?;
     let text = pipe.wait()?;
     let link = Link {

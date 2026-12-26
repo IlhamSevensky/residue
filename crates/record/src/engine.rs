@@ -17,7 +17,8 @@ use residue_core::system::SystemView;
 use residue_quarantine::OpError;
 use residue_winops::account::{self, folder};
 use residue_winops::pipe::{Helper, Pipe};
-use residue_winops::setup::{self, Program};
+use residue_winops::rights;
+use residue_winops::setup::Program;
 use residue_winsys::trace::{Ask, Trace};
 use residue_winsys::WindowsView;
 use serde::{Deserialize, Serialize};
@@ -285,7 +286,7 @@ impl Recorder {
         files.begin(&active).map_err(io_error)?;
         step(Step::StartingSetup);
         let program = match setup {
-            Some(p) => match setup::open(p, args) {
+            Some(p) => match rights::open_setup(p, args) {
                 Ok(p) => Some(p),
                 Err(e) => {
                     files.end();

@@ -19,10 +19,13 @@ mod engine;
 #[cfg(windows)]
 mod helper;
 #[cfg(windows)]
+pub mod own;
+#[cfg(windows)]
 mod uninstaller;
 #[cfg(windows)]
 pub use engine::{
-    clear_owner_history, fresh_scan, full_scan, owner_history, recordings, Engine, Problem,
+    clear_owner_history, data_dir, fresh_scan, full_scan, owner_history, recordings, Engine,
+    Problem,
 };
 #[cfg(windows)]
 pub use helper::{run_if_helper, HELPER_ARG};

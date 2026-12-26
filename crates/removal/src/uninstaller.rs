@@ -153,6 +153,7 @@ impl Uninstaller {
         let follow = Follow {
             app_dir: dir.as_deref(),
             stop,
+            normal: !app.identity.all_users,
         };
         let ended = |e: Ended| match e {
             Ended::Finished { code } => Answer::Ended(code),

@@ -18,7 +18,7 @@ use crate::{code, from_win, inuse, wide, Handle};
 /// Shortcuts are tiny; anything bigger is not one and is never copied.
 const MAX_COPY: u64 = 1024 * 1024;
 
-fn io(e: std::io::Error) -> OpError {
+pub(crate) fn io(e: std::io::Error) -> OpError {
     match e.raw_os_error() {
         Some(c) => crate::from_code(c as u32),
         None => OpError::Io(e.to_string()),
@@ -120,7 +120,7 @@ fn final_path(h: &Handle) -> Result<String, OpError> {
 
 /// Holds a folder open so that neither it nor anything above it can be renamed
 /// or swapped for a link while we work inside it.
-fn hold_folder(path: &Path) -> Result<Handle, OpError> {
+pub(crate) fn hold_folder(path: &Path) -> Result<Handle, OpError> {
     let h = open(
         path,
         FILE_READ_ATTRIBUTES.0 | FILE_LIST_DIRECTORY.0,

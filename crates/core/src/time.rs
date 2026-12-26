@@ -25,6 +25,13 @@ pub fn seconds(t: &str) -> Option<i64> {
     Some(days * 86_400 + n(11, 13)? * 3600 + n(14, 16)? * 60 + n(17, 19)?)
 }
 
+/// Seconds from an RFC 3339 time to `now`; negative for a time in the future.
+pub fn seconds_between(then: &str, now: SystemTime) -> Option<i64> {
+    let secs = seconds(then)?;
+    let now = now.duration_since(UNIX_EPOCH).ok()?.as_secs() as i64;
+    Some(now - secs)
+}
+
 /// Whole days from an RFC 3339 time to `now`; 0 for a time in the future.
 pub fn days_since(then: &str, now: SystemTime) -> Option<u32> {
     let secs = seconds(then)?;

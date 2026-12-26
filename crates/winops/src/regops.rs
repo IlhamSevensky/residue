@@ -504,6 +504,19 @@ pub(crate) fn write_text(path: &str, name: &str, value: &str) -> Result<(), OpEr
     )
 }
 
+/// A plain number, for Residue's line in Installed apps.
+pub(crate) fn write_number(path: &str, name: &str, value: u32) -> Result<(), OpError> {
+    let k = create(HKEY_LOCAL_MACHINE, path, view_flag(RegView::Native64), None)?;
+    set(
+        &k,
+        &ValueSnapshot {
+            name: name.to_string(),
+            vtype: REG_DWORD.0,
+            data: value.to_le_bytes().to_vec(),
+        },
+    )
+}
+
 pub(crate) fn read_text(path: &str, name: &str) -> Result<String, OpError> {
     let v = read_value(Hive::LocalMachine, RegView::Native64, path, name)?;
     let w: Vec<u16> = v

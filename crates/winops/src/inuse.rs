@@ -20,6 +20,15 @@ pub fn running_inside(folder: &str) -> Vec<String> {
         .collect()
 }
 
+/// The process numbers of programs started from inside `folder`.
+pub fn processes_inside(folder: &str) -> Vec<u32> {
+    residue_winsys::processes()
+        .into_iter()
+        .filter(|(_, _, p)| is_within(p, folder))
+        .map(|(pid, _, _)| pid)
+        .collect()
+}
+
 /// File names of programs, each once.
 pub fn names(programs: &[String]) -> Vec<String> {
     let mut out: Vec<String> = programs

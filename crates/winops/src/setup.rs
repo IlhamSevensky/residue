@@ -6,7 +6,7 @@ use std::path::Path;
 use residue_quarantine::OpError;
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::ERROR_CANCELLED;
-use windows::Win32::System::Threading::GetProcessId;
+use windows::Win32::System::Threading::{GetProcessId, OpenProcess, PROCESS_SYNCHRONIZE};
 use windows::Win32::UI::Shell::{
     ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
 };
@@ -21,6 +21,16 @@ pub struct Program {
 }
 
 impl Program {
+    /// A program that is already running, by its number.
+    pub(crate) fn of(pid: u32) -> Self {
+        // SAFETY: only asks for the right to wait for it.
+        let process = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) };
+        Program {
+            pid,
+            process: process.ok().filter(|_| pid != 0).map(Handle),
+        }
+    }
+
     pub fn is_running(&self) -> bool {
         self.process.as_ref().is_some_and(crate::pipe::running)
     }

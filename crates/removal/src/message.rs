@@ -34,13 +34,49 @@ pub enum Job {
     Settle {
         batch: String,
     },
+    /// Installs the Residue inside this very setup file.
+    Install {
+        dir: String,
+        desktop: bool,
+        /// Of the setup file, so that no other file can take its place meanwhile.
+        sha256: String,
+    },
+    /// Downloads the newest Residue and installs it over the installed one.
+    Update {
+        /// Where a test keeps its releases; staging builds only.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        feed: Option<String>,
+        /// The Residue that asks, which may stay open.
+        from: u32,
+    },
+    /// Takes out what Residue has outside the person's own folders.
+    Uninstall {
+        held: Held,
+        /// The program too, when it is installed.
+        program: bool,
+        /// The Residue that asks, which may stay open.
+        from: u32,
+    },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// What happens to the items in Quarantine when Residue goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Held {
+    /// Nobody was asked, because it is empty. If it isn't, nothing is done.
+    Empty,
+    /// They stay where they are, for a Residue that is installed again.
+    Stay,
+    Restore,
+    Delete,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FromHelper {
     Phase(Phase),
     Progress(Manifest),
+    Share(f32, String),
     Done(Result<Reply, OpError>),
 }
 
@@ -71,6 +107,8 @@ pub trait Watch {
     fn phase(&self, _: Phase) {}
     /// The record so far, after every change.
     fn progress(&self, _: &Manifest) {}
+    /// How far an installation is, from 0 to 1, and what it is doing.
+    fn share(&self, _: f32, _: &str) {}
     fn stop(&self) -> bool {
         false
     }
