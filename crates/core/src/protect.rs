@@ -110,10 +110,14 @@ fn check_key(key: &str, value: Option<&str>) -> Option<String> {
     };
     let is_run = k.ends_with(r"\currentversion\run") || k.ends_with(r"\currentversion\runonce");
     let is_uninstall_entry = rest.len() == 5 && k.contains(r"\currentversion\uninstall\");
+    let is_app_paths_entry = rest.len() == 5 && k.contains(r"\currentversion\app paths\");
+    let is_shared_dlls = k.ends_with(r"\currentversion\shareddlls");
     match value {
-        Some(_) if is_run => None,
-        Some(_) => Some("Only startup values may be removed one by one".into()),
-        None if is_uninstall_entry => None,
+        Some(_) if is_run || is_shared_dlls => None,
+        Some(_) => {
+            Some("Only startup values and shared-file counters may be removed one by one".into())
+        }
+        None if is_uninstall_entry || is_app_paths_entry => None,
         None if NEVER_KEYS.contains(top) => Some(format!("Shared key ({top})")),
         None if rest.len() < 2 => Some("A top-level vendor key; checked by phase 2 rules".into()),
         None => None,

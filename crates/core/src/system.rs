@@ -138,6 +138,28 @@ pub struct TaskEntry {
     pub other_actions: usize,
 }
 
+/// One key under `...\CurrentVersion\App Paths`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppPathEntry {
+    pub hive: Hive,
+    pub view: RegView,
+    /// Full key path under the hive.
+    pub key: String,
+    /// The key's own name, the program's file name (for example `tool.exe`).
+    pub exe_name: String,
+    /// The key's default value: the program's full path, as stored.
+    pub path: String,
+}
+
+/// One value under `...\CurrentVersion\SharedDLLs`: the value name is a file path.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SharedDllEntry {
+    pub hive: Hive,
+    pub view: RegView,
+    pub key: String,
+    pub path: String,
+}
+
 /// Everything the scan needs from the machine. All methods are read-only.
 pub trait SystemView {
     fn path_state(&self, path: &str) -> PathState;
@@ -152,6 +174,10 @@ pub trait SystemView {
     fn shortcuts(&self) -> Result<Read<ShortcutEntry>, SourceError>;
     /// Scheduled tasks the current user can see (all of them when elevated).
     fn tasks(&self) -> Result<Read<TaskEntry>, SourceError>;
+    /// App Paths entries (where Windows finds a program by its file name).
+    fn app_paths(&self) -> Result<Read<AppPathEntry>, SourceError>;
+    /// SharedDLLs counters.
+    fn shared_dlls(&self) -> Result<Read<SharedDllEntry>, SourceError>;
     /// Product codes registered with Windows Installer, upper case with braces.
     fn msi_product_codes(&self) -> Result<Vec<String>, SourceError>;
     fn os_description(&self) -> String;

@@ -14,6 +14,8 @@ const RUN_KEYS: [&str; 2] = [
 ];
 const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall";
 const SERVICES_KEY: &str = r"SYSTEM\CurrentControlSet\Services";
+const APP_PATHS_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\App Paths";
+const SHARED_DLLS_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\SharedDLLs";
 
 /// The real machine, read-only.
 #[derive(Debug, Default)]
@@ -244,6 +246,75 @@ impl SystemView for WindowsView {
 
     fn tasks(&self) -> Result<Read<TaskEntry>, SourceError> {
         tasks::read()
+    }
+
+    fn app_paths(&self) -> Result<Read<AppPathEntry>, SourceError> {
+        let mut out = Read::default();
+        for (hive, view, flag) in places() {
+            let k = match root(hive).open_subkey_with_flags(APP_PATHS_KEY, KEY_READ | flag) {
+                Ok(k) => k,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+                Err(e) => {
+                    out.errors.push(format!(
+                        "{}\\{APP_PATHS_KEY}: {}",
+                        hive.short(),
+                        describe(&e)
+                    ));
+                    continue;
+                }
+            };
+            for name in k.enum_keys().flatten() {
+                match k.open_subkey_with_flags(&name, KEY_READ | flag) {
+                    Ok(sub) => {
+                        let full = format!("{APP_PATHS_KEY}\\{name}");
+                        out.items.push(AppPathEntry {
+                            hive,
+                            view,
+                            key: shown_path(view, hive, &full),
+                            exe_name: name,
+                            path: get_string(&sub, ""),
+                        });
+                    }
+                    Err(e) => out.errors.push(format!(
+                        "{}\\{APP_PATHS_KEY}\\{name}: {}",
+                        hive.short(),
+                        describe(&e)
+                    )),
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    fn shared_dlls(&self) -> Result<Read<SharedDllEntry>, SourceError> {
+        let mut out = Read::default();
+        // SharedDLLs lives under HKLM only.
+        for (hive, view, flag) in places() {
+            if hive != Hive::LocalMachine {
+                continue;
+            }
+            let k = match root(hive).open_subkey_with_flags(SHARED_DLLS_KEY, KEY_READ | flag) {
+                Ok(k) => k,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+                Err(e) => {
+                    out.errors.push(format!(
+                        "{}\\{SHARED_DLLS_KEY}: {}",
+                        hive.short(),
+                        describe(&e)
+                    ));
+                    continue;
+                }
+            };
+            for (name, _) in k.enum_values().flatten() {
+                out.items.push(SharedDllEntry {
+                    hive,
+                    view,
+                    key: shown_path(view, hive, SHARED_DLLS_KEY),
+                    path: name,
+                });
+            }
+        }
+        Ok(out)
     }
 
     fn msi_product_codes(&self) -> Result<Vec<String>, SourceError> {

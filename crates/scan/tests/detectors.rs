@@ -16,6 +16,8 @@ struct Fake {
     services: Vec<ServiceEntry>,
     shortcuts: Vec<ShortcutEntry>,
     tasks: Vec<TaskEntry>,
+    app_paths: Vec<AppPathEntry>,
+    shared: Vec<SharedDllEntry>,
     msi: Option<Vec<String>>,
 }
 
@@ -81,6 +83,12 @@ impl SystemView for Fake {
     }
     fn tasks(&self) -> Result<Read<TaskEntry>, SourceError> {
         Ok(Read::ok(self.tasks.clone()))
+    }
+    fn app_paths(&self) -> Result<Read<AppPathEntry>, SourceError> {
+        Ok(Read::ok(self.app_paths.clone()))
+    }
+    fn shared_dlls(&self) -> Result<Read<SharedDllEntry>, SourceError> {
+        Ok(Read::ok(self.shared.clone()))
     }
     fn msi_product_codes(&self) -> Result<Vec<String>, SourceError> {
         self.msi
@@ -424,4 +432,66 @@ fn scheduled_tasks() {
         .find(|x| x.app_guess == "OldThing")
         .unwrap();
     assert!(ms.protected.is_some() && !ms.would_preselect);
+}
+
+const APP_PATHS: &str = r"Software\Microsoft\Windows\CurrentVersion\App Paths";
+const SHARED: &str = r"Software\Microsoft\Windows\CurrentVersion\SharedDLLs";
+
+fn app_path(exe: &str, path: &str) -> AppPathEntry {
+    AppPathEntry {
+        hive: Hive::LocalMachine,
+        view: RegView::Native64,
+        key: format!(r"{APP_PATHS}\{exe}"),
+        exe_name: exe.into(),
+        path: path.into(),
+    }
+}
+
+fn shared(path: &str) -> SharedDllEntry {
+    SharedDllEntry {
+        hive: Hive::LocalMachine,
+        view: RegView::Native64,
+        key: SHARED.into(),
+        path: path.into(),
+    }
+}
+
+#[test]
+fn app_paths_and_shared_dlls() {
+    let mut f = Fake::new().exists(r"C:\Program Files\Kept\kept.exe");
+    f.app_paths = vec![
+        app_path("gone.exe", r"C:\Program Files\Gone\gone.exe"),
+        app_path("quoted.exe", r#""D:\Apps\quoted.exe""#),
+        app_path("kept.exe", r"C:\Program Files\Kept\kept.exe"),
+        app_path("empty.exe", ""),
+        app_path("usb.exe", r"E:\usb.exe"),
+    ];
+    f.shared = vec![
+        shared(r"C:\Program Files\Gone\gone.dll"),
+        shared(r"C:\Program Files\Kept\kept.exe"),
+        shared(r"C:\Windows\System32\oldthing.dll"),
+    ];
+    let r = scan(&f, &config());
+    let shown: Vec<String> = r.findings.iter().map(|x| x.target.display()).collect();
+    assert_eq!(r.findings.len(), 4, "{shown:?}");
+    for want in ["gone", "quoted"] {
+        let x = r
+            .findings
+            .iter()
+            .find(|x| x.app_guess == want && matches!(x.target, Target::RegKey { .. }))
+            .unwrap();
+        assert!(x.would_preselect && x.protected.is_none(), "{want}");
+    }
+    let dll = r
+        .findings
+        .iter()
+        .find(|x| x.app_guess == "gone" && matches!(x.target, Target::RegValue { .. }))
+        .unwrap();
+    assert!(dll.would_preselect && dll.protected.is_none());
+    let sys = r
+        .findings
+        .iter()
+        .find(|x| x.app_guess == "oldthing")
+        .unwrap();
+    assert!(sys.protected.is_some() && !sys.would_preselect);
 }

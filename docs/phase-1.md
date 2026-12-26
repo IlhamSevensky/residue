@@ -20,11 +20,13 @@ Phase 1 finds leftovers and explains them. It never changes the system.
 | Uninstall entries | The uninstaller is missing (or its Windows Installer product is no longer registered) and the install folder is empty or missing |
 | Services | The service program (or `ServiceDll` for svchost services) is missing |
 | Scheduled tasks | Every action starts a program that is missing (tasks with other kinds of actions are skipped) |
+| App Paths entries | The program the entry points to is missing |
+| SharedDLLs counters | The counted file is missing |
 | Shortcuts (Start menu, desktop, Startup folders) | The target is missing, or an advertised shortcut's Windows Installer product is no longer registered |
 
 ## Still to do in 1a
 
-- App Paths, SharedDLLs, file types and "Open with" entries, fonts, sounds
+- File types and "Open with" entries, fonts, sounds
 - Leftover folders with no owner (weak), with cloud placeholder files skipped
 - Owner history: remember which app owned a path while it was installed
 - Known-folder roots read from Windows instead of environment variables

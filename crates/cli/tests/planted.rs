@@ -16,6 +16,7 @@ const RUN_NAME: &str = "ResidueTestTray";
 const ENTRY: &str = "ResidueTestApp";
 const KEPT_ENTRY: &str = "ResidueTestKept";
 const TASK: &str = "ResidueTestTask";
+const APP_PATH: &str = r"Software\Microsoft\Windows\CurrentVersion\App Paths\residuetestgone.exe";
 
 struct Cleanup;
 
@@ -30,6 +31,7 @@ impl Drop for Cleanup {
         if let Ok(k) = hkcu.open_subkey_with_flags(RUN, KEY_SET_VALUE) {
             let _ = k.delete_value(RUN_NAME);
         }
+        let _ = hkcu.delete_subkey_all(APP_PATH);
         let _ = std::fs::remove_file(start_menu_link());
         let _ = Command::new("schtasks")
             .args(["/Delete", "/TN", TASK, "/F"])
@@ -99,6 +101,11 @@ fn planted_leftovers_are_found() {
         made.success() && link.exists(),
         "could not make the test shortcut"
     );
+
+    let (app_path, _) = hkcu.create_subkey(APP_PATH).unwrap();
+    app_path
+        .set_value("", &format!(r"{missing_dir}\app.exe"))
+        .unwrap();
 
     // A scheduled task that starts a program that is gone.
     let made = Command::new("schtasks")

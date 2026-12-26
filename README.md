@@ -33,9 +33,9 @@ unreadable path or a removable or network drive never counts as proof.
 - Services (drivers are skipped)
 - Shortcuts in the Start menu, on the desktop and in Startup folders
 - Scheduled tasks
+- App Paths entries and SharedDLLs counters
 
-More sources (file associations, App Paths, leftover
-folders) are planned; see [docs/phase-1.md](docs/phase-1.md).
+More sources (file associations, leftover folders) are planned; see [docs/phase-1.md](docs/phase-1.md).
 
 ## Usage
 

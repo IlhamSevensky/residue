@@ -2,7 +2,8 @@
 //! builds the [`Report`]. Read-only: nothing on the machine is changed.
 //!
 //! Milestone 1a: proof detectors for startup (Run/RunOnce) values, Uninstall
-//! entries, services, shortcuts (Start menu, desktop, Startup folders) and scheduled tasks.
+//! entries, services, shortcuts (Start menu, desktop, Startup folders), scheduled tasks,
+//! App Paths entries and SharedDLLs counters.
 
 use std::collections::HashSet;
 use std::time::SystemTime;
@@ -37,6 +38,8 @@ pub fn scan(view: &dyn SystemView, config: &ScanConfig) -> Report {
     s.services();
     s.shortcuts(msi.as_ref());
     s.tasks();
+    s.app_paths();
+    s.shared_dlls();
 
     let mut findings = s.findings;
     findings.sort_by(|a, b| {
@@ -426,6 +429,72 @@ impl Scan<'_> {
                 .iter()
                 .any(|e| self.in_windows_dir(e))
                 .then(|| "Points into the Windows folder; may be a Windows feature".to_string());
+            self.add_with(f, extra);
+        }
+    }
+
+    /// App Paths entries whose program is gone.
+    fn app_paths(&mut self) {
+        let read = self.view.app_paths();
+        self.cover("app_paths", read.as_ref());
+        let Ok(read) = read else { return };
+        for e in read.items {
+            let raw = e.path.trim().trim_matches('"');
+            if raw.is_empty() {
+                continue;
+            }
+            let CmdTarget::Path(exe) = self.resolve(&format!("\"{raw}\"")) else {
+                continue;
+            };
+            if !gone(self.view, raw, &exe) {
+                continue;
+            }
+            let f = Finding::new(
+                Target::RegKey { hive: e.hive, view: e.view, key: e.key.clone() },
+                name_from_path(&e.exe_name),
+                EvidenceClass::Proof,
+                90,
+                vec![Evidence { kind: EvidenceKind::TargetMissing, detail: format!("Points to {exe}, which no longer exists") }],
+                "Tells Windows where a program is, but the program is gone. Removing it only stops Windows from looking for it.".into(),
+            );
+            let extra = self
+                .in_windows_dir(&exe)
+                .then(|| "Points into the Windows folder; may be a Windows feature".to_string());
+            self.add_with(f, extra);
+        }
+    }
+
+    /// SharedDLLs counters for files that are gone.
+    fn shared_dlls(&mut self) {
+        let read = self.view.shared_dlls();
+        self.cover("shared_dlls", read.as_ref());
+        let Ok(read) = read else { return };
+        for e in read.items {
+            let raw = e.path.trim().trim_matches('"');
+            let path = expand_env(raw, &|n| self.view.env(n));
+            if path.contains('%') || !gone(self.view, raw, &path) {
+                continue;
+            }
+            let f = Finding::new(
+                Target::RegValue {
+                    hive: e.hive,
+                    view: e.view,
+                    key: e.key.clone(),
+                    name: e.path.clone(),
+                },
+                name_from_path(&path),
+                EvidenceClass::Proof,
+                90,
+                vec![Evidence {
+                    kind: EvidenceKind::TargetMissing,
+                    detail: format!("Counts uses of {path}, which no longer exists"),
+                }],
+                "Shared-file counter for a file that is gone. Removing it only tidies the counter."
+                    .into(),
+            );
+            let extra = self
+                .in_windows_dir(&path)
+                .then(|| "A file in the Windows folder; left to Windows".to_string());
             self.add_with(f, extra);
         }
     }
