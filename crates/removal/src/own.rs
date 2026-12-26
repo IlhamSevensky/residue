@@ -249,6 +249,8 @@ fn run_setup(
         .arg("--result")
         .arg(&said)
         .current_dir(folder)
+        // This is an administrator already, also when a test asked for the helper.
+        .env_remove("RESIDUE_USE_HELPER")
         .creation_flags(0x0800_0000)
         .status()
         .map_err(io)?;
