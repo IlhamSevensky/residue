@@ -64,7 +64,20 @@ pub fn install(dir: &str, desktop: bool, watch: &dyn Watch) -> Result<(), OpErro
         desktop,
         sha256,
     };
-    Engine::new().run(Scope::Machine, job, watch).map(|_| ())
+    let engine = Engine::new();
+    knows_quarantine(&engine.list())?;
+    engine.run(Scope::Machine, job, watch).map(|_| ())
+}
+
+/// Quarantine outlives the program, so an older setup can meet records of a newer one.
+fn knows_quarantine(held: &[Entry]) -> Result<(), OpError> {
+    let newer = |e: &Entry| matches!(e, Entry::Damaged { newer: true, .. });
+    if held.iter().any(newer) {
+        return refuse(
+            "Quarantine holds items from a newer version of Residue. Install that version, so they can be restored.",
+        );
+    }
+    Ok(())
 }
 
 /// The administrator's part of [`install`]. `spare` are programs that may stay open.

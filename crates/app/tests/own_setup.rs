@@ -288,6 +288,17 @@ fn installs_updates_goes_back_and_leaves_nothing() {
 }
 
 fn installing(f: &Files, usual: &Path) {
+    // What a newer Residue left in Quarantine is safe from an older one.
+    let data = var("LOCALAPPDATA").join(NAME);
+    let kept = data.join("quarantine").join("20270101-101500-7f3a");
+    std::fs::create_dir_all(&kept).unwrap();
+    std::fs::write(kept.join("manifest.json"), r#"{"manifest_version":99}"#).unwrap();
+    let (code, said) = run(&f.first, &["--quiet"], &[]);
+    assert_ne!(code, 0);
+    assert!(said.contains("newer version of Residue"), "{said}");
+    assert!(!usual.exists());
+    std::fs::remove_dir_all(&data).unwrap();
+
     // Files that would run instead of Windows' own, if Residue looked for them here.
     let next_to_it = f.first.parent().unwrap();
     let planted = [
