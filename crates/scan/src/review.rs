@@ -46,6 +46,22 @@ pub fn leftovers(view: &dyn SystemView, config: &ScanConfig, rec: &AppRecord) ->
     out
 }
 
+/// [`leftovers`] as a report, for the check right before a removal.
+pub fn report(view: &dyn SystemView, config: &ScanConfig, rec: &AppRecord) -> Report {
+    Report {
+        schema_version: SCHEMA_VERSION,
+        tool_version: residue_core::channel::version(),
+        channel: residue_core::channel::Channel::current(),
+        scanned_at: residue_core::time::rfc3339(std::time::SystemTime::now()),
+        machine: MachineInfo {
+            os: view.os_description(),
+            elevated: view.is_elevated(),
+        },
+        coverage: Vec::new(),
+        findings: leftovers(view, config, rec),
+    }
+}
+
 /// How much of an app's own folders is gone since the record: (then, now).
 pub fn freed(view: &dyn SystemView, rec: &AppRecord) -> (u64, u64) {
     rec.items.iter().fold((0, 0), |(then, now), i| {

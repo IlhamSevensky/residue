@@ -236,6 +236,7 @@ impl Seal for Seals {
 
 fn allow() -> AllowList {
     AllowList {
+        reach: Default::default(),
         protected: ProtectedRoots {
             never_inside: vec![r"C:\Windows".into()],
             never_exact: vec![r"C:\Users\ann\AppData\Local".into()],
