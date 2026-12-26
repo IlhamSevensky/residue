@@ -23,6 +23,14 @@ pub enum Uninstalled {
     StillRunning,
 }
 
+/// What someone should know before an app is uninstalled.
+#[derive(Debug, Clone)]
+pub struct Before {
+    pub record: AppRecord,
+    /// Its programs that run right now, by file name.
+    pub running: Vec<String>,
+}
+
 /// How waiting for the uninstaller ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Answer {
@@ -64,7 +72,7 @@ pub fn judge(
             }
             Some(0) | None => "The uninstaller closed, but the app is still installed.".into(),
             Some(c) => format!(
-                "The uninstaller closed or couldn't finish (code {}).",
+                "The uninstaller stopped before it finished (code {}).",
                 c as i32
             ),
         }),

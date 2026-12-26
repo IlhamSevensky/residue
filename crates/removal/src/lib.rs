@@ -25,6 +25,6 @@ pub use engine::{fresh_scan, recordings, Engine, Problem};
 #[cfg(windows)]
 pub use helper::{run_if_helper, HELPER_ARG};
 #[cfg(windows)]
-pub use uninstaller::{Before, Uninstaller};
+pub use uninstaller::Uninstaller;
 
 pub use residue_quarantine::{Item, Manifest, OpError, Picked, Scope, State};

@@ -25,14 +25,6 @@ const SETTLE: Duration = Duration::from_secs(5);
 /// How often they are read while a launcher is at work.
 const LOOK: Duration = Duration::from_secs(2);
 
-/// What someone should know before an app is uninstalled.
-#[derive(Debug, Clone)]
-pub struct Before {
-    pub record: AppRecord,
-    /// Its programs that run right now, by file name.
-    pub running: Vec<String>,
-}
-
 pub struct Uninstaller {
     records: Records,
     view: WindowsView,
@@ -250,11 +242,17 @@ impl Uninstaller {
                         out.push(r);
                     }
                 }
-                Some(true) => {
+                // Still at work, perhaps. After a day it was called off.
+                Some(true)
+                    if r.recorded_at
+                        < residue_core::time::rfc3339(
+                            SystemTime::now() - Duration::from_secs(86_400),
+                        ) =>
+                {
                     r.state = RecordState::Installed;
                     let _ = self.keep(&r);
                 }
-                None => {}
+                _ => {}
             }
         }
         out

@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::SystemTime;
 
+use residue_core::app::AppRecord;
 use residue_core::{EvidenceClass, EvidenceKind, Finding, FolderFacts, Report, Target};
 use residue_removal::{
     in_order, Entry, IgnoreList, Manifest, OpError, Outcome, Phase, Picked, Removal, Scope,
@@ -17,16 +18,29 @@ use residue_scan::summary::{format_size, initials, kind_label};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel, Weak};
 
 use crate::desk::{desk, Desk, Trouble};
-use crate::results::{plural, show_report, tint};
+use crate::results::{plural, show_left_items, show_report, tint};
 use crate::{
     win, Conflict, Details, MainWindow, Pick, QuarantineEntry, QuarantineItem, ReviewRow,
     SkippedRow, WorkRow,
 };
 
+/// What one app left behind, for the results screen.
+#[derive(Clone)]
+pub struct Left {
+    pub record: AppRecord,
+    pub report: Report,
+    /// Bytes in its folders before and after.
+    pub freed: (u64, u64),
+}
+
 #[derive(Default)]
 struct State {
     /// The scan as it was; what is exported.
     full: Option<Report>,
+    /// What an uninstalled app left, while the results screen shows that instead.
+    left: Option<Left>,
+    /// Deleted from Quarantine since these lists were made.
+    deleted: Vec<Target>,
     /// Without what is in quarantine or ignored; what the screen shows. Numbers
     /// in the window are positions in here.
     shown: Vec<Finding>,
@@ -68,20 +82,60 @@ fn ignore_list() -> Option<IgnoreList> {
 
 /// A scan has finished: only what is safe to remove starts selected.
 pub fn new_report(app: &MainWindow, report: Report) {
-    let desk = desk();
     with(|s| {
-        s.seen.clear();
-        s.picked = report
-            .findings
-            .iter()
-            .filter(|f| f.would_preselect && desk.blocked(f).is_none())
-            .map(|f| f.id.clone())
-            .collect();
         s.full = Some(report);
-        s.last_group = None;
+        s.left = None;
+        s.deleted.clear();
+        select_safe(s);
     });
     app.set_has_results(true);
     refresh(app);
+}
+
+/// Shows what an uninstalled app left, in place of the last scan.
+pub fn show_left(app: &MainWindow, left: Left) {
+    with(|s| {
+        s.left = Some(left);
+        select_safe(s);
+    });
+    refresh(app);
+    app.set_screen(2);
+}
+
+/// How many items of the app being reviewed can still be removed.
+pub fn left_over() -> usize {
+    with(|s| match s.left {
+        Some(_) => s.blocked.iter().filter(|b| b.is_none()).count(),
+        None => 0,
+    })
+}
+
+fn select_safe(s: &mut State) {
+    let desk = desk();
+    let of = s.left.as_ref().map(|l| &l.record);
+    let report = s.left.as_ref().map(|l| &l.report).or(s.full.as_ref());
+    s.picked = report
+        .iter()
+        .flat_map(|r| &r.findings)
+        .filter(|f| f.would_preselect && desk.blocked(f, of).is_none())
+        .map(|f| f.id.clone())
+        .collect();
+    s.seen.clear();
+    s.last_group = None;
+}
+
+/// Back to the last scan's results. Its selection starts over.
+fn show_scan(app: &MainWindow) {
+    let was = with(|s| {
+        let was = s.left.take().is_some();
+        if was {
+            select_safe(s);
+        }
+        was
+    });
+    if was {
+        refresh(app);
+    }
 }
 
 /// Reads the quarantine again and redraws both lists.
@@ -107,11 +161,13 @@ fn refresh(app: &MainWindow) {
     } else {
         "Residue is running as another account, so items from your own account aren't shown. Start it without \"Run as administrator\" to see them.".into()
     });
-    let full = with(|s| {
+    let (report, left, deleted) = with(|s| {
         s.entries = entries;
-        s.full.clone()
+        let report = s.left.as_ref().map(|l| &l.report).or(s.full.as_ref());
+        (report.cloned(), s.left.clone(), s.deleted.clone())
     });
-    let Some(mut report) = full else { return };
+    app.set_of_app(left.is_some());
+    let Some(mut report) = report else { return };
     let is_ignored = |f: &Finding| ignored.as_ref().is_some_and(|l| l.contains(&f.target));
     let hidden = report.findings.iter().filter(|f| is_ignored(f)).count();
     app.set_ignored_note(if hidden == 0 {
@@ -125,9 +181,17 @@ fn refresh(app: &MainWindow) {
     });
     report
         .findings
-        .retain(|f| !held.contains(&f.target) && !is_ignored(f));
-    let blocked: Vec<Option<String>> = report.findings.iter().map(|f| desk.blocked(f)).collect();
-    let cards = show_report(app, &report, &blocked);
+        .retain(|f| ![&held, &deleted].iter().any(|l| l.contains(&f.target)) && !is_ignored(f));
+    let of = left.as_ref().map(|l| &l.record);
+    let blocked: Vec<Option<String>> = report
+        .findings
+        .iter()
+        .map(|f| desk.blocked(f, of))
+        .collect();
+    let cards = match &left {
+        None => show_report(app, &report, &blocked),
+        Some(l) => show_left_items(app, l, &report, &blocked),
+    };
     with(|s| {
         s.shown = report.findings;
         s.blocked = blocked;
@@ -492,8 +556,9 @@ fn start(app: &MainWindow, picked: Vec<Picked>, stop: &Arc<AtomicBool>) {
         targets: Arc::new(picked.iter().map(|p| p.target.clone()).collect()),
         stop: stop.clone(),
     };
+    let of = with(|s| s.left.as_ref().map(|l| l.record.clone()));
     std::thread::spawn(move || {
-        let out = desk().remove(picked, &live);
+        let out = desk().remove(of.as_ref(), picked, &live);
         let stopped = live.stop();
         let _ = live.app.upgrade_in_event_loop(move |app| {
             BUSY.store(false, Ordering::SeqCst);
@@ -557,11 +622,20 @@ fn finished(app: &MainWindow, out: Outcome, stopped: bool) {
     app.set_screen(4);
 }
 
-/// `Today, 19:42` or `26 Dec 2026, 19:42`.
-pub fn when(rfc3339: &str) -> String {
+/// `26 Dec 2026`
+pub fn day(y: u16, m: u16, d: u16) -> String {
     const MONTHS: [&str; 12] = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ];
+    let month = MONTHS
+        .get((m as usize).wrapping_sub(1))
+        .copied()
+        .unwrap_or_default();
+    format!("{d} {month} {y}")
+}
+
+/// `Today, 19:42` or `26 Dec 2026, 19:42`.
+pub fn when(rfc3339: &str) -> String {
     let Some([y, m, d, h, min]) = win::local_time(rfc3339) else {
         return rfc3339.to_string();
     };
@@ -569,8 +643,7 @@ pub fn when(rfc3339: &str) -> String {
     if now.is_some_and(|n| n[..3] == [y, m, d]) {
         return format!("Today, {h:02}:{min:02}");
     }
-    let month = MONTHS.get(m as usize - 1).copied().unwrap_or_default();
-    format!("{d} {month} {y}, {h:02}:{min:02}")
+    format!("{}, {h:02}:{min:02}", day(y, m, d))
 }
 
 fn entry_row(desk: &dyn Desk, e: &Entry) -> QuarantineEntry {
@@ -860,9 +933,20 @@ pub fn connect(app: &MainWindow) {
             restore(app, r, None);
         }
     });
+    on!(app, on_back_to_results, |app| {
+        if !is_busy() {
+            app.set_notice(SharedString::new());
+            if app.get_of_app() && left_over() == 0 {
+                app.invoke_back_to_apps();
+            } else {
+                app.set_screen(2);
+            }
+        }
+    });
     on!(app, on_show_leftovers, |app| {
         if !is_busy() && app.get_screen() != 1 {
             app.set_notice(SharedString::new());
+            show_scan(app);
             app.set_screen(if app.get_has_results() { 2 } else { 0 });
         }
     });
@@ -890,6 +974,10 @@ pub fn connect(app: &MainWindow) {
         let Some(entry) = with(|s| s.entries.get(e as usize).cloned()) else {
             return;
         };
+        let gone: Vec<Target> = match &entry {
+            Entry::Removal(r) => r.held().map(|(_, i)| i.target.clone()).collect(),
+            Entry::Damaged { .. } => Vec::new(),
+        };
         run(
             app,
             "Deleting…",
@@ -897,7 +985,13 @@ pub fn connect(app: &MainWindow) {
                 Entry::Removal(r) => desk().delete(r, note),
                 Entry::Damaged { scope, batch, .. } => desk().discard(*scope, batch, note),
             },
-            |app, r| {
+            move |app, r| {
+                if r.is_ok() {
+                    // Else the lists would show them again: they are no longer
+                    // in Quarantine, and nothing was scanned since.
+                    with(|s| s.deleted.extend(gone));
+                    refresh(app);
+                }
                 problem(
                     app,
                     "Couldn't delete everything.",

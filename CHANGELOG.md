@@ -31,6 +31,15 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   SharedDLLs counters for files in the Windows folder are shown but protected.
 - App record format, version 1 (see `docs/app-record.md`): what belongs to one app,
   shared by uninstalling an app and recording an installation.
+- Uninstalling one app (see `docs/phase-3.md`): the Apps screen lists classic, Windows
+  Installer, Store, Steam and Epic apps with search and sorting. Residue records what
+  belongs to an app, runs its own uninstaller, follows the processes it hands over to,
+  and shows what is left for Quarantine. The installed apps list decides whether the app
+  is gone. Pending restarts and uninstalls that end while Residue is closed are picked up
+  at the next start. Apps without a working uninstaller can go to Quarantine.
+- In that review only, an app's settings key under `HKCU\Software` and folders one level
+  deeper (`AppData\<maker>\<app>`) can be moved to Quarantine. Neither is preselected.
+- `residue apps`, `uninstall` and `leftovers` commands, and `remove --app`.
 - Install recording (see `docs/install-recording.md`): Residue can write down which
   files and settings an installer creates. It runs only when started, asks once for
   administrator permission to see which program makes what, and also works without.

@@ -6,16 +6,11 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use residue_core::app::*;
 use residue_removal::{Uninstalled, Uninstaller};
-use windows::core::BOOL;
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-use windows::Win32::UI::WindowsAndMessaging::*;
 use winreg::enums::*;
 use winreg::RegKey;
 
@@ -30,18 +25,32 @@ fn env(n: &str) -> PathBuf {
     PathBuf::from(std::env::var(n).unwrap())
 }
 
+/// Runs a program to its end. One that waits for an answer nobody gives is
+/// ended after 80 seconds.
 fn run(program: &str, args: &[&str]) -> (Option<i32>, String) {
-    let o = Command::new(program)
+    let log =
+        std::env::temp_dir().join(format!("residue-run-{:?}.txt", std::thread::current().id()));
+    let out = fs::File::create(&log).unwrap();
+    let mut child = Command::new(program)
         .args(args)
-        .output()
+        .stdout(out.try_clone().unwrap())
+        .stderr(out)
+        .spawn()
         .unwrap_or_else(|e| panic!("{program}: {e}"));
-    let text = format!(
-        "{}{}",
-        String::from_utf8_lossy(&o.stdout),
-        String::from_utf8_lossy(&o.stderr)
-    );
+    let since = Instant::now();
+    let code = loop {
+        if let Some(s) = child.try_wait().unwrap() {
+            break s.code();
+        }
+        if since.elapsed() > Duration::from_secs(80) {
+            let _ = child.kill();
+            break None;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    let text = String::from_utf8_lossy(&fs::read(&log).unwrap()).into_owned();
     println!("> {program} {args:?}\n{text}");
-    (o.status.code(), text)
+    (code, text)
 }
 
 fn residue(args: &[&str]) -> (Option<i32>, String) {
@@ -126,73 +135,63 @@ impl Drop for Cleanup {
     }
 }
 
-/// Presses a button in every question whose title holds some words, like the
-/// person at the desk would, until dropped.
+/// Answers questions whose title holds some words, like the person at the desk
+/// would, until dropped: the first with the first button, and so on. Through UI
+/// Automation, because the kinds of questions share nothing else.
 struct Answer {
-    stop: Arc<AtomicBool>,
-    pressed: Arc<AtomicBool>,
-    thread: Option<std::thread::JoinHandle<()>>,
+    script: Child,
+    log: PathBuf,
 }
 
-fn answer(title: &'static str, button: MESSAGEBOX_RESULT) -> Answer {
-    struct Ask {
-        title: &'static str,
-        button: usize,
-        found: bool,
-    }
-    unsafe extern "system" fn each(w: HWND, p: LPARAM) -> BOOL {
-        // SAFETY: called by EnumWindows below, with a live `Ask`.
-        unsafe {
-            let ask = &mut *(p.0 as *mut Ask);
-            let (mut class, mut text) = ([0u16; 64], [0u16; 256]);
-            let n = GetClassNameW(w, &mut class) as usize;
-            let m = GetWindowTextW(w, &mut text) as usize;
-            let text = String::from_utf16_lossy(&text[..m]);
-            if IsWindowVisible(w).as_bool()
-                && String::from_utf16_lossy(&class[..n]) == "#32770"
-                && text.contains(ask.title)
-            {
-                let _ = PostMessageW(Some(w), WM_COMMAND, WPARAM(ask.button), LPARAM(0));
-                // The newer kind of question has its own message for it.
-                let _ = PostMessageW(Some(w), WM_USER + 102, WPARAM(ask.button), LPARAM(0));
-                ask.found = true;
-            }
-            true.into()
-        }
-    }
-    let stop = Arc::new(AtomicBool::new(false));
-    let pressed = Arc::new(AtomicBool::new(false));
-    let (s, p) = (stop.clone(), pressed.clone());
-    let thread = std::thread::spawn(move || {
-        while !s.load(Ordering::Relaxed) {
-            let mut ask = Ask {
-                title,
-                button: button.0 as usize,
-                found: false,
-            };
-            // SAFETY: `ask` outlives the call.
-            let _ = unsafe { EnumWindows(Some(each), LPARAM(&raw mut ask as isize)) };
-            if ask.found {
-                p.store(true, Ordering::Relaxed);
-            }
-            std::thread::sleep(Duration::from_millis(400));
-        }
-    });
-    Answer {
-        stop,
-        pressed,
-        thread: Some(thread),
-    }
+fn answer(title: &str, buttons: &[&str]) -> Answer {
+    let log = work(&format!("answers-{}", title.replace(' ', "-"))).join("log.txt");
+    let script = format!(
+        r#"Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$A = [System.Windows.Automation.AutomationElement]
+$T = [System.Windows.Automation.TreeScope]
+$buttons = @({})
+$seen = @()
+while ($true) {{
+  foreach ($w in $A::RootElement.FindAll($T::Children, [System.Windows.Automation.Condition]::TrueCondition)) {{
+    $h = $w.Current.NativeWindowHandle
+    if ($w.Current.Name -notlike '*{title}*' -or $seen -contains $h -or $seen.Count -ge $buttons.Count) {{ continue }}
+    $c = New-Object System.Windows.Automation.PropertyCondition ($A::ControlTypeProperty), ([System.Windows.Automation.ControlType]::Button)
+    $all = $w.FindAll($T::Descendants, $c)
+    "window '$($w.Current.Name)' has: $(($all | ForEach-Object {{ $_.Current.Name }}) -join ', ')" | Add-Content '{}'
+    $b = $all | Where-Object {{ $_.Current.Name -eq $buttons[$seen.Count] }} | Select-Object -First 1
+    if ($b) {{
+      $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+      "pressed $($b.Current.Name)" | Add-Content '{}'
+      $seen += $h
+    }}
+  }}
+  Start-Sleep -Milliseconds 400
+}}"#,
+        buttons
+            .iter()
+            .map(|b| format!("'{b}'"))
+            .collect::<Vec<_>>()
+            .join(","),
+        log.display(),
+        log.display(),
+    );
+    let script = Command::new("powershell")
+        .args(["-NoProfile", "-Command", &script])
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    Answer { script, log }
 }
+
 impl Answer {
     fn was_asked(&self) -> bool {
-        self.pressed.load(Ordering::Relaxed)
+        fs::read_to_string(&self.log).is_ok_and(|t| t.contains("pressed"))
     }
 }
 impl Drop for Answer {
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
-        let _ = self.thread.take().unwrap().join();
+        let _ = self.script.kill();
+        println!("{}", fs::read_to_string(&self.log).unwrap_or_default());
     }
 }
 
@@ -273,7 +272,7 @@ Name: "{{commonprograms}}\Quillbarn"; Filename: "{{app}}\quillbarn.exe"
     write(&data.join("settings.ini"), "theme=dark");
     settings(key);
 
-    let (code, shown) = residue(&["uninstall", "Quillbarn", "--show"]);
+    let (code, shown) = residue(&["uninstall", "Quillbarn version 1.2", "--show"]);
     assert_eq!(code, Some(0));
     assert!(shown.contains("unins000.exe"));
     assert!(listed("Quillbarn_is1"), "--show changes nothing");
@@ -281,11 +280,10 @@ Name: "{{commonprograms}}\Quillbarn"; Filename: "{{app}}\quillbarn.exe"
     let report = dir.join("left.json");
     let report = report.to_str().unwrap();
     // Its uninstaller asks, copies itself elsewhere, and says when it is done.
-    let desk = answer("Quillbarn", IDYES);
-    let ok = answer("Quillbarn", IDOK);
-    let (code, _) = residue(&["uninstall", "Quillbarn", "--out", report]);
+    let desk = answer("Quillbarn", &["Yes", "OK"]);
+    let (code, _) = residue(&["uninstall", "Quillbarn version 1.2", "--out", report]);
     assert!(desk.was_asked());
-    drop((desk, ok));
+    drop(desk);
     assert_eq!(code, Some(0));
     assert!(!listed("Quillbarn_is1"));
     assert!(!app.join("quillbarn.exe").exists());
@@ -379,7 +377,7 @@ fn a_windows_installer_app_can_be_canceled_and_then_goes() {
     write(&app.join("cache.dat"), "x");
     write(&data.join("notes.txt"), "mine");
 
-    let desk = answer("Windows Installer", IDNO);
+    let desk = answer("Windows Installer", &["No"]);
     let (code, text) = residue(&["uninstall", "Larkspool"]);
     assert!(desk.was_asked());
     drop(desk);
@@ -388,7 +386,7 @@ fn a_windows_installer_app_can_be_canceled_and_then_goes() {
     assert!(app.join("larkspool.exe").exists());
 
     let report = dir.join("left.json");
-    let desk = answer("Windows Installer", IDYES);
+    let desk = answer("Windows Installer", &["Yes"]);
     let (code, _) = residue(&["uninstall", "Larkspool", "--out", report.to_str().unwrap()]);
     drop(desk);
     assert_eq!(code, Some(0));
