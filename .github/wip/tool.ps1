@@ -66,3 +66,6 @@ for ($step = 1; $step -le 14; $step++) {
 }
 Show-Gone $s0 (State) "$Tool, $app, in total"
 Get-ChildItem 'C:\$Recycle.Bin' -Recurse -Force -Filter '$I*' -ErrorAction SilentlyContinue | ForEach-Object { $b = [IO.File]::ReadAllBytes($_.FullName); "in the Recycle Bin: $([Text.Encoding]::Unicode.GetString($b, 28, $b.Length - 28).Trim([char]0))" } | Select-Object -First 60
+
+if ($Story -eq 'b') { "Documents\Family now holds: $((Get-ChildItem "$env:USERPROFILE\Documents\Family" -Force -ErrorAction SilentlyContinue).Name -join ', ') (folder there: $(Test-Path "$env:USERPROFILE\Documents\Family"))" }
+exit 0
