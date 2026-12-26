@@ -41,4 +41,4 @@ Root: HKA; Subkey: "Software\Classes\ResidueTest.Harbor\shell\open\command"; Val
 Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "ResidueTestHarbor"; ValueData: "{app}\harbor.exe"
 Root: HKA32; Subkey: "Software\Residue Test Harbor 32"; ValueType: string; ValueName: "Port"; ValueData: "8"
 [Run]
-Filename: "{cmd}"; Parameters: "/c schtasks /Create /TN ResidueTestHarborTask /SC ONCE /ST 23:59 /F /TR ""{app}\harbor.exe"""; Flags: runhidden
+Filename: "{cmd}"; Parameters: "/c schtasks /Create /TN ResidueTestHarborTask /SC ONCE /ST 23:59 /F /TR ""\""{app}\harbor.exe\"""""; Flags: runhidden
