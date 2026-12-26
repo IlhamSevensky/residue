@@ -156,9 +156,12 @@ try {
     $row.notes += 'installed without a recording: its setup refuses administrator rights'
   } elseif ($a.record -eq $false) {
     if ($setup.file -match '\.msi$') { Run-Setup msiexec.exe "/i `"$($setup.file)`" $($setup.args)" } else {
-      # Opened through the shell, as with a double click, because then Windows remembers it.
-      $p = Start-Process $setup.file $setup.args -Verb open -PassThru
-      if (!$p.WaitForExit(600000)) { throw 'the setup did not end in 600 s' }
+      Run-Setup $setup.file $setup.args
+      # Windows remembers a program that was double-clicked here, but not one started by
+      # a script, so the test adds the line itself.
+      $mui = 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache'
+      if (!(Test-Path $mui)) { New-Item $mui -Force | Out-Null }
+      New-ItemProperty $mui "$($setup.file).FriendlyAppName" -Value $a.name -Force | Out-Null
     }
     $row.notes += 'installed without a recording, as before Residue was there'
   } else {
