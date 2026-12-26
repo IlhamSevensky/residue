@@ -122,6 +122,8 @@ try {
   # ---- Start clean: some apps come with the machine -----------------------------
   foreach ($e in Get-Entries | Where-Object { $_.DisplayName -match $a.main -or ($a.without -and $_.DisplayName -match $a.without) }) {
     $row.notes += "the machine came with $($e.DisplayName), removed first"
+    # What that one left is still the app's own.
+    if ($e.DisplayName -match $a.main) { $cameWith = $true }
     if ($e.PSChildName -match '^\{[0-9A-F-]{36}\}$') { Run-Setup msiexec.exe "/x $($e.PSChildName) /qn /norestart" }
     else { $u = $e.UninstallString -match '^"([^"]+)"' ? $Matches[1] : $e.UninstallString; Run-Setup $u '/S' }
     Start-Sleep 5
@@ -330,7 +332,7 @@ try {
 
   # ---- A normal scan afterwards, and everything that is not this app ---------------------------
   $scan2 = Scan 'scan-2-after'
-  $bad = @(Shown $scan2 | Where-Object { (Show-Target $_.target) -notin $was -and (Is-In $snap0 $_.target) })
+  $bad = @(Shown $scan2 | Where-Object { (Show-Target $_.target) -notin $was -and (Is-In $snap0 $_.target) -and !($cameWith -and (Mine (Show-Target $_.target))) })
   Check 'A scan afterwards blames nothing that was there before' (!$bad.Count) (($bad | ForEach-Object { "$($_.class): $(Show-Target $_.target)" }) -join '; ')
   $row.wrong += @($bad | ForEach-Object { "a later scan offers: $(Show-Target $_.target)" })
   # ---- What its updater left, with its folder deleted by hand: each item must either go
