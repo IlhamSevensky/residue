@@ -16,6 +16,8 @@ use residue_core::protect::{self, ProtectedRoots};
 use residue_core::system::{DriveKind, PathState, ShortcutPlace, SystemView};
 use residue_core::*;
 
+mod unclaimed;
+
 /// Settings for one scan.
 #[derive(Debug, Clone, Default)]
 pub struct ScanConfig {
@@ -26,9 +28,20 @@ pub struct ScanConfig {
 
 /// Runs every detector and returns the report.
 pub fn scan(view: &dyn SystemView, config: &ScanConfig) -> Report {
+    // Every source is read once; the detectors and the alive inventory share it.
+    let inv = Inventory {
+        run: view.run_values(),
+        uninstall: view.uninstall_entries(),
+        services: view.services(),
+        shortcuts: view.shortcuts(),
+        tasks: view.tasks(),
+        app_paths: view.app_paths(),
+        shared: view.shared_dlls(),
+    };
     let mut s = Scan {
         view,
         config,
+        inv,
         findings: Vec::new(),
         coverage: Vec::new(),
     };
@@ -40,6 +53,7 @@ pub fn scan(view: &dyn SystemView, config: &ScanConfig) -> Report {
     s.tasks();
     s.app_paths();
     s.shared_dlls();
+    unclaimed::detect(&mut s);
 
     let mut findings = s.findings;
     findings.sort_by(|a, b| {
@@ -95,15 +109,29 @@ fn gone(view: &dyn SystemView, raw: &str, path: &str) -> bool {
     true
 }
 
-struct Scan<'a> {
+type Source<T> = Result<residue_core::system::Read<T>, residue_core::system::SourceError>;
+
+/// What the machine holds, read once per scan.
+pub(crate) struct Inventory {
+    pub run: Source<residue_core::system::RunValue>,
+    pub uninstall: Source<residue_core::system::UninstallEntry>,
+    pub services: Source<residue_core::system::ServiceEntry>,
+    pub shortcuts: Source<residue_core::system::ShortcutEntry>,
+    pub tasks: Source<residue_core::system::TaskEntry>,
+    pub app_paths: Source<residue_core::system::AppPathEntry>,
+    pub shared: Source<residue_core::system::SharedDllEntry>,
+}
+
+pub(crate) struct Scan<'a> {
     view: &'a dyn SystemView,
     config: &'a ScanConfig,
+    inv: Inventory,
     findings: Vec<Finding>,
     coverage: Vec<Coverage>,
 }
 
 impl Scan<'_> {
-    fn resolve(&self, cmd: &str) -> CmdTarget {
+    pub(crate) fn resolve(&self, cmd: &str) -> CmdTarget {
         let env = |n: &str| self.view.env(n);
         let exists = |p: &str| self.view.path_state(p);
         resolve(cmd, &env, &exists)
@@ -116,7 +144,7 @@ impl Scan<'_> {
             .is_some_and(|w| is_within(path, w))
     }
 
-    fn cover<T>(
+    pub(crate) fn cover<T>(
         &mut self,
         source: &str,
         read: Result<&residue_core::system::Read<T>, &residue_core::system::SourceError>,
@@ -169,7 +197,7 @@ impl Scan<'_> {
 
     /// Run and RunOnce values whose program is gone.
     fn run_values(&mut self) {
-        let read = self.view.run_values();
+        let read = self.inv.run.clone();
         self.cover("startup_run_values", read.as_ref());
         let Ok(read) = read else { return };
         for v in read.items {
@@ -200,14 +228,14 @@ impl Scan<'_> {
     }
 
     /// Applies the protected rules (plus an extra reason, if any) and stores the finding.
-    fn add_with(&mut self, mut f: Finding, extra: Option<String>) {
+    pub(crate) fn add_with(&mut self, mut f: Finding, extra: Option<String>) {
         f.protected = protect::check(&f.target, &self.config.roots).or(extra);
         self.findings.push(f.settle());
     }
 
     /// Uninstall entries whose uninstaller and install folder are both gone.
     fn uninstall_entries(&mut self, msi: Option<&HashSet<String>>) {
-        let read = self.view.uninstall_entries();
+        let read = self.inv.uninstall.clone();
         self.cover("uninstall_entries", read.as_ref());
         let Ok(read) = read else { return };
         for e in read.items {
@@ -288,7 +316,7 @@ impl Scan<'_> {
 
     /// Services (not drivers) whose program file is gone.
     fn services(&mut self) {
-        let read = self.view.services();
+        let read = self.inv.services.clone();
         self.cover("services", read.as_ref());
         let Ok(read) = read else { return };
         for s in read.items {
@@ -335,7 +363,7 @@ impl Scan<'_> {
     /// Shortcuts whose target file is gone, or whose Windows Installer product
     /// is no longer registered.
     fn shortcuts(&mut self, msi: Option<&HashSet<String>>) {
-        let read = self.view.shortcuts();
+        let read = self.inv.shortcuts.clone();
         self.cover("shortcuts", read.as_ref());
         let Ok(read) = read else { return };
         for sc in read.items {
@@ -391,7 +419,7 @@ impl Scan<'_> {
 
     /// Scheduled tasks whose every action starts a program that is gone.
     fn tasks(&mut self) {
-        let read = self.view.tasks();
+        let read = self.inv.tasks.clone();
         self.cover("scheduled_tasks", read.as_ref());
         let Ok(read) = read else { return };
         'task: for t in read.items {
@@ -435,7 +463,7 @@ impl Scan<'_> {
 
     /// App Paths entries whose program is gone.
     fn app_paths(&mut self) {
-        let read = self.view.app_paths();
+        let read = self.inv.app_paths.clone();
         self.cover("app_paths", read.as_ref());
         let Ok(read) = read else { return };
         for e in read.items {
@@ -466,7 +494,7 @@ impl Scan<'_> {
 
     /// SharedDLLs counters for files that are gone.
     fn shared_dlls(&mut self) {
-        let read = self.view.shared_dlls();
+        let read = self.inv.shared.clone();
         self.cover("shared_dlls", read.as_ref());
         let Ok(read) = read else { return };
         for e in read.items {

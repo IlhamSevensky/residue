@@ -29,6 +29,12 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   `\Microsoft` are shown but protected.
 - App Paths entries and SharedDLLs counters that point to files that are gone.
   SharedDLLs counters for files in the Windows folder are shown but protected.
+- Weak findings ("Your call"), never preselected: folders in Program Files,
+  ProgramData and AppData that no installed app, service, task, shortcut or
+  startup entry uses; data of Store apps that are no longer installed; and keys
+  under HKCU\Software that no app or publisher name claims. Junctions, links and
+  cloud placeholders are skipped. Folder findings carry their size.
+- Every source is read once per scan and shared by all detectors.
 - Windows readers for the registry (64-bit and 32-bit views), services, Windows
   Installer and drive types.
 - `residue scan` command with a summary and a JSON report. Protected findings are

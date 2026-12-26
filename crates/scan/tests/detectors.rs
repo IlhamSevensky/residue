@@ -18,6 +18,9 @@ struct Fake {
     tasks: Vec<TaskEntry>,
     app_paths: Vec<AppPathEntry>,
     shared: Vec<SharedDllEntry>,
+    dirs: HashMap<String, Vec<DirEntry>>,
+    families: Vec<String>,
+    user_keys: Vec<String>,
     msi: Option<Vec<String>>,
 }
 
@@ -65,6 +68,8 @@ impl SystemView for Fake {
     fn env(&self, name: &str) -> Option<String> {
         match name.to_lowercase().as_str() {
             "programfiles" => Some(r"C:\Program Files".into()),
+            "appdata" => Some(r"C:\Users\Ann\AppData\Roaming".into()),
+            "localappdata" => Some(r"C:\Users\Ann\AppData\Local".into()),
             "systemroot" | "windir" => Some(r"C:\Windows".into()),
             _ => None,
         }
@@ -89,6 +94,22 @@ impl SystemView for Fake {
     }
     fn shared_dlls(&self) -> Result<Read<SharedDllEntry>, SourceError> {
         Ok(Read::ok(self.shared.clone()))
+    }
+    fn list_dirs(&self, root: &str) -> Result<Vec<DirEntry>, SourceError> {
+        Ok(self
+            .dirs
+            .get(&root.to_lowercase())
+            .cloned()
+            .unwrap_or_default())
+    }
+    fn dir_size(&self, _path: &str) -> Option<u64> {
+        Some(1024)
+    }
+    fn store_families(&self) -> Result<Vec<String>, SourceError> {
+        Ok(self.families.clone())
+    }
+    fn user_software_keys(&self) -> Result<Vec<String>, SourceError> {
+        Ok(self.user_keys.clone())
     }
     fn msi_product_codes(&self) -> Result<Vec<String>, SourceError> {
         self.msi
@@ -494,4 +515,110 @@ fn app_paths_and_shared_dlls() {
         .find(|x| x.app_guess == "oldthing")
         .unwrap();
     assert!(sys.protected.is_some() && !sys.would_preselect);
+}
+
+fn dir(root: &str, name: &str, idle: Option<u32>, link: bool) -> DirEntry {
+    DirEntry {
+        path: format!(r"{root}\{name}"),
+        name: name.into(),
+        idle_days: idle,
+        is_link: link,
+    }
+}
+
+#[test]
+fn unclaimed_folders_store_data_and_user_keys() {
+    let pf = r"C:\Program Files";
+    let roaming = r"C:\Users\Ann\AppData\Roaming";
+    let local = r"C:\Users\Ann\AppData\Local";
+    let mut f = Fake::new()
+        .exists(r"C:\Program Files\Live Tool\uninstall.exe")
+        .exists(r"C:\Program Files\Bright\bright.exe");
+    f.uninstall = vec![UninstallEntry {
+        hive: Some(Hive::LocalMachine),
+        view: Some(RegView::Native64),
+        key: r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\LiveTool".into(),
+        key_name: "LiveTool".into(),
+        display_name: "Live Tool 2.1".into(),
+        publisher: "Acme Software, Inc.".into(),
+        uninstall_string: r"C:\Program Files\Live Tool\uninstall.exe".into(),
+        ..Default::default()
+    }];
+    f.services = vec![ServiceEntry {
+        name: "bright".into(),
+        display_name: "Bright Service".into(),
+        image_path: r"C:\Program Files\Bright\bright.exe".into(),
+        ..Default::default()
+    }];
+    f.dirs.insert(
+        pf.to_lowercase(),
+        vec![
+            dir(pf, "Live Tool", None, false), // holds the uninstaller: claimed
+            dir(pf, "Bright", None, false),    // holds a service: claimed
+            dir(pf, "Common Files", None, false), // Windows' own
+            dir(pf, "Old Editor", Some(800), false), // unclaimed and untouched
+            dir(pf, "Linked", None, true),     // a junction: never offered
+        ],
+    );
+    f.dirs.insert(
+        roaming.to_lowercase(),
+        vec![
+            dir(roaming, "Acme", None, false), // publisher name: claimed
+            dir(roaming, "GoneChat", Some(10), false),
+        ],
+    );
+    f.dirs.insert(
+        format!(r"{local}\Packages").to_lowercase(),
+        vec![
+            dir(
+                &format!(r"{local}\Packages"),
+                "Vendor.Kept_abc123",
+                None,
+                false,
+            ),
+            dir(
+                &format!(r"{local}\Packages"),
+                "Vendor.Gone_def456",
+                None,
+                false,
+            ),
+        ],
+    );
+    f.families = vec!["Vendor.Kept_abc123".into()];
+    f.user_keys = vec![
+        "Acme".into(),
+        "Microsoft".into(),
+        "OldVendor".into(),
+        "Classes".into(),
+    ];
+    let r = scan(&f, &config());
+    let weak: Vec<(String, String)> = r
+        .findings
+        .iter()
+        .filter(|x| x.class == EvidenceClass::Weak)
+        .map(|x| (x.app_guess.clone(), x.target.display()))
+        .collect();
+    let names: Vec<&str> = weak.iter().map(|w| w.0.as_str()).collect();
+    assert_eq!(names.len(), 4, "{weak:?}");
+    for want in ["Old Editor", "GoneChat", "Vendor.Gone", "OldVendor"] {
+        assert!(names.contains(&want), "{want} missing from {weak:?}");
+    }
+    for x in r.findings.iter().filter(|x| x.class == EvidenceClass::Weak) {
+        assert!(!x.would_preselect, "weak findings are never preselected");
+        assert!(x.protected.is_none(), "{:?}", x.protected);
+    }
+    let old = r
+        .findings
+        .iter()
+        .find(|x| x.app_guess == "Old Editor")
+        .unwrap();
+    assert!(
+        old.score
+            > r.findings
+                .iter()
+                .find(|x| x.app_guess == "GoneChat")
+                .unwrap()
+                .score
+    );
+    assert_eq!(old.size_bytes, Some(1024));
 }

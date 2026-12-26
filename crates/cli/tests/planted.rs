@@ -16,6 +16,11 @@ const RUN_NAME: &str = "ResidueTestTray";
 const ENTRY: &str = "ResidueTestApp";
 const KEPT_ENTRY: &str = "ResidueTestKept";
 const TASK: &str = "ResidueTestTask";
+const VENDOR_KEY: &str = r"Software\ResidueTestVendorZq";
+
+fn leftover_dir() -> std::path::PathBuf {
+    std::path::PathBuf::from(std::env::var("LOCALAPPDATA").unwrap()).join("ResidueTestLeftoverZq")
+}
 const APP_PATH: &str = r"Software\Microsoft\Windows\CurrentVersion\App Paths\residuetestgone.exe";
 
 struct Cleanup;
@@ -32,6 +37,8 @@ impl Drop for Cleanup {
             let _ = k.delete_value(RUN_NAME);
         }
         let _ = hkcu.delete_subkey_all(APP_PATH);
+        let _ = hkcu.delete_subkey_all(VENDOR_KEY);
+        let _ = std::fs::remove_dir_all(leftover_dir());
         let _ = std::fs::remove_file(start_menu_link());
         let _ = Command::new("schtasks")
             .args(["/Delete", "/TN", TASK, "/F"])
@@ -106,6 +113,12 @@ fn planted_leftovers_are_found() {
     app_path
         .set_value("", &format!(r"{missing_dir}\app.exe"))
         .unwrap();
+
+    // Weak: a folder and a settings key that no app claims.
+    std::fs::create_dir_all(leftover_dir()).unwrap();
+    std::fs::write(leftover_dir().join("settings.ini"), "x=1").unwrap();
+    let (vendor, _) = hkcu.create_subkey(VENDOR_KEY).unwrap();
+    vendor.set_value("Theme", &"dark").unwrap();
 
     // A scheduled task that starts a program that is gone.
     let made = Command::new("schtasks")

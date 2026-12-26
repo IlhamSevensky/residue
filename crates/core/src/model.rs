@@ -117,6 +117,12 @@ pub enum EvidenceKind {
     InstallLocationMissing,
     MsiProductNotRegistered,
     ServiceBinaryMissing,
+    /// No installed app, service, task, shortcut or startup entry claims it.
+    Unclaimed,
+    /// Not changed for a long time.
+    Untouched,
+    /// Data of a Store app that is no longer installed for this user.
+    PackageNotInstalled,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -133,6 +139,9 @@ pub struct Finding {
     pub verdict: String,
     /// Set when a protected rule applies; the item is shown but never selectable.
     pub protected: Option<String>,
+    /// Size on disk for folders, when it could be measured.
+    #[serde(default)]
+    pub size_bytes: Option<u64>,
 }
 
 impl Finding {
@@ -154,6 +163,7 @@ impl Finding {
             evidence,
             verdict,
             protected: None,
+            size_bytes: None,
         }
     }
 

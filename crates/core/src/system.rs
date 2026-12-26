@@ -160,6 +160,17 @@ pub struct SharedDllEntry {
     pub path: String,
 }
 
+/// One folder directly inside a folder the scan looks at for leftovers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DirEntry {
+    pub path: String,
+    pub name: String,
+    /// Days since anything directly in it last changed, when known.
+    pub idle_days: Option<u32>,
+    /// A junction, symbolic link or cloud placeholder: never offered.
+    pub is_link: bool,
+}
+
 /// Everything the scan needs from the machine. All methods are read-only.
 pub trait SystemView {
     fn path_state(&self, path: &str) -> PathState;
@@ -178,6 +189,15 @@ pub trait SystemView {
     fn app_paths(&self) -> Result<Read<AppPathEntry>, SourceError>;
     /// SharedDLLs counters.
     fn shared_dlls(&self) -> Result<Read<SharedDllEntry>, SourceError>;
+    /// Folders directly inside `root` (not followed through links).
+    fn list_dirs(&self, root: &str) -> Result<Vec<DirEntry>, SourceError>;
+    /// Total size of a folder, without following links. `None` when it could not
+    /// be measured in full.
+    fn dir_size(&self, path: &str) -> Option<u64>;
+    /// Package family names of Store apps installed for this user.
+    fn store_families(&self) -> Result<Vec<String>, SourceError>;
+    /// Names of the keys directly under HKCU\Software.
+    fn user_software_keys(&self) -> Result<Vec<String>, SourceError>;
     /// Product codes registered with Windows Installer, upper case with braces.
     fn msi_product_codes(&self) -> Result<Vec<String>, SourceError>;
     fn os_description(&self) -> String;

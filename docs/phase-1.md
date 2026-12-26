@@ -24,10 +24,17 @@ Phase 1 finds leftovers and explains them. It never changes the system.
 | SharedDLLs counters | The counted file is missing |
 | Shortcuts (Start menu, desktop, Startup folders) | The target is missing, or an advertised shortcut's Windows Installer product is no longer registered |
 
+Weak findings ("Your call", never preselected):
+
+| Source | Shown when |
+|---|---|
+| Folders in Program Files, ProgramData, AppData (Roaming, Local, LocalLow) | Nothing alive lives inside and the name matches no app or publisher |
+| `%LOCALAPPDATA%\Packages` | The Store app is no longer installed for this user |
+| Keys under `HKCU\Software` | The name matches no app or publisher |
+
 ## Still to do in 1a
 
 - File types and "Open with" entries, fonts, sounds
-- Leftover folders with no owner (weak), with cloud placeholder files skipped
 - Owner history: remember which app owned a path while it was installed
 - Known-folder roots read from Windows instead of environment variables
 

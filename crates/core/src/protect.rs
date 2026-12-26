@@ -50,14 +50,19 @@ const NEVER_KEYS: [&str; 6] = [
     "wow6432node",
 ];
 
+/// More keys under HKCU\Software that Windows itself keeps.
+const HKCU_NEVER_KEYS: [&str; 1] = ["appdatalow"];
+
 /// Returns the reason the target is protected, or `None`.
 pub fn check(target: &Target, roots: &ProtectedRoots) -> Option<String> {
     match target {
         Target::File { path } | Target::Folder { path } | Target::Shortcut { path } => {
             check_path(path, roots)
         }
-        Target::RegKey { key, .. } => check_key(key, None),
-        Target::RegValue { key, name, .. } => check_key(key, Some(name)),
+        Target::RegKey { hive, key, .. } => check_key(*hive, key, None),
+        Target::RegValue {
+            hive, key, name, ..
+        } => check_key(*hive, key, Some(name)),
         Target::Service { name } => {
             (name.trim().is_empty()).then(|| "Service has no name".to_string())
         }
@@ -93,7 +98,7 @@ fn check_path(path: &str, roots: &ProtectedRoots) -> Option<String> {
     None
 }
 
-fn check_key(key: &str, value: Option<&str>) -> Option<String> {
+fn check_key(hive: Hive, key: &str, value: Option<&str>) -> Option<String> {
     let k = normalize(key);
     let parts: Vec<&str> = k.split('\\').filter(|s| !s.is_empty()).collect();
     if parts.first() != Some(&"software") {
@@ -118,8 +123,14 @@ fn check_key(key: &str, value: Option<&str>) -> Option<String> {
             Some("Only startup values and shared-file counters may be removed one by one".into())
         }
         None if is_uninstall_entry || is_app_paths_entry => None,
-        None if NEVER_KEYS.contains(top) => Some(format!("Shared key ({top})")),
-        None if rest.len() < 2 => Some("A top-level vendor key; checked by phase 2 rules".into()),
+        None if NEVER_KEYS.contains(top) || HKCU_NEVER_KEYS.contains(top) => {
+            Some(format!("Shared key ({top})"))
+        }
+        // A whole vendor key is only offered for the current user; machine-wide
+        // vendor keys are left to phase 2 rules.
+        None if rest.len() < 2 && hive != Hive::CurrentUser => {
+            Some("A top-level vendor key; checked by phase 2 rules".into())
+        }
         None => None,
     }
 }
@@ -196,6 +207,19 @@ mod tests {
             key: r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall".into(),
         };
         assert!(check(&uninstall_root, &roots()).is_some());
+        let vendor = |hive| Target::RegKey {
+            hive,
+            view: RegView::Native64,
+            key: r"Software\OldVendor".into(),
+        };
+        assert!(check(&vendor(Hive::CurrentUser), &roots()).is_none());
+        assert!(check(&vendor(Hive::LocalMachine), &roots()).is_some());
+        let low = Target::RegKey {
+            hive: Hive::CurrentUser,
+            view: RegView::Native64,
+            key: r"Software\AppDataLow".into(),
+        };
+        assert!(check(&low, &roots()).is_some());
     }
 
     #[test]

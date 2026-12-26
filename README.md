@@ -34,8 +34,9 @@ unreadable path or a removable or network drive never counts as proof.
 - Shortcuts in the Start menu, on the desktop and in Startup folders
 - Scheduled tasks
 - App Paths entries and SharedDLLs counters
+- Leftover folders, Store app data and settings keys that nothing claims (weak)
 
-More sources (file associations, leftover folders) are planned; see [docs/phase-1.md](docs/phase-1.md).
+More sources (file associations, fonts) are planned; see [docs/phase-1.md](docs/phase-1.md).
 
 ## Usage
 

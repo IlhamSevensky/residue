@@ -317,6 +317,47 @@ impl SystemView for WindowsView {
         Ok(out)
     }
 
+    fn list_dirs(&self, root: &str) -> Result<Vec<DirEntry>, SourceError> {
+        folders::list(root)
+    }
+
+    fn dir_size(&self, path: &str) -> Option<u64> {
+        folders::size(path)
+    }
+
+    fn store_families(&self) -> Result<Vec<String>, SourceError> {
+        let repo = r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository";
+        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+        let mut out = Vec::new();
+        let mut read_any = false;
+        if let Ok(k) = hkcu.open_subkey_with_flags(format!(r"{repo}\Families"), KEY_READ) {
+            read_any = true;
+            out.extend(k.enum_keys().flatten());
+        }
+        // Full package names are Name_Version_Arch_ResourceId_PublisherHash;
+        // the family name is Name_PublisherHash.
+        if let Ok(k) = hkcu.open_subkey_with_flags(format!(r"{repo}\Packages"), KEY_READ) {
+            read_any = true;
+            for full in k.enum_keys().flatten() {
+                let parts: Vec<&str> = full.split('_').collect();
+                if parts.len() >= 5 {
+                    out.push(format!("{}_{}", parts[0], parts[parts.len() - 1]));
+                }
+            }
+        }
+        if !read_any {
+            return Err(SourceError::new("The Store app list could not be read"));
+        }
+        Ok(out)
+    }
+
+    fn user_software_keys(&self) -> Result<Vec<String>, SourceError> {
+        let k = RegKey::predef(HKEY_CURRENT_USER)
+            .open_subkey_with_flags("Software", KEY_READ)
+            .map_err(|e| SourceError::new(format!(r"HKCU\Software: {}", describe(&e))))?;
+        Ok(k.enum_keys().flatten().collect())
+    }
+
     fn msi_product_codes(&self) -> Result<Vec<String>, SourceError> {
         use windows::Win32::System::ApplicationInstallationAndServicing::MsiEnumProductsW;
         let mut out = Vec::new();
@@ -655,5 +696,92 @@ mod tasks {
                 other_actions,
             })
         }
+    }
+}
+
+mod folders {
+    //! Folder listing and sizes for the leftover-folder check. Junctions,
+    //! symbolic links and cloud placeholders are never followed or offered.
+
+    use std::os::windows::fs::MetadataExt;
+    use std::path::Path;
+    use std::time::SystemTime;
+
+    use residue_core::system::*;
+
+    const REPARSE_POINT: u32 = 0x400;
+    const OFFLINE: u32 = 0x1000;
+    const RECALL_ON_OPEN: u32 = 0x40000;
+    const RECALL_ON_DATA_ACCESS: u32 = 0x400000;
+    const NOT_LOCAL: u32 = REPARSE_POINT | OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS;
+
+    /// Stop measuring a folder after this many entries; the size is then unknown.
+    const MAX_ENTRIES: usize = 200_000;
+
+    fn days_since(t: SystemTime) -> Option<u32> {
+        SystemTime::now()
+            .duration_since(t)
+            .ok()
+            .map(|d| (d.as_secs() / 86_400) as u32)
+    }
+
+    pub fn list(root: &str) -> Result<Vec<DirEntry>, SourceError> {
+        let entries = std::fs::read_dir(root).map_err(|e| SourceError::new(e.to_string()))?;
+        let mut out = Vec::new();
+        for e in entries.flatten() {
+            let Ok(md) = std::fs::symlink_metadata(e.path()) else {
+                continue;
+            };
+            if !md.is_dir() && md.file_attributes() & REPARSE_POINT == 0 {
+                continue;
+            }
+            let is_link = md.file_attributes() & NOT_LOCAL != 0;
+            if !is_link && !md.is_dir() {
+                continue;
+            }
+            // Newest change of the folder or anything directly in it.
+            let mut newest = md.modified().ok();
+            if !is_link {
+                if let Ok(children) = std::fs::read_dir(e.path()) {
+                    for c in children.flatten().take(5_000) {
+                        if let Ok(t) = c.metadata().and_then(|m| m.modified()) {
+                            newest = Some(newest.map_or(t, |n| n.max(t)));
+                        }
+                    }
+                }
+            }
+            out.push(DirEntry {
+                path: e.path().to_string_lossy().to_string(),
+                name: e.file_name().to_string_lossy().to_string(),
+                idle_days: newest.and_then(days_since),
+                is_link,
+            });
+        }
+        Ok(out)
+    }
+
+    pub fn size(path: &str) -> Option<u64> {
+        let mut total = 0u64;
+        let mut seen = 0usize;
+        let mut stack = vec![Path::new(path).to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            let entries = std::fs::read_dir(&dir).ok()?;
+            for e in entries.flatten() {
+                seen += 1;
+                if seen > MAX_ENTRIES {
+                    return None;
+                }
+                let md = std::fs::symlink_metadata(e.path()).ok()?;
+                if md.file_attributes() & NOT_LOCAL != 0 {
+                    continue;
+                }
+                if md.is_dir() {
+                    stack.push(e.path());
+                } else {
+                    total += md.len();
+                }
+            }
+        }
+        Some(total)
     }
 }
