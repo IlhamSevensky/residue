@@ -25,15 +25,32 @@ pub struct Summary {
     pub total_bytes: u64,
 }
 
-/// Names that differ only after a dot belong together, such as `OneDrive`
-/// and `OneDrive.Sync.Service`.
 fn group_key(app: &str) -> String {
-    let head = app.split('.').next().unwrap_or(app);
-    let head = if head.trim().is_empty() { app } else { head };
-    head.chars()
+    app.chars()
         .filter(|c| c.is_alphanumeric())
         .flat_map(char::to_lowercase)
         .collect()
+}
+
+/// Dotted heads that name a vendor or a namespace rather than one app.
+const SHARED_HEADS: [&str; 8] = [
+    "com",
+    "org",
+    "net",
+    "io",
+    "app",
+    "microsoft",
+    "windows",
+    "google",
+];
+
+/// The app a dotted name belongs to, such as `OneDrive` for
+/// `OneDrive.Sync.Service`. Only joined when that app has its own group, so
+/// `Vendor.A` and `Vendor.B` stay apart.
+fn dotted_parent(app: &str) -> Option<String> {
+    let (head, _) = app.split_once('.')?;
+    let key = group_key(head);
+    (key.len() >= 3 && !SHARED_HEADS.contains(&key.as_str())).then_some(key)
 }
 
 pub fn summarize(report: &Report) -> Summary {
@@ -52,10 +69,6 @@ pub fn summarize(report: &Report) -> Summary {
             Some((_, g)) => {
                 g.items.push(i);
                 g.size_bytes += size;
-                // Show the plainest name: OneDrive over OneDrive.Sync.Service.
-                if f.app_guess.len() < g.app.len() {
-                    g.app = f.app_guess.clone();
-                }
                 g.class = g.class.min(f.class);
             }
             None => groups.push((
@@ -67,6 +80,23 @@ pub fn summarize(report: &Report) -> Summary {
                     items: vec![i],
                 },
             )),
+        }
+    }
+    // Fold `OneDrive.Sync.Service` into `OneDrive` when both are there.
+    let mut i = 0;
+    while i < groups.len() {
+        let target = dotted_parent(&groups[i].1.app)
+            .and_then(|k| groups.iter().position(|(gk, _)| *gk == k));
+        match target {
+            Some(t) if t != i => {
+                let (_, g) = groups.remove(i);
+                let t = if t > i { t - 1 } else { t };
+                let into = &mut groups[t].1;
+                into.items.extend(g.items);
+                into.size_bytes += g.size_bytes;
+                into.class = into.class.min(g.class);
+            }
+            _ => i += 1,
         }
     }
     let mut groups: Vec<AppGroup> = groups.into_iter().map(|(_, g)| g).collect();
@@ -258,6 +288,54 @@ mod tests {
         assert_eq!(s.groups.len(), 1);
         assert_eq!(s.groups[0].app, "OneDrive");
         assert_eq!(s.groups[0].items.len(), 2);
+
+        // Names that only share a vendor or namespace stay apart.
+        let mut apart = report.clone();
+        apart.findings = vec![
+            f(
+                "Microsoft.Teams",
+                EvidenceClass::Weak,
+                key("a"),
+                None,
+                false,
+            ),
+            f(
+                "Microsoft.Todos",
+                EvidenceClass::Weak,
+                key("b"),
+                None,
+                false,
+            ),
+            f(
+                "com.vendor.notes",
+                EvidenceClass::Weak,
+                key("c"),
+                None,
+                false,
+            ),
+            f(
+                "com.vendor.paint",
+                EvidenceClass::Weak,
+                key("d"),
+                None,
+                false,
+            ),
+            f(
+                "Northwind.Notes",
+                EvidenceClass::Weak,
+                key("e"),
+                None,
+                false,
+            ),
+            f(
+                "Northwind.Paint",
+                EvidenceClass::Weak,
+                key("f"),
+                None,
+                false,
+            ),
+        ];
+        assert_eq!(summarize(&apart).groups.len(), 6);
     }
 
     #[test]

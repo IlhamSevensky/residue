@@ -576,7 +576,7 @@ export component MainWindow inherits Window {
             }
 
             // Results: total and app cards
-            if root.screen == 2: Rectangle {
+            if root.screen == 2: VerticalLayout {
               sv := ScrollView {
                 // Content is exactly as wide as the window shows, so nothing
                 // can push it sideways: long paths wrap instead.
@@ -675,29 +675,30 @@ export component MainWindow inherits Window {
                     }
                 }
               }
-              // A hint that the list goes on, until it has been scrolled.
-              if sv.content-height > sv.visible-height + 40px && sv.content-y > -40px: Rectangle {
-                  y: parent.height - self.height - 18px;
-                  width: 150px;
-                  height: 34px;
-                  border-radius: 17px;
-                  background: P.dlg;
-                  border-width: 1px;
-                  border-color: P.ln;
+              // A strip under the list, not over it, saying the list goes on.
+              // Its words fade once the list has been scrolled.
+              Rectangle {
+                  // Fixed height: a height that followed the list would feed
+                  // back into the list's own size.
+                  property <bool> on: sv.content-height > sv.visible-height + 40px && sv.content-y > -40px;
+                  height: 36px;
+                  Rectangle { y: 0; height: 1px; background: P.ln; opacity: parent.on ? 1 : 0; }
                   HorizontalLayout {
+                      opacity: parent.on ? 1 : 0;
+                      animate opacity { duration: 200ms; enabled: Ui.motion; }
                       alignment: center;
                       spacing: 8px;
                       Text {
                           text: "\u{E74B}";
                           font-family: "Segoe Fluent Icons";
                           font-size: 12px;
-                          color: P.tx;
+                          color: P.tx2;
                           vertical-alignment: center;
                       }
                       Text {
                           text: "Scroll for more";
                           font-size: 13px;
-                          color: P.tx;
+                          color: P.tx2;
                           vertical-alignment: center;
                       }
                   }
