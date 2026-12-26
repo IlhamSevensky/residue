@@ -102,6 +102,7 @@ function Close-App {
 
 try {
   try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop | Out-Null } catch { Write-Host "resolution: $_" }
+  $W0 = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width; $H0 = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height
   $personal = [ordered]@{}
   foreach ($p in 'Documents\my notes.txt', "Documents\$($a.name)\project 1.txt", 'Pictures\Holiday\beach.jpg', 'Downloads\invoice.pdf', 'Desktop\to do.txt') {
     $f = "$env:USERPROFILE\$p"
@@ -167,6 +168,7 @@ try {
   # ---- Use it once ------------------------------------------------------------------
   $exe = @($a.run | Where-Object { $_ } | ForEach-Object { Get-Item ([Environment]::ExpandEnvironmentVariables($_)) -ErrorAction SilentlyContinue })[0]
   if ($exe) {
+    (New-Object -ComObject Shell.Application).MinimizeAll()
     if ($a.limited) { runas.exe /trustlevel:0x20000 "`"$($exe.FullName)`"" | Out-Null } else { Start-Process $exe.FullName -WorkingDirectory $exe.DirectoryName }
     Start-Sleep 20
     Shot '1-first-start'
@@ -228,6 +230,14 @@ try {
   $wrong = @($offer | Where-Object { Is-In $snap0 $_.target })
   Check 'Nothing is shown that was there before the app' (!$wrong.Count) (($wrong | ForEach-Object { Show-Target $_.target }) -join '; ')
   $row.wrong += @($wrong | ForEach-Object { "was there before: $(Show-Target $_.target)" })
+  # Something its setup installed as an app of its own, such as a runtime other apps use too.
+  $also = @(Listed | Where-Object { $_.identity.id -in $fresh.identity.id -and $_.identity.id -ne $main.identity.id })
+  $theirs = @(foreach ($o in $also) {
+      $key = [regex]::Escape(($o.identity.id -split ':', 3)[-1]); $n = [regex]::Escape($o.identity.name)
+      $offer | Where-Object { "$(Show-Target $_.target) $($_.evidence.detail -join ' ')" -match "$key|$n" } | ForEach-Object { "$(Show-Target $_.target) of $($o.identity.name)" }
+    })
+  Check 'Nothing is offered of an app that is still installed' (!$theirs.Count) ($theirs -join '; ')
+  $row.wrong += @($theirs | ForEach-Object { "still installed: $_" })
   $mineDirs = @($personal.Keys | ForEach-Object { Split-Path $_ })
   $touch = @($offer | Where-Object { $p = "$($_.target.path)"; $p -and ($mineDirs | Where-Object { "$_\".StartsWith("$p\", 'OrdinalIgnoreCase') }) })
   Check 'No personal folder is shown' (!$touch.Count) (($touch | ForEach-Object { Show-Target $_.target }) -join '; ')
