@@ -56,7 +56,7 @@ function Snap {
 function Place($t) {
   $h = @{ HKLM = 'HKEY_LOCAL_MACHINE'; HKCU = 'HKEY_CURRENT_USER' }
   $key = "$($t.key)"
-  if ($t.view -eq 'wow32') { $key = $key -replace '^SOFTWARE\\', 'SOFTWARE\WOW6432Node\' }
+  if ($t.view -eq 'wow32') { $key = $key -replace '^SOFTWARE\\(?!WOW6432Node\\)', 'SOFTWARE\WOW6432Node\' }
   switch ($t.kind) {
     'reg_key' { "$($h[$t.hive])\$key" }
     'reg_value' { "$($h[$t.hive])\$key > $($t.name)" }
@@ -243,7 +243,8 @@ try {
   Check 'No personal folder is shown' (!$touch.Count) (($touch | ForEach-Object { Show-Target $_.target }) -join '; ')
   $row.wrong += @($touch | ForEach-Object { "a personal folder: $(Show-Target $_.target)" })
   # Shown but protected counts as shown: Residue names it and says why it stays.
-  $hit = { param($findings, $p) $findings | Where-Object { $at = Place $_.target; $at -eq $p -or "$at".StartsWith("$p\", 'OrdinalIgnoreCase') } | Select-Object -First 1 }
+  # So does a part of it, or the folder or key it is in.
+  $hit = { param($findings, $p) $findings | Where-Object { $at = "$(Place $_.target)"; $at -eq $p -or $at.StartsWith("$p\", 'OrdinalIgnoreCase') -or $p.StartsWith("$at\", 'OrdinalIgnoreCase') } | Select-Object -First 1 }
   $missed = @(); $row.held = @()
   foreach ($x in $left) {
     if (& $hit $offer $x.path) { continue }
