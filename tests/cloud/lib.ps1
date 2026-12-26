@@ -161,13 +161,13 @@ function Start-Recording($ffmpeg, $to) {
   $i = New-Object System.Diagnostics.ProcessStartInfo $ffmpeg
   $i.Arguments = "-hide_banner -loglevel error -nostats -y -f gdigrab -framerate 10 -offset_x 0 -offset_y 0 -video_size ${W0}x${H0} -i desktop -c:v libx264 -preset veryfast -crf 27 -pix_fmt yuv420p -movflags +faststart `"$to`""
   $i.RedirectStandardInput = $true; $i.UseShellExecute = $false
-  $script:rec = [System.Diagnostics.Process]::Start($i)
+  $script:recorder = [System.Diagnostics.Process]::Start($i)
   Wait 1500
-  if ($rec.HasExited) { throw 'the recorder did not start' }
+  if ($recorder.HasExited) { throw 'the recorder did not start' }
 }
 function Stop-Recording {
-  if ($script:rec -and !$rec.HasExited) { $rec.StandardInput.Write('q'); $rec.StandardInput.Flush(); if (!$rec.WaitForExit(20000)) { $rec.Kill() } }
-  $script:rec = $null
+  if ($script:recorder -and !$recorder.HasExited) { $recorder.StandardInput.Write('q'); $recorder.StandardInput.Flush(); if (!$recorder.WaitForExit(20000)) { $recorder.Kill() } }
+  $script:recorder = $null
 }
 
 # ---- Driving the app --------------------------------------------------------

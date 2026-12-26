@@ -24,7 +24,8 @@ foreach ($a in $gone) {
   [System.Windows.Forms.SendKeys]::SendWait('^a')
   [System.Windows.Forms.SendKeys]::SendWait(($id.name -split ' ')[0])
   Wait 900
-  $stale = @(Names | Where-Object { $_ -like '*You can still review what it left*' })
+  # VLC's leftovers are put back with Undo, so asking about those is right.
+  $stale = @(Names | Where-Object { $_ -like '*You can still review what it left*' -and $_ -notlike 'VLC*' })
   Check "Before $($a.name): Apps doesn't ask to review what was already moved" (!$stale.Count) ($stale -join '; ')
   $row = @(Names | Where-Object { $_ -eq "Uninstall $($id.name)" })[0]
   if (!$row) { Shot "no-row-$($a.id)"; throw "no Uninstall button for $($a.name); there is: $(@(Names) -join ' | ')" }
