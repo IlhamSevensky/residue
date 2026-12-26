@@ -1,1 +1,5 @@
 /target
+
+# Personal settings for coding assistants
+/.claude/settings.local.json
+/CLAUDE.local.md

@@ -69,6 +69,12 @@ names, errors, unsafe code, tests and comments. The rules that matter most:
 - **Dependencies**: pin exact versions in the workspace `Cargo.toml`, keep
   `Cargo.lock` committed, and prefer the Windows API over a new crate.
 
+Coding assistants find the same rules in [AGENTS.md](AGENTS.md). For Claude Code there are
+also skills and two small hooks in `.claude`: one formats a Rust file after an edit, the
+other asks before a command that would push to `main`, tag, release or move something on
+your PC. They run on your machine once you trust the folder, so read them first; they send
+nothing anywhere.
+
 ## Format versions
 
 There is no database. In its place, every file format Residue writes has a

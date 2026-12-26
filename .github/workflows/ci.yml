@@ -25,6 +25,7 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
+      - run: sh .claude/hooks/test.sh
       - run: cargo clippy -p residue-core -p residue-scan -p residue-quarantine -p residue-removal -p residue-record --all-targets --locked -- -D warnings
       - run: cargo test -p residue-core -p residue-scan -p residue-quarantine -p residue-removal -p residue-record --locked
 
