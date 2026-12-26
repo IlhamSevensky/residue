@@ -16,6 +16,7 @@ const RUN_NAME: &str = "ResidueTestTray";
 const ENTRY: &str = "ResidueTestApp";
 const KEPT_ENTRY: &str = "ResidueTestKept";
 const TASK: &str = "ResidueTestTask";
+const OPEN_WITH: &str = r"Software\Classes\Applications\residuetestviewer.exe";
 const VENDOR_KEY: &str = r"Software\ResidueTestVendorZq";
 
 fn leftover_dir() -> std::path::PathBuf {
@@ -37,6 +38,7 @@ impl Drop for Cleanup {
             let _ = k.delete_value(RUN_NAME);
         }
         let _ = hkcu.delete_subkey_all(APP_PATH);
+        let _ = hkcu.delete_subkey_all(OPEN_WITH);
         let _ = hkcu.delete_subkey_all(VENDOR_KEY);
         let _ = std::fs::remove_dir_all(leftover_dir());
         let _ = std::fs::remove_file(start_menu_link());
@@ -120,6 +122,13 @@ fn planted_leftovers_are_found() {
     let (vendor, _) = hkcu.create_subkey(VENDOR_KEY).unwrap();
     vendor.set_value("Theme", &"dark").unwrap();
 
+    // An "Open with" entry for a program that is gone.
+    let (open, _) = hkcu
+        .create_subkey(format!(r"{OPEN_WITH}\shell\open\command"))
+        .unwrap();
+    open.set_value("", &format!(r#""{missing_dir}\viewer.exe" "%1""#))
+        .unwrap();
+
     // A scheduled task that starts a program that is gone.
     let made = Command::new("schtasks")
         .args([
@@ -154,6 +163,32 @@ fn planted_leftovers_are_found() {
     let entry_f = find(ENTRY).expect("planted Uninstall entry not found");
     assert_eq!(entry_f["class"], "proof");
     assert_eq!(entry_f["app_guess"], "Residue Test App");
+
+    for (needle, kind) in [
+        ("Residue Test Gone.lnk", "shortcut"),
+        (TASK, "task"),
+        ("residuetestgone.exe", "reg_key"),
+        ("residuetestviewer.exe", "reg_key"),
+    ] {
+        let f = find(needle).unwrap_or_else(|| panic!("planted {needle} not found"));
+        assert_eq!(f["class"], "proof", "{needle}: {f}");
+        assert_eq!(f["target"]["kind"], kind, "{needle}: {f}");
+        assert_eq!(f["would_preselect"], true, "{needle}: {f}");
+    }
+
+    let dir_f = find("ResidueTestLeftoverZq").expect("planted leftover folder not found");
+    assert_eq!(dir_f["class"], "weak");
+    assert_eq!(dir_f["size_bytes"], 3);
+    let key_f = find("ResidueTestVendorZq").expect("planted settings key not found");
+    assert_eq!(key_f["class"], "weak");
+    for f in findings {
+        if f["class"] != "proof" {
+            assert_eq!(
+                f["would_preselect"], false,
+                "only proof is preselected: {f}"
+            );
+        }
+    }
 
     assert!(
         find(KEPT_ENTRY).is_none(),

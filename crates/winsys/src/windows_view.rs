@@ -317,6 +317,47 @@ impl SystemView for WindowsView {
         Ok(out)
     }
 
+    fn open_with(&self) -> Result<Read<OpenWithEntry>, SourceError> {
+        const KEY: &str = r"Software\Classes\Applications";
+        let mut out = Read::default();
+        for (hive, view, flag) in places() {
+            let k = match root(hive).open_subkey_with_flags(KEY, KEY_READ | flag) {
+                Ok(k) => k,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+                Err(e) => {
+                    out.errors
+                        .push(format!("{}\\{KEY}: {}", hive.short(), describe(&e)));
+                    continue;
+                }
+            };
+            for name in k.enum_keys().flatten() {
+                let Ok(shell) = k.open_subkey_with_flags(format!(r"{name}\shell"), KEY_READ | flag)
+                else {
+                    continue;
+                };
+                let mut commands = Vec::new();
+                for verb in shell.enum_keys().flatten() {
+                    if let Ok(c) =
+                        shell.open_subkey_with_flags(format!(r"{verb}\command"), KEY_READ | flag)
+                    {
+                        let cmd = get_string(&c, "");
+                        if !cmd.trim().is_empty() {
+                            commands.push(cmd);
+                        }
+                    }
+                }
+                out.items.push(OpenWithEntry {
+                    hive,
+                    view,
+                    key: shown_path(view, hive, &format!(r"{KEY}\{name}")),
+                    exe_name: name,
+                    commands,
+                });
+            }
+        }
+        Ok(out)
+    }
+
     fn list_dirs(&self, root: &str) -> Result<Vec<DirEntry>, SourceError> {
         folders::list(root)
     }

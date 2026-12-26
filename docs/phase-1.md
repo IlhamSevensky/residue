@@ -22,6 +22,7 @@ Phase 1 finds leftovers and explains them. It never changes the system.
 | Scheduled tasks | Every action starts a program that is missing (tasks with other kinds of actions are skipped) |
 | App Paths entries | The program the entry points to is missing |
 | SharedDLLs counters | The counted file is missing |
+| "Open with" entries | Every command starts a program that is missing |
 | Shortcuts (Start menu, desktop, Startup folders) | The target is missing, or an advertised shortcut's Windows Installer product is no longer registered |
 
 Weak findings ("Your call", never preselected):
@@ -43,7 +44,7 @@ The owner history is kept in `%LOCALAPPDATA%\Residue\history.json`
 
 ## Still to do in 1a
 
-- File types and "Open with" entries, fonts, sounds
+- File types (ProgIDs), fonts, sounds
 - Known-folder roots read from Windows instead of environment variables
 
 ## Report format

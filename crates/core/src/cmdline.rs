@@ -60,12 +60,17 @@ pub fn resolve(
     exists: &dyn Fn(&str) -> PathState,
 ) -> CmdTarget {
     let expanded = expand_env(cmd.trim(), env);
-    if expanded.is_empty() || expanded.contains('%') {
+    if expanded.is_empty() {
         return CmdTarget::CantTell;
     }
     let Some((program, args)) = split_program(&expanded, exists) else {
         return CmdTarget::CantTell;
     };
+    // An unknown variable left in the program path can't be judged; placeholders
+    // in the arguments (such as "%1" for the file to open) are fine.
+    if program.contains('%') {
+        return CmdTarget::CantTell;
+    }
     // DisplayIcon style "path,0"
     let program = match program.rsplit_once(',') {
         Some((p, idx))
@@ -131,6 +136,18 @@ mod tests {
         assert_eq!(
             resolve(r#""C:\Program Files\App\app.exe" --tray"#, &env, &none),
             CmdTarget::Path(r"C:\Program Files\App\app.exe".into())
+        );
+    }
+
+    #[test]
+    fn placeholders_in_arguments() {
+        assert_eq!(
+            resolve(r#""D:\Apps\View\view.exe" "%1""#, &env, &none),
+            CmdTarget::Path(r"D:\Apps\View\view.exe".into())
+        );
+        assert_eq!(
+            resolve(r"%NOPE%\x.exe /a", &env, &none),
+            CmdTarget::CantTell
         );
     }
 

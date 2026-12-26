@@ -34,6 +34,8 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   startup entry uses; data of Store apps that are no longer installed; and keys
   under HKCU\Software that no app or publisher name claims. Junctions, links and
   cloud placeholders are skipped. Folder findings carry their size.
+- "Open with" entries (`Software\Classes\Applications`) whose every command
+  starts a program that is gone.
 - Owner history: each scan remembers which installed app used which folder, in
   `history.json` in Residue's own data folder (format version 1, stays on the
   PC). When that app is later uninstalled and the folder stays, the folder is

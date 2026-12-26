@@ -18,6 +18,7 @@ struct Fake {
     tasks: Vec<TaskEntry>,
     app_paths: Vec<AppPathEntry>,
     shared: Vec<SharedDllEntry>,
+    open_with: Vec<OpenWithEntry>,
     dirs: HashMap<String, Vec<DirEntry>>,
     families: Vec<String>,
     user_keys: Vec<String>,
@@ -94,6 +95,9 @@ impl SystemView for Fake {
     }
     fn shared_dlls(&self) -> Result<Read<SharedDllEntry>, SourceError> {
         Ok(Read::ok(self.shared.clone()))
+    }
+    fn open_with(&self) -> Result<Read<OpenWithEntry>, SourceError> {
+        Ok(Read::ok(self.open_with.clone()))
     }
     fn list_dirs(&self, root: &str) -> Result<Vec<DirEntry>, SourceError> {
         Ok(self
@@ -670,4 +674,42 @@ fn owner_history_turns_a_folder_of_an_uninstalled_app_into_check_first() {
         .any(|e| e.kind == EvidenceKind::OwnerUninstalled));
     // Still remembered for later scans.
     assert!(h2.owner_of(&folder).is_some());
+}
+
+fn open_with(exe: &str, commands: &[&str]) -> OpenWithEntry {
+    OpenWithEntry {
+        hive: Hive::CurrentUser,
+        view: RegView::Native64,
+        key: format!(r"Software\Classes\Applications\{exe}"),
+        exe_name: exe.into(),
+        commands: commands.iter().map(|c| c.to_string()).collect(),
+    }
+}
+
+#[test]
+fn open_with_entries() {
+    let mut f = Fake::new().exists(r"C:\Program Files\Kept\kept.exe");
+    f.open_with = vec![
+        open_with("oldview.exe", &[r#""D:\Apps\OldView\oldview.exe" "%1""#]),
+        open_with("kept.exe", &[r#""C:\Program Files\Kept\kept.exe" "%1""#]),
+        open_with(
+            "mixed.exe",
+            &[
+                r#""D:\gone.exe" "%1""#,
+                r#""C:\Program Files\Kept\kept.exe" "%1""#,
+            ],
+        ),
+        open_with("noverb.exe", &[]),
+        open_with("viascript.exe", &[r#"cmd /c "D:\gone.exe""#]),
+    ];
+    let r = scan(&f, &config());
+    let shown: Vec<String> = r.findings.iter().map(|x| x.target.display()).collect();
+    assert_eq!(r.findings.len(), 1, "{shown:?}");
+    let x = &r.findings[0];
+    assert_eq!(x.app_guess, "oldview");
+    assert!(
+        x.would_preselect && x.protected.is_none(),
+        "{:?}",
+        x.protected
+    );
 }

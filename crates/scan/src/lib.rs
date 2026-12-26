@@ -48,6 +48,7 @@ pub fn scan_with_history(
         tasks: view.tasks(),
         app_paths: view.app_paths(),
         shared: view.shared_dlls(),
+        open_with: view.open_with(),
     };
     let mut history = config.history.clone();
     history.version = residue_core::history::HISTORY_VERSION;
@@ -73,6 +74,7 @@ pub fn scan_with_history(
     s.tasks();
     s.app_paths();
     s.shared_dlls();
+    s.open_with();
     unclaimed::detect(&mut s);
 
     let history = s.history;
@@ -142,6 +144,7 @@ pub(crate) struct Inventory {
     pub tasks: Source<residue_core::system::TaskEntry>,
     pub app_paths: Source<residue_core::system::AppPathEntry>,
     pub shared: Source<residue_core::system::SharedDllEntry>,
+    pub open_with: Source<residue_core::system::OpenWithEntry>,
 }
 
 pub(crate) struct Scan<'a> {
@@ -546,6 +549,50 @@ impl Scan<'_> {
             let extra = self
                 .in_windows_dir(&path)
                 .then(|| "A file in the Windows folder; left to Windows".to_string());
+            self.add_with(f, extra);
+        }
+    }
+
+    /// "Open with" entries whose every command starts a program that is gone.
+    fn open_with(&mut self) {
+        let read = self.inv.open_with.clone();
+        self.cover("open_with", read.as_ref());
+        let Ok(read) = read else { return };
+        'entry: for e in read.items {
+            if e.commands.is_empty() {
+                continue;
+            }
+            let mut gone_programs = Vec::new();
+            for cmd in &e.commands {
+                let CmdTarget::Path(exe) = self.resolve(cmd) else {
+                    continue 'entry;
+                };
+                if !gone(self.view, cmd, &exe) {
+                    continue 'entry;
+                }
+                if !gone_programs.contains(&exe) {
+                    gone_programs.push(exe);
+                }
+            }
+            let evidence = gone_programs
+                .iter()
+                .map(|exe| Evidence {
+                    kind: EvidenceKind::TargetMissing,
+                    detail: format!("Opens files with {exe}, which no longer exists"),
+                })
+                .collect();
+            let f = Finding::new(
+                Target::RegKey { hive: e.hive, view: e.view, key: e.key.clone() },
+                name_from_path(&e.exe_name),
+                EvidenceClass::Proof,
+                90,
+                evidence,
+                "Entry in the \"Open with\" list for a program that is gone. Removing it only takes the dead choice off the list.".into(),
+            );
+            let extra = gone_programs
+                .iter()
+                .any(|e| self.in_windows_dir(e))
+                .then(|| "Points into the Windows folder; may be a Windows feature".to_string());
             self.add_with(f, extra);
         }
     }

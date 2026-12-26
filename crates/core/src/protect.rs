@@ -117,12 +117,14 @@ fn check_key(hive: Hive, key: &str, value: Option<&str>) -> Option<String> {
     let is_uninstall_entry = rest.len() == 5 && k.contains(r"\currentversion\uninstall\");
     let is_app_paths_entry = rest.len() == 5 && k.contains(r"\currentversion\app paths\");
     let is_shared_dlls = k.ends_with(r"\currentversion\shareddlls");
+    // Software\Classes\Applications\<program>: the "Open with" entry of one program.
+    let is_open_with_entry = rest.len() == 3 && rest[0] == "classes" && rest[1] == "applications";
     match value {
         Some(_) if is_run || is_shared_dlls => None,
         Some(_) => {
             Some("Only startup values and shared-file counters may be removed one by one".into())
         }
-        None if is_uninstall_entry || is_app_paths_entry => None,
+        None if is_uninstall_entry || is_app_paths_entry || is_open_with_entry => None,
         None if NEVER_KEYS.contains(top) || HKCU_NEVER_KEYS.contains(top) => {
             Some(format!("Shared key ({top})"))
         }

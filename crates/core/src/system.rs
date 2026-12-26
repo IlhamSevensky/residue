@@ -160,6 +160,18 @@ pub struct SharedDllEntry {
     pub path: String,
 }
 
+/// One key under `Software\Classes\Applications`: a program in "Open with".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenWithEntry {
+    pub hive: Hive,
+    pub view: RegView,
+    pub key: String,
+    /// The key's own name, the program's file name.
+    pub exe_name: String,
+    /// The command of each `shell\<verb>\command`.
+    pub commands: Vec<String>,
+}
+
 /// One folder directly inside a folder the scan looks at for leftovers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DirEntry {
@@ -189,6 +201,8 @@ pub trait SystemView {
     fn app_paths(&self) -> Result<Read<AppPathEntry>, SourceError>;
     /// SharedDLLs counters.
     fn shared_dlls(&self) -> Result<Read<SharedDllEntry>, SourceError>;
+    /// Programs listed in "Open with" (`Software\Classes\Applications`).
+    fn open_with(&self) -> Result<Read<OpenWithEntry>, SourceError>;
     /// Folders directly inside `root` (not followed through links).
     fn list_dirs(&self, root: &str) -> Result<Vec<DirEntry>, SourceError>;
     /// Total size of a folder, without following links. `None` when it could not
