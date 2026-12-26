@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Residue Test Vale" Language="1033" Version="1.0.0" Manufacturer="Residue Test Vale Works" UpgradeCode="6B1A44E0-6E1D-4D0C-9B6E-6B0C0D0E5A11">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64" />
+    <MediaTemplate EmbedCab="yes" />
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="Residue Test Vale">
+          <Component Id="Main" Guid="6B1A44E0-6E1D-4D0C-9B6E-6B0C0D0E5A12" Win64="yes">
+            <File Id="AppExe" Source="app.exe" Name="vale.exe" KeyPath="yes" />
+            <ServiceInstall Id="Svc" Name="ResidueTestValeSvc" DisplayName="Residue Test Vale Service" Type="ownProcess" Start="demand" ErrorControl="normal" />
+            <ServiceControl Id="SvcC" Name="ResidueTestValeSvc" Remove="uninstall" Wait="yes" />
+            <RegistryValue Root="HKLM" Key="Software\Residue Test Vale Works" Name="Depth" Type="string" Value="3" />
+          </Component>
+        </Directory>
+      </Directory>
+    </Directory>
+    <Feature Id="F" Level="1"><ComponentRef Id="Main" /></Feature>
+  </Product>
+</Wix>

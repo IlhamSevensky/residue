@@ -416,7 +416,7 @@ fn picked_now() -> Vec<Finding> {
     })
 }
 
-fn kind_of(t: &Target) -> &'static str {
+pub fn kind_of(t: &Target) -> &'static str {
     kind_label(&Finding::new(
         t.clone(),
         String::new(),
@@ -635,7 +635,7 @@ pub fn day(y: u16, m: u16, d: u16) -> String {
 }
 
 /// `Today, 19:42` or `26 Dec 2026, 19:42`.
-fn when(rfc3339: &str) -> String {
+pub fn when(rfc3339: &str) -> String {
     let Some([y, m, d, h, min]) = win::local_time(rfc3339) else {
         return rfc3339.to_string();
     };
@@ -1038,18 +1038,15 @@ pub fn connect(app: &MainWindow) {
             );
         }
     });
-    // Closing the window in the middle would leave the rest undone: stop after
-    // the item at hand and keep the window until then.
-    {
-        let weak = app.as_weak();
-        app.window()
-            .on_close_requested(move || match weak.upgrade() {
-                Some(app) if is_busy() && app.get_screen() == 3 => {
-                    app.invoke_stop_removal();
-                    slint::CloseRequestResponse::KeepWindowShown
-                }
-                _ => slint::CloseRequestResponse::HideWindow,
-            });
-    }
     refresh(app);
+}
+
+/// Whether the window has to stay for now. Closing it in the middle would leave
+/// the rest undone, so the removal stops after the item at hand.
+pub fn keeps_open(app: &MainWindow) -> bool {
+    let busy = is_busy() && app.get_screen() == 3;
+    if busy {
+        app.invoke_stop_removal();
+    }
+    busy
 }

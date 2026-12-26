@@ -32,7 +32,17 @@ pub(crate) fn scan_config(measure: Option<Vec<String>>) -> residue_scan::ScanCon
         windows_dir: known("SystemRoot"),
         history,
         measure,
+        recordings: recordings(),
     }
+}
+
+/// The records of installations that Residue watched.
+pub fn recordings() -> Vec<AppRecord> {
+    let mut all = data_dir()
+        .map(|d| crate::uninstall::Records::new(&d).all())
+        .unwrap_or_default();
+    all.retain(|r| !r.installs.is_empty());
+    all
 }
 
 /// A new scan that measures only the folders among `picked`. For what an

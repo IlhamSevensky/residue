@@ -39,6 +39,42 @@ pub fn running() -> Vec<String> {
     out
 }
 
+/// Every process that runs now: its number, its parent's, and its program (only
+/// the file name where Windows doesn't give the path).
+pub fn processes() -> Vec<(u32, u32, String)> {
+    let mut out = Vec::new();
+    // SAFETY: plain snapshot calls with a correctly sized entry.
+    unsafe {
+        let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).map(Handle) else {
+            return out;
+        };
+        let mut e = PROCESSENTRY32W {
+            dwSize: size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        let mut more = Process32FirstW(snap.0, &mut e).is_ok();
+        while more {
+            let end = e.szExeFile.iter().position(|c| *c == 0).unwrap_or(0);
+            let image = image_path(e.th32ProcessID)
+                .unwrap_or_else(|| String::from_utf16_lossy(&e.szExeFile[..end]));
+            out.push((e.th32ProcessID, e.th32ParentProcessID, image));
+            more = Process32NextW(snap.0, &mut e).is_ok();
+        }
+    }
+    out
+}
+
+/// When this PC was last started, RFC 3339.
+pub fn booted_at() -> String {
+    // SAFETY: only reads a counter.
+    let up = unsafe { windows::Win32::System::SystemInformation::GetTickCount64() };
+    let now = std::time::SystemTime::now();
+    let at = now
+        .checked_sub(std::time::Duration::from_millis(up))
+        .unwrap_or(now);
+    residue_core::time::rfc3339(at)
+}
+
 fn image_path(pid: u32) -> Option<String> {
     let mut buf = vec![0u16; 32_768];
     let mut n = buf.len() as u32;

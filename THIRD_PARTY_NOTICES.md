@@ -17,7 +17,8 @@ translated from them.
   ideas and confidence weighting.
 - **RID Uninstaller**, MIT License.
   https://github.com/Buggo404/RID-Uninstaller
-  Used for: whole-name matching only (no fuzzy matching), scoring ideas.
+  Used for: whole-name matching only (no fuzzy matching), scoring ideas, and which
+  of Windows' event providers follow an installation.
 
 ## Algorithms
 

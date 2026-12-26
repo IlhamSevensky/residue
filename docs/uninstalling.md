@@ -55,6 +55,7 @@ uninstalled here. The packages Windows itself is made of are not listed.
 | Shortcuts, startup entries, tasks, services, App Paths that start the app | Safe to remove | Yes |
 | The install folder, when no personal files are in it | Safe to remove | Yes |
 | Data folders, an install folder with personal files, settings keys | Likely leftovers | No |
+| What only an [install recording](install-recording.md) names | Likely leftovers | No |
 | Anything another installed app uses | Protected, with that app's name | Never |
 
 A settings key under `HKCU\Software` can be moved to Quarantine here, and only here: in a

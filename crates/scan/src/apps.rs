@@ -34,7 +34,7 @@ pub fn installed_apps(view: &dyn SystemView, config: &ScanConfig) -> AppList {
 }
 
 /// Parts that other apps rely on without saying so anywhere Residue can read.
-fn shared_part(name: &str) -> bool {
+pub fn shared_part(name: &str) -> bool {
     let n = name.to_lowercase();
     [
         "microsoft visual c++",
@@ -53,13 +53,19 @@ fn shared_part(name: &str) -> bool {
         || (n.starts_with("microsoft") && n.contains("redistributable"))
 }
 
-fn entry_id(e: &UninstallEntry) -> String {
-    let place = match (e.hive, e.view) {
+/// The id of an app with a line in Installed apps (see `docs/app-record.md`).
+pub fn entry_id(e: &UninstallEntry) -> String {
+    key_id(e.hive, e.view, &e.key_name)
+}
+
+/// The same from the parts of its key.
+pub fn key_id(hive: Option<Hive>, view: Option<RegView>, key_name: &str) -> String {
+    let place = match (hive, view) {
         (Some(Hive::CurrentUser), _) => "HKCU:64",
         (_, Some(RegView::Wow32)) => "HKLM:32",
         _ => "HKLM:64",
     };
-    format!("{place}:{}", e.key_name)
+    format!("{place}:{key_name}")
 }
 
 /// `20261103` as `2026-11-03`.
@@ -249,7 +255,11 @@ pub fn still_installed(
     app: &AppIdentity,
 ) -> Option<bool> {
     let s = Scan::looking(view, config, Inventory::uninstall_only(view));
-    let list = list(&s);
+    installed_in(&s, &list(&s), app)
+}
+
+pub(crate) fn installed_in(s: &Scan, list: &AppList, app: &AppIdentity) -> Option<bool> {
+    let view = s.view;
     if list.apps.iter().any(|a| a.identity.id == app.id) {
         return Some(true);
     }
@@ -266,12 +276,15 @@ pub fn still_installed(
         Ok(r) if r.errors.iter().all(|e| other(e)) => {}
         _ => return None,
     }
+    if app.id.starts_with(crate::recorded::UNLISTED) {
+        return None;
+    }
     still_has(view, &s.inv, &app.id)
 }
 
 impl Inventory {
     /// Only the installed apps list; everything else reads as empty.
-    fn uninstall_only(view: &dyn SystemView) -> Self {
+    pub(crate) fn uninstall_only(view: &dyn SystemView) -> Self {
         fn none<T>() -> crate::Source<T> {
             Ok(Read::default())
         }
@@ -482,6 +495,12 @@ fn common_folder(s: &Scan, files: &[String]) -> Option<String> {
     Some(common)
 }
 
+/// Whether a folder or key is called like this app.
+pub fn is_named_after(name: &str, app: &str) -> bool {
+    let own = key(&clean_app_name(app));
+    own.len() >= 3 && !is_generic_name(name) && named_after(name, &[own])
+}
+
 /// Whether a folder or key has one of the app's own names. Whole names, or one
 /// beginning with the other when both are long enough to mean something.
 fn named_after(name: &str, own: &[String]) -> bool {
@@ -500,7 +519,7 @@ pub fn record_app(view: &dyn SystemView, config: &ScanConfig, app: &InstalledApp
     let inv = Inventory::read(view, &|_, _| {});
     let now = residue_core::time::rfc3339(std::time::SystemTime::now());
     let mut rec = AppRecord::new(app.identity.clone(), RecordOrigin::BeforeUninstall, now);
-    let mut s = Scan::looking(view, config, inv);
+    let mut s = Scan::looking(view, config, inv).with_recordings();
     rec.not_read = s.inv.unreadable();
     let is_game = matches!(app.identity.source, AppSource::Steam | AppSource::Epic);
 

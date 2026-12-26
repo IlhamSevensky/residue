@@ -27,7 +27,7 @@ impl EvidenceClass {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Hive {
     #[serde(rename = "HKLM")]
     LocalMachine,
@@ -140,6 +140,11 @@ pub enum EvidenceKind {
     NamedAfterApp,
     /// Seen while the app's installer ran.
     CreatedDuringInstall,
+    /// New during an installation, but not seen being made by it. Never enough
+    /// to call something the app's.
+    AppearedDuringInstall,
+    /// New during an installation, and uses something that the installer made.
+    LinkedDuringInstall,
     /// The app was uninstalled and left it behind.
     LeftByUninstall,
 }

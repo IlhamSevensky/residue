@@ -20,6 +20,7 @@ clap.workspace = true
 residue-scan.workspace = true
 residue-winsys.workspace = true
 residue-removal.workspace = true
+residue-record.workspace = true
 
 [target.'cfg(windows)'.dev-dependencies]
 winreg.workspace = true

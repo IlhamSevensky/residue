@@ -33,6 +33,7 @@ pub fn clean_app_name(name: &str) -> String {
         }
     }
     let mut words: Vec<&str> = s.split_whitespace().collect();
+    let mut had_version = false;
     while let Some(last) = words.last() {
         let l = last.to_lowercase();
         let is_version = l
@@ -44,7 +45,11 @@ pub fn clean_app_name(name: &str) -> String {
             l.as_str(),
             "x64" | "x86" | "64-bit" | "32-bit" | "amd64" | "arm64" | "-" | "–"
         );
-        if is_version || is_arch {
+        // "App version 1.0", as many installers write it.
+        let is_word =
+            had_version && words.len() > 1 && matches!(l.as_str(), "version" | "ver" | "ver.");
+        if is_version || is_arch || is_word {
+            had_version |= is_version;
             words.pop();
         } else {
             break;
