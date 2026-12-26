@@ -110,6 +110,11 @@ const NOT_APPS: [&str; 14] = [
     "documents",
 ];
 
+/// Whether a program name says nothing about its app, such as `setup`.
+pub fn is_generic_name(stem: &str) -> bool {
+    is_generic(stem)
+}
+
 fn is_generic(stem: &str) -> bool {
     let l = stem.to_lowercase();
     GENERIC.contains(&l.as_str()) || l.starts_with("unins") || l.starts_with("setup_")

@@ -25,6 +25,10 @@ struct Fake {
     families: Vec<String>,
     user_keys: Vec<String>,
     msi: Option<Vec<String>>,
+    /// Files in a folder, by lower-case folder path.
+    file_names: HashMap<String, Vec<String>>,
+    /// Text files, by lower-case path.
+    texts: HashMap<String, String>,
 }
 
 impl Fake {
@@ -133,6 +137,15 @@ impl SystemView for Fake {
     }
     fn is_elevated(&self) -> bool {
         false
+    }
+    fn list_files(&self, dir: &str) -> Vec<String> {
+        self.file_names
+            .get(&dir.to_lowercase())
+            .cloned()
+            .unwrap_or_default()
+    }
+    fn read_text(&self, path: &str) -> Option<String> {
+        self.texts.get(&path.to_lowercase()).cloned()
     }
 }
 
@@ -777,4 +790,89 @@ fn file_types_and_fonts() {
         "{:?}",
         font.protected
     );
+}
+
+#[test]
+fn installed_games_and_programs_claim_their_data_folders() {
+    let roaming = r"C:\Users\Ann\AppData\Roaming";
+    let local = r"C:\Users\Ann\AppData\Local";
+    let steam = r"C:\Program Files (x86)\Steam";
+    let mut f = Fake::new()
+        .exists(r"C:\Program Files (x86)\Steam\uninstall.exe")
+        .exists(r"C:\Program Files\Orbitcast\uninstall.exe");
+    let mut steam_entry = entry(
+        "Steam",
+        r"C:\Program Files (x86)\Steam\uninstall.exe",
+        steam,
+    );
+    steam_entry.display_name = "Steam".into();
+    f.uninstall = vec![
+        steam_entry,
+        entry(
+            "Orbitcast Studio",
+            r"C:\Program Files\Orbitcast\uninstall.exe",
+            r"C:\Program Files\Orbitcast",
+        ),
+    ];
+    // Steam's library list points to a second library with one game.
+    f.texts.insert(
+        format!(r"{steam}\steamapps\libraryfolders.vdf").to_lowercase(),
+        "\"libraryfolders\"\n{\n \"0\" { \"path\" \"C:\\\\Program Files (x86)\\\\Steam\" }\n \"1\" { \"path\" \"D:\\\\SteamLibrary\" }\n}".into(),
+    );
+    f.file_names.insert(
+        r"d:\steamlibrary\steamapps".into(),
+        vec!["appmanifest_123.acf".into(), "libraryfolders.vdf".into()],
+    );
+    f.texts.insert(
+        r"d:\steamlibrary\steamapps\appmanifest_123.acf".into(),
+        "\"AppState\" { \"appid\" \"123\" \"name\" \"Quiet River\" \"installdir\" \"QuietRiverGame\" }".into(),
+    );
+    // Orbitcast's program is called orbit.exe; its data folder is "orbit".
+    f.file_names.insert(
+        r"c:\program files\orbitcast".into(),
+        vec![
+            "orbit.exe".into(),
+            "uninstall.exe".into(),
+            "readme.txt".into(),
+        ],
+    );
+    f.dirs.insert(
+        roaming.to_lowercase(),
+        vec![
+            dir(roaming, "QuietRiverGame", None, false),
+            dir(roaming, "orbit", None, false),
+            dir(roaming, "Gone Tool", Some(3), false),
+            dir(roaming, "CEF", None, false),
+        ],
+    );
+    f.dirs.insert(
+        format!(r"{local}\Packages").to_lowercase(),
+        vec![dir(
+            &format!(r"{local}\Packages"),
+            "windows_ie_ac_001",
+            None,
+            false,
+        )],
+    );
+    f.user_keys = vec!["Edge".into(), "QtProject".into()];
+    let r = scan(&f, &config());
+    let find = |name: &str| r.findings.iter().find(|x| x.app_guess == name);
+    assert!(
+        find("QuietRiverGame").is_none(),
+        "Steam game's folder is in use"
+    );
+    assert!(
+        find("orbit").is_none(),
+        "folder named after an installed program"
+    );
+    let gone = find("Gone Tool").expect("still listed when changed recently");
+    assert!(gone
+        .evidence
+        .iter()
+        .any(|e| e.kind == EvidenceKind::RecentlyChanged));
+    assert!(gone.verdict.contains("saved games"));
+    for name in ["CEF", "windows", "Edge", "QtProject"] {
+        let x = find(name).unwrap_or_else(|| panic!("{name} shown"));
+        assert!(x.protected.is_some() && !x.would_preselect, "{name}");
+    }
 }

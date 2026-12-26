@@ -21,8 +21,8 @@ impl EvidenceClass {
     pub fn label(self) -> &'static str {
         match self {
             EvidenceClass::Proof => "Safe to remove",
-            EvidenceClass::Strong => "Check first",
-            EvidenceClass::Weak => "Your call",
+            EvidenceClass::Strong => "Likely leftover",
+            EvidenceClass::Weak => "Possible leftover",
         }
     }
 }
@@ -125,6 +125,8 @@ pub enum EvidenceKind {
     PackageNotInstalled,
     /// Owner history: an app that used it is no longer installed.
     OwnerUninstalled,
+    /// Something in it changed recently, so an app may still use it.
+    RecentlyChanged,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

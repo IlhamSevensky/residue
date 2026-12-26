@@ -27,7 +27,7 @@ Phase 1 finds leftovers and explains them. It never changes the system.
 | Font entries | The font file (given as a full path) is missing |
 | Shortcuts (Start menu, desktop, Startup folders) | The target is missing, or an advertised shortcut's Windows Installer product is no longer registered |
 
-Weak findings ("Your call", never preselected):
+Weak findings ("Possible leftovers", never preselected):
 
 | Source | Shown when |
 |---|---|
@@ -35,7 +35,7 @@ Weak findings ("Your call", never preselected):
 | `%LOCALAPPDATA%\Packages` | The Store app is no longer installed for this user |
 | Keys under `HKCU\Software` | The name matches no app or publisher |
 
-Check first (`strong`, never preselected):
+Likely leftovers (`strong`, never preselected):
 
 | Source | Shown when |
 |---|---|

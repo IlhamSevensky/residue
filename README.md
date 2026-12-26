@@ -22,19 +22,26 @@ on Windows 11 22H2 or later, and the text uses your Windows fonts.
 
 ## What it finds
 
-Residue gives every item one of three labels and shows the results in a section
-per label, with one card per app. An app with items under two labels gets a
+Residue gives every item one of three labels, by how sure it is that the item
+is a leftover, and shows the results in a section per label, with one card per
+app. An app with items under two labels gets a
 card in each section, so a card's size and label only speak for its own items.
 
 | Label | Meaning | Selected by default (phase 2) |
 |---|---|---|
-| **Safe to remove** | What it points to was checked and is gone | Yes |
-| **Check first** | Several signs agree, such as a folder an app you uninstalled used | No |
-| **Your call** | A hint only, such as a folder no installed app claims | No |
+| **Safe to remove** | The app or file these point to no longer exists | Yes |
+| **Likely leftovers** | Strong signs these belong to a removed app, such as a folder an app you uninstalled used | No |
+| **Possible leftovers** | No matching installed app was found. Folders may contain saved games or settings | No |
 
-**Your call** starts folded, since it can be long. Items Windows or shared
-software uses are shown under **Left alone**, also folded, with the reason, and
-are never offered.
+**Possible leftovers** start folded, and those under 1 MB (or settings only)
+have a folded section of their own. Items used by Windows or by components that
+many apps share (such as CEF, Unity or Unreal Engine) are shown under
+**Protected**, also folded, with the reason, and are never offered. A folder
+that changed in the last 30 days is still listed, marked **Recently changed**.
+
+To tell which folders an installed app uses, Residue reads the installed apps
+list, Steam's and the Epic Games Launcher's lists of installed games, and the
+names of the programs in each installed app's folder.
 
 Phase 1 looks at:
 
@@ -47,7 +54,7 @@ Phase 1 looks at:
   that are no longer installed, and old settings keys
 
 Residue also remembers, on your PC only, which app used which folder. When you
-later uninstall that app and the folder stays, it shows up as **Check first**
+later uninstall that app and the folder stays, it shows up as **Likely leftovers**
 with the app's name.
 
 ## Install

@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use residue_core::channel::Channel;
-use residue_core::{EvidenceClass, Report};
+use residue_core::{EvidenceClass, EvidenceKind, Report};
 use residue_scan::summary::{format_size, initials, kind_label, summarize};
 use slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -72,9 +72,9 @@ fn show_report(app: &MainWindow, report: &Report) {
         }
     };
     // One card per app and label, so a card's label and size only speak for
-    // its own items: an app's safe entry and its "check first" folder sit in
-    // their own sections.
-    const LABEL: [&str; 3] = ["Safe to remove", "Check first", "Your call"];
+    // its own items: an app's safe entry and its likely-leftover folder sit
+    // in their own sections.
+    const LABEL: [&str; 3] = ["Safe to remove", "Likely leftovers", "Possible leftovers"];
     let mut sized: Vec<(i32, u64, AppCard)> = Vec::new();
     for g in &s.groups {
         let levels: Vec<i32> = {
@@ -122,6 +122,15 @@ fn show_report(app: &MainWindow, report: &Report) {
             if !others.is_empty() {
                 sub.push_str(&format!(" · more under {}", others.join(", ")));
             }
+            let recent = mine.iter().any(|&i| {
+                report.findings[i]
+                    .evidence
+                    .iter()
+                    .any(|e| e.kind == EvidenceKind::RecentlyChanged)
+            });
+            if recent {
+                sub.push_str(" · Recently changed");
+            }
             let bytes: u64 = mine
                 .iter()
                 .filter_map(|&i| report.findings[i].size_bytes)
@@ -141,6 +150,7 @@ fn show_report(app: &MainWindow, report: &Report) {
                     },
                     level: lvl,
                     items: ModelRc::new(VecModel::from(items)),
+                    small: bytes < 1_048_576,
                 },
             ));
         }
@@ -154,17 +164,18 @@ fn show_report(app: &MainWindow, report: &Report) {
             .iter()
             .map(|&i| {
                 let why = report.findings[i].protected.clone().unwrap_or_default();
-                item(i, 3, format!("Left alone: {why}."))
+                item(i, 3, format!("Protected: {why}."))
             })
             .collect();
         cards.push(AppCard {
-            app: "Left alone".into(),
-            ini: "LA".into(),
+            app: "Protected".into(),
+            ini: "PR".into(),
             tint: Color::from_rgb_u8(0x52, 0x52, 0x5b),
-            sub: "Windows or shared software uses these, so Residue never offers them".into(),
+            sub: "Used by Windows or shared components".into(),
             size: plural(items.len(), "item", "items").into(),
             level: 3,
             items: ModelRc::new(VecModel::from(items)),
+            small: false,
         });
     }
     let count = |c: EvidenceClass| {
@@ -176,7 +187,7 @@ fn show_report(app: &MainWindow, report: &Report) {
     };
     app.set_counts(
         format!(
-            "{} safe to remove · {} check first · {} your call · {} left alone. Nothing was changed.",
+            "{} safe to remove · {} likely leftovers · {} possible leftovers · {} protected. Nothing was changed.",
             count(EvidenceClass::Proof),
             count(EvidenceClass::Strong),
             count(EvidenceClass::Weak),
@@ -202,61 +213,77 @@ fn columns(cards: &[AppCard], n: usize) -> ModelRc<Column> {
     ModelRc::new(VecModel::from(cols))
 }
 
-/// Splits the app cards by label, in the order Safe to remove, Check first,
-/// Your call, Left alone. Your call and Left alone start folded.
+/// Splits the app cards by label, in the order Safe to remove, Likely
+/// leftovers, Possible leftovers, Protected. Possible leftovers under 1 MB get
+/// a folded section of their own; Possible leftovers and Protected start
+/// folded.
 fn sections(cards: Vec<AppCard>) -> Vec<Section> {
-    const LABELS: [(&str, &str, bool); 4] = [
+    let model = |v: Vec<AppCard>| ModelRc::new(VecModel::from(v));
+    let of = |lvl: i32, small: Option<bool>| -> Vec<AppCard> {
+        cards
+            .iter()
+            .filter(|c| c.level == lvl && small.is_none_or(|s| c.small == s))
+            .cloned()
+            .collect()
+    };
+    let parts: [(&str, &str, i32, bool, Vec<AppCard>); 5] = [
         (
             "Safe to remove",
-            "What these point to was checked and is gone.",
+            "The app or file these point to no longer exists.",
+            0,
             false,
+            of(0, None),
         ),
         (
-            "Check first",
-            "Several signs agree, but have a look before removing.",
+            "Likely leftovers",
+            "Strong signs these belong to a removed app. Review before removing.",
+            1,
             false,
+            of(1, None),
         ),
         (
-            "Your call",
-            "Hints only, such as a folder no installed app claims.",
+            "Possible leftovers",
+            "No matching installed app was found. These may contain saved games or settings.",
+            2,
             true,
+            of(2, Some(false)),
         ),
         (
-            "Left alone",
-            "Windows or shared software uses these, so Residue never offers them.",
+            "Small possible leftovers",
+            "Each under 1 MB, or settings only.",
+            2,
             true,
+            of(2, Some(true)),
+        ),
+        (
+            "Protected",
+            "Used by Windows or shared components. Residue won't remove these.",
+            3,
+            true,
+            of(3, None),
         ),
     ];
-    let model = |v: Vec<AppCard>| ModelRc::new(VecModel::from(v));
-    LABELS
-        .iter()
-        .enumerate()
-        .filter_map(|(lvl, (title, note, folded))| {
-            let mine: Vec<AppCard> = cards
-                .iter()
-                .filter(|c| c.level == lvl as i32)
-                .cloned()
-                .collect();
-            if mine.is_empty() {
-                return None;
-            }
-            // Left alone is one card; its count is in items, not apps.
+    parts
+        .into_iter()
+        .filter(|(.., mine)| !mine.is_empty())
+        .map(|(title, note, lvl, folded, mine)| {
+            // Protected is one card; its count is in items, not apps.
             let count = if lvl == 3 {
                 mine[0].size.to_string()
             } else {
                 plural(mine.len(), "app", "apps")
             };
-            Some(Section {
-                title: (*title).into(),
-                note: (*note).into(),
+            Section {
+                title: title.into(),
+                note: note.into(),
                 count: count.into(),
-                level: lvl as i32,
-                folded: *folded,
+                level: lvl,
+                folded,
                 cols2: columns(&mine, 2),
                 cols3: columns(&mine, 3),
                 cols4: columns(&mine, 4),
                 cards: model(mine),
-            })
+            }
         })
         .collect()
 }

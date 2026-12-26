@@ -8,7 +8,7 @@ export struct Item {
     path: string,
     reason: string,
     size: string,
-    level: int, // 0 Safe to remove, 1 Check first, 2 Your call, 3 Left alone
+    level: int, // 0 Safe to remove, 1 Likely leftovers, 2 Possible leftovers, 3 Protected
 }
 
 export struct AppCard {
@@ -19,6 +19,8 @@ export struct AppCard {
     size: string,
     level: int,
     items: [Item],
+    // Under 1 MB, or settings only: folded apart under Possible leftovers.
+    small: bool,
 }
 
 // One column of cards.
@@ -230,7 +232,7 @@ component Card inherits Rectangle {
                 alignment: center;
                 Pill {
                     level: root.data.level;
-                    text: root.data.level == 0 ? "Safe to remove" : root.data.level == 1 ? "Check first" : root.data.level == 2 ? "Your call" : "Left alone";
+                    text: root.data.level == 0 ? "Safe to remove" : root.data.level == 1 ? "Likely leftover" : root.data.level == 2 ? "Possible leftover" : "Protected";
                 }
             }
             Rectangle { horizontal-stretch: 1; }
@@ -294,7 +296,7 @@ component SectionView inherits VerticalLayout {
     // How many columns of cards: 1 to 4.
     in property <int> columns;
     in property <bool> shown;
-    // Your call and Left alone start folded, so the list stays short.
+    // Possible leftovers and Protected start folded, so the list stays short.
     property <bool> open: !root.data.folded;
     spacing: 14px;
     HorizontalLayout {

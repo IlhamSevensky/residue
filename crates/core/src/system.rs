@@ -237,6 +237,15 @@ pub trait SystemView {
     fn store_families(&self) -> Result<Vec<String>, SourceError>;
     /// Names of the keys directly under HKCU\Software.
     fn user_software_keys(&self) -> Result<Vec<String>, SourceError>;
+    /// Names of the files (not folders) directly inside `dir`. Empty when it
+    /// can't be read.
+    fn list_files(&self, _dir: &str) -> Vec<String> {
+        Vec::new()
+    }
+    /// A small text file's contents (launcher manifests), or None.
+    fn read_text(&self, _path: &str) -> Option<String> {
+        None
+    }
     /// Product codes registered with Windows Installer, upper case with braces.
     fn msi_product_codes(&self) -> Result<Vec<String>, SourceError>;
     fn os_description(&self) -> String;
