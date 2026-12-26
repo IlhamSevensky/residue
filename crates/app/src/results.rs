@@ -195,6 +195,11 @@ pub fn show_report(
         .into(),
     );
     app.set_total_mb(s.total_bytes as f32 / 1_048_576.0);
+    app.set_small_total(match s.total_bytes {
+        0 => "0 bytes".into(),
+        b if b < 1 << 20 => format_size(b).into(),
+        _ => Default::default(),
+    });
     app.set_app_count(s.groups.len() as i32);
     app.set_sections(ModelRc::new(VecModel::from(sections(cards))));
     behind
