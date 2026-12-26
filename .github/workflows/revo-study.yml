@@ -26,3 +26,19 @@ jobs:
           name: tool-${{ matrix.x }}
           path: out
           retention-days: 3
+  iobit:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: ./.github/wip/iobit-setup.ps1
+        timeout-minutes: 3
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iobit
+          path: out
+          retention-days: 3

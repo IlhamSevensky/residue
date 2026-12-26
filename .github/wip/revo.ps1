@@ -23,4 +23,5 @@ foreach ($page in 'page1', 'page2', 'page3') {
 }
 Show-Gone $s0 (State) "Revo Free, $Mode, in total"
 Get-ChildItem "$env:APPDATA\VS Revo Group", "$env:LOCALAPPDATA\VS Revo Group", "$env:ProgramData\VS Revo Group" -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { "its files: $($_.FullName) $($_.Length)" } | Select-Object -First 40
+Get-ChildItem $env:LOCALAPPDATA, $env:APPDATA, $env:ProgramData, "$env:ProgramFiles\VS Revo Group", $env:USERPROFILE -Recurse -File -Force -Include *.reg, *.vsb, *.bak, *.hiv -ErrorAction SilentlyContinue | Where-Object LastWriteTime -gt (Get-Date).AddMinutes(-15) | ForEach-Object { "maybe a backup: $($_.FullName) $($_.Length)" }
 Get-ChildItem 'C:\$Recycle.Bin' -Recurse -Force -Filter '$I*' -ErrorAction SilentlyContinue | ForEach-Object { $b = [IO.File]::ReadAllBytes($_.FullName); "in the Recycle Bin: $([Text.Encoding]::Unicode.GetString($b, 28, $b.Length - 28).Trim([char]0))" } | Select-Object -First 60

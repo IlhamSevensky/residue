@@ -1,4 +1,4 @@
-param([string]$Tool)
+param([string]$Tool, [string]$Story = 'a')
 # The maintainer said yes to these licences for this test (Dec 26, 2026). Nothing else their setups offer is taken.
 . "$PSScriptRoot\ui.ps1"; . "$PSScriptRoot\plant.ps1"
 $x86 = ${env:ProgramFiles(x86)}
@@ -6,14 +6,14 @@ $T = @{
   geek  = @{ own = '^geek'; src = 'https://geekuninstaller.com/geek.zip', 'EC3AC0EB12AE9D744DE10D3D220EAC83E6F6435D963B6373AE674405AAF85ACA'
     find = 'type'; rules = @(@('^(Yes)$', 3), @('^Finish', 2), @('^(Close|OK)$', 2)) }
   hibit = @{ own = '^HiBit'; src = 'https://www.hibitsoft.ir/HiBitUninstaller/HiBitUninstaller-setup-4.0.10.exe', 'EF4F82968D2AB81E574D8CDDD433C66190947BA5D28CA83BEC8034D124A007DC'
-    exe = "$x86\HiBit Uninstaller\HiBitUninstaller.exe"; find = 'type'; rules = @(@('^(Yes)$', 3), @('^Uninstall$', 1), @('^(Next|Scan)', 2), @('^Select All$', 1), @('^Delete', 2), @('^(Close|OK|Finish)$', 2)) }
+    exe = "$x86\HiBit Uninstaller\HiBitUninstaller.exe"; find = 'search'; rules = @(@('^(Yes)$', 3), @('^Uninstall$', 1), @('^(Next|Scan)', 2), @('^Select All$', 1), @('^Delete', 2), @('^(Close|OK|Finish)$', 2)) }
   wise  = @{ own = '^WiseProg'; src = 'https://downloads.wisecleaner.com/soft/WPUSetup_3.2.7.271.exe', '38EB4C58EAC53AF4232702B77F4AE0F0D3BA6C2E179560E1F8853DCBCE43F2E1'
-    exe = "$x86\Wise\Wise Program Uninstaller\WiseProgramUninstaller.exe"; find = 'search'; rules = @(@('^Yes$', 2), @('^(Next|Scan)', 2), @('^(Remove|Delete)( All)?$', 2), @('^(OK|Finish|Close)$', 2)) }
+    exe = "$x86\Wise\Wise Program Uninstaller\WiseProgramUninstaller.exe"; find = 'search'; rules = @(@('Safe Uninstall', 1), @('^Yes$', 2), @('^(Next|Scan)', 2), @('^(Remove|Delete)( All)?$', 2), @('^(OK|Finish|Close)$', 2)) }
   iobit = @{ own = '^IObit|^Uninst'; src = 'https://cdn.iobit.com/dl/iobituninstaller.exe', 'EFFE8EEA77153B3CF544DFDD6F8C056B3E1FD726E7E067E1735E947963BBFEC7'
     exe = "$x86\IObit\IObit Uninstaller\IObitUninstaler.exe"; find = 'search'; rules = @(@('^Uninstall$', 2), @('^(Yes|Continue)$', 2), @('^Delete$', 2), @('^(OK|Finish|Close|Done)$', 2)) }
 }[$Tool]
 Clean-Desk; Plant; $s0 = State
-$file = "$tmp\$Tool-setup$([IO.Path]::GetExtension($T.src[0]))"; curl.exe -fsSL --retry 3 --max-time 120 -o $file $T.src[0]
+$file = "$tmp\$Tool-setup$([IO.Path]::GetExtension($T.src[0]))"; curl.exe -fsSL --ssl-revoke-best-effort --retry 3 --max-time 120 -o $file $T.src[0]
 if ((Get-FileHash $file).Hash -ne $T.src[1]) { throw 'another file than the one looked at' }
 if ($Tool -eq 'geek') { Expand-Archive $file "$tmp\geek"; $exe = "$tmp\geek\geek.exe" } else {
   $exe = $T.exe; $p = Start-Process $file ($Tool -eq 'iobit' ? '/verysilent /norestart' : '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-') -PassThru
@@ -22,7 +22,9 @@ if ($Tool -eq 'geek') { Expand-Archive $file "$tmp\geek"; $exe = "$tmp\geek\geek
 }
 $own = $T.own
 Start-Sleep 3; if (!(Get-Process | Where-Object Path -eq $exe)) { Start-Process $exe }; Start-Sleep 25
-$h = Own-Window; [U]::SetForegroundWindow($h) | Out-Null; Start-Sleep 1; See-Front 'start'; Show-Buttons 'start'
+$h = Own-Window; [U]::SetForegroundWindow($h) | Out-Null
+for ($i = 0; $i -lt 14; $i++) { See 'list'; if (!(Find-Text '^Scanning|^Loading')) { break }; Start-Sleep 8 }
+"list read after $i more looks"; See-Front 'start'; Show-Buttons 'start'
 if ($T.find -eq 'search') {
   $e = @(Front-Buttons | Where-Object { $_.cls -match 'Edit' -and $_.w -gt 60 })[0]
   if ($e) { [U]::Click($e.x, $e.y, $false, $false) } else { Click-Text 'Search' }
@@ -32,11 +34,10 @@ Keys 'zephyrnote'; Start-Sleep 3; See-Front 'found'
 $row = @(Find-Text '^.{0,4}Zephyrnote$' | Where-Object { $_.x -gt 100 }); "rows: $(($row | ForEach-Object { "$($_.text)@$($_.x),$($_.y)" }) -join '; ')"
 if (!$row) { exit 1 }
 [U]::Click([int](($row[-1].x + $row[-1].x2) / 2), [int](($row[-1].y + $row[-1].y2) / 2), ($Tool -ne 'wise'), $false)
-if ($Tool -eq 'wise') { Start-Sleep 2; See-Front 'chosen'; [U]::Click([int](($row[-1].x + $row[-1].x2) / 2), [int](($row[-1].y + $row[-1].y2) / 2), $false, $true) }
 $used = @{}; $prev = State; $same = 0
 for ($step = 1; $step -le 14; $step++) {
   Start-Sleep ($step -lt 3 ? 4 : 8)
-  See-Front "step-$step"; Show-Buttons "step-$step"; if ($step -gt 1 -and $step -lt 7) { Read-Tree "step-$step" }
+  See-Front "step-$step"; Show-Buttons "step-$step"; if ($step -gt 0 -and $step -lt 9) { Read-Tree "step-$step" }
   $now = State; $gone = @($now.Keys | Where-Object { $prev[$_] -and !$now[$_] }); if ($gone) { "GONE at step $step`: $($gone -join '; ')" }; $prev = $now
   $did = $false
   foreach ($rule in $T.rules) {
