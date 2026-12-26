@@ -9,7 +9,7 @@ use std::collections::HashSet;
 use std::time::SystemTime;
 
 use residue_core::cmdline::{resolve, CmdTarget};
-use residue_core::names::{clean_app_name, name_from_path};
+use residue_core::names::{clean_app_name, name_from_entry, name_from_path};
 use residue_core::paths::expand_env;
 use residue_core::paths::{file_name, is_judgeable, is_within};
 use residue_core::protect::{self, ProtectedRoots};
@@ -536,7 +536,7 @@ impl Scan<'_> {
             }
             let f = Finding::new(
                 Target::RegKey { hive: e.hive, view: e.view, key: e.key.clone() },
-                name_from_path(&e.exe_name),
+                name_from_entry(&e.exe_name, &e.path),
                 EvidenceClass::Proof,
                 90,
                 vec![Evidence { kind: EvidenceKind::TargetMissing, detail: format!("Points to {exe}, which no longer exists") }],

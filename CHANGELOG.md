@@ -57,8 +57,9 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   alone; the last two start folded), one card per app and label with the items
   behind it and what they take up, a note that this version only looks, and a
   "Scroll for more" hint. The Results screen fits the window: two columns on a
-  wide window, one on a narrow one, long paths wrap, and the window can be made
-  as small as 720 x 560. Export report saves the JSON and shows it in File
+  wide window (up to four on a very wide one), one on a narrow one, long paths
+  wrap, and the window can be made as small as 720 x 560. Export report asks where to save the JSON
+  (Windows' Save As, starting in the reports folder) and shows the file in File
   Explorer. Mica on Windows 11 22H2 and later, the Windows light or dark theme, Windows 11 style
   card hover, and no animations when Windows turns them off. About shows the
   version, the data folder and the Slint attribution.

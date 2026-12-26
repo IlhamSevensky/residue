@@ -499,6 +499,7 @@ fn app_paths_and_shared_dlls() {
         app_path("kept.exe", r"C:\Program Files\Kept\kept.exe"),
         app_path("empty.exe", ""),
         app_path("usb.exe", r"E:\usb.exe"),
+        app_path("setup.exe", r"C:\Program Files\Orbitcast\setup.exe"),
     ];
     f.shared = vec![
         shared(r"C:\Program Files\Gone\gone.dll"),
@@ -507,8 +508,9 @@ fn app_paths_and_shared_dlls() {
     ];
     let r = scan(&f, &config());
     let shown: Vec<String> = r.findings.iter().map(|x| x.target.display()).collect();
-    assert_eq!(r.findings.len(), 4, "{shown:?}");
-    for want in ["gone", "quoted"] {
+    assert_eq!(r.findings.len(), 5, "{shown:?}");
+    // A generic program name is named after its folder.
+    for want in ["gone", "quoted", "Orbitcast"] {
         let x = r
             .findings
             .iter()

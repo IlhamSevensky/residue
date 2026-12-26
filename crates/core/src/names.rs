@@ -128,6 +128,18 @@ fn is_version_dir(seg: &str) -> bool {
         )
 }
 
+/// The app named by a registry entry's program name (such as an App Paths
+/// key `setup.exe`), or by the program's full path when that name says
+/// nothing about the app.
+pub fn name_from_entry(exe_name: &str, path: &str) -> String {
+    let own = name_from_path(exe_name);
+    if is_generic(&own) && !path.trim().is_empty() {
+        name_from_path(path.trim().trim_matches('"'))
+    } else {
+        own
+    }
+}
+
 /// A readable app name from a file path, such as `oldtool.exe` -> `oldtool`.
 /// A generic program name (`setup.exe`, `uninstall.exe`) is replaced by the
 /// nearest folder that names something, skipping version folders; it stays
@@ -215,5 +227,13 @@ mod tests {
         assert_eq!(name_from_path(r"C:\Users\Ann\Downloads\setup.exe"), "setup");
         assert_eq!(name_from_path(r"C:\Users\Ann\setup.exe"), "setup");
         assert_eq!(name_from_path(r"D:\setup.exe"), "setup");
+        assert_eq!(
+            name_from_entry("setup.exe", r"C:\Program Files\Orbitcast\setup.exe"),
+            "Orbitcast"
+        );
+        assert_eq!(
+            name_from_entry("oldtool.exe", r"C:\Apps\Other\oldtool.exe"),
+            "oldtool"
+        );
     }
 }

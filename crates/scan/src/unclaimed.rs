@@ -10,7 +10,7 @@
 use std::collections::HashSet;
 
 use residue_core::cmdline::CmdTarget;
-use residue_core::names::{clean_app_name, clean_publisher, name_from_path};
+use residue_core::names::{clean_app_name, clean_publisher, name_from_entry, name_from_path};
 use residue_core::paths::{expand_env, is_within, normalize, parent};
 use residue_core::system::ShortcutPlace;
 use residue_core::*;
@@ -226,7 +226,7 @@ fn alive(s: &Scan) -> Alive {
     }
     if let Ok(r) = &s.inv.app_paths {
         for e in &r.items {
-            a.name(&name_from_path(&e.exe_name), None);
+            a.name(&name_from_entry(&e.exe_name, &e.path), None);
             a.file(&expand_env(&e.path, &|n| s.view.env(n)), None);
         }
     }

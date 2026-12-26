@@ -81,8 +81,9 @@ say it protected your PC. Click **More info**, then **Run anyway**.
    when Residue already runs as administrator, as in the pictures above.
 3. On the Results screen, press **Show items** on a card to see each item, where
    it is and why it was flagged.
-4. Press **Export report** to save everything as a JSON file. File Explorer opens
-   with the file selected.
+4. Press **Export report** to save everything as a JSON file. Windows asks where
+   to save it (the reports folder at first), then File Explorer opens with the
+   file selected.
 
 Reports and Residue's own history are kept in `%LOCALAPPDATA%\Residue`. Nothing
 is sent anywhere.

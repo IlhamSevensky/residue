@@ -189,6 +189,19 @@ fn show_report(app: &MainWindow, report: &Report) {
     app.set_sections(ModelRc::new(VecModel::from(sections(cards))));
 }
 
+/// Deals cards into `n` columns, left to right, so reading across a row keeps
+/// the biggest first.
+fn columns(cards: &[AppCard], n: usize) -> ModelRc<Column> {
+    let cols: Vec<Column> = (0..n)
+        .map(|k| Column {
+            cards: ModelRc::new(VecModel::from(
+                cards.iter().skip(k).step_by(n).cloned().collect::<Vec<_>>(),
+            )),
+        })
+        .collect();
+    ModelRc::new(VecModel::from(cols))
+}
+
 /// Splits the app cards by label, in the order Safe to remove, Check first,
 /// Your call, Left alone. Your call and Left alone start folded.
 fn sections(cards: Vec<AppCard>) -> Vec<Section> {
@@ -239,8 +252,9 @@ fn sections(cards: Vec<AppCard>) -> Vec<Section> {
                 count: count.into(),
                 level: lvl as i32,
                 folded: *folded,
-                left: model(mine.iter().step_by(2).cloned().collect()),
-                right: model(mine.iter().skip(1).step_by(2).cloned().collect()),
+                cols2: columns(&mine, 2),
+                cols3: columns(&mine, 3),
+                cols4: columns(&mine, 4),
                 cards: model(mine),
             })
         })
@@ -378,16 +392,21 @@ fn main() -> Result<(), slint::PlatformError> {
                 return;
             };
             let stamp = residue_core::time::file_stamp(std::time::SystemTime::now());
-            let saved = data_dir()
-                .map(|d| d.join("reports"))
-                .ok_or_else(|| "LOCALAPPDATA is not set".to_string())
-                .and_then(|dir| {
-                    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-                    let path = dir.join(format!("scan-{stamp}.json"));
-                    let text = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
-                    std::fs::write(&path, text).map_err(|e| e.to_string())?;
-                    Ok(path)
-                });
+            let Some(folder) = data_dir().map(|d| d.join("reports")) else {
+                app.set_notice("Could not save the report: LOCALAPPDATA is not set".into());
+                return;
+            };
+            // The suggested folder has to exist for the dialog to start in it.
+            let _ = std::fs::create_dir_all(&folder);
+            // Cancelled: nothing is saved and nothing is said.
+            let Some(path) = win::ask_save_path(&app, &folder, &format!("scan-{stamp}.json"))
+            else {
+                return;
+            };
+            let saved = serde_json::to_string_pretty(&report)
+                .map_err(|e| e.to_string())
+                .and_then(|text| std::fs::write(&path, text).map_err(|e| e.to_string()))
+                .map(|()| path);
             match saved {
                 Ok(path) => {
                     app.set_notice(format!("Report saved to {}", path.display()).into());
