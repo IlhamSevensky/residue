@@ -1,31 +1,34 @@
 # Sounds, firewall rules, components, file types and Explorer entries of real apps
 # whose folder is gone, compared with what the registry itself says.
 $gone = @(
-  @{ id = '7zip.7zip'; dir = "$env:ProgramFiles\7-Zip"; exe = '7zFM.exe' }
-  @{ id = 'WinMerge.WinMerge'; dir = "$env:ProgramFiles\WinMerge"; exe = 'WinMergeU.exe' }
-  @{ id = 'VideoLAN.VLC'; dir = "$env:ProgramFiles\VideoLAN\VLC"; exe = 'vlc.exe' }
-  @{ id = 'qBittorrent.qBittorrent'; dir = "$env:ProgramFiles\qBittorrent"; exe = 'qbittorrent.exe' }
-  @{ id = 'RustDesk.RustDesk'; dir = "$env:ProgramFiles\RustDesk"; exe = 'rustdesk.exe' }
-  @{ id = 'TortoiseSVN.TortoiseSVN'; dir = "$env:ProgramFiles\TortoiseSVN"; exe = 'bin\TortoiseProc.exe' }
+  @{ id = '7zip.7zip'; at = '7-Zip'; exe = '7zFM.exe' }
+  @{ id = 'WinMerge.WinMerge'; at = 'WinMerge'; exe = 'WinMergeU.exe' }
+  @{ id = 'VideoLAN.VLC'; at = 'VideoLAN\VLC'; exe = 'vlc.exe' }
+  @{ id = 'qBittorrent.qBittorrent'; at = 'qBittorrent'; exe = 'qbittorrent.exe' }
+  @{ id = 'Pidgin.Pidgin'; at = 'Pidgin'; exe = 'pidgin.exe' }
+  @{ id = 'TortoiseSVN.TortoiseSVN'; at = 'TortoiseSVN'; exe = 'bin\TortoiseProc.exe' }
 )
 $keep = @(
-  @{ id = 'TortoiseGit.TortoiseGit'; dir = "$env:ProgramFiles\TortoiseGit"; exe = 'bin\TortoiseGitProc.exe' }
-  @{ id = 'Notepad++.Notepad++'; dir = "$env:ProgramFiles\Notepad++"; exe = 'notepad++.exe' }
-  @{ id = 'M2Team.NanaZip'; dir = "$env:ProgramFiles\WindowsApps\none"; exe = '' }
+  @{ id = 'TortoiseGit.TortoiseGit'; at = 'TortoiseGit'; exe = 'bin\TortoiseGitProc.exe' }
+  @{ id = 'Notepad++.Notepad++'; at = 'Notepad++'; exe = 'notepad++.exe' }
 )
 $r0 = Scan 'scan-0-before'
 $base = @(Shown $r0 | ForEach-Object { Show-Target $_.target })
+$classes0 = Class-Keys
+$dvd = { $k = Get-Item 'HKLM:\SOFTWARE\Classes\DVD' -ErrorAction SilentlyContinue; $k ? ((Get-KeyPrint $k) -replace '^(K \S*) .*$', '$1') -join ' / ' : 'not there' }
+Note "Windows' own file type DVD before any app: $(& $dvd)"
 foreach ($a in $gone + $keep) {
-  if (Test-Path $a.dir) { Note "$($a.id) came with the machine" }
-  $ok = Installs $a.id
-  $a.ok = $ok -and ((Test-Path -LiteralPath $a.dir) -or !$a.exe)
-  if (!$a.ok) { Note "Not tested, it could not be installed: $($a.id)" } elseif ($a.exe) { Use "$($a.dir)\$($a.exe)" 8 | Out-Null }
+  $a.ok = ((Installs $a.id @('--scope', 'machine')) -or (Installs $a.id)) -and (Find-App $a)
+  if ($a.ok) { Use "$($a.dir)\$($a.exe)" 8 | Out-Null }
 }
+Installs 'M2Team.NanaZip' | Out-Null
+Note "The same with VLC installed: $(& $dvd)"
 $gone = @($gone | Where-Object ok); $keep = @($keep | Where-Object ok)
 # A person can also pick a sound file of an app for one of Windows' own events.
-$wav = @(Get-ChildItem "$env:ProgramFiles\TortoiseSVN" -Recurse -Filter *.wav -ErrorAction SilentlyContinue)[0]
-$event = 'HKCU:\AppEvents\Schemes\Apps\.Default\SystemHand\.Current'
-if ($wav -and (Test-Path $event)) { Set-Item $event $wav.FullName }
+$wav = @($gone.dir | ForEach-Object { Get-ChildItem -LiteralPath $_ -Recurse -Filter *.wav -ErrorAction SilentlyContinue })
+$events = 'HKCU:\AppEvents\Schemes\Apps\.Default\SystemHand\.Current', 'HKCU:\AppEvents\Schemes\Apps\Explorer\Navigating\.Current'
+for ($i = 0; $i -lt 2 -and $i -lt $wav.Count; $i++) { if (!(Test-Path $events[$i])) { New-Item $events[$i] -Force | Out-Null }; Set-Item $events[$i] $wav[$i].FullName }
+Note "Sound files of the apps: $($wav.Count); two of them were chosen for sounds of Windows: $(($wav | Select-Object -First 2).FullName -join '; ')"
 
 # ---- What the registry says, read without Residue ----------------------------------
 function Path-In($text) {
@@ -115,10 +118,16 @@ foreach ($k in $kinds) {
   if ($unknown.Count) { Note "$k`: offered but not in this script's own list: $(List $unknown)" }
   if ($k -in 'sound', 'firewall') { Check "$k`: every dead one is found" ($real.Count -and !$miss.Count) "$($real.Count) dead" }
 }
+$notTheirs = @($found | Where-Object { Was-Class $classes0 $_.target })
+Check 'No file type, component or menu entry is offered that was there before the apps' (!$notTheirs.Count) (List $notTheirs)
+Note "DVD with VLC's folder deleted: $(& $dvd)"
+$at = @(Shown $r2 | ForEach-Object { & $norm (Show-Target $_.target) } | ForEach-Object { $_ -replace ' \(32-bit\)$', '' -replace '\\applications\\', '\applications\' } | Group-Object | Where-Object { $_.Count -gt 1 -and $_.Name -notmatch 'clsid' })
+Check 'Nothing is listed twice under two names' (!$at.Count) (($at | ForEach-Object { "$($_.Name) x$($_.Count)" }) -join '; ')
+Note "The old build lists those twice as well: $(@(Shown (First-Scan 'scan-2-old' (Resolve-Path "$OldDist\residue-cli-staging.exe").Path) | Where-Object { (Show-Target $_.target) -match 'Applications.vlc' }).Count) times vlc.exe"
 $pre = @($found | Where-Object { $_.would_preselect })
 Note "Selected at first: $(($pre | Group-Object { Kind-Of $_.target } | ForEach-Object { "$($_.Count) $($_.Name)" }) -join ', ')"
-$theirs = @(Shown $r2 | Where-Object { (Show-Target $_.target) -notin $base } | Where-Object { "$(Show-Target $_.target) $($_.evidence.detail -join ' ')" -match 'TortoiseGit|TortoiseOverlays|Notepad\+\+|NanaZip' })
-Check 'Nothing of TortoiseGit, Notepad++, NanaZip or the parts that TortoiseGit shares is offered' (!$theirs.Count) (List $theirs)
+$theirs = @(Shown $r2 | Where-Object { (Show-Target $_.target) -notin $base } | Where-Object { "$(Show-Target $_.target) $($_.evidence.detail -join ' ')" -match 'TortoiseGit|TortoiseOverlays|Notepad\+\+|NanaZip|\\Subversion' })
+Check 'Nothing of TortoiseGit, Notepad++, NanaZip or what Tortoise apps share is offered' (!$theirs.Count) (List $theirs)
 
 # ---- Away and back -------------------------------------------------------------------
 $items = @(Offered $r2 | Where-Object { (Show-Target $_.target) -notin $base })

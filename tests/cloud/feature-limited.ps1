@@ -4,7 +4,7 @@ $lua = (Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policie
 Note "User Account Control on this machine: $($lua ? 'on' : 'off'). Its question can't be shown or answered here."
 $base = Scan 'scan-0-before'
 foreach ($id in 'VSCodium.VSCodium', 'Discord.Discord', 'WinMerge.WinMerge', 'Audacity.Audacity', 'Telegram.TelegramDesktop') {
-  if (!(Installs $id)) { Note "Could not be installed here: $id" }
+  if (!(Installs $id @($id -eq 'WinMerge.WinMerge' ? ('--scope', 'machine') : @()))) { Note "Could not be installed here: $id" }
 }
 Get-ChildItem "$env:LOCALAPPDATA\Discord\app-*\Discord.exe", "$env:LOCALAPPDATA\Programs\VSCodium\VSCodium.exe", "$env:ProgramFiles\Audacity\Audacity.exe" -ErrorAction SilentlyContinue | ForEach-Object { Use $_.FullName 12 | Out-Null }
 $mine = First-Scan 'scan-1-administrator'
@@ -39,6 +39,7 @@ if ($code -eq 0) {
   Check "Nothing for everyone is offered that only another person's app uses" (!$extra.Count) (($extra | ForEach-Object { "$($_.class): $(Show-Target $_.target) ($($_.would_preselect ? 'selected' : 'not selected')) $($_.evidence.detail -join ' ')" }) -join '; ')
   $foreign = @($r.findings | Where-Object { $_.target.path -match '\\Users\\(?!tester|Public|Default)' })
   Check "Nothing in another person's folders is listed" (!$foreign.Count) (List $foreign)
+  foreach ($x in $extra | Where-Object { $_.target.kind -eq 'folder' }) { Note "$($x.target.path) holds: $((Get-ChildItem -LiteralPath $x.target.path -Recurse -Force -ErrorAction SilentlyContinue | Select-Object -First 8 | ForEach-Object { "$($_.FullName.Substring($x.target.path.Length)) $($_.CreationTime.ToString('HH:mm:ss'))" }) -join '; '), owner $((Get-Acl -LiteralPath $x.target.path).Owner)" }
   Note "What that account could not read: $(($r.coverage | Where-Object status -ne 'read' | ForEach-Object { "$($_.source) $($_.status): $($_.reason)" }) -join '; ')"
 }
 # Something for everyone that is really dead: may this person take it?
@@ -65,7 +66,7 @@ function Take-Window($exe) {
   $script:win = $AE::FromHandle($hwnd)
 }
 $copy = "$pub\Residue-Staging-Portable.exe"; Copy-Item $gui $copy
-runas.exe /trustlevel:0x20000 "`"$copy`"" | Out-Null
+Start-Process $copy -Credential $cred -LoadUserProfile -WorkingDirectory $pub
 Take-Window $copy; Shot '1-limited'
 Check 'Without the rights it says Limited mode and offers to ask' ((All 'Limited mode').Count -and (All 'Run as administrator').Count)
 Press-Scan; Shot '2-limited-results'
@@ -78,8 +79,8 @@ if ($box) {
   $x = $null; $box.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$x) | Out-Null
   Check 'It is on at first' ($x.Current.ToggleState -eq 'On')
   Click-At $box; Wait 500
-  $set = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json
-  Check 'Switched off, it is remembered' ($set.start_as_admin -eq $false) (Get-Content "$data\settings.json" -Raw)
+  $set = Get-Content "C:\Users\tester\AppData\Local\Residue Staging\settings.json" -Raw | ConvertFrom-Json
+  Check 'Switched off, it is remembered' ($set.start_as_admin -eq $false)
 }
 Shot '4-switched-off'
 Stop-Process -Id $app.Id -Force; $script:app = $null; Wait 500

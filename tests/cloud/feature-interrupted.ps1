@@ -1,13 +1,14 @@
 # Work that is cut off: Residue is ended by force at many moments while it moves or
 # restores what real apps left. Nothing may be lost, whatever the moment.
 $apps = @(
-  @{ id = '7zip.7zip'; dir = "$env:ProgramFiles\7-Zip"; exe = '7zFM.exe' }
-  @{ id = 'WinMerge.WinMerge'; dir = "$env:ProgramFiles\WinMerge"; exe = 'WinMergeU.exe' }
-  @{ id = 'VideoLAN.VLC'; dir = "$env:ProgramFiles\VideoLAN\VLC"; exe = 'vlc.exe' }
-  @{ id = 'qBittorrent.qBittorrent'; dir = "$env:ProgramFiles\qBittorrent"; exe = 'qbittorrent.exe' }
+  @{ id = '7zip.7zip'; at = '7-Zip'; exe = '7zFM.exe' }
+  @{ id = 'WinMerge.WinMerge'; at = 'WinMerge'; exe = 'WinMergeU.exe' }
+  @{ id = 'VideoLAN.VLC'; at = 'VideoLAN\VLC'; exe = 'vlc.exe' }
+  @{ id = 'qBittorrent.qBittorrent'; at = 'qBittorrent'; exe = 'qbittorrent.exe' }
 )
 $base = @(Shown (Scan 'scan-0-before') | ForEach-Object { Show-Target $_.target })
-foreach ($a in $apps) { if (Installs $a.id) { Use "$($a.dir)\$($a.exe)" 8 | Out-Null } }
+$apps = @($apps | Where-Object { (Installs $_.id @('--scope', 'machine')) -or (Installs $_.id) } | Where-Object { Find-App $_ })
+foreach ($a in $apps) { Use "$($a.dir)\$($a.exe)" 8 | Out-Null }
 $code = "$env:LOCALAPPDATA\Programs\VSCodium\VSCodium.exe"
 if (Installs 'VSCodium.VSCodium') { if (Test-Path $code) { Use $code 15 | Out-Null } }
 Scan 'scan-1-installed' | Out-Null

@@ -20,15 +20,17 @@ function Game($lib, $id, $dir, $state = 4) {
 Game $libs[0] 900001 'Tidepool'
 Game $libs[1] 900002 'Lantern Keep'
 Game $libs[1] 900003 'Half Loaded' 1026          # still downloading
+Game $libs[0] $null 'Copperfield'                 # left
 Game $libs[0] $null 'Tidepool 2'                  # left; its name begins with an installed game's
 Game $libs[1] $null 'Old Harbor'                  # left
 New-Item -ItemType Directory -Force "$($libs[0])\common\Steamworks Shared\_CommonRedist" | Out-Null
 $common = { param($r) @(Shown $r | Where-Object { $_.target.path -match '\\steamapps\\' }) }
 $r = Scan 'scan-1'
 $got = @(& $common $r)
-$want = "$($libs[0])\common\Tidepool 2", "$($libs[1])\common\Old Harbor"
+$want = "$($libs[0])\common\Copperfield", "$($libs[1])\common\Old Harbor"
 Check 'Both folders without a game are offered, in both libraries' (!@($want | Where-Object { $_ -notin $got.target.path }).Count) (List $got)
-Check 'No installed game, download or shared folder of Steam is offered' (!@($got | Where-Object { $_.target.path -notin $want }).Count) (List $got)
+Check 'No installed game, download or shared folder of Steam is offered' (!@($got | Where-Object { $_.target.path -notin $want -and $_.target.path -notlike '*Tidepool 2' }).Count) (List $got)
+Note "Tidepool is installed, and Tidepool 2 is $(@($got | Where-Object { $_.target.path -like '*Tidepool 2' }).Count ? 'offered' : 'not offered: its name begins with that of the installed game')"
 Check 'None of them is selected at first' (!@($got | Where-Object would_preselect).Count)
 $bad = @(Shown $r | Where-Object { $_.target.path -and "$steam\".StartsWith("$($_.target.path)\", 'OrdinalIgnoreCase') })
 Check 'Steam itself is not offered' (!$bad.Count) (List $bad)

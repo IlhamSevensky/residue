@@ -1,7 +1,7 @@
 # Residue's own setup, portable program and removal, next to a real app's leftovers
 # that wait in Quarantine.
-$app7 = @{ id = 'WinMerge.WinMerge'; dir = "$env:ProgramFiles\WinMerge" }
-if (!(Installs $app7.id)) { throw 'WinMerge could not be installed' }
+$app7 = @{ id = 'WinMerge.WinMerge'; at = 'WinMerge'; exe = 'WinMergeU.exe' }
+if (!((Installs $app7.id @('--scope', 'machine')) -or (Installs $app7.id)) -or !(Find-App $app7)) { throw 'WinMerge could not be installed' }
 Use "$($app7.dir)\WinMergeU.exe" 8 | Out-Null
 Check "WinMerge's folder was deleted by hand" (Delete-By-Hand $app7.dir)
 Start-Sleep 2

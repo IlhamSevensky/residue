@@ -166,6 +166,28 @@ function Place($t) {
 }
 function Is-In($snap, $t) { [bool]($snap[$t.kind] -and $snap[$t.kind].ContainsKey((Place $t))) }
 function New-Since($snap, $old) { foreach ($k in $snap.Keys) { foreach ($p in $snap[$k].Keys) { if (!$old[$k].ContainsKey($p)) { [pscustomobject]@{ kind = $k; path = $p } } } } }
+# Every file type, component and Explorer entry that is registered now. One that was
+# there before an app is not the app's, also when the app added something to it.
+function Class-Keys {
+  $all = @{}
+  foreach ($h in @('LocalMachine', 'HKLM'), @('CurrentUser', 'HKCU')) {
+    foreach ($view in 'Registry64', 'Registry32') {
+      $root = [Microsoft.Win32.RegistryKey]::OpenBaseKey($h[0], $view).OpenSubKey('Software\Classes')
+      if (!$root) { continue }
+      $tag = $view -eq 'Registry32' ? '32' : ''
+      foreach ($at in '', 'CLSID', 'WOW6432Node\CLSID', '*\shell', 'Directory\shell', 'Directory\Background\shell', 'Folder\shell', 'Drive\shell', '*\shellex\ContextMenuHandlers', 'Directory\shellex\ContextMenuHandlers', 'Folder\shellex\ContextMenuHandlers', 'Drive\shellex\ContextMenuHandlers', 'AllFilesystemObjects\shellex\ContextMenuHandlers') {
+        $k = $at ? $root.OpenSubKey($at) : $root
+        if ($k) { foreach ($n in $k.GetSubKeyNames()) { $all["$($h[1])$tag|$("$at\$n".TrimStart('\'))"] = 1 } }
+      }
+    }
+  }
+  $all
+}
+function Was-Class($set, $t) {
+  if ($t.kind -ne 'reg_key' -or $t.key -notmatch '^SOFTWARE\\(WOW6432Node\\)?Classes\\(.+)$') { return $false }
+  $tag = $Matches[1] -or $t.view -eq 'wow32' ? '32' : ''
+  $set.ContainsKey("$($t.hive)$tag|$($Matches[2])")
+}
 function Read-Report($path) { Get-Content $path -Raw | ConvertFrom-Json -Depth 30 }
 
 # ---- Caption bar and recording ----------------------------------------------

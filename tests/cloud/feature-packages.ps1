@@ -38,7 +38,7 @@ Check 'Python 3.12 was uninstalled' (Uninstalls 'Python.Python.3.12')
 $kept = @((& $py).Name)
 foreach ($d in Get-ChildItem "$tmp\cache" -Directory -Force) { if ($d.Name -notin $kept) { Copy-Item -LiteralPath $d.FullName "$($roots[1])\$($d.Name)" -Recurse } }
 $dead = @((& $py) | Where-Object { $_.Name -notin $kept })
-$dead | ForEach-Object { $_.LastWriteTime = (Get-Date).AddDays(-9); $_.CreationTime = (Get-Date).AddDays(-9) }
+$dead | ForEach-Object { $_; Get-ChildItem -LiteralPath $_.FullName -Recurse -Force } | ForEach-Object { $_.LastWriteTime = (Get-Date).AddDays(-9); $_.CreationTime = (Get-Date).AddDays(-9) }
 $r = Scan 'scan-2-one-gone'
 $need = Needed
 $offer = @(In-Cache $r | Where-Object { !$_.protected })

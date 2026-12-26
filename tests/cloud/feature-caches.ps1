@@ -6,9 +6,9 @@ $u = $env:USERPROFILE; $l = $env:LOCALAPPDATA
 foreach ($v in 'npm_config_cache', 'NPM_CONFIG_CACHE', 'PIP_CACHE_DIR', 'CARGO_HOME', 'GOMODCACHE', 'GOCACHE', 'GOPATH', 'NUGET_PACKAGES', 'GRADLE_USER_HOME') { if (Test-Path "env:$v") { Note "$v was set to another folder; unset for this test"; Remove-Item "env:$v" } }
 npm config set cache "$l\npm-cache" --location=user 2>&1 | Out-Null
 $tools = @(
-  @{ name = 'npm'; at = "$l\npm-cache"; run = { Set-Location "$work\node"; Remove-Item node_modules -Recurse -Force -ErrorAction SilentlyContinue; Set-Content package.json '{"name":"tidepool","version":"1.0.0","dependencies":{"is-odd":"3.0.1"}}'; npm install --no-audit --no-fund 2>&1 | Out-Null; Test-Path 'node_modules\is-odd\index.js' } }
-  @{ name = 'pip'; at = "$l\pip\cache"; run = { Set-Location $work; Remove-Item wheels -Recurse -Force -ErrorAction SilentlyContinue; python -m pip download --no-deps -d wheels six==1.16.0 2>&1 | Out-Null; [bool](Get-ChildItem wheels -Filter *.whl -ErrorAction SilentlyContinue) } }
-  @{ name = 'Cargo'; at = "$u\.cargo\registry"; run = { Set-Location "$work\rust"; Set-Content Cargo.toml "[package]`nname = `"tidepool`"`nversion = `"0.1.0`"`nedition = `"2021`"`n[dependencies]`nitoa = `"1`""; Set-Content src\main.rs 'fn main() {}'; cargo fetch 2>&1 | Out-Null; $LASTEXITCODE -eq 0 } }
+  @{ name = 'npm'; at = "$l\npm-cache"; run = { Set-Location "$work\node"; Remove-Item node_modules -Recurse -Force -ErrorAction SilentlyContinue; Set-Content package.json '{"name":"tidepool","version":"1.0.0","dependencies":{"typescript":"5.6.3"}}'; npm install --no-audit --no-fund 2>&1 | Out-Null; Test-Path 'node_modules\typescript\package.json' } }
+  @{ name = 'pip'; at = "$l\pip\cache"; run = { Set-Location $work; Remove-Item wheels -Recurse -Force -ErrorAction SilentlyContinue; python -m pip download --no-deps -d wheels numpy 2>&1 | Out-Null; [bool](Get-ChildItem wheels -Filter *.whl -ErrorAction SilentlyContinue) } }
+  @{ name = 'Cargo'; at = "$u\.cargo\registry"; run = { Set-Location "$work\rust"; Set-Content Cargo.toml "[package]`nname = `"tidepool`"`nversion = `"0.1.0`"`nedition = `"2021`"`n[dependencies]`nwindows-sys = `"0.59`""; Set-Content src\main.rs 'fn main() {}'; cargo fetch 2>&1 | Out-Null; $LASTEXITCODE -eq 0 } }
   @{ name = 'NuGet packages'; at = "$u\.nuget\packages"; run = { Set-Location "$work\dotnet"; if (!(Test-Path tidepool.csproj)) { dotnet new console -n tidepool -o . 2>&1 | Out-Null; dotnet add package Humanizer.Core 2>&1 | Out-Null }; Remove-Item obj -Recurse -Force -ErrorAction SilentlyContinue; dotnet restore 2>&1 | Out-Null; $LASTEXITCODE -eq 0 -and (Test-Path "$u\.nuget\packages\humanizer.core") } }
   @{ name = 'Go modules'; at = "$u\go\pkg\mod"; run = { Set-Location "$work\go"; Set-Content go.mod "module tidepool`n`ngo 1.21`n"; Set-Content main.go "package main`nimport `"rsc.io/quote`"`nfunc main() { println(quote.Hello()) }"; go mod tidy 2>&1 | Out-Null; go build -o t.exe . 2>&1 | Out-Null; Test-Path t.exe } }
 )
@@ -31,7 +31,7 @@ Say 'Developer caches' 'npm, pip, Cargo and others keep copies of what they down
 Start-App $gui
 Press-Scan; Shot '1-results'
 Say 'A group of their own' 'With their size. Nothing in it is selected for you.' 500
-Into-View { (All 'Developer caches')[0] } 'the group' | Out-Null
+Into-View { All 'Developer caches' | Select-Object -First 1 } 'the group' | Out-Null
 Wait 1500; Shot '2-group'
 try { Press-Near 'Developer caches' 'Show' } catch { Note "The group has no Show button: $_" }
 Wait 1500; Shot '3-group-open'

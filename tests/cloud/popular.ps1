@@ -103,6 +103,7 @@ try {
   $listed0 = Listed
   $scan0 = Scan 'scan-0-before'
   $snap0 = Snap
+  $classes0 = Class-Keys
 
   # ---- Install, recorded ----------------------------------------------------------
   $store = $setup.file -match '\.(msix|appx)(bundle)?$'
@@ -233,7 +234,7 @@ try {
   }
   $offer = @(Offered $L)
   $row.shown = @($offer | ForEach-Object { "$($_.class): $(Show-Target $_.target)" })
-  $wrong = @($offer | Where-Object { Is-In $snap0 $_.target })
+  $wrong = @($offer | Where-Object { (Is-In $snap0 $_.target) -or (Was-Class $classes0 $_.target) })
   Check 'Nothing is shown that was there before the app' (!$wrong.Count) (($wrong | ForEach-Object { Show-Target $_.target }) -join '; ')
   $row.wrong += @($wrong | ForEach-Object { "was there before: $(Show-Target $_.target)" })
   # Something its setup installed as an app of its own, such as a runtime other apps use too.
@@ -290,7 +291,7 @@ try {
 
   # ---- A normal scan afterwards, and everything that is not this app ---------------------------
   $scan2 = Scan 'scan-2-after'
-  $bad = @(Shown $scan2 | Where-Object { (Show-Target $_.target) -notin $was -and (Is-In $snap0 $_.target) -and !($cameWith -and (Mine (Show-Target $_.target))) })
+  $bad = @(Shown $scan2 | Where-Object { (Show-Target $_.target) -notin $was -and ((Is-In $snap0 $_.target) -or (Was-Class $classes0 $_.target)) -and !($cameWith -and (Mine (Show-Target $_.target))) })
   Check 'A scan afterwards blames nothing that was there before' (!$bad.Count) (($bad | ForEach-Object { "$($_.class): $(Show-Target $_.target)" }) -join '; ')
   $row.wrong += @($bad | ForEach-Object { "a later scan offers: $(Show-Target $_.target)" })
   # ---- What its updater left, with its folder deleted by hand: each item must either go

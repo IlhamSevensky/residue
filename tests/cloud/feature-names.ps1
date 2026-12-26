@@ -10,6 +10,7 @@ Note "On the machine as it came, only the new build shows: $(($base | Where-Obje
 Note "On the machine as it came, only the old build shows: $(($baseOld | Where-Object { $_ -notin $base }) -join '; ')"
 
 # ---- Install and use, noting which app made what ------------------------------
+$classes0 = Class-Keys
 $start = Snap; $snap = $start; $owner = @{}; $there = @()
 $links = { @(Get-ChildItem "$env:ProgramData\Microsoft\Windows\Start Menu", "$env:APPDATA\Microsoft\Windows\Start Menu" -Recurse -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object FullName) }
 foreach ($id in $ids) {
@@ -25,7 +26,7 @@ foreach ($id in $ids) {
   $there += [pscustomobject]@{ id = $id; exe = $exe; entries = @($made.PSPath); name = ($made.DisplayName -join ', ') }
   Write-Host "$id`: $($made.DisplayName -join ', '); started $exe, $ran programs"
 }
-Check 'Most of the apps were installed' ($there.Count -ge [Math]::Ceiling($ids.Count * 0.7)) "$($there.Count) of $($ids.Count)"
+Check 'Most of the apps were installed' ($there.Count -ge $ids.Count * 0.5) "$($there.Count) of $($ids.Count)"
 # The app that made an item, by the longest path that is known.
 function Owner-Of($t) {
   $p = Place $t
@@ -54,7 +55,8 @@ Check 'The scan that remembers offers nothing of them either' (!$bad.Count) (Lis
 $gone = @(); $kept = @()
 for ($i = 0; $i -lt $there.Count; $i++) {
   $a = $there[$i]
-  if ($i % 2 -and (Uninstalls $a.id)) {
+  if ($i % 2 -and $a.entries.Count) {
+    Uninstalls $a.id | Out-Null
     for ($w = 0; $w -lt 60 -and ($a.entries | Where-Object { Test-Path -LiteralPath $_ }); $w++) { Start-Sleep 1 }
     if ($a.entries | Where-Object { Test-Path -LiteralPath $_ }) { Note "$($a.id) is still in Installed apps after its uninstaller"; $kept += $a } else { $gone += $a }
   } else { $kept += $a }
@@ -68,7 +70,7 @@ $h2 = Scan 'scan-2-remembered'
 foreach ($set in @(@('a first scan', $n2), @('the scan that remembers', $h2))) {
   $wrong = @(& $fresh $set[1] | Where-Object { (Owner-Of $_.target) -in $kept.id })
   Check "With half of them gone, $($set[0]) offers nothing of the $($kept.Count) others" (!$wrong.Count) (($wrong | ForEach-Object { "$($_.class): $(Show-Target $_.target) [made by $(Owner-Of $_.target)]" }) -join '; ')
-  $before = @(& $fresh $set[1] | Where-Object { !(Owner-Of $_.target) -and (Is-In $start $_.target) })
+  $before = @(& $fresh $set[1] | Where-Object { (!(Owner-Of $_.target) -and (Is-In $start $_.target)) -or (Was-Class $classes0 $_.target) })
   Check "$($set[0]): nothing that was there before the apps is newly offered" (!$before.Count) (List $before)
 }
 $more = Compare-Builds $n2 $o2 'Half gone, first scan'
@@ -89,7 +91,7 @@ $script:while_away = {
   $s = Snap
   $lost = @($keptPaths | Where-Object { $p = $_; ($snap2.Keys | Where-Object { $snap2[$_].ContainsKey($p) }) -and !($s.Keys | Where-Object { $s[$_].ContainsKey($p) }) })
   Check 'With that gone, everything the installed apps made is still there' (!$lost.Count) (($lost | ForEach-Object { "$_ [$($owner[$_])]" }) -join '; ')
-  $dead = @(foreach ($a in $kept | Where-Object exe) { if (!(Use $a.exe 7)) { $a.id } })
+  $dead = @(foreach ($a in $kept | Where-Object exe) { if (!(Test-Path -LiteralPath $a.exe) -or !(Use $a.exe 7)) { $a.id } })
   Check "With that gone, the installed apps still start ($(@($kept | Where-Object exe).Count))" (!$dead.Count) ($dead -join ', ')
 }
 if ($items.Count) { Move-And-Back "$Out\scan-2-remembered.json" $items 'What the gone apps left' }

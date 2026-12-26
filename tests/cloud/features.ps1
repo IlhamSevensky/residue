@@ -35,7 +35,7 @@ function First-Scan($name, $exe = $cli) {
 function Installs($id, $more = @()) {
   foreach ($try in 1..2) {
     $said = winget install --id $id -e --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity @more 2>&1
-    if (!$LASTEXITCODE) { return $true }
+    if (!$LASTEXITCODE -or "$said" -match 'existing package already installed') { return $true }
     Start-Sleep 5; winget source update --name winget --disable-interactivity | Out-Null
   }
   Write-Host "winget could not install $id`: $(($said | Select-Object -Last 3) -join ' ')"
@@ -45,6 +45,11 @@ function Uninstalls($id) {
   $said = winget uninstall --id $id -e --silent --disable-interactivity --accept-source-agreements 2>&1
   if ($LASTEXITCODE) { Write-Host "winget could not uninstall $id`: $(($said | Select-Object -Last 3) -join ' ')" }
   !$LASTEXITCODE
+}
+# Where an app is: for everyone or only for this person, as its setup chose.
+function Find-App($a) {
+  foreach ($r in $env:ProgramFiles, "$env:LOCALAPPDATA\Programs", ${env:ProgramFiles(x86)}) { if (Test-Path -LiteralPath "$r\$($a.at)\$($a.exe)") { $a.dir = "$r\$($a.at)"; return $true } }
+  Note "Not tested, it is not where it was looked for: $($a.id)"; $false
 }
 function Close-In($dirs) { Get-Process | Where-Object { $p = $_.Path; $p -and ($dirs | Where-Object { $p.StartsWith("$_\", 'OrdinalIgnoreCase') }) } | Stop-Process -Force -ErrorAction SilentlyContinue }
 # Starts a program like a person would and closes it again.

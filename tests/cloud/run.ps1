@@ -63,7 +63,11 @@ try {
     if (!(Test-Path $file)) { Get-Pinned $a.url $a.sha256 $file }
     if ($a.args -eq 'msi') { Run-Setup msiexec.exe "/i `"$file`" /qn /norestart" } else { Run-Setup $file $a.args }
   }
+  # The machine's own copies came from Chocolatey, which still lists them; Residue takes
+  # that for an installed app.
+  foreach ($d in Get-ChildItem "$env:ProgramData\chocolatey\lib" -Directory -ErrorAction SilentlyContinue | Where-Object { $n = $_.Name; $apps | Where-Object { $n -match $_.match } }) { Note "Chocolatey's record of $($d.Name) was removed first"; Remove-Item $d.FullName -Recurse -Force }
   $before = Get-DataFolders
+  $classes0 = Class-Keys
   foreach ($a in $apps) {
     Install $a
     Check "Installed $($a.name) $($a.version) ($($a.installer))" ((Entry $a).Count -and (Test-Path "$($a.folder)\$($a.run)")) ((Entry $a).DisplayName -join ', ')
