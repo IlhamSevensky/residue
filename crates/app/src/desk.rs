@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 
 use residue_core::app::AppRecord;
+use residue_core::history::OwnerHistory;
 use residue_core::{Finding, Target};
 use residue_removal::{Entry, OpError, Outcome, Picked, Removal, Scope, Watch};
 
@@ -33,6 +34,9 @@ pub trait Desk {
     fn discard(&self, scope: Scope, batch: &str, watch: &dyn Watch) -> Result<(), OpError>;
     fn settle(&self, r: &Removal, watch: &dyn Watch) -> Result<(), OpError>;
     fn ignore_path(&self) -> Option<PathBuf>;
+    /// Which installed app used which folder, as earlier scans saw it.
+    fn history(&self) -> OwnerHistory;
+    fn clear_history(&self);
     /// Folder that holds a quarantined item.
     fn copy_of(&self, r: &Removal, scope: Scope, n: u32) -> Option<PathBuf>;
 }
@@ -91,6 +95,12 @@ impl Desk for residue_removal::Engine {
     fn ignore_path(&self) -> Option<PathBuf> {
         self.ignore_path()
     }
+    fn history(&self) -> OwnerHistory {
+        residue_removal::owner_history()
+    }
+    fn clear_history(&self) {
+        residue_removal::clear_owner_history();
+    }
     fn copy_of(&self, r: &Removal, scope: Scope, n: u32) -> Option<PathBuf> {
         let m = r.records.iter().find(|m| m.scope == scope)?;
         let slot = self.folder_of(m)?.join("items").join(n.to_string());
@@ -115,6 +125,7 @@ pub mod fake {
     use std::time::Duration;
 
     static HELD: Mutex<Vec<Removal>> = Mutex::new(Vec::new());
+    static CLEARED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
     pub struct Fake;
 
@@ -286,6 +297,30 @@ pub mod fake {
         }
         fn ignore_path(&self) -> Option<PathBuf> {
             Some(std::env::temp_dir().join(format!("residue-preview-{}.json", std::process::id())))
+        }
+        fn history(&self) -> OwnerHistory {
+            let mut h = OwnerHistory::new();
+            if !CLEARED.load(std::sync::atomic::Ordering::SeqCst) {
+                for (path, app, day) in [
+                    (r"C:\Program Files\Harbor Lane", "Harbor Lane", "2026-12-26"),
+                    (
+                        r"C:\Users\Ann\AppData\Roaming\Quillmark",
+                        "Quillmark",
+                        "2026-12-26",
+                    ),
+                    (
+                        r"C:\Users\Ann\AppData\Local\Pixelforge",
+                        "Pixelforge",
+                        "2026-11-02",
+                    ),
+                ] {
+                    h.record(path, app, day);
+                }
+            }
+            h
+        }
+        fn clear_history(&self) {
+            CLEARED.store(true, std::sync::atomic::Ordering::SeqCst);
         }
         fn copy_of(&self, _: &Removal, _: Scope, _: u32) -> Option<PathBuf> {
             None

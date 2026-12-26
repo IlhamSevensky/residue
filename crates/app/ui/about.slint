@@ -1,0 +1,193 @@
+// About, What's new and the folders Residue remembers: dialogs over the window.
+
+import { AboutSlint, ScrollView } from "std-widgets.slint";
+import { Ui, P, Pill, GhostButton, PrimaryButton } from "theme.slint";
+import { Dialog, Title, Body, PathText } from "removal.slint";
+
+// One version's worth of news.
+export struct NewsPart {
+    title: string,
+    lines: [string],
+}
+
+export struct News {
+    title: string,
+    date: string,
+    // Work that no release has yet; only a test build shows it.
+    upcoming: bool,
+    parts: [NewsPart],
+}
+
+export struct Remembered {
+    app: string,
+    path: string,
+    seen: string,
+}
+
+export global About {
+    // 0 closed, 1 About, 2 What's new, 3 remembered folders
+    in-out property <int> open;
+    in property <[News]> news;
+    // Something new since this person last looked.
+    in property <bool> unread;
+    in property <[Remembered]> remembered;
+    in property <string> data-folder;
+    callback show-news();
+    callback show-remembered();
+    callback forget-remembered();
+    callback open-known-apps();
+}
+
+component Bullet inherits HorizontalLayout {
+    in property <string> text;
+    spacing: 10px;
+    VerticalLayout {
+        padding-top: 7px;
+        alignment: start;
+        Rectangle { width: 6px; height: 6px; border-radius: 3px; background: P.ac; }
+    }
+    Body { horizontal-stretch: 1; text: root.text; color: P.tx; }
+}
+
+component AboutBox inherits Dialog {
+    label: "About " + Ui.app-name;
+    wanted: 540px;
+    HorizontalLayout {
+        spacing: 14px;
+        Image {
+            width: 48px;
+            height: 48px;
+            source: Ui.staging ? @image-url("../assets/residue-staging-256.png") : @image-url("../assets/residue-256.png");
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Title { text: Ui.app-name; }
+            Body { text: "Version " + Ui.version; font-size: 13px; }
+        }
+    }
+    Body { text: "Finds files and settings left behind by removed apps. Items you remove wait in Quarantine until you restore or delete them."; }
+    if Ui.staging: Body {
+        text: "Test build. It uses a separate data folder from Residue.";
+        font-size: 13px;
+        color: P.mdt;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        if About.news.length > 0: GhostButton {
+            text: "What's new";
+            clicked => { About.show-news(); }
+        }
+        GhostButton {
+            text: "Remembered folders";
+            clicked => { About.show-remembered(); }
+        }
+    }
+    Body { text: "Data folder: " + About.data-folder; font-size: 12px; }
+    Body { text: "MIT License. Third-party notices are in THIRD_PARTY_NOTICES.md in the source."; font-size: 12px; }
+    HorizontalLayout {
+        spacing: 10px;
+        Body { horizontal-stretch: 1; text: "The list of known apps is adapted from Winapp2 by its contributors (CC BY-SA 4.0)."; font-size: 12px; vertical-alignment: center; }
+        VerticalLayout {
+            alignment: center;
+            GhostButton {
+                text: "Open Winapp2";
+                label: "Open the Winapp2 project in the browser";
+                clicked => { About.open-known-apps(); }
+            }
+        }
+    }
+    HorizontalLayout { alignment: start; AboutSlint { width: 170px; } }
+    HorizontalLayout {
+        alignment: end;
+        GhostButton { text: "Close"; clicked => { root.dismiss(); } }
+    }
+}
+
+component NewsBox inherits Dialog {
+    label: "What's new";
+    wanted: 600px;
+    Title { text: "What's new"; }
+    list := ScrollView {
+        content-width: self.visible-width;
+        preferred-height: min(box.preferred-height, 420px);
+        min-height: 60px;
+        box := VerticalLayout {
+            width: list.visible-width;
+            alignment: start;
+            padding-right: 14px;
+            spacing: 22px;
+            for n in About.news: VerticalLayout {
+                spacing: 12px;
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: start;
+                    Text { text: n.title; font-size: 17px; font-weight: 600; color: P.tx; vertical-alignment: center; }
+                    if n.upcoming: VerticalLayout {
+                        alignment: center;
+                        Pill { level: 1; text: "Not released yet"; }
+                    }
+                    if n.date != "": Text { text: n.date; font-size: 13px; color: P.tx2; vertical-alignment: center; }
+                }
+                for part in n.parts: VerticalLayout {
+                    spacing: 8px;
+                    if part.title != "": Text { text: part.title; font-size: 13px; font-weight: 600; color: P.act; }
+                    for l in part.lines: Bullet { text: l; }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: end;
+        PrimaryButton { text: "Close"; clicked => { root.dismiss(); } }
+    }
+}
+
+component RememberedBox inherits Dialog {
+    label: "Remembered folders";
+    wanted: 680px;
+    VerticalLayout {
+        spacing: 6px;
+        Title { text: "Remembered folders"; }
+        Body { text: "Each scan notes which installed app uses which folder. If you uninstall the app later and the folder stays, Residue can say whose it was. The list stays on this PC."; }
+    }
+    if About.remembered.length == 0: Body { text: "Nothing is remembered right now. The next scan fills this list."; color: P.tx; }
+    if About.remembered.length > 0: list := ScrollView {
+        content-width: self.visible-width;
+        preferred-height: min(rows.preferred-height, 320px);
+        min-height: 60px;
+        rows := VerticalLayout {
+            width: list.visible-width;
+            alignment: start;
+            padding-right: 14px;
+            for r in About.remembered: VerticalLayout {
+                Rectangle { height: 1px; background: P.ln; }
+                HorizontalLayout {
+                    padding-top: 9px;
+                    padding-bottom: 9px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+                        Text { text: r.app; font-size: 14px; font-weight: 600; color: P.tx; overflow: elide; }
+                        PathText { text: r.path; }
+                    }
+                    Text { text: r.seen; font-size: 12px; color: P.tx2; }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        if About.remembered.length > 0: GhostButton { text: "Clear list"; clicked => { About.forget-remembered(); } }
+        PrimaryButton { text: "Close"; clicked => { root.dismiss(); } }
+    }
+}
+
+export component AboutDialogs inherits Rectangle {
+    if About.open == 1: AboutBox { width: root.width; height: root.height; dismiss => { About.open = 0; } }
+    if About.open == 2: NewsBox { width: root.width; height: root.height; dismiss => { About.open = 0; } }
+    if About.open == 3: RememberedBox { width: root.width; height: root.height; dismiss => { About.open = 0; } }
+}

@@ -3781,6 +3781,7 @@ dependencies = [
  "residue-removal",
  "residue-scan",
  "residue-winsys",
+ "serde",
  "serde_json",
  "slint",
  "slint-build",

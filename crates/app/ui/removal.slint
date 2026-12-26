@@ -35,6 +35,8 @@ export struct Details {
     // Why it can't be selected; empty when it can.
     blocked: string,
     folder: bool,
+    // A developer tool's cache: not a leftover, so other words.
+    cache: bool,
 }
 
 export struct ReviewRow {
@@ -224,7 +226,7 @@ export component DetailsDialog inherits Dialog {
             alignment: start;
             Pill {
                 level: root.data.level;
-                text: root.data.level == 0 ? "Safe to remove" : root.data.level == 1 ? "Likely leftover" : "Possible leftover";
+                text: root.data.cache ? "Developer cache" : root.data.level == 0 ? "Safe to remove" : root.data.level == 1 ? "Likely leftover" : "Possible leftover";
             }
         }
     }
@@ -247,7 +249,7 @@ export component DetailsDialog inherits Dialog {
     Body { text: root.data.about; }
     HorizontalLayout {
         spacing: 24px;
-        Signs { title: "Signs it's a leftover"; lines: root.data.yes; dot: P.ac; }
+        Signs { title: root.data.cache ? "What it is" : "Signs it's a leftover"; lines: root.data.yes; dot: P.ac; }
         Signs { title: "Reasons to keep it"; lines: root.data.no; dot: P.qt; }
     }
     if root.data.folder: Bar {

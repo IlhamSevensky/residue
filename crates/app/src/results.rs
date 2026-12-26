@@ -8,6 +8,9 @@ use slint::{Color, ModelRc, SharedString, VecModel};
 use crate::removal::Left;
 use crate::{AppCard, Column, Item, MainWindow, Section};
 
+/// The level of a developer cache's card.
+const CACHES: i32 = 5;
+
 fn level(c: EvidenceClass) -> i32 {
     match c {
         EvidenceClass::Proof => 0,
@@ -41,6 +44,31 @@ pub fn plural(n: usize, one: &str, many: &str) -> String {
     } else {
         format!("{n} {many}")
     }
+}
+
+/// One card per developer cache, biggest first.
+fn cache_cards(
+    report: &Report,
+    caches: &[usize],
+    item: &dyn Fn(usize, i32, String) -> Item,
+    behind: &mut Vec<Vec<usize>>,
+) -> Vec<AppCard> {
+    let card = |&i: &usize| {
+        let f = &report.findings[i];
+        behind.push(vec![i]);
+        AppCard {
+            id: behind.len() as i32 - 1,
+            app: f.app_guess.clone().into(),
+            ini: initials(&f.app_guess).into(),
+            tint: tint(&f.app_guess),
+            sub: f.target.display().into(),
+            size: f.size_bytes.map(format_size).unwrap_or_default().into(),
+            level: CACHES,
+            items: ModelRc::new(VecModel::from(vec![item(i, CACHES, f.verdict.clone())])),
+            small: false,
+        }
+    };
+    caches.iter().map(card).collect()
 }
 
 /// Turns a report into the Results screen's cards. `blocked` says why a finding
@@ -189,11 +217,12 @@ pub fn show_report(
             small: false,
         });
     }
+    cards.extend(cache_cards(report, &s.caches, &item, &mut behind));
     let count = |c: EvidenceClass| {
         report
             .findings
             .iter()
-            .filter(|f| f.class == c && f.protected.is_none() && !f.only_viewed())
+            .filter(|f| f.class == c && f.protected.is_none() && !f.only_viewed() && !f.is_cache())
             .count()
     };
     let viewed = match report.findings.iter().filter(|f| f.only_viewed()).count() {
@@ -217,7 +246,11 @@ pub fn show_report(
         _ => Default::default(),
     });
     app.set_app_count(s.groups.len() as i32);
-    app.set_sections(ModelRc::new(VecModel::from(sections(cards))));
+    let cached = s
+        .caches
+        .iter()
+        .filter_map(|&i| report.findings[i].size_bytes);
+    app.set_sections(ModelRc::new(VecModel::from(sections(cards, cached.sum()))));
     behind
 }
 
@@ -405,10 +438,10 @@ fn columns(cards: &[AppCard], n: usize) -> ModelRc<Column> {
 }
 
 /// Splits the app cards by label, in the order Safe to remove, Likely
-/// leftovers, Possible leftovers, View only, Protected. Possible leftovers under 1 MB get
-/// a folded section of their own; Possible leftovers and Protected start
-/// folded.
-fn sections(cards: Vec<AppCard>) -> Vec<Section> {
+/// leftovers, Possible leftovers, View only, Protected, Developer caches. Possible leftovers under 1 MB get
+/// a folded section of their own; Possible leftovers, Protected and Developer caches
+/// start folded. `cached` is what those caches take together.
+fn sections(cards: Vec<AppCard>, cached: u64) -> Vec<Section> {
     let model = |v: Vec<AppCard>| ModelRc::new(VecModel::from(v));
     let of = |lvl: i32, small: Option<bool>| -> Vec<AppCard> {
         cards
@@ -417,7 +450,7 @@ fn sections(cards: Vec<AppCard>) -> Vec<Section> {
             .cloned()
             .collect()
     };
-    let parts: [(&str, &str, i32, bool, Vec<AppCard>); 6] = [
+    let parts: [(&str, &str, i32, bool, Vec<AppCard>); 7] = [
         (
             "Safe to remove",
             "The app or file these point to no longer exists.",
@@ -460,6 +493,13 @@ fn sections(cards: Vec<AppCard>) -> Vec<Section> {
             true,
             of(3, None),
         ),
+        (
+            "Developer caches",
+            "Not leftovers. Tools you may still use keep copies here and download or build them again when needed, so the next build or install takes longer.",
+            CACHES,
+            true,
+            of(CACHES, None),
+        ),
     ];
     parts
         .into_iter()
@@ -468,6 +508,9 @@ fn sections(cards: Vec<AppCard>) -> Vec<Section> {
             // Protected is one card; its count is in items, not apps.
             let count = if lvl == 3 {
                 mine[0].size.to_string()
+            } else if lvl == CACHES {
+                let n = plural(mine.len(), "cache", "caches");
+                format!("{n} · {}", format_size(cached))
             } else {
                 plural(mine.len(), "app", "apps")
             };

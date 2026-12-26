@@ -694,6 +694,11 @@ fn steam_folders(s: &mut Scan, alive: &Alive) {
             }
         };
         items += dirs.len();
+        // Steam itself is gone: its whole folder is listed.
+        let listed = |f: &Finding| matches!(&f.target, Target::Folder { path } if is_within(&lib.common, path));
+        if s.findings.iter().any(listed) {
+            continue;
+        }
         for d in dirs {
             let k = key(&d.name);
             let used = matches!(

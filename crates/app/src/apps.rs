@@ -737,7 +737,7 @@ fn catch_up(app: &MainWindow, starting: bool) {
             show_pending(app);
             // After the restart Windows asked for, the review opens by itself,
             // unless something else was started already.
-            if starting && app.get_screen() == 0 && !app.get_dialog() {
+            if starting && app.get_screen() == 0 && app.global::<crate::About>().get_open() == 0 {
                 review_pending(app);
             }
         },

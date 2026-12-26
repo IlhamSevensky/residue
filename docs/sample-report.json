@@ -37,6 +37,31 @@
       "source": "leftover_folders",
       "status": "read",
       "items": 96
+    },
+    {
+      "source": "sounds",
+      "status": "read",
+      "items": 61
+    },
+    {
+      "source": "firewall_rules",
+      "status": "read",
+      "items": 412
+    },
+    {
+      "source": "steam_libraries",
+      "status": "read",
+      "items": 14
+    },
+    {
+      "source": "package_cache",
+      "status": "read",
+      "items": 38
+    },
+    {
+      "source": "developer_caches",
+      "status": "read",
+      "items": 3
     }
   ],
   "findings": [
@@ -319,6 +344,116 @@
       "verdict": "Scheduled task for a program that no longer exists.",
       "protected": "Windows' own scheduled task",
       "size_bytes": null
+    },
+    {
+      "id": "f-0012",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules",
+        "name": "{5B0C6E1D-2A44-4F0E-9A53-7C1D9E3F2B10}"
+      },
+      "app_guess": "Harbor VPN",
+      "class": "strong",
+      "score": 70,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Lets C:\\Program Files\\Harbor VPN\\harborvpn.exe through the firewall; it no longer exists"
+        }
+      ],
+      "verdict": "Firewall rule \"Harbor VPN\" for a program that no longer exists. If you install the app again, Windows may ask about it once more.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "f-0013",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Users\\Ann\\.gradle\\caches"
+      },
+      "app_guess": "Gradle",
+      "class": "weak",
+      "score": 0,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "cache_of_tool",
+          "detail": "Gradle keeps copies here and can make them again"
+        }
+      ],
+      "verdict": "Downloaded libraries and results of earlier builds. Gradle downloads and builds them again, so the next build takes longer.",
+      "protected": null,
+      "size_bytes": 6657199309,
+      "contents": {
+        "bytes": 6657199309,
+        "files": 84211,
+        "changed_at": "2026-12-24T09:12:00Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      },
+      "group": "developer_cache"
+    },
+    {
+      "id": "f-0014",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Users\\Ann\\AppData\\Local\\npm-cache"
+      },
+      "app_guess": "npm",
+      "class": "weak",
+      "score": 0,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "cache_of_tool",
+          "detail": "npm keeps copies here and can make them again"
+        }
+      ],
+      "verdict": "Downloaded packages. npm downloads them again when a project needs them.",
+      "protected": null,
+      "size_bytes": 1503238553,
+      "contents": {
+        "bytes": 1503238553,
+        "files": 31877,
+        "changed_at": "2026-12-24T09:12:00Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      },
+      "group": "developer_cache"
+    },
+    {
+      "id": "f-0015",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Users\\Ann\\.cargo\\registry"
+      },
+      "app_guess": "Cargo",
+      "class": "weak",
+      "score": 0,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "cache_of_tool",
+          "detail": "Cargo keeps copies here and can make them again"
+        }
+      ],
+      "verdict": "Downloaded Rust packages. Cargo downloads them again at the next build.",
+      "protected": null,
+      "size_bytes": 912261120,
+      "contents": {
+        "bytes": 912261120,
+        "files": 40518,
+        "changed_at": "2026-12-24T09:12:00Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      },
+      "group": "developer_cache"
     }
   ]
 }

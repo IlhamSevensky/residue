@@ -11,6 +11,7 @@ use residue_core::channel::Channel;
 use residue_core::Report;
 use slint::ComponentHandle;
 
+mod about;
 mod apps;
 mod desk;
 mod recording;
@@ -113,7 +114,7 @@ fn main() -> Result<(), slint::PlatformError> {
     ui.set_motion(win::animations_enabled());
     ui.set_mica(mica);
     use_glass_where_it_blurs(&app);
-    app.set_data_folder(
+    app.global::<About>().set_data_folder(
         data_dir()
             .map(|d| d.display().to_string())
             .unwrap_or_default()
@@ -139,6 +140,7 @@ fn main() -> Result<(), slint::PlatformError> {
             app.set_progress(0.0);
             app.set_scan_where("Starting…".into());
             app.set_notice("".into());
+            app.set_scan_error("".into());
             let weak = app.as_weak();
             std::thread::spawn(move || {
                 let w = weak.clone();
@@ -159,7 +161,8 @@ fn main() -> Result<(), slint::PlatformError> {
                             app.set_screen(2);
                         }
                         Err(e) => {
-                            app.set_scan_where(format!("The scan couldn't finish: {e}").into());
+                            app.set_scan_error(e.into());
+                            app.set_screen(0);
                         }
                     }
                 });
@@ -215,6 +218,7 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
 
+    about::connect(&app);
     removal::connect(&app);
     apps::connect(&app);
     recording::connect(&app);

@@ -1,12 +1,14 @@
 // Residue's window: Scan and Results (Option B "Bold"), and the places for the
 // removal screens in removal.slint.
 
-import { AboutSlint, Palette, ScrollView } from "std-widgets.slint";
+import { Palette, ScrollView } from "std-widgets.slint";
 import { Ui, P, Pill, GhostButton, PrimaryButton, CheckBox, Bar } from "theme.slint";
 import { Pick, DetailsDialog, ReviewDialog, ConflictDialog, ProgressView, ResultView, QuarantineView, Details, ReviewRow, WorkRow, SkippedRow, QuarantineEntry, Conflict } from "removal.slint";
 import { AppsView, UninstallDialog, UninstallingView, EndingView, AppRow, Ask, Ending } from "apps.slint";
 export { AppRow, Ask, Ending }
 export { Ui, P, Pick, Rec, RecordedApp, RecordedItem, Details, ReviewRow, WorkRow, SkippedRow, QuarantineEntry, Conflict }
+import { About, AboutDialogs, News, NewsPart, Remembered } from "about.slint";
+export { About, News, NewsPart, Remembered }
 import { Rec, RecordView, RecordDialogs, RecordedApp, RecordedItem } from "record.slint";
 
 export struct Item {
@@ -14,7 +16,9 @@ export struct Item {
     path: string,
     reason: string,
     size: string,
-    level: int, // 0 Safe to remove, 1 Likely leftovers, 2 Possible leftovers, 3 Protected, 4 View only
+    // 0 Safe to remove, 1 Likely leftovers, 2 Possible leftovers, 3 Protected, 4 View
+    // only, 5 Developer caches
+    level: int,
     // Number of the finding, for selecting and viewing it.
     id: int,
     // Folders have details of their own to view.
@@ -42,7 +46,7 @@ export struct Column {
 }
 
 // One label's worth of app cards: Safe to remove, Likely leftovers, Possible
-// leftovers or Protected. `cols2` to `cols4` are the same cards dealt into 2, 3 or 4
+// leftovers, Protected or Developer caches. `cols2` to `cols4` are the same cards dealt into 2, 3 or 4
 // columns, left to right, so a wider window shows more side by side.
 export struct Section {
     title: string,
@@ -62,6 +66,8 @@ component RailButton inherits Rectangle {
     in property <bool> on;
     in property <color> tone: P.ac;
     in property <int> badge;
+    // Something new to see there.
+    in property <bool> dot;
     callback clicked();
     accessible-role: tab;
     accessible-label: root.label;
@@ -103,6 +109,14 @@ component RailButton inherits Rectangle {
             color: Ui.dark ? #0b0b0b : #ffffff;
         }
     }
+    if root.dot: Rectangle {
+        x: 50px;
+        y: 10px;
+        width: 9px;
+        height: 9px;
+        border-radius: 4.5px;
+        background: P.ac;
+    }
     ta := TouchArea {
         clicked => { root.clicked(); }
     }
@@ -116,7 +130,7 @@ component Card inherits Rectangle {
     property <bool> can: Pick.card-can[root.data.id];
     property <bool> picked: self.can && Pick.card-on[root.data.id] > 0;
     // A card with one folder goes straight to that folder's details.
-    property <bool> direct: root.data.items.length == 1 && root.data.items[0].folder && root.data.level < 3;
+    property <bool> direct: root.data.items.length == 1 && root.data.items[0].folder && root.data.level != 3 && root.data.level != 4;
 
     border-radius: 18px;
     // Hover only changes fill and edge, like Windows 11 cards. No shadow: a
@@ -195,7 +209,7 @@ component Card inherits Rectangle {
                 alignment: center;
                 Pill {
                     level: root.data.level;
-                    text: root.data.level == 0 ? "Safe to remove" : root.data.level == 1 ? "Likely leftover" : root.data.level == 2 ? "Possible leftover" : root.data.level == 3 ? "Protected" : "View only";
+                    text: root.data.level == 0 ? "Safe to remove" : root.data.level == 1 ? "Likely leftover" : root.data.level == 2 ? "Possible leftover" : root.data.level == 3 ? "Protected" : root.data.level == 5 ? "Developer cache" : "View only";
                 }
             }
             Rectangle { horizontal-stretch: 1; }
@@ -262,7 +276,7 @@ component Card inherits Rectangle {
                         color: P.tx2;
                         horizontal-alignment: right;
                     }
-                    if it.folder && it.level < 3: GhostButton {
+                    if it.folder && it.level != 3 && it.level != 4: GhostButton {
                         text: "View details";
                         clicked => { Pick.view(it.id); }
                     }
@@ -397,8 +411,6 @@ export component MainWindow inherits Window {
     in property <string> counts;
     in property <int> app-count;
     in property <string> notice;
-    in property <string> data-folder;
-    in-out property <bool> dialog;
 
     // Installed apps
     in property <[AppRow]> app-rows;
@@ -447,6 +459,10 @@ export component MainWindow inherits Window {
     in property <string> interrupted;
     // Set when the scan is about another account than the person's own.
     in property <string> account-note;
+    // Set when a scan without administrator rights could not read everything.
+    in property <bool> partly-read;
+    // Set when the last scan stopped before it found anything.
+    in property <string> scan-error;
     in property <string> ignored-note;
     // Removal
     in-out property <bool> details-open;
@@ -595,7 +611,9 @@ export component MainWindow inherits Window {
                 RailButton {
                     label: "About";
                     glyph: "\u{E946}";
-                    clicked => { root.dialog = true; }
+                    dot: About.unread;
+                    on: About.open > 0;
+                    clicked => { About.open = 1; }
                 }
             }
         }
@@ -618,6 +636,19 @@ export component MainWindow inherits Window {
                         text: root.interrupted;
                         restore => { root.interrupted-restore(); }
                         dismiss => { root.interrupted-dismiss(); }
+                    }
+                }
+                if root.scan-error != "": HorizontalLayout {
+                    padding-left: 24px;
+                    padding-right: 40px;
+                    Bar {
+                        warn: true;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 2px;
+                            Text { text: "The scan couldn't finish"; font-size: 15px; font-weight: 600; color: P.tx; }
+                            Text { text: root.scan-error; font-size: 13px; color: P.tx; wrap: word-wrap; min-width: 0px; }
+                        }
                     }
                 }
                 VerticalLayout {
@@ -835,6 +866,10 @@ export component MainWindow inherits Window {
                         warn: true;
                         Text { horizontal-stretch: 1; text: root.account-note; font-size: 13px; color: P.tx; wrap: word-wrap; min-width: 0px; }
                     }
+                    if root.partly-read: Bar {
+                        Text { horizontal-stretch: 1; text: "Some locations couldn't be read. Run as administrator for a full scan."; font-size: 13px; color: P.tx; wrap: word-wrap; min-width: 0px; vertical-alignment: center; }
+                        GhostButton { text: "Run as administrator"; clicked => { root.run-as-admin(); } }
+                    }
                     for sec in root.sections: SectionView {
                         data: sec;
                         columns: sv.columns;
@@ -999,83 +1034,5 @@ export component MainWindow inherits Window {
 
     RecordDialogs { width: root.width; height: root.height; }
 
-    // About: a dialog over a blurred window, the Acrylic stand-in.
-    if root.dialog: Rectangle {
-        background: P.scrim;
-        TouchArea {
-            clicked => { root.dialog = false; }
-        }
-        Rectangle {
-            width: 520px;
-            height: 470px;
-            border-radius: 12px;
-            backdrop-blur: 30px;
-            background: P.dlg;
-            border-width: 1px;
-            border-color: P.ln;
-            drop-shadow-blur: 48px;
-            drop-shadow-color: #00000060;
-            TouchArea { }
-            VerticalLayout {
-                padding: 24px;
-                spacing: 12px;
-                HorizontalLayout {
-                    spacing: 14px;
-                    Image {
-                        width: 48px;
-                        height: 48px;
-                        source: Ui.staging ? @image-url("../assets/residue-staging-256.png") : @image-url("../assets/residue-256.png");
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        Text {
-                            text: Ui.app-name;
-                            font-family: "Segoe UI Variable Display";
-                            font-size: 22px;
-                            font-weight: 700;
-                            color: P.tx;
-                        }
-                        Text {
-                            text: "Version " + Ui.version;
-                            font-size: 13px;
-                            color: P.tx2;
-                        }
-                    }
-                }
-                Text {
-                    text: "Finds files and settings left behind by removed apps. Items you remove wait in Quarantine until you restore or delete them.";
-                    font-size: 14px;
-                    color: P.tx2;
-                    wrap: word-wrap;
-                }
-                if Ui.staging: Text {
-                    text: "Test build. It uses a separate data folder from Residue.";
-                    font-size: 13px;
-                    color: P.mdt;
-                    wrap: word-wrap;
-                }
-                Text {
-                    text: "Data folder: " + root.data-folder;
-                    font-size: 12px;
-                    color: P.tx2;
-                    wrap: word-wrap;
-                }
-                Text {
-                    text: "MIT License. Third-party notices are in THIRD_PARTY_NOTICES.md in the source.";
-                    font-size: 12px;
-                    color: P.tx2;
-                    wrap: word-wrap;
-                }
-                Rectangle { vertical-stretch: 1; }
-                AboutSlint { }
-                HorizontalLayout {
-                    alignment: end;
-                    GhostButton {
-                        text: "Close";
-                        clicked => { root.dialog = false; }
-                    }
-                }
-            }
-        }
-    }
+    AboutDialogs { width: root.width; height: root.height; }
 }

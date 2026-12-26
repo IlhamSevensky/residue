@@ -240,6 +240,7 @@ fn refresh(app: &MainWindow) {
         (report.cloned(), s.left.clone(), s.deleted.clone())
     });
     app.set_of_app(left.is_some());
+    app.set_partly_read(left.is_none() && report.as_ref().is_some_and(Report::needs_admin));
     crate::apps::show_pending(app);
     let Some(mut report) = report else { return };
     let is_ignored = |f: &Finding| ignored.as_ref().is_some_and(|l| l.contains(&f.target));
@@ -414,7 +415,9 @@ fn details_of(id: usize, f: &Finding, blocked: Option<&String>) -> Details {
         }
     }
     let personal = f.contents.as_ref().map_or(0, |c| c.personal) as usize;
-    if personal > 0 {
+    if f.is_cache() {
+        no.push("Getting it all again takes time, and an internet connection for downloads".into());
+    } else if personal > 0 {
         no.push(format!(
             "{} that may be yours",
             plural(
@@ -424,7 +427,7 @@ fn details_of(id: usize, f: &Finding, blocked: Option<&String>) -> Details {
             )
         ));
     }
-    if f.class == EvidenceClass::Weak && f.verdict.contains("saved games") {
+    if f.verdict.contains("saved games") {
         no.push("It may contain saved games or settings".into());
     }
     let list = |v: Vec<String>| {
@@ -439,6 +442,7 @@ fn details_of(id: usize, f: &Finding, blocked: Option<&String>) -> Details {
         tint: tint(&f.app_guess),
         path: f.target.display().into(),
         level: match f.class {
+            _ if f.is_cache() => 5,
             EvidenceClass::Proof => 0,
             EvidenceClass::Strong => 1,
             EvidenceClass::Weak => 2,
@@ -454,11 +458,13 @@ fn details_of(id: usize, f: &Finding, blocked: Option<&String>) -> Details {
         yes: list(yes),
         no: list(no),
         personal: match personal {
+            _ if f.is_cache() => "none expected. A cache holds copies.".into(),
             0 => "None found".into(),
             n => plural(n, "file", "files").into(),
         },
         blocked: blocked.cloned().unwrap_or_default().into(),
         folder: matches!(f.target, Target::Folder { .. }),
+        cache: f.is_cache(),
     }
 }
 

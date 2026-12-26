@@ -386,6 +386,27 @@ pub fn open_folder(path: &std::path::Path) {
     let _ = path;
 }
 
+/// Opens one of Residue's own fixed links in the browser.
+pub fn open_page(url: &'static str) {
+    #[cfg(windows)]
+    {
+        let (verb, url) = (ffi::wide("open"), ffi::wide(url));
+        // SAFETY: both strings are zero-terminated and outlive the call.
+        unsafe {
+            ffi::ShellExecuteW(
+                0,
+                verb.as_ptr(),
+                url.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                ffi::SW_SHOWNORMAL,
+            );
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = url;
+}
+
 /// Year, month, day, hour and minute of a UTC time, on this PC's clock.
 pub fn local_time(rfc3339: &str) -> Option<[u16; 5]> {
     let n = |a: usize, b: usize| rfc3339.get(a..b)?.parse::<u16>().ok();

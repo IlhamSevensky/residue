@@ -6,7 +6,10 @@
       "released": false,
       "date": null,
       "added": [
-        "Scan your PC for what old apps left behind: startup entries, uninstall entries and services that point to programs that are gone.",
+        "Scan your PC for what old apps left behind: folders and settings, and startup entries, shortcuts, services, scheduled tasks, sounds and firewall rules for programs that are gone.",
+        "Residue knows the folders of more than 1,800 apps, so it can more often say which app a forgotten folder came from.",
+        "See folders that uninstalled games left in your Steam libraries, and setup files that no installed app needs any more.",
+        "See how much space the caches of developer tools such as npm, Gradle and Cargo take. They have a group of their own and are never selected for you.",
         "Move leftovers to Quarantine and restore them whenever you like. Nothing is deleted until you delete it from Quarantine yourself.",
         "Uninstall an app from the new Apps screen and review what it left behind.",
         "Record an installation: Residue writes down what an installer adds to your PC, so it knows what belongs to the app when you remove it later."
