@@ -13,8 +13,10 @@ use slint::ComponentHandle;
 
 mod apps;
 mod desk;
+mod recording;
 mod removal;
 mod results;
+mod tape;
 mod win;
 
 /// %LOCALAPPDATA%\Residue (or Residue Staging): reports and owner history.
@@ -40,6 +42,7 @@ fn run_scan(progress: &dyn Fn(f32, &str)) -> Result<Report, String> {
         windows_dir: env("SystemRoot"),
         history,
         measure: None,
+        recordings: residue_removal::recordings(),
     };
     let view = residue_winsys::WindowsView::new();
     let (report, history) = residue_scan::scan_with_progress(&view, &config, progress);
@@ -108,6 +111,10 @@ fn main() -> Result<(), slint::PlatformError> {
     if let Some(code) = residue_removal::run_if_helper() {
         std::process::exit(code);
     }
+    #[cfg(windows)]
+    if let Some(code) = residue_record::run_if_recorder() {
+        std::process::exit(code);
+    }
     // OpenGL (FemtoVG) in an opaque window: Windows draws Mica behind it.
     #[cfg(windows)]
     slint::BackendSelector::new()
@@ -146,6 +153,9 @@ fn main() -> Result<(), slint::PlatformError> {
             // Half an app looks like leftovers: first that, then a scan.
             if apps::is_uninstalling() {
                 app.set_screen(7);
+                return;
+            }
+            if recording::show_if_on(&app) {
                 return;
             }
             app.set_screen(1);
@@ -222,13 +232,25 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
     app.on_run_as_admin(|| {
-        if win::relaunch_as_admin() {
+        // A recording would end with this window.
+        if !recording::is_on() && win::relaunch_as_admin() {
             let _ = slint::quit_event_loop();
         }
     });
 
     removal::connect(&app);
     apps::connect(&app);
+    recording::connect(&app);
+    {
+        let weak = app.as_weak();
+        app.window()
+            .on_close_requested(move || match weak.upgrade() {
+                Some(app) if removal::keeps_open(&app) || recording::keeps_open(&app) => {
+                    slint::CloseRequestResponse::KeepWindowShown
+                }
+                _ => slint::CloseRequestResponse::HideWindow,
+            });
+    }
 
     // For screenshots and UI work: show a saved report instead of scanning.
     if let Some(path) = std::env::var_os("RESIDUE_PREVIEW_REPORT") {

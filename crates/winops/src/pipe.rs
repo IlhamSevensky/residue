@@ -181,7 +181,7 @@ impl Helper {
     }
 }
 
-fn running(process: &Handle) -> bool {
+pub(crate) fn running(process: &Handle) -> bool {
     // SAFETY: a live process handle; returns at once.
     unsafe { WaitForSingleObject(process.0, 0) == WAIT_TIMEOUT }
 }

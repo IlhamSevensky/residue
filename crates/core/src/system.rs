@@ -298,6 +298,11 @@ pub trait SystemView {
     fn read_text(&self, _path: &str) -> Option<String> {
         None
     }
+    /// Whether a key exists, by its path as Registry Editor shows it. `None`
+    /// when that can't be told.
+    fn key_exists(&self, _hive: Hive, _key: &str) -> Option<bool> {
+        None
+    }
     /// Product codes registered with Windows Installer, upper case with braces.
     fn msi_product_codes(&self) -> Result<Vec<String>, SourceError>;
     fn os_description(&self) -> String;

@@ -40,6 +40,18 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
 - In that review only, an app's settings key under `HKCU\Software` and folders one level
   deeper (`AppData\<maker>\<app>`) can be moved to Quarantine. Neither is preselected.
 - `residue apps`, `uninstall` and `leftovers` commands, and `remove --app`.
+- Install recording (see `docs/install-recording.md`): Residue can write down which
+  files and settings an installer creates. It runs only when started, asks once for
+  administrator permission to see which program makes what, and also works without.
+  Updates, two apps from one setup, other programs working at the same time and a
+  restart in the middle are told apart. Records can be viewed and deleted, and stay
+  on the PC. App records have new optional fields `unconfirmed`, `installs` and
+  `programs`.
+- Scans use recordings: what a recorded app made is never shown as a leftover while
+  the app is installed, and is a "Likely leftover" with the reason once it is gone.
+  A recording alone never makes anything "Safe to remove". New evidence kinds
+  `created_during_install`, `linked_during_install` and `appeared_during_install`.
+- `residue record`, `recordings` and `forget` commands.
 - Removal with undo (see `docs/phase-2.md`): selected items move to Quarantine and
   can be restored one by one or all at once. The undo record is written before an
   item is touched, every item is checked again right before it moves, and an

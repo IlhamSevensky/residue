@@ -8,7 +8,7 @@ use residue_core::system::*;
 use residue_core::*;
 
 use crate::apps::{is_settings, still_installed, users_of};
-use crate::unclaimed::{alive, in_appdata};
+use crate::unclaimed::alive;
 use crate::{Inventory, Scan, ScanConfig};
 
 /// Findings for an app that is gone, or that is removed without its uninstaller.
@@ -24,7 +24,20 @@ pub fn leftovers(view: &dyn SystemView, config: &ScanConfig, rec: &AppRecord) ->
         return Vec::new();
     }
     let full = Inventory::read(view, &|_, _| {});
-    let mut s = Scan::looking(view, config, full);
+    let s = Scan::looking(view, config, full).with_recordings();
+    let mut out = left_by(s, rec, without_uninstaller);
+    for (n, f) in out.iter_mut().enumerate() {
+        f.id = format!("u-{:04}", n + 1);
+    }
+    out
+}
+
+/// What is still there of a record, for an app that is known to be gone.
+pub(crate) fn left_by<'a>(
+    mut s: Scan<'a>,
+    rec: &'a AppRecord,
+    without_uninstaller: bool,
+) -> Vec<Finding> {
     let there: Vec<&RecordItem> = rec.items.iter().filter(|i| present(&s, i)).collect();
     s.inv.forget(rec);
     s.without = Some(rec);
@@ -40,9 +53,6 @@ pub fn leftovers(view: &dyn SystemView, config: &ScanConfig, rec: &AppRecord) ->
             .then(a.class.cmp(&b.class))
             .then(b.size_bytes.cmp(&a.size_bytes))
     });
-    for (n, f) in out.iter_mut().enumerate() {
-        f.id = format!("u-{:04}", n + 1);
-    }
     out
 }
 
@@ -130,23 +140,34 @@ fn present(s: &Scan, i: &RecordItem) -> bool {
                 .iter()
                 .flat_map(|r| &r.items)
                 .any(|e| same(Hive::CurrentUser, RegView::Native64, &e.key))
+            // Other keys are only on a record when an installer made them.
+            || s.view.key_exists(hive, key) == Some(true)
     };
     match &i.target {
         Target::Folder { path } | Target::File { path } | Target::Shortcut { path } => {
             s.view.path_state(path) == PathState::Exists
         }
         Target::RegKey { hive, view, key } => key_there(*hive, *view, key),
-        t @ Target::RegValue { .. } => s.inv.run.iter().flat_map(|r| &r.items).any(|v| {
-            same_target(
-                t,
-                &Target::RegValue {
-                    hive: v.hive,
-                    view: v.view,
-                    key: v.key.clone(),
-                    name: v.name.clone(),
-                },
-            )
-        }),
+        t @ Target::RegValue { .. } => {
+            let same = |hive, view, key: &str, name: &str| {
+                let (key, name) = (key.to_string(), name.to_string());
+                same_target(
+                    t,
+                    &Target::RegValue {
+                        hive,
+                        view,
+                        key,
+                        name,
+                    },
+                )
+            };
+            let mut run = s.inv.run.iter().flat_map(|r| &r.items);
+            let mut fonts = s.inv.fonts.iter().flat_map(|r| &r.items);
+            let mut shared = s.inv.shared.iter().flat_map(|r| &r.items);
+            run.any(|v| same(v.hive, v.view, &v.key, &v.name))
+                || fonts.any(|v| same(v.hive, v.view, &v.key, &v.name))
+                || shared.any(|v| same(v.hive, v.view, &v.key, &v.path))
+        }
         Target::Service { name } => s
             .inv
             .services
@@ -177,11 +198,9 @@ fn finding(
     };
     let personal = contents.as_ref().map_or(0, |c| c.personal);
     let (class, verdict) = match &i.target {
-        Target::Folder { path } => {
-            // What a person made with the app is in AppData, whoever made the folder.
-            let sure = personal == 0
-                && (has(EvidenceKind::InstallFolder)
-                    || (has(EvidenceKind::CreatedDuringInstall) && !in_appdata(s, path)));
+        Target::Folder { .. } => {
+            // A recording alone can be wrong, so it is never enough.
+            let sure = personal == 0 && has(EvidenceKind::InstallFolder);
             let text = match (has(EvidenceKind::InstallFolder), personal) {
                 (true, 0) => format!("{app} was installed in this folder."),
                 (true, _) => format!(
@@ -218,6 +237,11 @@ fn finding(
             )
         }
         Target::File { .. } => (EvidenceClass::Strong, format!("Installed with {app}.")),
+        // Only a recording says so.
+        _ if !has(EvidenceKind::StartsAppProgram) => (
+            EvidenceClass::Strong,
+            format!("Added while {app} was installed."),
+        ),
         _ => (
             EvidenceClass::Proof,
             format!("Starts a program of {app}, which was uninstalled."),

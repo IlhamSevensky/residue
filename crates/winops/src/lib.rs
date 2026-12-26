@@ -14,6 +14,7 @@ pub mod launch;
 pub mod machine;
 pub mod pipe;
 pub mod regops;
+pub mod setup;
 pub mod svcops;
 pub mod taskops;
 

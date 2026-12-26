@@ -485,6 +485,15 @@ impl SystemView for WindowsView {
         std::fs::read_to_string(path).ok()
     }
 
+    fn key_exists(&self, hive: Hive, key: &str) -> Option<bool> {
+        // The path is the real one, WOW6432Node included, so no other view.
+        match root(hive).open_subkey_with_flags(key, KEY_QUERY_VALUE | KEY_WOW64_64KEY) {
+            Ok(_) => Some(true),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Some(false),
+            Err(_) => None,
+        }
+    }
+
     fn store_families(&self) -> Result<Vec<String>, SourceError> {
         let repo = r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository";
         let hkcu = RegKey::predef(HKEY_CURRENT_USER);

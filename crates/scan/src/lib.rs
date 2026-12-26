@@ -18,6 +18,7 @@ use residue_core::*;
 
 pub mod apps;
 mod launchers;
+pub mod recorded;
 pub mod review;
 pub mod summary;
 mod unclaimed;
@@ -33,6 +34,8 @@ pub struct ScanConfig {
     /// Look inside these folders only; `None` means all. For the check right
     /// before a removal, which needs no sizes of anything else.
     pub measure: Option<Vec<String>>,
+    /// Records of installations that Residue watched.
+    pub recordings: Vec<residue_core::app::AppRecord>,
 }
 
 /// Runs every detector and returns the report.
@@ -65,10 +68,12 @@ pub fn scan_with_progress(
         config,
         inv,
         without: None,
+        recorded: Vec::new(),
         history,
         findings: Vec::new(),
         coverage: Vec::new(),
-    };
+    }
+    .with_recordings();
     s.coverage.push(Coverage {
         source: "owner_history".into(),
         status: CoverageStatus::Read,
@@ -89,6 +94,7 @@ pub fn scan_with_progress(
     s.fonts();
     progress(0.55, "Checking folders…");
     unclaimed::detect(&mut s);
+    recorded::detect(&mut s);
     progress(0.97, "Preparing results…");
 
     let history = s.history;
@@ -151,6 +157,7 @@ pub(crate) type Source<T> =
     Result<residue_core::system::Read<T>, residue_core::system::SourceError>;
 
 /// What the machine holds, read once per scan.
+#[derive(Clone)]
 pub(crate) struct Inventory {
     pub run: Source<residue_core::system::RunValue>,
     pub uninstall: Source<residue_core::system::UninstallEntry>,
@@ -199,6 +206,8 @@ pub(crate) struct Scan<'a> {
     inv: Inventory,
     /// Look past this app, as if nothing on its record were there.
     without: Option<&'a residue_core::app::AppRecord>,
+    /// The recordings, and whether their apps are still there.
+    recorded: Vec<(residue_core::app::AppRecord, Option<bool>)>,
     history: residue_core::history::OwnerHistory,
     findings: Vec<Finding>,
     coverage: Vec<Coverage>,
@@ -216,6 +225,7 @@ impl<'a> Scan<'a> {
             config,
             inv,
             without: None,
+            recorded: Vec::new(),
             history: config.history.clone(),
             findings: Vec::new(),
             coverage: Vec::new(),
