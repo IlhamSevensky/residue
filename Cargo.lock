@@ -3820,6 +3820,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "residue-record"
+version = "0.0.0"
+dependencies = [
+ "residue-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "residue-removal"
 version = "0.0.0"
 dependencies = [
