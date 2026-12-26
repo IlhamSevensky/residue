@@ -136,8 +136,8 @@ impl Drop for Cleanup {
 }
 
 /// Answers questions whose title holds some words, like the person at the desk
-/// would, until dropped: the first with the first button, and so on. Through UI
-/// Automation, because the kinds of questions share nothing else.
+/// would, until dropped: the first with the first button, and so on. With the
+/// mouse, because a question that isn't in front ignores a mere message.
 struct Answer {
     script: Child,
     log: PathBuf,
@@ -147,34 +147,35 @@ fn answer(title: &str, buttons: &[&str]) -> Answer {
     let log = work(&format!("answers-{}", title.replace(' ', "-"))).join("log.txt");
     let script = format!(
         r#"Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Desk {{
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
+}}'
 $A = [System.Windows.Automation.AutomationElement]
 $T = [System.Windows.Automation.TreeScope]
 $buttons = @({})
 $seen = @()
+$one = New-Object System.Threading.Mutex $false, 'ResidueTestMouse'
 while ($true) {{
   foreach ($w in $A::RootElement.FindAll($T::Children, [System.Windows.Automation.Condition]::TrueCondition)) {{
     $h = $w.Current.NativeWindowHandle
     if ($w.Current.Name -notlike '*{title}*' -or $seen -contains $h -or $seen.Count -ge $buttons.Count) {{ continue }}
-    $c = New-Object System.Windows.Automation.PropertyCondition ($A::ControlTypeProperty), ([System.Windows.Automation.ControlType]::Button)
+    $c = New-Object System.Windows.Automation.PropertyCondition ($A::ClassNameProperty), "Button"
     $all = $w.FindAll($T::Descendants, $c)
     "window '$($w.Current.Name)' has: $(($all | ForEach-Object {{ $_.Current.Name }}) -join ', ')" | Add-Content '{}'
     $b = $all | Where-Object {{ $_.Current.Name -eq $buttons[$seen.Count] }} | Select-Object -First 1
-    $tries++
-    if (!$b -and $tries -eq 6) {{
-      Add-Type -AssemblyName System.Drawing, System.Windows.Forms
-      $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-      $p = New-Object System.Drawing.Bitmap $s.Width, $s.Height
-      [System.Drawing.Graphics]::FromImage($p).CopyFromScreen(0, 0, 0, 0, $p.Size)
-      $m = New-Object System.IO.MemoryStream
-      $p.Save($m, [System.Drawing.Imaging.ImageFormat]::Png)
-      "SHOT-BEGIN $h" | Add-Content '{}'
-      $x = [Convert]::ToBase64String($m.ToArray())
-      for ($i = 0; $i -lt $x.Length; $i += 3000) {{ "SHOT " + $x.Substring($i, [Math]::Min(3000, $x.Length - $i)) | Add-Content '{}' }}
-      "SHOT-END $h" | Add-Content '{}'
-      foreach ($e in $w.FindAll($T::Subtree, [System.Windows.Automation.Condition]::TrueCondition)) {{ "  $($e.Current.ControlType.ProgrammaticName) '$($e.Current.Name)' $($e.Current.ClassName)" | Add-Content '{}' }}
-    }}
     if ($b) {{
-      $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+      # On top of everything, and one question at a time: there is one mouse.
+      [void]$one.WaitOne()
+      [void][Desk]::SetWindowPos([IntPtr]$h, [IntPtr](-1), 0, 0, 0, 0, 0x43)
+      Start-Sleep -Milliseconds 300
+      $r = $b.Current.BoundingRectangle
+      [void][Desk]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
+      [Desk]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+      [Desk]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+      Start-Sleep -Milliseconds 300
+      $one.ReleaseMutex()
       "pressed $($b.Current.Name)" | Add-Content '{}'
       $seen += $h
     }}
@@ -186,10 +187,6 @@ while ($true) {{
             .map(|b| format!("'{b}'"))
             .collect::<Vec<_>>()
             .join(","),
-        log.display(),
-        log.display(),
-        log.display(),
-        log.display(),
         log.display(),
         log.display(),
     );

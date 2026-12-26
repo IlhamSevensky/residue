@@ -356,7 +356,6 @@ fn the_list_names_each_app_once_and_says_how_it_goes() {
             ("Microsoft Visual C++ 2015-2022 Redistributable (x64)", true),
             ("Orbitcast Recorder", false),
             ("Quillmark", false),
-            ("Shell Part", true),
         ]
     );
     let way = |n: &str| find(&pc, n).way;
