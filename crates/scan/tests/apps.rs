@@ -1,0 +1,627 @@
+//! The list of apps, the record of one, and what it left behind, on a made-up
+//! machine. They run on any OS.
+
+use std::collections::HashMap;
+
+use residue_core::app::*;
+use residue_core::protect::ProtectedRoots;
+use residue_core::system::*;
+use residue_core::*;
+use residue_scan::apps::{installed_apps, record_app, still_installed};
+use residue_scan::review::{freed, leftovers};
+use residue_scan::ScanConfig;
+
+const PF: &str = r"C:\Program Files";
+const ROAM: &str = r"C:\Users\Ann\AppData\Roaming";
+const LOCAL: &str = r"C:\Users\Ann\AppData\Local";
+const MSI: &str = "{11111111-1111-1111-1111-111111111111}";
+
+/// Folders and files are given by path; a folder holds what is under it.
+#[derive(Default, Clone)]
+struct Pc {
+    files: Vec<String>,
+    texts: HashMap<String, String>,
+    uninstall: Vec<UninstallEntry>,
+    list_fails: bool,
+    run: Vec<RunValue>,
+    services: Vec<ServiceEntry>,
+    shortcuts: Vec<ShortcutEntry>,
+    tasks: Vec<TaskEntry>,
+    file_types: Vec<ProgIdEntry>,
+    store: Vec<StorePackage>,
+    keys: Vec<(String, Vec<String>)>,
+    running: Vec<String>,
+    msi_files: Vec<String>,
+}
+
+fn under(path: &str, dir: &str) -> bool {
+    path.to_lowercase()
+        .starts_with(&format!("{}\\", dir.to_lowercase()))
+}
+
+impl Pc {
+    fn file(mut self, p: &str) -> Self {
+        self.files.push(p.into());
+        self
+    }
+    fn app(mut self, name: &str, dir: &str) -> Self {
+        self = self
+            .file(&format!(r"{dir}\unins000.exe"))
+            .file(&format!(r"{dir}\{}.exe", name.replace(' ', "")));
+        self.uninstall.push(UninstallEntry {
+            hive: Some(Hive::LocalMachine),
+            view: Some(RegView::Native64),
+            key: format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{name}_is1"),
+            key_name: format!("{name}_is1"),
+            display_name: name.into(),
+            publisher: "Pinecone Studio".into(),
+            version: "2.0".into(),
+            estimated_kb: 2048,
+            install_date: "20261103".into(),
+            uninstall_string: format!(r#""{dir}\unins000.exe""#),
+            install_location: format!(r"{dir}\"),
+            ..Default::default()
+        });
+        self
+    }
+    fn remove_dir(&mut self, dir: &str) {
+        self.files.retain(|f| !under(f, dir));
+    }
+    fn remove_entry(&mut self, name: &str) {
+        self.uninstall.retain(|e| e.display_name != name);
+    }
+}
+
+impl SystemView for Pc {
+    fn path_state(&self, path: &str) -> PathState {
+        let p = path.trim_end_matches('\\');
+        let there = self
+            .files
+            .iter()
+            .any(|f| f.eq_ignore_ascii_case(p) || under(f, p));
+        if there {
+            PathState::Exists
+        } else {
+            PathState::Missing
+        }
+    }
+    fn drive_kind(&self, _: &str) -> DriveKind {
+        DriveKind::Fixed
+    }
+    fn env(&self, n: &str) -> Option<String> {
+        let v = match n {
+            "ProgramFiles" => PF,
+            "ProgramFiles(x86)" => r"C:\Program Files (x86)",
+            "ProgramData" => r"C:\ProgramData",
+            "APPDATA" => ROAM,
+            "LOCALAPPDATA" => LOCAL,
+            "USERPROFILE" => r"C:\Users\Ann",
+            _ => return None,
+        };
+        Some(v.into())
+    }
+    fn run_values(&self) -> Result<Read<RunValue>, SourceError> {
+        Ok(Read::ok(self.run.clone()))
+    }
+    fn uninstall_entries(&self) -> Result<Read<UninstallEntry>, SourceError> {
+        if self.list_fails {
+            return Err(SourceError::new("access denied"));
+        }
+        Ok(Read::ok(self.uninstall.clone()))
+    }
+    fn services(&self) -> Result<Read<ServiceEntry>, SourceError> {
+        Ok(Read::ok(self.services.clone()))
+    }
+    fn shortcuts(&self) -> Result<Read<ShortcutEntry>, SourceError> {
+        Ok(Read::ok(self.shortcuts.clone()))
+    }
+    fn tasks(&self) -> Result<Read<TaskEntry>, SourceError> {
+        Ok(Read::ok(self.tasks.clone()))
+    }
+    fn app_paths(&self) -> Result<Read<AppPathEntry>, SourceError> {
+        Ok(Read::default())
+    }
+    fn shared_dlls(&self) -> Result<Read<SharedDllEntry>, SourceError> {
+        Ok(Read::default())
+    }
+    fn open_with(&self) -> Result<Read<OpenWithEntry>, SourceError> {
+        Ok(Read::default())
+    }
+    fn user_file_types(&self) -> Result<Read<ProgIdEntry>, SourceError> {
+        Ok(Read::ok(self.file_types.clone()))
+    }
+    fn fonts(&self) -> Result<Read<FontEntry>, SourceError> {
+        Ok(Read::default())
+    }
+    fn list_dirs(&self, root: &str) -> Result<Vec<DirEntry>, SourceError> {
+        let mut names: Vec<String> = self
+            .files
+            .iter()
+            .filter(|f| under(f, root))
+            .filter_map(|f| f[root.len() + 1..].split_once('\\'))
+            .map(|(d, _)| d.to_string())
+            .collect();
+        names.sort();
+        names.dedup();
+        Ok(names
+            .into_iter()
+            .map(|name| DirEntry {
+                path: format!(r"{root}\{name}"),
+                name,
+                idle_days: None,
+                is_link: false,
+            })
+            .collect())
+    }
+    fn list_files(&self, dir: &str) -> Vec<String> {
+        self.files
+            .iter()
+            .filter(|f| under(f, dir))
+            .map(|f| f[dir.len() + 1..].to_string())
+            .filter(|f| !f.contains('\\'))
+            .collect()
+    }
+    fn read_text(&self, path: &str) -> Option<String> {
+        self.texts.get(path).cloned()
+    }
+    fn folder_facts(&self, path: &str) -> Option<FolderFacts> {
+        let n = self.files.iter().filter(|f| under(f, path)).count() as u64;
+        let own = self
+            .files
+            .iter()
+            .filter(|f| under(f, path) && f.ends_with(".sav"))
+            .count() as u64;
+        (n > 0).then(|| FolderFacts {
+            bytes: n * 100,
+            files: n,
+            personal: own,
+            complete: true,
+            ..Default::default()
+        })
+    }
+    fn running_programs(&self) -> Result<Vec<String>, SourceError> {
+        Ok(self.running.clone())
+    }
+    fn store_families(&self) -> Result<Vec<String>, SourceError> {
+        Ok(self.store.iter().map(|p| p.family.clone()).collect())
+    }
+    fn store_packages(&self) -> Result<Vec<StorePackage>, SourceError> {
+        Ok(self.store.clone())
+    }
+    fn user_software_keys(&self) -> Result<Vec<String>, SourceError> {
+        Ok(self.keys.iter().map(|(k, _)| k.clone()).collect())
+    }
+    fn user_vendor_keys(&self, vendor: &str) -> Vec<String> {
+        self.keys
+            .iter()
+            .filter(|(k, _)| k == vendor)
+            .flat_map(|(_, s)| s.clone())
+            .collect()
+    }
+    fn msi_product_codes(&self) -> Result<Vec<String>, SourceError> {
+        Ok(vec![MSI.into()])
+    }
+    fn msi_product_files(&self, _: &str) -> Vec<String> {
+        self.msi_files.clone()
+    }
+    fn os_description(&self) -> String {
+        "test".into()
+    }
+    fn is_elevated(&self) -> bool {
+        false
+    }
+}
+
+fn config() -> ScanConfig {
+    let exact = [
+        PF,
+        r"C:\Program Files (x86)",
+        r"C:\ProgramData",
+        ROAM,
+        LOCAL,
+    ];
+    ScanConfig {
+        roots: ProtectedRoots {
+            never_inside: vec![r"C:\Windows".into()],
+            never_exact: exact.map(String::from).to_vec(),
+        },
+        windows_dir: Some(r"C:\Windows".into()),
+        ..Default::default()
+    }
+}
+
+fn find(pc: &Pc, name: &str) -> InstalledApp {
+    installed_apps(pc, &config())
+        .apps
+        .into_iter()
+        .find(|a| a.identity.name == name)
+        .unwrap_or_else(|| panic!("{name} is not listed"))
+}
+
+fn gone(mut r: AppRecord) -> AppRecord {
+    r.state = RecordState::Gone {
+        without_uninstaller: false,
+    };
+    r
+}
+
+fn shown(f: &[Finding]) -> Vec<(String, EvidenceClass, Option<String>)> {
+    f.iter()
+        .map(|f| (f.target.display(), f.class, f.protected.clone()))
+        .collect()
+}
+
+/// One app with everything Residue records.
+fn orbitcast() -> Pc {
+    let dir = format!(r"{PF}\Orbitcast");
+    let mut pc = Pc::default()
+        .app("Orbitcast Recorder", &dir)
+        .file(&format!(r"{ROAM}\Orbitcast Recorder\settings.json"))
+        .file(&format!(r"{LOCAL}\Pinecone Studio\Orbitcast\cache.bin"))
+        .file(&format!(r"{LOCAL}\Unrelated\x.bin"))
+        .file(r"C:\Start\Orbitcast.lnk");
+    pc.run.push(RunValue {
+        hive: Hive::CurrentUser,
+        view: RegView::Native64,
+        key: r"Software\Microsoft\Windows\CurrentVersion\Run".into(),
+        name: "OrbitTray".into(),
+        command: format!(r#""{dir}\tray.exe" /min"#),
+    });
+    pc.services.push(ServiceEntry {
+        name: "OrbitSvc".into(),
+        image_path: format!(r#""{dir}\svc.exe""#),
+        ..Default::default()
+    });
+    pc.tasks.push(TaskEntry {
+        path: r"\Orbitcast\Update".into(),
+        programs: vec![format!(r"{dir}\up.exe")],
+        other_actions: 0,
+    });
+    pc.shortcuts.push(ShortcutEntry {
+        path: r"C:\Start\Orbitcast.lnk".into(),
+        place: ShortcutPlace::StartMenu,
+        target: format!(r"{dir}\OrbitcastRecorder.exe"),
+        msi_product: None,
+    });
+    pc.keys = vec![
+        ("Pinecone Studio".into(), vec!["Orbitcast".into()]),
+        ("Unrelated".into(), vec![]),
+    ];
+    pc
+}
+
+#[test]
+fn the_list_names_each_app_once_and_says_how_it_goes() {
+    let mut pc = Pc::default().app("Orbitcast Recorder", &format!(r"{PF}\Orbitcast"));
+    let mut twin = pc.uninstall[0].clone();
+    twin.view = Some(RegView::Wow32);
+    let mut update = twin.clone();
+    update.is_update = true;
+    update.display_name = "Update for Orbitcast".into();
+    let mut hidden = twin.clone();
+    hidden.system_component = true;
+    hidden.display_name = "Orbitcast Core".into();
+    let mut msi = UninstallEntry {
+        hive: Some(Hive::LocalMachine),
+        view: Some(RegView::Native64),
+        key_name: MSI.into(),
+        display_name: "Quillmark".into(),
+        windows_installer: true,
+        ..Default::default()
+    };
+    let known = msi.clone();
+    msi.key_name = "{22222222-2222-2222-2222-222222222222}".into();
+    msi.display_name = "Lost Installer".into();
+    let mut broken = twin.clone();
+    broken.display_name = "Bluefin".into();
+    broken.uninstall_string = r"C:\Program Files\Bluefin\uninstall.exe /x".into();
+    let mut fixed = known.clone();
+    fixed.display_name = "Company Agent".into();
+    fixed.no_remove = true;
+    let mut runtime = known.clone();
+    runtime.display_name = "Microsoft Visual C++ 2015-2022 Redistributable (x64)".into();
+    pc.uninstall
+        .extend([twin, update, hidden, msi, known, broken, fixed, runtime]);
+    let package = |family: &str, name: &str| StorePackage {
+        family: family.into(),
+        full_name: format!("{family}_1"),
+        name: name.into(),
+        ..Default::default()
+    };
+    pc.store = vec![
+        package("Tiny.Clock_a1", "Mica Clock"),
+        StorePackage {
+            is_system: true,
+            ..package("Win.Shell_b2", "Shell Part")
+        },
+        StorePackage {
+            is_framework: true,
+            ..package("Lib_c3", "Library")
+        },
+    ];
+    let list = installed_apps(&pc, &config());
+    assert!(list.not_read.is_empty());
+    let names: Vec<_> = list
+        .apps
+        .iter()
+        .map(|a| (a.identity.name.as_str(), a.refused.is_some()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("Bluefin", false),
+            ("Company Agent", true),
+            ("Lost Installer", false),
+            ("Mica Clock", false),
+            ("Microsoft Visual C++ 2015-2022 Redistributable (x64)", true),
+            ("Orbitcast Recorder", false),
+            ("Quillmark", false),
+            ("Shell Part", true),
+        ]
+    );
+    let way = |n: &str| find(&pc, n).way;
+    assert_eq!(way("Bluefin"), UninstallWay::Missing);
+    assert_eq!(way("Lost Installer"), UninstallWay::Missing);
+    assert_eq!(way("Quillmark"), UninstallWay::Msi(MSI.into()));
+    assert_eq!(
+        way("Mica Clock"),
+        UninstallWay::Package("Tiny.Clock_a1_1".into())
+    );
+    let o = find(&pc, "Orbitcast Recorder");
+    assert_eq!(o.identity.id, "HKLM:64:Orbitcast Recorder_is1");
+    assert_eq!(o.size_bytes, Some(2 * 1024 * 1024));
+    assert_eq!(o.installed_on.as_deref(), Some("2026-11-03"));
+    // The command goes to Windows exactly as the app wrote it.
+    assert_eq!(
+        o.way,
+        UninstallWay::Command(r#""C:\Program Files\Orbitcast\unins000.exe""#.into())
+    );
+}
+
+#[test]
+fn games_come_from_their_launchers_once() {
+    let lib = r"C:\Program Files (x86)\Steam\steamapps";
+    let manifests = r"C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests";
+    let mut pc = Pc::default()
+        .file(&format!(r"{lib}\appmanifest_77.acf"))
+        .file(&format!(r"{lib}\common\Lumen\lumen.exe"))
+        .file(&format!(r"{manifests}\a.item"))
+        .file(&format!(r"{manifests}\b.item"));
+    pc.texts.insert(
+        format!(r"{lib}\appmanifest_77.acf"),
+        r#""AppState" { "appid" "77" "name" "Lumen Racing" "installdir" "Lumen" "SizeOnDisk" "900" }"#
+            .into(),
+    );
+    pc.texts.insert(
+        format!(r"{manifests}\a.item"),
+        r#"{"AppName":"Sky","MainGameAppName":"Sky","DisplayName":"Skyward","InstallLocation":"C:\\Games\\Sky","InstallSize":5}"#.into(),
+    );
+    pc.texts.insert(
+        format!(r"{manifests}\b.item"),
+        r#"{"AppName":"SkyMap","MainGameAppName":"Sky","DisplayName":"Skyward Map","InstallLocation":"C:\\Games\\Sky"}"#.into(),
+    );
+    pc.uninstall.push(UninstallEntry {
+        hive: Some(Hive::LocalMachine),
+        view: Some(RegView::Native64),
+        key: "K".into(),
+        key_name: "Steam App 77".into(),
+        display_name: "Lumen Racing".into(),
+        uninstall_string: r#""C:\x\steam.exe" steam://uninstall/77"#.into(),
+        ..Default::default()
+    });
+    let list = installed_apps(&pc, &config()).apps;
+    assert_eq!(list.len(), 2, "{list:#?}");
+    let steam = find(&pc, "Lumen Racing");
+    assert_eq!(steam.way, UninstallWay::Steam("77".into()));
+    assert_eq!(steam.size_bytes, Some(900));
+    assert_eq!(find(&pc, "Skyward").way, UninstallWay::EpicLauncher);
+    // The library folder stays the launcher's.
+    let r = record_app(&pc, &config(), &steam);
+    assert!(!r.has(&Target::Folder {
+        path: format!(r"{lib}\common\Lumen")
+    }));
+    // Listed by either source means still installed.
+    pc.uninstall.clear();
+    assert_eq!(still_installed(&pc, &config(), &steam.identity), Some(true));
+    pc.files.clear();
+    assert_eq!(
+        still_installed(&pc, &config(), &steam.identity),
+        Some(false)
+    );
+}
+
+#[test]
+fn a_record_holds_what_is_the_apps_and_nothing_else() {
+    let pc = orbitcast();
+    let r = record_app(&pc, &config(), &find(&pc, "Orbitcast Recorder"));
+    let mut got: Vec<String> = r.items.iter().map(|i| i.target.display()).collect();
+    got.sort();
+    let mut want = vec![
+        r"C:\Program Files\Orbitcast".to_string(),
+        format!(r"{ROAM}\Orbitcast Recorder"),
+        format!(r"{LOCAL}\Pinecone Studio\Orbitcast"),
+        r"C:\Start\Orbitcast.lnk".into(),
+        r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run : OrbitTray".into(),
+        r"HKCU\Software\Pinecone Studio\Orbitcast".into(),
+        r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Orbitcast Recorder_is1".into(),
+        "Service OrbitSvc".into(),
+        r"Task \Orbitcast\Update".into(),
+    ];
+    want.sort();
+    assert_eq!(got, want);
+    assert!(r.items.iter().all(|i| i.used_by.is_empty()), "{r:#?}");
+    assert_eq!(r.origin, RecordOrigin::BeforeUninstall);
+}
+
+#[test]
+fn nothing_is_offered_until_the_app_is_surely_gone() {
+    let mut pc = orbitcast();
+    let r = record_app(&pc, &config(), &find(&pc, "Orbitcast Recorder"));
+    // Not said to be gone, then said so while it is still listed.
+    assert!(leftovers(&pc, &config(), &r).is_empty());
+    assert!(leftovers(&pc, &config(), &gone(r.clone())).is_empty());
+    // The list can't be read: that is not "gone".
+    pc.remove_entry("Orbitcast Recorder");
+    pc.list_fails = true;
+    assert_eq!(still_installed(&pc, &config(), &r.app), None);
+    assert!(leftovers(&pc, &config(), &gone(r.clone())).is_empty());
+    pc.list_fails = false;
+    assert!(!leftovers(&pc, &config(), &gone(r)).is_empty());
+}
+
+#[test]
+fn what_is_left_gets_the_right_label() {
+    use EvidenceClass::*;
+    let mut pc = orbitcast();
+    let r = gone(record_app(&pc, &config(), &find(&pc, "Orbitcast Recorder")));
+    // The uninstaller took its entry, the startup value and most files.
+    pc.remove_entry("Orbitcast Recorder");
+    pc.run.clear();
+    pc.remove_dir(&format!(r"{PF}\Orbitcast"));
+    pc = pc.file(&format!(r"{PF}\Orbitcast\old.log"));
+    let f = leftovers(&pc, &config(), &r);
+    let got = shown(&f);
+    let has = |name: &str, class| {
+        assert!(
+            got.contains(&(name.to_string(), class, None)),
+            "{name}: {got:#?}"
+        )
+    };
+    has(r"C:\Program Files\Orbitcast", Proof);
+    has("Service OrbitSvc", Proof);
+    has(r"Task \Orbitcast\Update", Proof);
+    has(r"C:\Start\Orbitcast.lnk", Proof);
+    // Settings and data are never selected for the user.
+    has(&format!(r"{ROAM}\Orbitcast Recorder"), Strong);
+    has(&format!(r"{LOCAL}\Pinecone Studio\Orbitcast"), Strong);
+    has(r"HKCU\Software\Pinecone Studio\Orbitcast", Strong);
+    assert_eq!(f.len(), 7);
+    assert!(f.iter().all(|f| f.would_preselect == (f.class == Proof)));
+    let (then, now) = freed(&pc, &r);
+    assert_eq!((then, now), (400, 300));
+
+    // A saved game in the install folder: look before it goes.
+    pc = pc.file(&format!(r"{PF}\Orbitcast\slot1.sav"));
+    let f = leftovers(&pc, &config(), &r);
+    let folder = f
+        .iter()
+        .find(|f| f.target.display() == r"C:\Program Files\Orbitcast")
+        .unwrap();
+    assert_eq!(folder.class, Strong);
+    assert!(!folder.would_preselect);
+}
+
+/// Two editions of a game, one uninstalled: their shared data stays protected.
+#[test]
+fn a_folder_that_another_edition_uses_is_protected() {
+    let std_dir = format!(r"{PF}\Lumen Standard");
+    let lite_dir = format!(r"{PF}\Lumen Lite");
+    let mut pc = Pc::default()
+        .app("Lumen Racing", &std_dir)
+        .app("Lumen Racing Lite", &lite_dir)
+        .file(&format!(r"{LOCAL}\Lumen Racing\slot1.sav"))
+        .file(&format!(r"{LOCAL}\zzengine\cache.bin"));
+    pc.keys = vec![("Lumen Racing".into(), vec![])];
+    let r = record_app(&pc, &config(), &find(&pc, "Lumen Racing"));
+    let data = format!(r"{LOCAL}\Lumen Racing");
+    let item = r.items.iter().find(|i| i.target.display() == data).unwrap();
+    assert_eq!(item.used_by, ["Lumen Racing Lite"]);
+    // A folder no name leads to is left out rather than guessed at.
+    assert!(!r
+        .items
+        .iter()
+        .any(|i| i.target.display().contains("zzengine")));
+
+    pc.remove_entry("Lumen Racing");
+    pc.remove_dir(&std_dir);
+    let r = gone(r);
+    let f = leftovers(&pc, &config(), &r);
+    assert_eq!(f.len(), 2, "{:#?}", shown(&f));
+    for i in &f {
+        assert_eq!(i.protected.as_deref(), Some("Used by Lumen Racing Lite"));
+        assert!(!i.would_preselect);
+    }
+    // Once the other edition is gone too, the data can go.
+    pc.remove_entry("Lumen Racing Lite");
+    pc.remove_dir(&lite_dir);
+    let f = leftovers(&pc, &config(), &r);
+    assert!(f.iter().all(|i| i.protected.is_none()), "{:#?}", shown(&f));
+}
+
+/// An app installed inside another app's folder keeps that folder in place.
+#[test]
+fn a_folder_that_holds_another_app_is_protected() {
+    let dir = format!(r"{PF}\Suite");
+    let mut pc = Pc::default()
+        .app("Suite Writer", &dir)
+        .app("Zebra Tool", &format!(r"{dir}\zebra"));
+    let r = gone(record_app(&pc, &config(), &find(&pc, "Suite Writer")));
+    pc.remove_entry("Suite Writer");
+    let f = leftovers(&pc, &config(), &r);
+    assert_eq!(f[0].protected.as_deref(), Some("Used by Zebra Tool"));
+}
+
+#[test]
+fn without_an_uninstaller_its_own_line_goes_too() {
+    let mut pc = orbitcast();
+    pc.files.retain(|f| !f.ends_with("unins000.exe"));
+    let app = find(&pc, "Orbitcast Recorder");
+    assert_eq!(app.way, UninstallWay::Missing);
+    let mut r = record_app(&pc, &config(), &app);
+    r.state = RecordState::Gone {
+        without_uninstaller: true,
+    };
+    let f = leftovers(&pc, &config(), &r);
+    assert_eq!(f.len(), 9, "{:#?}", shown(&f));
+    assert!(f.iter().any(|f| f.target.display().contains("Uninstall")
+        && f.would_preselect
+        && f.protected.is_none()));
+    // Its own running program is no reason to call the folder someone else's.
+    pc.running = vec![format!(r"{PF}\Orbitcast\tray.exe")];
+    assert_eq!(shown(&leftovers(&pc, &config(), &r)), shown(&f));
+}
+
+#[test]
+fn an_install_folder_is_only_taken_from_sure_sources() {
+    let folder = |pc: &Pc, n: &str| {
+        record_app(pc, &config(), &find(pc, n))
+            .items
+            .into_iter()
+            .find(|i| {
+                i.evidence
+                    .iter()
+                    .any(|e| e.kind == EvidenceKind::InstallFolder)
+            })
+            .map(|i| i.target.display())
+    };
+    // No location given: the uninstaller's folder, when it has the app's name.
+    let mut pc = Pc::default().app("Quillmark", &format!(r"{PF}\Quillmark"));
+    pc.uninstall[0].install_location.clear();
+    assert_eq!(folder(&pc, "Quillmark"), Some(format!(r"{PF}\Quillmark")));
+    // An uninstaller in a shared place says nothing.
+    let mut pc = Pc::default().app("Quillmark", &format!(r"{PF}\Setup Cache"));
+    pc.uninstall[0].install_location.clear();
+    assert_eq!(folder(&pc, "Quillmark"), None);
+    // A location that is a whole Program Files folder, or one above it.
+    for bad in [PF, r"C:\", r"C:\Users"] {
+        let mut pc = Pc::default().app("Quillmark", &format!(r"{PF}\Setup Cache"));
+        pc.uninstall[0].install_location = bad.into();
+        assert_eq!(folder(&pc, "Quillmark"), None, "{bad}");
+    }
+    // Windows Installer knows where it put the files.
+    let mut pc = Pc::default()
+        .file(&format!(r"{PF}\Quill\app\q.exe"))
+        .file(&format!(r"{PF}\Quill\lib\q.dll"));
+    pc.msi_files = pc.files.clone();
+    pc.msi_files.push(r"C:\Windows\System32\q.dll".into());
+    pc.uninstall.push(UninstallEntry {
+        hive: Some(Hive::LocalMachine),
+        view: Some(RegView::Native64),
+        key: "K".into(),
+        key_name: MSI.into(),
+        display_name: "Quillmark".into(),
+        windows_installer: true,
+        ..Default::default()
+    });
+    assert_eq!(folder(&pc, "Quillmark"), Some(format!(r"{PF}\Quill")));
+}
