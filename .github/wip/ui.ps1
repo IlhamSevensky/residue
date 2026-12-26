@@ -98,3 +98,10 @@ function Read-Tree($name) {
     }
   } catch { "  TREE failed: $_" }
 }
+function Front-Buttons { $h = [F]::GetForegroundWindow(); @([U]::Kids($h) | Where-Object { [U]::IsWindowVisible($_) } | ForEach-Object { $r = New-Object U+RECT; [U]::GetWindowRect($_, [ref]$r) | Out-Null; [pscustomobject]@{ h = $_; cls = [U]::Cls($_); text = ([U]::Txt($_) -replace '&', '' -replace '\s+', ' ').Trim(); on = [U]::IsWindowEnabled($_); x = [int](($r.L + $r.R) / 2); y = [int](($r.T + $r.B) / 2); w = $r.R - $r.L; ht = $r.B - $r.T } }) }
+function Show-Buttons($name) { Front-Buttons | Where-Object { $_.text -or $_.cls -match 'Tree|List|Button' } | ForEach-Object { "  WIN $name [$($_.cls)] '$($_.text.Substring(0, [Math]::Min(70, $_.text.Length)))' $($_.x),$($_.y) $($_.w)x$($_.ht)$($_.on ? '' : ' off')" } }
+# Presses a button by its own text, wherever it is, else by what is read on the screen.
+function Press-It($re) {
+  $b = @(Front-Buttons | Where-Object { $_.text -match $re -and $_.on -and $_.w -gt 5 })
+  if ($b) { "PRESS '$($b[0].text)' at $($b[0].x),$($b[0].y)"; [U]::Click($b[0].x, $b[0].y, $false, $false); $script:pressed = $true } elseif (Find-Text $re) { Click-Text $re -last; $script:pressed = $true } else { "PRESS '$re': not there"; $script:pressed = $false }
+}
