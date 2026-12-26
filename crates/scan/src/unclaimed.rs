@@ -18,7 +18,7 @@ use residue_core::*;
 use crate::Scan;
 
 /// Folders Windows, the shell or common runtimes make in these places.
-const SYSTEM_DIRS: &[&str] = &[
+pub(crate) const SYSTEM_DIRS: &[&str] = &[
     "commonfiles",
     "common",
     "internetexplorer",
@@ -111,7 +111,7 @@ const SHARED_COMPONENTS: &[&str] = &[
 const WINDOWS_PARTS: &[&str] = &["crossdevice", "edge"];
 
 /// Why a folder or key is shown but never offered, by name.
-fn left_alone_by_name(name: &str) -> Option<String> {
+pub(crate) fn left_alone_by_name(name: &str) -> Option<String> {
     let k = key(name);
     if SHARED_COMPONENTS.contains(&k.as_str()) {
         Some("A shared component that many apps use".into())
@@ -122,7 +122,7 @@ fn left_alone_by_name(name: &str) -> Option<String> {
     }
 }
 
-fn key(name: &str) -> String {
+pub(crate) fn key(name: &str) -> String {
     name.chars()
         .filter(|c| c.is_alphanumeric())
         .flat_map(char::to_lowercase)
@@ -130,7 +130,7 @@ fn key(name: &str) -> String {
 }
 
 #[derive(Default)]
-struct Alive {
+pub(crate) struct Alive {
     /// Normalized folders that hold something alive, with the installed app's
     /// name when the path came from one.
     paths: Vec<(String, Option<String>)>,
@@ -141,7 +141,7 @@ struct Alive {
 }
 
 /// Why a folder counts as in use.
-enum Claim {
+pub(crate) enum Claim {
     /// An installed app uses it: remembered in the owner history.
     App(String),
     Other,
@@ -168,7 +168,7 @@ impl Alive {
 
     /// Whether a folder or key called `name` (at `path`, for folders) is in use,
     /// and by which installed app when that is known.
-    fn claim(&self, path: Option<&str>, name: &str) -> Option<Claim> {
+    pub(crate) fn claim(&self, path: Option<&str>, name: &str) -> Option<Claim> {
         let mut other = false;
         if let Some(p) = path {
             let p = normalize(p);
@@ -204,115 +204,6 @@ impl Alive {
     }
 }
 
-/// Quoted key and value pairs of a Valve KeyValues (.vdf, .acf) file, in order.
-fn vdf_pairs(text: &str) -> Vec<(String, String)> {
-    let mut tokens: Vec<Option<String>> = Vec::new();
-    let mut chars = text.chars();
-    while let Some(c) = chars.next() {
-        match c {
-            '"' => {
-                let mut t = String::new();
-                while let Some(c) = chars.next() {
-                    match c {
-                        '\\' => {
-                            if let Some(n) = chars.next() {
-                                t.push(n);
-                            }
-                        }
-                        '"' => break,
-                        _ => t.push(c),
-                    }
-                }
-                tokens.push(Some(t));
-            }
-            '{' | '}' => tokens.push(None),
-            _ => {}
-        }
-    }
-    tokens
-        .windows(2)
-        .filter_map(|w| match (&w[0], &w[1]) {
-            (Some(k), Some(v)) => Some((k.to_lowercase(), v.clone())),
-            _ => None,
-        })
-        .collect()
-}
-
-/// Games installed through Steam and the Epic Games Launcher, from their own
-/// manifests: (name, install folder). Steam games often keep their data in a
-/// folder named after the game's install folder rather than its title.
-fn launcher_games(s: &Scan) -> Vec<(String, String)> {
-    let mut out = Vec::new();
-    // Steam: its library list, then one manifest per installed game.
-    let mut steam_roots: Vec<String> = Vec::new();
-    if let Ok(r) = &s.inv.uninstall {
-        for e in &r.items {
-            if e.display_name.trim().eq_ignore_ascii_case("steam") && !e.install_location.is_empty()
-            {
-                steam_roots.push(e.install_location.trim().trim_matches('"').to_string());
-            }
-        }
-    }
-    if let Some(p) = s.view.env("ProgramFiles(x86)") {
-        steam_roots.push(format!(r"{p}\Steam"));
-    }
-    let mut libraries: Vec<String> = Vec::new();
-    for root in &steam_roots {
-        libraries.push(root.clone());
-        if let Some(t) = s
-            .view
-            .read_text(&format!(r"{root}\steamapps\libraryfolders.vdf"))
-        {
-            libraries.extend(
-                vdf_pairs(&t)
-                    .into_iter()
-                    .filter(|(k, _)| k == "path")
-                    .map(|(_, v)| v),
-            );
-        }
-    }
-    let mut seen = HashSet::new();
-    libraries.retain(|l| seen.insert(normalize(l)));
-    for lib in libraries {
-        let apps = format!(r"{lib}\steamapps");
-        for f in s.view.list_files(&apps) {
-            let lower = f.to_lowercase();
-            if !(lower.starts_with("appmanifest_") && lower.ends_with(".acf")) {
-                continue;
-            }
-            let Some(t) = s.view.read_text(&format!(r"{apps}\{f}")) else {
-                continue;
-            };
-            let pairs = vdf_pairs(&t);
-            let get = |k: &str| pairs.iter().find(|(pk, _)| pk == k).map(|(_, v)| v.clone());
-            if let (Some(name), Some(dir)) = (get("name"), get("installdir")) {
-                out.push((name, format!(r"{apps}\common\{dir}")));
-            }
-        }
-    }
-    // Epic Games Launcher: one JSON manifest per installed game.
-    if let Some(pd) = s.view.env("ProgramData") {
-        let dir = format!(r"{pd}\Epic\EpicGamesLauncher\Data\Manifests");
-        for f in s.view.list_files(&dir) {
-            if !f.to_lowercase().ends_with(".item") {
-                continue;
-            }
-            let Some(t) = s.view.read_text(&format!(r"{dir}\{f}")) else {
-                continue;
-            };
-            let Ok(v) = serde_json::from_str::<serde_json::Value>(&t) else {
-                continue;
-            };
-            let text = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
-            let (name, loc) = (text("DisplayName"), text("InstallLocation"));
-            if !name.is_empty() && !loc.is_empty() {
-                out.push((name, loc));
-            }
-        }
-    }
-    out
-}
-
 /// Whether a program that Windows remembers starting is itself an installer or
 /// updater, which says nothing about the app still being used.
 fn is_installer(program: &str) -> bool {
@@ -327,7 +218,7 @@ fn is_installer(program: &str) -> bool {
 /// Program names (exe files) in an installed app's folder and the folders
 /// directly inside it: apps often name their data folder after their program
 /// rather than their title.
-fn program_names(s: &Scan, dir: &str) -> Vec<String> {
+pub(crate) fn program_names(s: &Scan, dir: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut take = |d: &str| {
         for f in s.view.list_files(d) {
@@ -347,7 +238,7 @@ fn program_names(s: &Scan, dir: &str) -> Vec<String> {
     out
 }
 
-fn alive(s: &Scan) -> Alive {
+pub(crate) fn alive(s: &Scan) -> Alive {
     let mut a = Alive::default();
     let file_of = |a: &mut Alive, cmd: &str, app: Option<&str>| {
         if let CmdTarget::Path(p) = s.resolve(cmd) {
@@ -414,8 +305,11 @@ fn alive(s: &Scan) -> Alive {
             a.file(&expand_env(&e.path, &|n| s.view.env(n)), None);
         }
     }
-    for (game, dir) in launcher_games(s) {
-        let game = clean_app_name(&game);
+    for g in crate::launchers::games(s.view, &s.inv) {
+        if s.without.is_some_and(|r| r.app.id == g.id()) {
+            continue;
+        }
+        let (game, dir) = (clean_app_name(&g.name), g.dir);
         a.apps.insert(game.clone());
         a.name(&game, Some(&game));
         a.name(&name_from_path(&dir), Some(&game));
@@ -425,7 +319,8 @@ fn alive(s: &Scan) -> Alive {
     // there: the only trace of a portable app.
     let running = s.view.running_programs();
     let remembered = s.view.remembered_programs();
-    let windows = |p: &str| s.in_windows_dir(p);
+    // Windows' own programs, and those of an app that is looked past.
+    let windows = |p: &str| s.in_windows_dir(p) || s.past(p);
     for p in running.iter().flatten().filter(|p| !windows(p)) {
         a.file(p, None);
         a.name(&name_from_path(p), None);
@@ -455,7 +350,7 @@ fn alive(s: &Scan) -> Alive {
 }
 
 /// Where to look for leftover folders, from the environment.
-fn roots(s: &Scan) -> Vec<String> {
+pub(crate) fn roots(s: &Scan) -> Vec<String> {
     let env = |n: &str| s.view.env(n).filter(|v| !v.is_empty());
     let mut out: Vec<String> = Vec::new();
     for n in [
@@ -490,6 +385,16 @@ pub(crate) fn detect(s: &mut Scan) {
     user_keys(s, &alive);
 }
 
+/// Folders of Windows and common runtimes, which are never an app's own.
+pub(crate) fn is_system_dir(name: &str) -> bool {
+    let k = key(name);
+    SYSTEM_DIRS.contains(&k.as_str())
+        || k.starts_with("microsoft")
+        || k.starts_with("windows")
+        // Software identification tags (regid.YYYY-MM.domain), kept by installers.
+        || k.starts_with("regid")
+}
+
 fn folders(s: &mut Scan, alive: &Alive) {
     let today: String = residue_core::time::rfc3339(std::time::SystemTime::now())
         .chars()
@@ -509,14 +414,7 @@ fn folders(s: &mut Scan, alive: &Alive) {
         any = true;
         items += dirs.len();
         for d in dirs {
-            let k = key(&d.name);
-            if d.is_link
-                || SYSTEM_DIRS.contains(&k.as_str())
-                || k.starts_with("microsoft")
-                || k.starts_with("windows")
-                // Software identification tags (regid.YYYY-MM.domain), kept by installers.
-                || k.starts_with("regid")
-            {
+            if d.is_link || is_system_dir(&d.name) {
                 continue;
             }
             match alive.claim(Some(&d.path), &d.name) {
@@ -619,7 +517,7 @@ fn set_contents(f: &mut Finding, facts: Option<FolderFacts>) {
 }
 
 /// Whether a folder is under the user's AppData (Roaming, Local or LocalLow).
-fn in_appdata(s: &Scan, path: &str) -> bool {
+pub(crate) fn in_appdata(s: &Scan, path: &str) -> bool {
     let mut roots: Vec<String> = ["APPDATA", "LOCALAPPDATA"]
         .iter()
         .filter_map(|n| s.view.env(n))

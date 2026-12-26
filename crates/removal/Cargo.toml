@@ -16,3 +16,4 @@ serde_json.workspace = true
 residue-scan.workspace = true
 residue-winsys.workspace = true
 residue-winops.workspace = true
+windows = { workspace = true, features = ["Win32_System_SystemInformation"] }

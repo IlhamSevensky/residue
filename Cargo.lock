@@ -3830,6 +3830,7 @@ dependencies = [
  "residue-winsys",
  "serde",
  "serde_json",
+ "windows 0.101.0",
 ]
 
 [[package]]

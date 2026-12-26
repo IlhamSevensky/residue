@@ -1,9 +1,11 @@
 //! The Results screen: a report as cards per app, in sections per label.
 
-use residue_core::{EvidenceClass, EvidenceKind, Report, Target};
+use residue_core::app::RecordState;
+use residue_core::{EvidenceClass, EvidenceKind, Finding, Report, Target};
 use residue_scan::summary::{format_size, initials, kind_label, summarize};
 use slint::{Color, ModelRc, SharedString, VecModel};
 
+use crate::removal::Left;
 use crate::{AppCard, Column, Item, MainWindow, Section};
 
 fn level(c: EvidenceClass) -> i32 {
@@ -202,6 +204,164 @@ pub fn show_report(
     });
     app.set_app_count(s.groups.len() as i32);
     app.set_sections(ModelRc::new(VecModel::from(sections(cards))));
+    behind
+}
+
+/// What an item of an uninstalled app is called.
+fn item_name(f: &Finding) -> &'static str {
+    let install = f
+        .evidence
+        .iter()
+        .any(|e| e.kind == EvidenceKind::InstallFolder);
+    match &f.target {
+        Target::Folder { .. } if install => "Install folder",
+        Target::Folder { .. } => "App data folder",
+        _ => kind_label(f),
+    }
+}
+
+/// Turns what one app left into cards, one per item. Returns the finding behind
+/// each card, like [`show_report`].
+pub fn show_left_items(
+    app: &MainWindow,
+    left: &Left,
+    report: &Report,
+    blocked: &[Option<String>],
+) -> Vec<Vec<usize>> {
+    let name = &left.record.app.name;
+    let forced = matches!(
+        left.record.state,
+        RecordState::Gone {
+            without_uninstaller: true
+        }
+    );
+    let mut cards = Vec::new();
+    let mut behind = Vec::new();
+    for (i, f) in report.findings.iter().enumerate() {
+        let lvl = match &f.protected {
+            Some(_) => 3,
+            None => level(f.class),
+        };
+        let title = item_name(f);
+        let why: Vec<&str> = f.evidence.iter().map(|e| e.detail.as_str()).collect();
+        let size: SharedString = f.size_bytes.map(format_size).unwrap_or_default().into();
+        cards.push(AppCard {
+            id: i as i32,
+            app: title.into(),
+            ini: initials(title).into(),
+            tint: tint(title),
+            sub: f.target.display().into(),
+            size: size.clone(),
+            level: lvl,
+            items: ModelRc::new(VecModel::from(vec![Item {
+                kind: kind_label(f).into(),
+                path: f.target.display().into(),
+                reason: match &f.protected {
+                    Some(why) => format!("{why}."),
+                    None => format!("{}. {}", why.join(". "), f.verdict),
+                }
+                .into(),
+                size,
+                level: lvl,
+                id: i as i32,
+                folder: matches!(f.target, Target::Folder { .. }),
+                blocked: match (&f.protected, &blocked[i]) {
+                    (None, Some(why)) => why.into(),
+                    _ => SharedString::new(),
+                },
+            }])),
+            small: false,
+        });
+        behind.push(if f.protected.is_some() {
+            Vec::new()
+        } else {
+            vec![i]
+        });
+    }
+    let of =
+        |lvl: i32| -> Vec<AppCard> { cards.iter().filter(|c| c.level == lvl).cloned().collect() };
+    let parts = [
+        (
+            "Safe to remove",
+            if forced {
+                "Named by the app's own entry."
+            } else {
+                "Dead entries and the app's own folder."
+            },
+            0,
+        ),
+        (
+            "Likely leftovers",
+            "These hold the app's settings and data. Keep them if you plan to reinstall it.",
+            1,
+        ),
+        ("Possible leftovers", "These may contain your own files.", 2),
+        ("Protected", "Another installed app uses these.", 3),
+    ];
+    let sections: Vec<Section> = parts
+        .into_iter()
+        .map(|(title, note, lvl)| (title, note, lvl, of(lvl)))
+        .filter(|(.., mine)| !mine.is_empty())
+        .map(|(title, note, lvl, mine)| Section {
+            title: title.into(),
+            note: note.into(),
+            count: plural(mine.len(), "item", "items").into(),
+            level: lvl,
+            folded: false,
+            cols2: columns(&mine, 2),
+            cols3: columns(&mine, 3),
+            cols4: columns(&mine, 4),
+            cards: ModelRc::new(VecModel::from(mine)),
+        })
+        .collect();
+    let bytes: u64 = report
+        .findings
+        .iter()
+        .filter(|f| f.protected.is_none())
+        .filter_map(|f| f.size_bytes)
+        .sum();
+    app.set_app_eyebrow(
+        if forced {
+            format!("Remove {name} without its uninstaller")
+        } else {
+            format!("{name} was uninstalled")
+        }
+        .into(),
+    );
+    let (then, now) = left.freed;
+    let removed = then.saturating_sub(now);
+    app.set_freed_note(if forced || removed == 0 {
+        SharedString::new()
+    } else {
+        format!(
+            "The uninstaller removed {}. {} stayed behind.",
+            format_size(removed),
+            format_size(now)
+        )
+        .into()
+    });
+    app.set_total_suffix(if forced { "" } else { " left" }.into());
+    app.set_freed_share(removed as f32 / then.max(1) as f32);
+    let open = report
+        .findings
+        .iter()
+        .filter(|f| f.protected.is_none())
+        .count();
+    app.set_counts(
+        match open {
+            0 => "Nothing else can be removed here.".to_string(),
+            n => format!("{} can be moved to Quarantine.", plural(n, "item", "items")),
+        }
+        .into(),
+    );
+    app.set_total_mb(bytes as f32 / 1_048_576.0);
+    app.set_small_total(match bytes {
+        0 => plural(open, "item", "items").into(),
+        b if b < 1 << 20 => format_size(b).into(),
+        _ => Default::default(),
+    });
+    app.set_app_count(1);
+    app.set_sections(ModelRc::new(VecModel::from(sections)));
     behind
 }
 

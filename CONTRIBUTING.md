@@ -2,7 +2,8 @@
 
 This file explains how work flows through the repository and what a change needs
 before it can be released. Start with [`README.md`](README.md),
-[`docs/phase-1.md`](docs/phase-1.md) and [`docs/phase-2.md`](docs/phase-2.md).
+[`docs/phase-1.md`](docs/phase-1.md), [`docs/phase-2.md`](docs/phase-2.md) and
+[`docs/phase-3.md`](docs/phase-3.md).
 
 ## Branches and builds
 
@@ -69,7 +70,10 @@ To look at the Results screen without scanning (for example on Linux, or for
 screenshots), point the app at a saved report:
 `RESIDUE_PREVIEW_REPORT=path/to/scan.json cargo run -p residue-app`. Outside
 Windows the removal and Quarantine screens then work on made-up results and move
-nothing.
+nothing, and the Apps screens show made-up apps.
+
+Tests that uninstall something only use apps the test made itself, on a machine that is
+thrown away afterwards. Never point one at a real app.
 
 `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`
 and `cargo test --workspace` must pass. CI runs them on Linux (the crates that

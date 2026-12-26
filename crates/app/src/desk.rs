@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+use residue_core::app::AppRecord;
 use residue_core::{Finding, Target};
 use residue_removal::{Entry, OpError, Outcome, Picked, Removal, Scope, Watch};
 
@@ -15,12 +16,13 @@ pub struct Trouble {
 }
 
 pub trait Desk {
-    /// Why an item can only be viewed, or `None`.
-    fn blocked(&self, f: &Finding) -> Option<String>;
+    /// Why an item can only be viewed, or `None`. `app` is the uninstalled app
+    /// that left it, if that is how it was found.
+    fn blocked(&self, f: &Finding, app: Option<&AppRecord>) -> Option<String>;
     fn asks_for_admin(&self, t: &Target) -> bool;
     fn is_own_account(&self) -> bool;
     fn list(&self) -> Vec<Entry>;
-    fn remove(&self, picked: Vec<Picked>, watch: &dyn Watch) -> Outcome;
+    fn remove(&self, app: Option<&AppRecord>, picked: Vec<Picked>, watch: &dyn Watch) -> Outcome;
     fn restore(
         &self,
         r: &Removal,
@@ -47,8 +49,8 @@ pub fn desk() -> Box<dyn Desk> {
 
 #[cfg(windows)]
 impl Desk for residue_removal::Engine {
-    fn blocked(&self, f: &Finding) -> Option<String> {
-        self.blocked(f)
+    fn blocked(&self, f: &Finding, app: Option<&AppRecord>) -> Option<String> {
+        self.blocked_for(f, app)
     }
     fn asks_for_admin(&self, t: &Target) -> bool {
         self.asks_for_admin(t)
@@ -59,8 +61,8 @@ impl Desk for residue_removal::Engine {
     fn list(&self) -> Vec<Entry> {
         self.list()
     }
-    fn remove(&self, picked: Vec<Picked>, watch: &dyn Watch) -> Outcome {
-        self.remove(picked, watch)
+    fn remove(&self, app: Option<&AppRecord>, picked: Vec<Picked>, watch: &dyn Watch) -> Outcome {
+        self.remove_for(app, picked, watch)
     }
     fn restore(
         &self,
@@ -103,7 +105,7 @@ impl Desk for residue_removal::Engine {
 }
 
 #[cfg(not(windows))]
-mod fake {
+pub mod fake {
     //! Moves nothing. Items called "Busy" are in use, and restoring one called
     //! "Back" finds something at its old place.
 
@@ -125,7 +127,7 @@ mod fake {
         }
     }
 
-    fn pause() {
+    pub fn pause() {
         let ms = std::env::var("RESIDUE_PREVIEW_PACE")
             .ok()
             .and_then(|v| v.parse().ok())
@@ -134,12 +136,12 @@ mod fake {
     }
 
     impl Desk for Fake {
-        fn blocked(&self, f: &Finding) -> Option<String> {
+        fn blocked(&self, f: &Finding, app: Option<&AppRecord>) -> Option<String> {
             if let Some(why) = &f.protected {
                 return Some(format!("Protected: {why}."));
             }
             match &f.target {
-                Target::RegKey { key, .. } if key.split('\\').count() == 2 => {
+                Target::RegKey { key, .. } if app.is_none() && key.split('\\').count() == 2 => {
                     Some("Settings keys can only be viewed in this version.".into())
                 }
                 _ => None,
@@ -160,7 +162,7 @@ mod fake {
                 .map(Entry::Removal)
                 .collect()
         }
-        fn remove(&self, picked: Vec<Picked>, watch: &dyn Watch) -> Outcome {
+        fn remove(&self, _: Option<&AppRecord>, picked: Vec<Picked>, watch: &dyn Watch) -> Outcome {
             watch.phase(Phase::Checking);
             pause();
             let group = format!("g{}", HELD.lock().unwrap().len());
