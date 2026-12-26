@@ -971,7 +971,7 @@ fn a_setup_file_is_not_an_app_that_uses_the_folders() {
     pc.remembered = vec![usb.into()];
     assert_eq!(
         why(&leftovers(&pc, &config(), &known), &data),
-        Some("Used by another app".into())
+        Some("Used by Harbor.exe, a program you opened before".into())
     );
 }
 
@@ -1027,6 +1027,89 @@ fn a_second_look_finds_what_came_later() {
     let n = r.items.len();
     look_again(&pc, &config(), &mut r);
     assert_eq!(r.items.len(), n);
+}
+
+/// Settings for all users that no recording knows of are at least mentioned.
+#[test]
+fn settings_for_everyone_are_mentioned() {
+    let dir = format!(r"{PF}\Reel");
+    let mut pc = Pc::default().app("Pinecone Reel", &dir);
+    pc.uninstall[0].publisher = "Pinecone LLC".into();
+    let ours = [
+        r"SOFTWARE\Pinecone Reel",
+        r"SOFTWARE\WOW6432Node\Pinecone\Reel",
+    ];
+    let others = [
+        r"SOFTWARE\Pinecone\Other",
+        r"SOFTWARE\Reel",
+        r"SOFTWARE\Pinecone",
+    ];
+    pc.machine_keys = ours.iter().chain(&others).map(|k| k.to_string()).collect();
+    let mut r = record_app(&pc, &config(), &find(&pc, "Pinecone Reel"));
+    pc.uninstall.clear();
+    pc.remove_dir(&dir);
+    look_again(&pc, &config(), &mut r);
+    let left = leftovers(&pc, &config(), &gone(r));
+    let mut shown: Vec<String> = left.iter().map(|f| f.target.display()).collect();
+    shown.sort();
+    assert_eq!(shown, ours.map(|k| format!(r"HKLM\{k}")));
+    assert!(left.iter().all(|f| !f.would_preselect), "{left:#?}");
+}
+
+/// A folder that stays names who it stays for.
+#[test]
+fn the_reason_names_who_holds_a_folder() {
+    let data = format!(r"{ROAM}\Pinecone Reel");
+    let mut pc = Pc::default()
+        .app("Pinecone Reel", &format!(r"{PF}\Pinecone Reel"))
+        .app("Lumen", &format!(r"{PF}\Lumen"))
+        .file(&format!(r"{data}\settings.ini"));
+    pc.uninstall[0].publisher = "Pinecone, Inc.".into();
+    pc.uninstall[1].publisher = "Pinecone, Inc.".into();
+    let r = gone(record_app(&pc, &config(), &find(&pc, "Pinecone Reel")));
+    pc.remove_entry("Pinecone Reel");
+    pc.remove_dir(&format!(r"{PF}\Pinecone Reel"));
+    // Another app of the maker is still there, and says no more than that.
+    assert_eq!(
+        why(&leftovers(&pc, &config(), &r), &data).as_deref(),
+        Some("May be used by Lumen, which has the same maker")
+    );
+    // A service in the folder surely uses it.
+    let mut busy = pc.clone();
+    busy.services = vec![ServiceEntry {
+        name: "PineSync".into(),
+        display_name: "Pinecone Sync".into(),
+        image_path: format!(r"{data}\sync.exe"),
+        ..Default::default()
+    }];
+    assert_eq!(
+        why(&leftovers(&busy, &config(), &r), &data).as_deref(),
+        Some("Used by the service Pinecone Sync")
+    );
+    // With nobody left it is offered.
+    pc.remove_entry("Lumen");
+    pc.remove_dir(&format!(r"{PF}\Lumen"));
+    assert_eq!(why(&leftovers(&pc, &config(), &r), &data), None);
+}
+
+/// Windows can still list a small package after its app was deleted by hand.
+#[test]
+fn a_package_without_its_folder_holds_nothing() {
+    let dir = format!(r"{PF}\Harbor");
+    let menu = format!(r"{ROAM}\Microsoft\Windows\Start Menu\Programs");
+    let pc = Pc::default().file(&format!(r"{dir}\Harbor.exe"));
+    let mut pc = with_menu_package(pc, &dir);
+    pc.empty = vec![format!(r"{menu}\Harbor Merge")];
+    let listed = |pc: &Pc| {
+        let r = residue_scan::scan(pc, &config());
+        let it = r.findings.into_iter().find(
+            |f| matches!(&f.target, Target::Folder { path } if *path == format!(r"{menu}\Harbor Merge")),
+        );
+        it.map(|f| f.would_preselect)
+    };
+    assert_eq!(listed(&pc), None, "its programs are there");
+    pc.remove_dir(&dir);
+    assert_eq!(listed(&pc), Some(false));
 }
 
 #[test]

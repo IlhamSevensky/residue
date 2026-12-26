@@ -41,15 +41,35 @@ impl Descriptor {
         self.0
     }
 
-    /// Whether this program may set the owner that the descriptor names.
-    pub fn may_set_owner(&self) -> bool {
+    /// The owner it names, which points into this descriptor.
+    fn owner(&self) -> Result<Option<PSID>, OpError> {
         let mut owner = PSID::default();
         let mut by_default = Default::default();
+        // SAFETY: the descriptor is live, and so are the out pointers.
+        unsafe { GetSecurityDescriptorOwner(self.0, &mut owner, &mut by_default) }
+            .map_err(from_win)?;
+        Ok((!owner.0.is_null()).then_some(owner))
+    }
+
+    /// Whether this program may set the owner that the descriptor names.
+    pub fn may_set_owner(&self) -> bool {
+        self.owner().is_ok_and(crate::account::may_give_to)
+    }
+
+    /// Whether it names Windows' own account (SYSTEM) as the owner.
+    pub fn is_windows_own(&self) -> bool {
+        self.is_owner(WinLocalSystemSid)
+    }
+
+    fn is_owner(&self, who: WELL_KNOWN_SID_TYPE) -> bool {
         // SAFETY: the owner points into this descriptor, which outlives the check.
-        unsafe {
-            GetSecurityDescriptorOwner(self.0, &mut owner, &mut by_default).is_ok()
-                && crate::account::may_give_to((!owner.0.is_null()).then_some(owner))
-        }
+        let same = |o: PSID| unsafe { IsWellKnownSid(o, who) }.as_bool();
+        self.owner().is_ok_and(|o| o.is_some_and(same))
+    }
+
+    /// Whether this program could set that owner once it runs as administrator.
+    pub fn an_admin_may_set_owner(&self) -> bool {
+        self.may_set_owner() || self.is_owner(WinBuiltinAdministratorsSid)
     }
 }
 

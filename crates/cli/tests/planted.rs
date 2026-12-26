@@ -16,6 +16,12 @@ const RUN_NAME: &str = "ResidueTestTray";
 const ENTRY: &str = "ResidueTestApp";
 const KEPT_ENTRY: &str = "ResidueTestKept";
 const TASK: &str = "ResidueTestTask";
+/// One that belongs to Windows' own account, so Residue could not restore it.
+const FOREIGN_TASK: &str = "ResidueTestForeign";
+/// Runs once as Windows' own account, to hand it that task.
+const HELPER_TASK: &str = "ResidueTestHelper";
+/// One that signs in as a person, with a password only Windows knows.
+const ACCOUNT_SERVICE: &str = "ResidueTestAccountSvc";
 const OPEN_WITH: &str = r"Software\Classes\Applications\residuetestviewer.exe";
 const FILE_TYPE: &str = r"Software\Classes\ResidueTest.Document";
 const VENDOR_KEY: &str = r"Software\ResidueTestVendorZq";
@@ -44,13 +50,76 @@ impl Drop for Cleanup {
         let _ = hkcu.delete_subkey_all(VENDOR_KEY);
         let _ = std::fs::remove_dir_all(leftover_dir());
         let _ = std::fs::remove_file(start_menu_link());
-        let _ = Command::new("schtasks")
-            .args(["/Delete", "/TN", TASK, "/F"])
+        for t in [TASK, FOREIGN_TASK, HELPER_TASK] {
+            let _ = Command::new("schtasks")
+                .args(["/Delete", "/TN", t, "/F"])
+                .status();
+        }
+        let _ = Command::new("sc")
+            .args(["delete", ACCOUNT_SERVICE])
             .status();
         for e in [ENTRY, KEPT_ENTRY] {
             let _ = hkcu.delete_subkey_all(format!(r"{UNINSTALL}\{e}"));
         }
     }
+}
+
+fn sh(cmd: &str, args: &[&str]) -> String {
+    let out = Command::new(cmd).args(args).output().unwrap();
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    assert!(out.status.success(), "{cmd} {args:?}: {text}");
+    text
+}
+
+/// A task and a service whose program is gone, but that Residue would always
+/// refuse to move because it could not bring them back.
+fn plant_what_never_moves(missing_dir: &str) {
+    let system = ["/RU", "SYSTEM", "/SC", "ONSTART", "/F"];
+    let task = |name: &str, what: &str| {
+        let args = [&["/Create", "/TN", name, "/TR", what][..], &system].concat();
+        sh("schtasks", &args);
+    };
+    task(FOREIGN_TASK, &format!(r"{missing_dir}\updater.exe"));
+    let script = std::env::temp_dir().join("residue-planted-owner.ps1");
+    let done = std::env::temp_dir().join("residue-planted-owner.txt");
+    let _ = std::fs::remove_file(&done);
+    std::fs::write(
+        &script,
+        format!(
+            "$s = New-Object -ComObject Schedule.Service; $s.Connect(); $s.GetFolder('\\').GetTask('{FOREIGN_TASK}').SetSecurityDescriptor('O:SYG:SYD:(A;;FA;;;BA)(A;;FA;;;SY)', 0); 'done' | Out-File '{}'",
+            done.display()
+        ),
+    )
+    .unwrap();
+    task(
+        HELPER_TASK,
+        &format!(
+            "powershell -NoProfile -ExecutionPolicy Bypass -File {}",
+            script.display()
+        ),
+    );
+    sh("schtasks", &["/Run", "/TN", HELPER_TASK]);
+    for _ in 0..120 {
+        if done.exists() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+    assert!(done.exists(), "the task did not change hands");
+
+    let me = format!(r".\{}", std::env::var("USERNAME").unwrap());
+    let program = format!(r"{missing_dir}\svc.exe");
+    let args = [
+        "create",
+        ACCOUNT_SERVICE,
+        "binPath=",
+        &program,
+        "obj=",
+        &me,
+        "password=",
+        "made-up",
+    ];
+    sh("sc", &args);
 }
 
 #[test]
@@ -148,6 +217,8 @@ fn planted_leftovers_are_found() {
         .unwrap();
     assert!(made.success(), "could not make the test task");
 
+    plant_what_never_moves(missing_dir);
+
     let out = std::env::temp_dir().join("residue-planted-report.json");
     let status = Command::new(env!("CARGO_BIN_EXE_residue"))
         .args(["scan", "--out"])
@@ -183,6 +254,17 @@ fn planted_leftovers_are_found() {
         assert_eq!(f["class"], "proof", "{needle}: {f}");
         assert_eq!(f["target"]["kind"], kind, "{needle}: {f}");
         assert_eq!(f["would_preselect"], true, "{needle}: {f}");
+    }
+
+    // Listed, but never selected: a removal would skip them each time.
+    for (needle, why) in [
+        (FOREIGN_TASK, "belongs to another account"),
+        (ACCOUNT_SERVICE, "saved password"),
+    ] {
+        let f = find(needle).unwrap_or_else(|| panic!("planted {needle} not found"));
+        assert_eq!(f["would_preselect"], false, "{needle}: {f}");
+        let said = f["view_only"].as_str().unwrap_or_default();
+        assert!(said.contains(why), "{needle}: {f}");
     }
 
     let ft_f = find("ResidueTest.Document").expect("planted file type not found");

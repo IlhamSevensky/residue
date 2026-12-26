@@ -428,6 +428,35 @@ fn a_persons_key_stays_theirs() {
     assert_eq!(ops.capture(&t).unwrap(), saved);
 }
 
+/// Keys that Windows Installer made belong to Windows' own account, at any depth.
+#[test]
+fn a_key_of_windows_own_account_goes_back_to_it() {
+    if !allowed() {
+        return;
+    }
+    let ops = WindowsOps;
+    let k = TestKey::new(Hive::CurrentUser, RegView::Native64, "system");
+    let (t, slot) = (k.target(), Path::new("unused"));
+    ops.put_back(&t, &Saved::RegKey { key: odd_key() }, slot, false)
+        .unwrap();
+    let Saved::RegKey { mut key } = ops.capture(&t).unwrap() else {
+        panic!()
+    };
+    ops.take(&t, &Saved::RegKey { key: key.clone() }, slot)
+        .unwrap();
+    // The top key stays the administrators', the one inside is Windows'.
+    let inner = key.keys[0].sddl.take().unwrap();
+    let (_, rest) = inner.split_once("G:").unwrap();
+    key.keys[0].sddl = Some(format!("O:SYG:{rest}"));
+    let saved = Saved::RegKey { key };
+    ops.put_back(&t, &saved, slot, false).unwrap();
+    assert_eq!(ops.capture(&t).unwrap(), saved);
+    // The right to do that was only borrowed.
+    let k = TestKey::new(Hive::CurrentUser, RegView::Native64, "after");
+    ops.put_back(&k.target(), &Saved::RegKey { key: odd_key() }, slot, false)
+        .unwrap();
+}
+
 #[test]
 fn registry_permissions_and_half_removed_keys_come_back() {
     if !allowed() {
@@ -618,12 +647,20 @@ fn a_task_that_could_not_come_back_stays() {
         said = ops.capture(&t).map(|_| ());
     }
     let there = ops.present(&t).unwrap();
+    let known = residue_winops::never_moves(&t);
+    // An ordinary task of an administrator can go and come back.
+    let ordinary = Target::Task {
+        path: helper.clone(),
+    };
+    let fine = residue_winops::never_moves(&ordinary);
     run("schtasks", &["/delete", "/f", "/tn", &helper]);
     let xml = run("schtasks", &["/query", "/tn", &path, "/xml"]);
     run("schtasks", &["/delete", "/f", "/tn", &path]);
     assert!(there);
     let why = said.expect_err("its owner can't be set again").to_string();
     assert!(why.contains("belongs to another account"), "{why}");
+    // Known before anything is moved, so that it is never selected.
+    assert_eq!((known, fine), (Some(why), None));
 
     // One that an older Residue did move still comes back.
     let saved = Saved::Task {

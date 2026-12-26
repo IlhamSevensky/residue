@@ -763,6 +763,7 @@ pub fn look_again(view: &dyn SystemView, config: &ScanConfig, rec: &mut AppRecor
     data_folders(&s, &mut new, &names, &vendor);
     settings_keys(&s, &mut new, &names, &vendor);
     other_halves(&s, rec, &mut new);
+    settings_for_everyone(&s, rec, &names, &mut new);
     let covered = |t: &Target| {
         rec.items.iter().any(|i| match (&i.target, t) {
             (Target::Folder { path: have }, Target::Folder { path }) => {
@@ -825,6 +826,53 @@ fn other_halves(s: &Scan, rec: &AppRecord, new: &mut AppRecord) {
                 used_by: vec![],
                 contents: None,
             });
+        }
+    }
+}
+
+/// Settings for all users with the app's name: directly in `SOFTWARE`, or in the key
+/// of its maker. They are only shown; see `Reach::App` in residue-quarantine.
+fn settings_for_everyone(s: &Scan, rec: &AppRecord, names: &[String], new: &mut AppRecord) {
+    let app = clean_app_name(&rec.app.name);
+    let maker = clean_publisher(&rec.app.publisher);
+    let fine = |n: &str| {
+        key(n).len() >= 3
+            && !n.contains('\\')
+            && !is_generic_name(n)
+            && !is_system_dir(n)
+            && left_alone_by_name(n).is_none()
+    };
+    let mut paths = Vec::new();
+    if fine(&app) {
+        paths.push(app.clone());
+    }
+    if fine(&maker) {
+        // `Pinecone Reel` is often just `Reel` in the key of Pinecone.
+        let short = app
+            .get(..maker.len())
+            .filter(|start| start.eq_ignore_ascii_case(&maker))
+            .map(|start| app[start.len()..].trim());
+        let own = short.into_iter().chain([app.as_str()]);
+        let own = own.chain(names.iter().map(String::as_str));
+        paths.extend(own.filter(|n| fine(n)).map(|n| format!(r"{maker}\{n}")));
+    }
+    for path in paths {
+        for (view, path) in [
+            (RegView::Native64, format!(r"SOFTWARE\{path}")),
+            (RegView::Wow32, format!(r"SOFTWARE\WOW6432Node\{path}")),
+        ] {
+            if s.view.key_exists(Hive::LocalMachine, &path) == Some(true) {
+                new.add(RecordItem {
+                    target: Target::RegKey {
+                        hive: Hive::LocalMachine,
+                        view,
+                        key: path,
+                    },
+                    evidence: named_evidence(),
+                    used_by: vec![],
+                    contents: None,
+                });
+            }
         }
     }
 }
@@ -1028,8 +1076,7 @@ pub(crate) fn empty_menu_folders(s: &Scan, rec: &AppRecord) -> Vec<(String, Fold
     out
 }
 
-/// Other apps that use something on a record, by name.
-pub(crate) fn users_of(others: &crate::unclaimed::Alive, i: &RecordItem) -> Vec<String> {
+fn claim_on(others: &crate::unclaimed::Alive, i: &RecordItem) -> Option<Claim> {
     let claim = match &i.target {
         // Windows gives each Store app a data folder that is only its own.
         Target::Folder { path }
@@ -1043,18 +1090,34 @@ pub(crate) fn users_of(others: &crate::unclaimed::Alive, i: &RecordItem) -> Vec<
         // These point to exactly one program, which is the app's.
         _ => None,
     };
-    match claim {
+    // A folder with a very short name can't be told apart; the app's own entry
+    // named the install folder, so that one is fine.
+    claim.filter(|c| !matches!(c, Claim::Short) || !short_name(i))
+}
+
+/// Who else uses something on a record, by name.
+pub(crate) fn users_of(others: &crate::unclaimed::Alive, i: &RecordItem) -> Vec<String> {
+    match claim_on(others, i) {
         Some(Claim::App(a)) => vec![a],
-        // A folder with a very short name can't be told apart; the app's own
-        // entry named the install folder, so that one is fine.
-        Some(Claim::Other) if short_name(i) => vec![],
-        Some(Claim::Other) => vec!["another app".into()],
+        Some(Claim::Maker(a)) => vec![format!("{a}, which has the same maker")],
+        Some(Claim::Thing(what)) => vec![what],
+        Some(Claim::Short) => vec!["another app".into()],
         // Said in full, because the user can settle it.
         Some(Claim::Download(file)) => vec![format!(
             "{file} in Downloads. If that is only its setup file, delete it and look again"
         )],
         None => vec![],
     }
+}
+
+/// Why something on a record stays because of who else uses it.
+pub(crate) fn why_used(others: &crate::unclaimed::Alive, i: &RecordItem) -> Option<String> {
+    // The name of the maker alone doesn't show that the other app uses it.
+    let how = match claim_on(others, i)? {
+        Claim::Maker(_) => "May be used by",
+        _ => "Used by",
+    };
+    Some(format!("{how} {}", users_of(others, i).join(", ")))
 }
 
 fn short_name(i: &RecordItem) -> bool {

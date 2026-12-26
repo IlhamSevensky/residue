@@ -359,7 +359,15 @@ fn set_sddl(k: &Key, sddl: &str) -> Result<(), OpError> {
     // As administrator, a new key belongs to the administrators. The person whose
     // key it was gets it back, where Windows allows that.
     let (dac, own) = (DACL_SECURITY_INFORMATION, OWNER_SECURITY_INFORMATION);
-    if d.may_set_owner() && set(WRITE_DAC.0 | WRITE_OWNER.0, dac | own).is_ok() {
+    let both = || set(WRITE_DAC.0 | WRITE_OWNER.0, dac | own);
+    let done = if d.may_set_owner() {
+        both().is_ok()
+    } else {
+        // Windows Installer makes keys that belong to Windows' own account. An
+        // administrator may give those back, and nothing here gives to anyone else.
+        d.is_windows_own() && crate::account::with_restore_right(both).is_some_and(|r| r.is_ok())
+    };
+    if done {
         return Ok(());
     }
     set(WRITE_DAC.0, dac)

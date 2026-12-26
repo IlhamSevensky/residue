@@ -2,11 +2,13 @@
 
 use residue_quarantine::OpError;
 use windows::core::{GUID, PWSTR};
-use windows::Win32::Foundation::{LocalFree, HLOCAL};
+use windows::Win32::Foundation::{GetLastError, LocalFree, ERROR_NOT_ALL_ASSIGNED, HLOCAL};
 use windows::Win32::Security::Authorization::ConvertSidToStringSidW;
 use windows::Win32::Security::{
-    EqualSid, GetTokenInformation, TokenGroups, TokenUser, PSID, SID_AND_ATTRIBUTES, TOKEN_GROUPS,
-    TOKEN_INFORMATION_CLASS, TOKEN_QUERY, TOKEN_USER,
+    AdjustTokenPrivileges, EqualSid, GetTokenInformation, ImpersonateSelf, LookupPrivilegeValueW,
+    RevertToSelf, SecurityImpersonation, TokenGroups, TokenUser, PSID, SE_PRIVILEGE_ENABLED,
+    SE_RESTORE_NAME, SID_AND_ATTRIBUTES, TOKEN_ADJUST_PRIVILEGES, TOKEN_GROUPS,
+    TOKEN_INFORMATION_CLASS, TOKEN_PRIVILEGES, TOKEN_QUERY, TOKEN_USER,
 };
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::Threading::*;
@@ -87,6 +89,40 @@ pub(crate) fn may_give_to(owner: Option<PSID>) -> bool {
                 .iter()
                 .any(|x| x.Attributes & SE_GROUP_OWNER != 0 && EqualSid(x.Sid, owner).is_ok())
         })
+    }
+}
+
+/// Runs `f` while this thread, and only it, may give things back to any owner: a
+/// right administrators have, but that is off until it is asked for. `None`, without
+/// running `f`, when this program doesn't have it.
+pub(crate) fn with_restore_right<T>(f: impl FnOnce() -> T) -> Option<T> {
+    struct Back;
+    impl Drop for Back {
+        fn drop(&mut self) {
+            // SAFETY: ends what `ImpersonateSelf` began on this thread.
+            unsafe { RevertToSelf() }.expect("the thread keeps its own rights");
+        }
+    }
+    // SAFETY: the token is this thread's own copy; every pointer is to a live local.
+    unsafe {
+        ImpersonateSelf(SecurityImpersonation).ok()?;
+        let _back = Back;
+        let mut token = Default::default();
+        let rights = TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY;
+        OpenThreadToken(GetCurrentThread(), rights, true, &mut token).ok()?;
+        let token = Handle(token);
+        let mut on = TOKEN_PRIVILEGES {
+            PrivilegeCount: 1,
+            ..Default::default()
+        };
+        on.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+        LookupPrivilegeValueW(None, SE_RESTORE_NAME, &mut on.Privileges[0].Luid).ok()?;
+        AdjustTokenPrivileges(token.0, false, Some(&on), 0, None, None).ok()?;
+        // It also says yes when the account doesn't have the right.
+        if GetLastError() == ERROR_NOT_ALL_ASSIGNED {
+            return None;
+        }
+        Some(f())
     }
 }
 

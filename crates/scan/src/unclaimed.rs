@@ -7,7 +7,7 @@
 //! or publisher. Matching is deliberately generous: a false claim only hides a
 //! leftover, while a missed claim would offer a live app's data.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use residue_core::cmdline::CmdTarget;
 use residue_core::names::{clean_app_name, clean_publisher, name_from_entry, name_from_path};
@@ -158,30 +158,47 @@ pub(crate) fn key(name: &str) -> String {
 
 #[derive(Default)]
 pub(crate) struct Alive {
-    /// Normalized folders that hold something alive, with the installed app's
-    /// name when the path came from one.
-    paths: Vec<(String, Option<String>)>,
-    /// Normalized app and publisher names, with the installed app's name.
-    names: Vec<(String, Option<String>)>,
+    /// Normalized folders that hold something alive, and whose they are.
+    paths: Vec<(String, Holder)>,
+    /// Normalized app, publisher and program names, and whose they are.
+    names: Vec<(String, Holder)>,
     /// Names of settings keys that a recorded app made: only the very same name.
     recorded: Vec<(String, String)>,
     /// Names of the apps installed now, for owner history.
     apps: HashSet<String>,
     /// Names that claim only a folder or key of exactly that name: programs
     /// found on PATH and the tools in [`TOOL_DATA`].
-    exact: HashSet<String>,
+    exact: HashMap<String, Holder>,
     /// Programs in Downloads that were started before: name and file name.
     downloads: Vec<(String, String)>,
+}
+
+/// Who a name or a folder in the inventory comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Holder {
+    /// An installed app, by name.
+    App(String),
+    /// An installed app whose maker has the name: it says that the maker is still
+    /// here, not that this app uses the thing.
+    Maker(String),
+    /// Something else, in words that fit after "Used by".
+    Thing(String),
 }
 
 /// Why a folder counts as in use.
 pub(crate) enum Claim {
     /// An installed app uses it: remembered in the owner history.
     App(String),
+    /// It has the name of the maker of this installed app.
+    Maker(String),
+    /// Something else on this PC uses it or has its name, in words that fit after
+    /// "Used by".
+    Thing(String),
     /// Only a program in Downloads has this name. That can be the app's setup
     /// file or an app that is kept there. Its file name.
     Download(String),
-    Other,
+    /// Its name is too short to tell whose it is.
+    Short,
 }
 
 impl Alive {
@@ -191,36 +208,45 @@ impl Alive {
     pub(crate) fn recorded(&mut self, name: &str, app: &str) {
         self.recorded.push((key(name), app.to_string()));
     }
-    pub(crate) fn path(&mut self, p: &str, app: Option<&str>) {
+    pub(crate) fn path(&mut self, p: &str, by: &Holder) {
         let p = normalize(p.trim().trim_matches('"'));
         if p.len() > 3 {
-            self.paths.push((p, app.map(Into::into)));
+            self.paths.push((p, by.clone()));
         }
     }
-    fn file(&mut self, p: &str, app: Option<&str>) {
+    fn file(&mut self, p: &str, by: &Holder) {
         if let Some(dir) = parent(p.trim().trim_matches('"')) {
-            self.path(&dir, app);
+            self.path(&dir, by);
         }
     }
-    fn name(&mut self, n: &str, app: Option<&str>) {
+    fn name(&mut self, n: &str, by: &Holder) {
         let k = key(n);
         if k.len() >= 3 {
-            self.names.push((k, app.map(Into::into)));
+            self.names.push((k, by.clone()));
         }
     }
 
     /// Whether a folder or key called `name` (at `path`, for folders) is in use,
     /// and by which installed app when that is known.
     pub(crate) fn claim(&self, path: Option<&str>, name: &str) -> Option<Claim> {
-        let mut other = false;
+        // An installed app is the best answer, then what was found first.
+        let mut other: Option<Claim> = None;
+        let mut note = |by: &Holder| match by {
+            Holder::App(app) => Some(Claim::App(app.clone())),
+            Holder::Maker(app) => {
+                other.get_or_insert(Claim::Maker(app.clone()));
+                None
+            }
+            Holder::Thing(what) => {
+                other.get_or_insert(Claim::Thing(what.clone()));
+                None
+            }
+        };
         if let Some(p) = path {
             let p = normalize(p);
-            for (a, app) in &self.paths {
-                if is_within(a, &p) {
-                    match app {
-                        Some(app) => return Some(Claim::App(app.clone())),
-                        None => other = true,
-                    }
+            for (_, by) in self.paths.iter().filter(|(a, _)| is_within(a, &p)) {
+                if let Some(app) = note(by) {
+                    return Some(app);
                 }
             }
         }
@@ -229,21 +255,21 @@ impl Alive {
             return Some(Claim::App(app.clone()));
         }
         if k.len() < 3 {
-            return Some(Claim::Other); // too short to judge
+            return Some(Claim::Short);
         }
-        if self.exact.contains(&k) {
-            other = true;
-        }
-        for (n, app) in &self.names {
-            if alike(n, &k) {
-                match app {
-                    Some(app) => return Some(Claim::App(app.clone())),
-                    None => other = true,
-                }
+        let named = self.names.iter().filter(|(n, _)| alike(n, &k));
+        for by in self
+            .exact
+            .get(&k)
+            .into_iter()
+            .chain(named.map(|(_, by)| by))
+        {
+            if let Some(app) = note(by) {
+                return Some(app);
             }
         }
-        if other {
-            return Some(Claim::Other);
+        if other.is_some() {
+            return other;
         }
         let mut downloads = self.downloads.iter();
         downloads
@@ -302,9 +328,9 @@ pub(crate) fn program_names(s: &Scan, dir: &str) -> Vec<String> {
 
 pub(crate) fn alive(s: &Scan) -> Alive {
     let mut a = Alive::default();
-    let file_of = |a: &mut Alive, cmd: &str, app: Option<&str>| {
+    let file_of = |a: &mut Alive, cmd: &str, by: &Holder| {
         if let CmdTarget::Path(p) = s.resolve(cmd) {
-            a.file(&p, app);
+            a.file(&p, by);
         }
     };
     // Installed apps entries that are themselves leftovers (uninstaller and
@@ -327,75 +353,86 @@ pub(crate) fn alive(s: &Scan) -> Alive {
             .filter(|e| !dead.contains(&e.key.to_lowercase()))
         {
             let app = clean_app_name(&e.display_name);
-            let owner = (!app.is_empty() && !e.is_update).then_some(app.as_str());
-            if let Some(o) = owner {
-                a.apps.insert(o.to_string());
-            }
-            a.name(&app, owner);
+            let shown = if app.is_empty() { &e.key_name } else { &app };
+            let owner = if app.is_empty() || e.is_update {
+                Holder::Thing(shown.clone())
+            } else {
+                a.apps.insert(app.clone());
+                Holder::App(app.clone())
+            };
+            a.name(&app, &owner);
             // A publisher name says the vendor is still here, not which app.
-            a.name(&clean_publisher(&e.publisher), None);
-            a.path(&e.install_location, owner);
-            file_of(&mut a, &e.uninstall_string, owner);
-            file_of(&mut a, &e.quiet_uninstall_string, owner);
+            let maker = Holder::Maker(shown.clone());
+            a.name(&clean_publisher(&e.publisher), &maker);
+            a.path(&e.install_location, &owner);
+            file_of(&mut a, &e.uninstall_string, &owner);
+            file_of(&mut a, &e.quiet_uninstall_string, &owner);
         }
     }
+    let thing = |what: &str, name: &str| Holder::Thing(format!("the {what} {name}"));
     if let Ok(r) = &s.inv.run {
         for v in &r.items {
-            a.name(&v.name, None);
-            file_of(&mut a, &v.command, None);
+            let by = thing("startup entry", &v.name);
+            a.name(&v.name, &by);
+            file_of(&mut a, &v.command, &by);
         }
     }
     if let Ok(r) = &s.inv.services {
         for v in &r.items {
-            a.name(&clean_app_name(&v.display_name), None);
-            file_of(&mut a, &v.image_path, None);
-            file_of(&mut a, &v.service_dll, None);
+            let shown = Some(v.display_name.trim()).filter(|n| !n.is_empty());
+            let by = thing("service", shown.unwrap_or(&v.name));
+            a.name(&clean_app_name(&v.display_name), &by);
+            file_of(&mut a, &v.image_path, &by);
+            file_of(&mut a, &v.service_dll, &by);
         }
     }
     if let Ok(r) = &s.inv.shortcuts {
         for v in &r.items {
-            a.name(&clean_app_name(&name_from_path(&v.path)), None);
+            let name = name_from_path(&v.path);
+            let by = thing("shortcut", &name);
+            a.name(&clean_app_name(&name), &by);
             if v.place != ShortcutPlace::Desktop {
                 // Start menu folders are often named after the vendor.
                 if let Some(dir) = parent(&v.path) {
-                    a.name(&name_from_path(&dir), None);
+                    a.name(&name_from_path(&dir), &by);
                 }
             }
             let t = expand_env(&v.target, &|n| s.view.env(n));
             if !t.is_empty() {
-                a.file(&t, None);
+                a.file(&t, &by);
             }
         }
     }
     if let Ok(r) = &s.inv.tasks {
         for t in &r.items {
-            a.name(
-                &clean_app_name(t.path.rsplit('\\').next().unwrap_or("")),
-                None,
-            );
+            let name = t.path.rsplit('\\').next().unwrap_or("");
+            let by = thing("scheduled task", name);
+            a.name(&clean_app_name(name), &by);
             for p in &t.programs {
-                file_of(&mut a, &format!("\"{}\"", p.trim().trim_matches('"')), None);
+                file_of(&mut a, &format!("\"{}\"", p.trim().trim_matches('"')), &by);
             }
         }
     }
     if let Ok(r) = &s.inv.app_paths {
         for e in &r.items {
-            a.name(&name_from_entry(&e.exe_name, &e.path), None);
-            a.file(&expand_env(&e.path, &|n| s.view.env(n)), None);
+            let by = Holder::Thing(e.exe_name.clone());
+            a.name(&name_from_entry(&e.exe_name, &e.path), &by);
+            a.file(&expand_env(&e.path, &|n| s.view.env(n)), &by);
         }
     }
     // Folders that environment variables point to (PATH, ANDROID_HOME,
     // PIPX_HOME...) are in use while they exist.
     let windows_dir = s.view.env("SystemRoot");
-    let mut on_path: HashSet<String> = HashSet::new();
+    let mut on_path: HashMap<String, Holder> = HashMap::new();
     for (name, value) in s.view.env_vars() {
+        let by = thing("environment variable", &name);
         for part in value.split(';').map(str::trim).filter(|p| p.len() > 3) {
             if !residue_core::paths::is_drive_absolute(part)
                 || s.view.path_state(part) != residue_core::system::PathState::Exists
             {
                 continue;
             }
-            a.path(part, None);
+            a.path(part, &by);
             // Programs on PATH, outside Windows' own folder, by exact name.
             let in_windows = windows_dir.as_deref().is_some_and(|w| is_within(part, w));
             if name.eq_ignore_ascii_case("path") && !in_windows {
@@ -405,32 +442,37 @@ pub(crate) fn alive(s: &Scan) -> Alive {
                         .strip_suffix(".exe")
                         .or_else(|| lower.strip_suffix(".cmd"))
                     {
-                        on_path.insert(key(stem));
+                        let found = || Holder::Thing(format!("{f}, a command on this PC"));
+                        on_path.entry(key(stem)).or_insert_with(found);
                     }
                 }
             }
         }
     }
-    a.exact
-        .extend(on_path.iter().filter(|k| k.len() >= 3).cloned());
+    let long = on_path.iter().filter(|(k, _)| k.len() >= 3);
+    a.exact.extend(long.map(|(k, by)| (k.clone(), by.clone())));
     for g in crate::launchers::games(s.view, &s.inv) {
         if s.without.is_some_and(|r| r.app.id == g.id()) {
             continue;
         }
         let (game, dir) = (clean_app_name(&g.name), g.dir);
         a.apps.insert(game.clone());
-        a.name(&game, Some(&game));
-        a.name(&name_from_path(&dir), Some(&game));
-        a.path(&dir, Some(&game));
+        let by = Holder::App(game.clone());
+        a.name(&game, &by);
+        a.name(&name_from_path(&dir), &by);
+        a.path(&dir, &by);
     }
     crate::recorded::claim(s, &mut a);
     // A package whose programs are in an ordinary folder keeps that folder in use,
-    // unless it is a part of the app that is looked past.
+    // unless it is a part of the app that is looked past. Without that folder there
+    // is no app any more, though Windows still lists the package.
     for p in s.view.store_packages().unwrap_or_default() {
-        if let Some(dir) = p.external.as_deref().filter(|d| !s.past(d)) {
+        let there = |d: &&str| !s.past(d) && !crate::surely_missing(s.view, d);
+        if let Some(dir) = p.external.as_deref().filter(there) {
             let app = clean_app_name(&p.name);
-            a.path(dir, Some(&app));
-            a.name(&app, Some(&app));
+            let by = Holder::App(app.clone());
+            a.path(dir, &by);
+            a.name(&app, &by);
         }
     }
     // Programs running now, and programs this user started before that are still
@@ -440,8 +482,10 @@ pub(crate) fn alive(s: &Scan) -> Alive {
     // Windows' own programs, and those of an app that is looked past.
     let windows = |p: &str| s.in_windows_dir(p) || s.past(p);
     for p in running.iter().flatten().filter(|p| !windows(p)) {
-        a.file(p, None);
-        a.name(&name_from_path(p), None);
+        let file = residue_core::paths::file_name(p);
+        let by = Holder::Thing(format!("{file}, which is running"));
+        a.file(p, &by);
+        a.name(&name_from_path(p), &by);
     }
     // The very files that recordings know to be setups. Any other program in
     // Downloads can be an app that is kept there.
@@ -467,33 +511,51 @@ pub(crate) fn alive(s: &Scan) -> Alive {
                 a.downloads.push((key(&name), file));
             }
         } else {
-            a.file(p, None);
-            a.name(&name, None);
+            let file = residue_core::paths::file_name(p);
+            let by = Holder::Thing(format!("{file}, a program you opened before"));
+            a.file(p, &by);
+            a.name(&name, &by);
         }
     }
     // Every installed app's own folder: the names of the programs in it.
     let owned: Vec<(String, String)> = a
         .paths
         .iter()
-        .filter_map(|(p, app)| app.clone().map(|app| (p.clone(), app)))
+        .filter_map(|(p, by)| match by {
+            Holder::App(app) => Some((p.clone(), app.clone())),
+            _ => None,
+        })
         .collect();
     let mut looked = HashSet::new();
     for (dir, app) in owned {
         if !looked.insert(dir.clone()) {
             continue;
         }
+        let by = Holder::App(app);
         for program in program_names(s, &dir) {
-            a.name(&program, Some(&app));
+            a.name(&program, &by);
         }
     }
-    let env_names: Vec<String> = s.view.env_vars().iter().map(|(k, _)| key(k)).collect();
+    let env_names: Vec<(String, String)> = s
+        .view
+        .env_vars()
+        .into_iter()
+        .map(|(n, _)| (key(&n), n))
+        .collect();
     for (folder, owners) in TOOL_DATA {
-        let owned = owners
-            .iter()
-            .any(|o| on_path.contains(*o) || a.names.iter().any(|(n, _)| n.starts_with(o)))
-            || env_names.iter().any(|e| e.starts_with(folder));
-        if owned {
-            a.exact.insert((*folder).to_string());
+        let tool = owners.iter().find_map(|o| {
+            let named = a.names.iter().find(|(n, _)| n.starts_with(o));
+            on_path.get(*o).or(named.map(|(_, by)| by)).cloned()
+        });
+        let variable = env_names.iter().find(|(k, _)| k.starts_with(folder));
+        let set = variable.map(|(_, n)| thing("environment variable", n));
+        if let Some(by) = tool.or(set) {
+            // An app is only named for certain by its own name.
+            let by = match by {
+                Holder::App(app) | Holder::Maker(app) => Holder::Thing(app),
+                by => by,
+            };
+            a.exact.insert((*folder).to_string(), by);
         }
     }
     a
@@ -580,7 +642,7 @@ fn empty_start_menu_folders(s: &mut Scan, alive: &Alive) {
             if d.is_link
                 || residue_core::protect::is_windows_menu_folder(&d.name)
                 || is_system_dir(&d.name)
-                || matches!(used, Some(Claim::App(_) | Claim::Other))
+                || used.is_some_and(|c| !matches!(c, Claim::Download(_)))
             {
                 continue;
             }
@@ -661,7 +723,7 @@ fn folders(s: &mut Scan, alive: &Alive, progress: &dyn Fn(f32, &str)) {
                     s.history.record(&d.path, &app, &today);
                     continue;
                 }
-                Some(Claim::Other | Claim::Download(_)) => continue,
+                Some(_) => continue,
                 None => {}
             }
             let mut evidence = vec![Evidence {

@@ -9,7 +9,7 @@ use residue_core::*;
 
 use crate::apps::{
     any_installed, empty_menu_folders, empty_parents, guests, is_settings, list, programs_of,
-    shared_by_name, users_of,
+    shared_by_name, why_used,
 };
 use crate::unclaimed::alive;
 use crate::{Inventory, Scan, ScanConfig};
@@ -348,9 +348,7 @@ fn finding(
     f.size_bytes = contents.as_ref().filter(|c| c.complete).map(|c| c.bytes);
     f.contents = contents;
     // Who uses it now counts, not who did when the record was made.
-    let users = users_of(others, i);
-    let why = (!users.is_empty()).then(|| format!("Used by {}", users.join(", ")));
-    f.protected = protect::check(&f.target, &s.config.roots).or(why);
+    f.protected = protect::check(&f.target, &s.config.roots).or_else(|| why_used(others, i));
     Some(f.settle())
 }
 

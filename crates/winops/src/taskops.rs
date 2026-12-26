@@ -77,6 +77,35 @@ fn logon_type(def: &ITaskDefinition) -> Result<TASK_LOGON_TYPE, OpError> {
     Ok(logon)
 }
 
+pub(crate) const PASSWORD: &str = "It runs with a saved password, which Residue could not restore.";
+const OWNER: &str = "It belongs to another account, so Residue could not restore it.";
+
+fn needs_password(logon: TASK_LOGON_TYPE) -> bool {
+    logon == TASK_LOGON_PASSWORD || logon == TASK_LOGON_INTERACTIVE_TOKEN_OR_PASSWORD
+}
+
+/// Why [`capture`] would refuse this task every time, also as administrator. One
+/// that is only running right now is not meant.
+pub fn never_moves(path: &str) -> Result<Option<String>, OpError> {
+    with_service(|svc| {
+        let (_, task) = find(svc, path)?;
+        // SAFETY: plain COM calls.
+        let (def, sddl) = unsafe {
+            (
+                task.Definition().map_err(from_win)?,
+                task.GetSecurityDescriptor(7).map_err(from_win)?,
+            )
+        };
+        Ok(if needs_password(logon_type(&def)?) {
+            Some(PASSWORD.into())
+        } else if !Descriptor::parse(&plain(&sddl))?.an_admin_may_set_owner() {
+            Some(OWNER.into())
+        } else {
+            None
+        })
+    })
+}
+
 pub fn exists(path: &str) -> Result<bool, OpError> {
     with_service(|svc| match find(svc, path) {
         Ok(_) => Ok(true),
@@ -94,11 +123,8 @@ fn read(svc: &ITaskService, path: &str) -> Result<Saved, OpError> {
     // SAFETY: plain COM calls.
     unsafe {
         let def = task.Definition().map_err(from_win)?;
-        let logon = logon_type(&def)?;
-        if logon == TASK_LOGON_PASSWORD || logon == TASK_LOGON_INTERACTIVE_TOKEN_OR_PASSWORD {
-            return Err(OpError::Refused(
-                "It runs with a saved password, which Residue could not restore.".into(),
-            ));
+        if needs_password(logon_type(&def)?) {
+            return Err(OpError::Refused(PASSWORD.into()));
         }
         if task.State().map_err(from_win)? == TASK_STATE_RUNNING {
             return Err(OpError::Refused("The task is running right now.".into()));
@@ -108,9 +134,7 @@ fn read(svc: &ITaskService, path: &str) -> Result<Saved, OpError> {
         // Checked before the move: a task whose owner can't be set again would
         // not come back.
         if !Descriptor::parse(&plain(&sddl))?.may_set_owner() {
-            return Err(OpError::Refused(
-                "It belongs to another account, so Residue could not restore it.".into(),
-            ));
+            return Err(OpError::Refused(OWNER.into()));
         }
         Ok(Saved::Task {
             xml: plain(&task.Xml().map_err(from_win)?),

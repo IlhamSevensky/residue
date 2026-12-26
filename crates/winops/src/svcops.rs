@@ -80,6 +80,35 @@ fn builtin_account(account: &str) -> bool {
         || a.starts_with(r"nt service\")
 }
 
+/// Why a service with this account and type is refused every time.
+fn always_refused(account: &str, service_type: u32) -> Option<&'static str> {
+    if !builtin_account(account) {
+        Some(crate::taskops::PASSWORD)
+    } else if service_type & 0x40 != 0 {
+        // Per-user services are made by Windows from a template at each sign-in.
+        Some("Windows manages this service per user.")
+    } else {
+        None
+    }
+}
+
+/// Why [`capture`] would refuse this service every time. One that is only running
+/// right now is not meant.
+pub fn never_moves(name: &str) -> Result<Option<String>, OpError> {
+    let s = open(name, SERVICE_QUERY_CONFIG)?;
+    // SAFETY: as in `read`.
+    unsafe {
+        let mut need = 0u32;
+        let _ = QueryServiceConfigW(s.0, None, 0, &mut need);
+        let mut buf = vec![0u64; (need as usize).div_ceil(8)];
+        let cfg = buf.as_mut_ptr().cast::<QUERY_SERVICE_CONFIGW>();
+        QueryServiceConfigW(s.0, Some(cfg), need, &mut need).map_err(err)?;
+        let cfg = &*cfg;
+        let why = always_refused(&text(cfg.lpServiceStartName), cfg.dwServiceType.0);
+        Ok(why.map(String::from))
+    }
+}
+
 pub fn capture(name: &str) -> Result<Saved, OpError> {
     read(name).map(|s| Saved::Service {
         service: Box::new(s),
@@ -107,16 +136,8 @@ fn read(name: &str) -> Result<ServiceSnapshot, OpError> {
         QueryServiceConfigW(s.0, Some(cfg), need, &mut need).map_err(err)?;
         let cfg = &*cfg;
         let account = text(cfg.lpServiceStartName);
-        if !builtin_account(&account) {
-            return Err(OpError::Refused(
-                "It runs with a saved password, which Residue could not restore.".into(),
-            ));
-        }
-        // Per-user services are made by Windows from a template at each sign-in.
-        if cfg.dwServiceType.0 & 0x40 != 0 {
-            return Err(OpError::Refused(
-                "Windows manages this service per user.".into(),
-            ));
+        if let Some(why) = always_refused(&account, cfg.dwServiceType.0) {
+            return Err(OpError::Refused(why.into()));
         }
         let description = query2(&s, SERVICE_CONFIG_DESCRIPTION, |b| {
             text((*b.cast::<SERVICE_DESCRIPTIONW>()).lpDescription)

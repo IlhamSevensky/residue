@@ -27,6 +27,16 @@ use windows::Win32::Foundation::{
     ERROR_LOCK_VIOLATION, ERROR_PATH_NOT_FOUND, ERROR_SHARING_VIOLATION, WIN32_ERROR,
 };
 
+/// Why Residue would refuse to move this item every time, for a reason that lies in
+/// the item itself and not in the moment. `None` too when Windows doesn't say.
+pub fn never_moves(target: &Target) -> Option<String> {
+    match target {
+        Target::Task { path } => taskops::never_moves(path).ok()?,
+        Target::Service { name } => svcops::never_moves(name).ok()?,
+        _ => None,
+    }
+}
+
 /// Windows, for the quarantine store.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct WindowsOps;

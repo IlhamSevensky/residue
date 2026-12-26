@@ -1052,8 +1052,26 @@ mod fake {
                     "",
                 );
                 if let Some(f) = findings.last_mut() {
-                    f.protected = Some(format!("Used by {n} Player"));
+                    f.protected = Some(format!(
+                        "May be used by {n} Player, which has the same maker"
+                    ));
                 }
+                let mut task = Finding::new(
+                    Target::Task {
+                        path: format!(r"\{}\Updater", record.app.publisher),
+                    },
+                    n.clone(),
+                    EvidenceClass::Proof,
+                    90,
+                    vec![Evidence {
+                        kind: EvidenceKind::StartsAppProgram,
+                        detail: "Starts the app's program".into(),
+                    }],
+                    "Starts a program that was uninstalled.".into(),
+                );
+                task.view_only =
+                    Some("It belongs to another account, so Residue could not restore it.".into());
+                findings.push(task.settle());
             }
             for f in &mut findings {
                 if f.target.display().starts_with("HKLM") {

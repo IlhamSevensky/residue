@@ -52,9 +52,15 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   optional report field `view_only`), and `residue remove` passes over them.
 - An empty Start menu folder can be removed. It is only selected when the app whose
   shortcuts were in it was just uninstalled.
-- A scheduled task whose owner Residue couldn't set again is no longer moved, one that was
-  moved before can be restored, and a restored settings key belongs to the user again when
-  Residue runs as administrator.
+- A scheduled task whose owner Residue couldn't set again is no longer moved, and one that
+  was moved before can be restored. Such a task, and a service or task with a saved
+  password, is "View only" and never selected. A restored settings key belongs to the user
+  or to Windows again, at every level, when Residue runs as administrator.
+- The reason an item is protected names what holds it: the app, another app of the same
+  maker, or the service, task, shortcut or program.
+- Settings for all users that an uninstalled app left are listed without a recording too
+  (view only). A Store package whose app was deleted by hand no longer hides the app's
+  empty Start menu folder.
 - In that review only, an app's settings key under `HKCU\Software` and folders one level
   deeper (`AppData\<maker>\<app>`) can be moved to Quarantine. Neither is preselected.
 - `residue apps`, `uninstall` and `leftovers` commands, and `remove --app`.

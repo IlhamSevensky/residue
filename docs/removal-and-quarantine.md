@@ -39,7 +39,9 @@ machine to see what really happened.
 
 5. A scheduled task must have an owner that Residue can set again. Windows lets an
    administrator delete a task that belongs to Windows' own account, but not make it
-   again with that owner, so such a task stays.
+   again with that owner, so such a task stays. Neither can a task or service come back
+   that signs in with a saved password. The scan already marks these "View only", so
+   they are never selected.
 
 An item that fails a check is skipped with the reason. Files in use are never
 scheduled for the next restart.

@@ -11,7 +11,7 @@ use residue_core::system::{PathState, SystemView};
 use residue_core::*;
 
 use crate::apps::{any_installed, entry_id, list, AppList};
-use crate::unclaimed::{is_system_dir, left_alone_by_name, Alive};
+use crate::unclaimed::{is_system_dir, left_alone_by_name, Alive, Holder};
 use crate::{review, surely_missing, Inventory, Scan, ScanConfig};
 
 /// The start of the id of an app that is not in Installed apps.
@@ -68,9 +68,10 @@ pub(crate) fn claim(s: &Scan, a: &mut Alive) {
         }
         let app = clean_app_name(&r.app.name);
         a.app(&app);
+        let by = Holder::App(app.clone());
         for i in &r.items {
             match &i.target {
-                Target::Folder { path } | Target::File { path } => a.path(path, Some(&app)),
+                Target::Folder { path } | Target::File { path } => a.path(path, &by),
                 Target::RegKey { key, .. } => {
                     let mut parts = key.split('\\').filter(|p| !p.is_empty());
                     let top = parts

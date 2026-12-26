@@ -174,12 +174,16 @@ impl Engine {
         self.blocked_for(f, None)
     }
 
-    /// Notes which items are only listed, because Residue doesn't remove things of
-    /// their kind or in their place. `app` as in [`Engine::blocked_for`].
+    /// Notes which items are only listed: things of a kind or in a place Residue
+    /// doesn't remove, and tasks and services it could not restore. `app` as in [`Engine::blocked_for`].
     pub fn mark_view_only(&self, report: &mut Report, app: Option<&AppRecord>) {
         for f in report.findings.iter_mut().filter(|f| f.protected.is_none()) {
-            if let Err(e) = self.guard(&f.target, reach_of(app)) {
-                f.view_only = Some(e.to_string());
+            let why = match self.guard(&f.target, reach_of(app)) {
+                Err(e) => Some(e.to_string()),
+                Ok(()) => residue_winops::never_moves(&f.target),
+            };
+            if why.is_some() {
+                f.view_only = why;
                 f.would_preselect = false;
             }
         }
@@ -189,6 +193,9 @@ impl Engine {
     pub fn blocked_for(&self, f: &Finding, app: Option<&AppRecord>) -> Option<String> {
         if let Some(why) = &f.protected {
             return Some(format!("Protected: {why}."));
+        }
+        if f.view_only.is_some() {
+            return f.view_only.clone();
         }
         if let Err(e) = self.guard(&f.target, reach_of(app)) {
             return Some(e.to_string());

@@ -72,9 +72,17 @@ share is protected.
 | The empty Start menu folder that its shortcuts were in | Safe to remove | Yes |
 | Single files, settings for everyone (`HKLM`), folders outside the usual places | View only | Never |
 | Anything another installed app uses | Protected, with that app's name | Never |
+| Folders and settings with the name of a maker that another installed app has too | Protected, with that app's name | Never |
+| Tasks and services Residue could not restore | View only | Never |
 | Another app that the same setup installed, with its services, tasks and folders | Protected while that app is installed | Never |
 | What starts a program in a folder that stays | Protected | Never |
 | Names that many apps share: link types such as `mailto` or `tel`, `SquirrelTemp` | Protected | Never |
+
+A folder also stays while a service, scheduled task, shortcut, startup entry or running
+program uses it or has its name, and the reason says which one.
+
+Settings for everyone are looked up by name after the uninstall, also without a
+recording: `SOFTWARE\<app>` and `SOFTWARE\<maker>\<app>`, for 64-bit and 32-bit programs.
 
 A settings key under `HKCU\Software` can be moved to Quarantine here, and only here: in a
 normal scan it stays view-only. Folders one level deeper than a scan would touch
