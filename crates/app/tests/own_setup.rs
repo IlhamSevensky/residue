@@ -25,7 +25,7 @@ fn var(n: &str) -> PathBuf {
 }
 
 fn powershell(script: &str) -> String {
-    let out = Command::new("powershell")
+    let out = Command::new("pwsh")
         .args(["-NoProfile", "-Command", script])
         .output()
         .unwrap();
