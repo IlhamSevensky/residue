@@ -7,12 +7,18 @@ $had = @(& $list)
 if ($Tool -eq 'geek') {
   curl.exe -fsSL -o "$tmp\geek.zip" https://geekuninstaller.com/geek.zip; Expand-Archive "$tmp\geek.zip" "$tmp\geek"; $exe = "$tmp\geek\geek.exe"
 } else {
-  $id = @{ iobit = 'IObit.Uninstaller'; hibit = 'HiBitSoftware.HiBitUninstaller'; wise = 'WiseCleaner.WiseProgramUninstaller' }[$Tool]
-  foreach ($t in 1..3) { winget download --id $id -e --source winget -d "$tmp\$Tool" --accept-package-agreements --accept-source-agreements --disable-interactivity | Select-Object -Last 1; if (!$LASTEXITCODE) { break }; Start-Sleep 5 }
-  $setup = @(Get-ChildItem "$tmp\$Tool" -Filter *.exe)[0].FullName
+  $src = @{
+    iobit = 'https://cdn.iobit.com/dl/iobituninstaller.exe', 'EFFE8EEA77153B3CF544DFDD6F8C056B3E1FD726E7E067E1735E947963BBFEC7'
+    hibit = 'https://www.hibitsoft.ir/HiBitUninstaller/HiBitUninstaller-setup-4.0.10.exe', 'EF4F82968D2AB81E574D8CDDD433C66190947BA5D28CA83BEC8034D124A007DC'
+    wise = 'https://downloads.wisecleaner.com/soft/WPUSetup_3.2.7.271.exe', '38EB4C58EAC53AF4232702B77F4AE0F0D3BA6C2E179560E1F8853DCBCE43F2E1'
+  }[$Tool]
+  $setup = "$tmp\$Tool-setup.exe"; curl.exe -fsSL --retry 3 --max-time 120 -o $setup $src[0]
+  if ((Get-FileHash $setup).Hash -ne $src[1]) { throw 'another file than the one looked at' }
+  "$(Get-Date -Format T) downloaded"
   $args1 = $Tool -eq 'iobit' ? '/verysilent /norestart' : '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-'
   $p = Start-Process $setup $args1 -PassThru
   if (!$p.WaitForExit(90000)) { 'its setup is still open after 90 s'; See 'setup' -print }
+  "$(Get-Date -Format T) setup done"
   $exe = @(Get-ChildItem "${env:ProgramFiles(x86)}\IObit", "${env:ProgramFiles(x86)}\Wise", "$env:ProgramFiles\HiBit*", "${env:ProgramFiles(x86)}\HiBit*", "$env:ProgramFiles\IObit", "$env:ProgramFiles\Wise" -Recurse -Filter *.exe -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(IObitUninstaler|IObitUninstaller|HiBitUninstaller|WiseProgramUninstaller)\.exe$' })[0].FullName
 }
 "new in Installed apps: $((@(& $list) | Where-Object { $_ -notin $had }) -join '; ')"
