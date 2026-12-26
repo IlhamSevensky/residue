@@ -1,0 +1,76 @@
+name: Cloud test
+
+# Real apps on a throwaway Windows machine, with a screen recording. Started by
+# hand only, because Windows minutes count against the monthly Actions allowance.
+# It tests the app that CI already built, so nothing is compiled here.
+# See docs/cloud-tests.md.
+on:
+  workflow_dispatch:
+    inputs:
+      ci_run:
+        description: 'CI run whose build to test (empty: the newest green one on staging)'
+        required: false
+  push:
+    branches: ['wip/cloud-test']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency: cloud-test
+
+jobs:
+  windows:
+    name: Real apps (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Get the staging build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_RUN: ${{ inputs.ci_run }}
+        run: |
+          $run = $env:CI_RUN
+          if (!$run) { $run = gh run list --workflow ci.yml --branch staging --status success --limit 1 --json databaseId --jq '.[0].databaseId' }
+          "Testing the build of CI run $run" | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+          gh run download $run --name residue-staging-windows --dir dist
+      - name: Test
+        shell: pwsh
+        run: ./tests/cloud/run.ps1 -Dist dist -Out cloud-out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-test
+          path: cloud-out
+          retention-days: 14
+
+  results:
+    name: Publish the video and results
+    needs: windows
+    if: always() && needs.windows.result != 'cancelled' && needs.windows.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cloud-test
+          path: out
+      # One commit, replaced each time, so videos never pile up in the repository.
+      - name: Put them on the branch cloud-test-results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          echo "Run ${{ github.run_id }}" > run.txt
+          git init -q -b cloud-test-results
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -q -m "Cloud test results of run ${{ github.run_id }}"
+          git -c credential.helper='!f() { echo username=x; echo "password=$GH_TOKEN"; }; f' push -q -f "https://github.com/${{ github.repository }}" cloud-test-results

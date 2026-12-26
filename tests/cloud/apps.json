@@ -1,0 +1,84 @@
+{
+  "about": "Real apps for the cloud test, from their publishers, with the SHA-256 the publisher shows next to the download. All are open source (GPL or LGPL), which asks nothing of someone who only runs them.",
+  "apps": [
+    {
+      "id": "7zip",
+      "match": "7-?zip",
+      "name": "7-Zip",
+      "version": "26.06",
+      "installer": "its own .exe installer, all users",
+      "url": "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-x64.exe",
+      "sha256": "9b697f65ecc2d9b0152f5ee96d72dde522a7827690349d9307935dacf40f42ec",
+      "args": "/S",
+      "entry": "^7-Zip 26\\.06",
+      "folder": "C:\\Program Files\\7-Zip",
+      "run": "7zFM.exe",
+      "leave": "uninstall",
+      "silent": "/S"
+    },
+    {
+      "id": "vlc",
+      "match": "\\bvlc\\b|videolan",
+      "name": "VLC media player",
+      "version": "3.0.24",
+      "installer": "NSIS, all users",
+      "url": "https://download.videolan.org/pub/videolan/vlc/3.0.24/win64/vlc-3.0.24-win64.exe",
+      "sha256": "d711e1e1fe52052748c39080c7dce63f6b7e4c315efedf1774a3f1957b782ff3",
+      "args": "/L=1033 /S",
+      "entry": "^VLC media player",
+      "folder": "C:\\Program Files\\VideoLAN\\VLC",
+      "run": "vlc.exe",
+      "run_args": "--no-qt-privacy-ask --no-qt-updates-notif",
+      "leave": "uninstall",
+      "silent": "/S"
+    },
+    {
+      "id": "keepassxc",
+      "match": "keepassxc",
+      "name": "KeePassXC",
+      "version": "2.8.0",
+      "installer": "MSI (Windows Installer), all users",
+      "url": "https://github.com/keepassxreboot/keepassxc/releases/download/2.8.0/KeePassXC-2.8.0-x64.msi",
+      "sha256": "4f105af5ba780428718c8be5614cf95deceed5cb3b474a9bd624c5df81cec6e5",
+      "args": "msi",
+      "entry": "^KeePassXC",
+      "folder": "C:\\Program Files\\KeePassXC",
+      "run": "KeePassXC.exe",
+      "leave": "uninstall",
+      "silent": "msi"
+    },
+    {
+      "id": "winmerge",
+      "match": "winmerge|thingamahoochie",
+      "name": "WinMerge",
+      "version": "2.16.60",
+      "installer": "Inno Setup, all users",
+      "url": "https://github.com/WinMerge/winmerge/releases/download/v2.16.60/WinMerge-2.16.60-x64-Setup.exe",
+      "sha256": "ed01097f60b63b3e7d58b3036064c40f05504a47c23c231a1081142295815f7f",
+      "args": "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-",
+      "entry": "^WinMerge",
+      "folder": "C:\\Program Files\\WinMerge",
+      "run": "WinMergeU.exe",
+      "leave": "delete the program folder by hand"
+    },
+    {
+      "id": "notepadpp",
+      "match": "notepad\\+\\+",
+      "name": "Notepad++",
+      "version": "8.9.8.1",
+      "installer": "NSIS, all users",
+      "url": "https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v8.9.8.1/npp.8.9.8.1.Installer.x64.exe",
+      "sha256": "26f3bcced788fadbac4e7e577b430ea2ce6060cf3bcad993ef4612ecd7d743da",
+      "args": "/S",
+      "entry": "^Notepad\\+\\+",
+      "folder": "C:\\Program Files\\Notepad++",
+      "run": "notepad++.exe",
+      "leave": "keep"
+    }
+  ],
+  "recorder": {
+    "about": "FFmpeg records the screen. It is unzipped into the runner's temporary folder, not installed.",
+    "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-essentials_build.zip",
+    "sha256": "60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba"
+  }
+}
