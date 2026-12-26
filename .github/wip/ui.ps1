@@ -82,23 +82,20 @@ function Clean-Desk { try { Set-DisplayResolution -Width 1600 -Height 1000 -Forc
 Add-Type 'using System; using System.Runtime.InteropServices; public static class F { [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); }'
 # Only what is in the front window, to keep the log short.
 function See-Front($name) {
-  $h = [F]::GetForegroundWindow(); $r = New-Object U+RECT; [U]::GetWindowRect($h, [ref]$r) | Out-Null
+  $h = Own-Window; $r = New-Object U+RECT; [U]::GetWindowRect($h, [ref]$r) | Out-Null
   See $name
   "SCREEN $name, front: [$([U]::Cls($h))] '$([U]::Txt($h))' $($r.L),$($r.T)-$($r.R),$($r.B)"
   $script:seen | Where-Object { $_.x -ge $r.L - 2 -and $_.x2 -le $r.R + 8 -and $_.y -ge $r.T - 2 -and $_.y2 -le $r.B + 8 } | Sort-Object y, x | ForEach-Object { "  $($_.x),$($_.y) $($_.text)" }
 }
 function Keys($k) { [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -Milliseconds 700 }
 # Items of a real tree or list, with their ticks, when the program lets others read them.
-function Read-Tree($name) {
-  $h = [F]::GetForegroundWindow()
-  try {
-    foreach ($e in $AE::FromHandle($h).FindAll($TS::Descendants, $any)) {
-      $c = $e.Current; $ty = $c.ControlType.ProgrammaticName -replace 'ControlType.', ''
-      if ($ty -in 'TreeItem', 'ListItem', 'DataItem', 'CheckBox', 'RadioButton', 'Button') { $t = $null; $s = $e.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$t) ? " [$($t.Current.ToggleState)]" : ''; "  TREE $name $ty$s $($c.Name)" }
-    }
-  } catch { "  TREE failed: $_" }
+# The tool's own window that is asked for by $script:own (process name), else the front one.
+function Own-Window {
+  if ($script:own) { $w = @([U]::Tops() | Where-Object { (Get-Process -Id ([U]::Pid($_)) -ErrorAction SilentlyContinue).Name -match $script:own -and [U]::Cls($_) -notmatch 'tooltip|Shadow|TApplication|^Afx' } | Select-Object -First 1); if ($w) { return $w[0] } }
+  [F]::GetForegroundWindow()
 }
-function Front-Buttons { $h = [F]::GetForegroundWindow(); @([U]::Kids($h) | Where-Object { [U]::IsWindowVisible($_) } | ForEach-Object { $r = New-Object U+RECT; [U]::GetWindowRect($_, [ref]$r) | Out-Null; [pscustomobject]@{ h = $_; cls = [U]::Cls($_); text = ([U]::Txt($_) -replace '&', '' -replace '\s+', ' ').Trim(); on = [U]::IsWindowEnabled($_); x = [int](($r.L + $r.R) / 2); y = [int](($r.T + $r.B) / 2); w = $r.R - $r.L; ht = $r.B - $r.T } }) }
+function Read-Tree($name) { "  TREE of $name"; powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\tree.ps1" -Window ([long](Own-Window)) }
+function Front-Buttons { $h = Own-Window; @([U]::Kids($h) | Where-Object { [U]::IsWindowVisible($_) } | ForEach-Object { $r = New-Object U+RECT; [U]::GetWindowRect($_, [ref]$r) | Out-Null; [pscustomobject]@{ h = $_; cls = [U]::Cls($_); text = ([U]::Txt($_) -replace '&', '' -replace '\s+', ' ').Trim(); on = [U]::IsWindowEnabled($_); x = [int](($r.L + $r.R) / 2); y = [int](($r.T + $r.B) / 2); w = $r.R - $r.L; ht = $r.B - $r.T } }) }
 function Show-Buttons($name) { Front-Buttons | Where-Object { $_.text -or $_.cls -match 'Tree|List|Button' } | ForEach-Object { "  WIN $name [$($_.cls)] '$($_.text.Substring(0, [Math]::Min(70, $_.text.Length)))' $($_.x),$($_.y) $($_.w)x$($_.ht)$($_.on ? '' : ' off')" } }
 # Presses a button by its own text, wherever it is, else by what is read on the screen.
 function Press-It($re) {
