@@ -51,8 +51,12 @@ impl Uninstaller {
         if let Some(mut old) = self.records.load(&app.identity.id) {
             if old.origin != RecordOrigin::InstallRecording {
                 old.items.retain(|i| {
-                    let seen = EvidenceKind::CreatedDuringInstall;
-                    i.evidence.iter().any(|e| e.kind == seen)
+                    let seen = [
+                        EvidenceKind::CreatedDuringInstall,
+                        EvidenceKind::LinkedDuringInstall,
+                        EvidenceKind::AppearedDuringInstall,
+                    ];
+                    i.evidence.iter().any(|e| seen.contains(&e.kind))
                 });
             }
             record.take_over(old);

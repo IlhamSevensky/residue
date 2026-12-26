@@ -148,6 +148,8 @@ pub(crate) struct Alive {
     paths: Vec<(String, Option<String>)>,
     /// Normalized app and publisher names, with the installed app's name.
     names: Vec<(String, Option<String>)>,
+    /// Names of settings keys that a recorded app made: only the very same name.
+    recorded: Vec<(String, String)>,
     /// Names of the apps installed now, for owner history.
     apps: HashSet<String>,
     /// Names that claim only a folder or key of exactly that name: programs
@@ -163,7 +165,13 @@ pub(crate) enum Claim {
 }
 
 impl Alive {
-    fn path(&mut self, p: &str, app: Option<&str>) {
+    pub(crate) fn app(&mut self, name: &str) {
+        self.apps.insert(name.to_string());
+    }
+    pub(crate) fn recorded(&mut self, name: &str, app: &str) {
+        self.recorded.push((key(name), app.to_string()));
+    }
+    pub(crate) fn path(&mut self, p: &str, app: Option<&str>) {
         let p = normalize(p.trim().trim_matches('"'));
         if p.len() > 3 {
             self.paths.push((p, app.map(Into::into)));
@@ -197,6 +205,9 @@ impl Alive {
             }
         }
         let k = key(name);
+        if let Some((_, app)) = self.recorded.iter().find(|(n, _)| *n == k) {
+            return Some(Claim::App(app.clone()));
+        }
         if k.len() < 3 {
             return Some(Claim::Other); // too short to judge
         }
@@ -383,6 +394,7 @@ pub(crate) fn alive(s: &Scan) -> Alive {
         a.name(&name_from_path(&dir), Some(&game));
         a.path(&dir, Some(&game));
     }
+    crate::recorded::claim(s, &mut a);
     // Programs running now, and programs this user started before that are still
     // there: the only trace of a portable app.
     let running = s.view.running_programs();

@@ -48,7 +48,18 @@ rules, the check that no installed app uses it, and the allow-list again.
       "contents": { "bytes": 1300234240, "files": 812, "personal": 0, "cloud": 0, "complete": true }
     }
   ],
-  "not_read": []
+  "not_read": [],
+  "unconfirmed": [],
+  "installs": [
+    {
+      "started_at": "2026-12-20T09:00:00Z",
+      "finished_at": "2026-12-20T09:04:00Z",
+      "setup": "orbitcast-setup.exe",
+      "version": "4.2.0",
+      "complete": true
+    }
+  ],
+  "programs": ["C:\\Program Files\\Orbitcast\\orbitcast.exe"]
 }
 ```
 
@@ -58,10 +69,21 @@ rules, the check that no installed app uses it, and the allow-list again.
 | `app.source` | `classic`, `windows_installer`, `store`, `steam` or `epic` |
 | `state` | `installed`; `uninstalling` (started, its end not seen yet); `awaiting_restart` with `booted_at`; `gone` with `without_uninstaller` |
 | `items[].target` | The same `Target` as in a scan report: `file`, `folder`, `shortcut`, `reg_key`, `reg_value`, `service` or `task` |
-| `items[].evidence` | Why it is the app's. Kinds for records: `uninstall_entry`, `install_folder`, `starts_app_program`, `named_after_app`, `created_during_install` |
+| `items[].evidence` | Why it is the app's. Kinds for records: `uninstall_entry`, `install_folder`, `starts_app_program`, `named_after_app`, `created_during_install`, `linked_during_install` (uses something that the installer made), `appeared_during_install` (new, but nobody saw who made it) |
 | `items[].used_by` | Other installed apps that use it as well |
 | `items[].contents` | What a folder held when the record was made |
 | `not_read` | Sources that could not be read, in plain words |
+| `unconfirmed` | Optional. Items that were new during a recorded installation, but not seen being made by it. Never the app's own |
+| `installs` | Optional. The recorded installations and updates, oldest first. An app with at least one counts as recorded |
+| `programs` | Optional. Programs in the recorded folders. For a `RECORDED:` app they tell whether it is still there |
+
+## What it proves
+
+`install_folder`, `starts_app_program` and `uninstall_entry` come from the app's own
+entries. `created_during_install`, `linked_during_install` and
+`appeared_during_install` come from a recording, which can be wrong about a thing, so
+on their own they are at most a "Likely leftover". See
+[`install-recording.md`](install-recording.md).
 
 ## Rules for writers
 

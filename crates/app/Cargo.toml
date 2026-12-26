@@ -14,6 +14,7 @@ path = "src/main.rs"
 residue-core.workspace = true
 residue-scan.workspace = true
 residue-removal.workspace = true
+residue-record.workspace = true
 serde_json.workspace = true
 slint = { version = "=1.19.1", features = ["raw-window-handle-06", "unstable-winit-030"] }
 raw-window-handle = "=0.6.2"

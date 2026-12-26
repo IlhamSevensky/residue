@@ -293,6 +293,50 @@ pub fn ask_save_path(
     Some(folder.join(name))
 }
 
+/// Asks for a setup program or package, with Windows' own Open dialog, which
+/// starts in the folder that was used last. None when it is cancelled.
+#[cfg(windows)]
+pub fn ask_setup_file(app: &MainWindow) -> Option<std::path::PathBuf> {
+    use windows::core::{HSTRING, PCWSTR};
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::System::Com::*;
+    use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+    use windows::Win32::UI::Shell::*;
+    let owner = hwnd(app).map(|h| HWND(h as _));
+    // SAFETY: COM calls on this (UI) thread; every string outlives its call.
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let dialog: IFileOpenDialog =
+            CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let name = HSTRING::from("Setup files (*.exe, *.msi)");
+        let pattern = HSTRING::from("*.exe;*.msi");
+        let types = [COMDLG_FILTERSPEC {
+            pszName: PCWSTR(name.as_ptr()),
+            pszSpec: PCWSTR(pattern.as_ptr()),
+        }];
+        let _ = dialog.SetFileTypes(&types);
+        let _ = dialog.SetTitle(&HSTRING::from("Choose the setup file"));
+        // A folder of its own memory, apart from where reports are saved.
+        let _ = dialog.SetClientGuid(&windows::core::GUID::from_u128(
+            0x5b1e_0c3a_6f0d_4d27_9a52_31c7_8e44_a1f6,
+        ));
+        if let Ok(opts) = dialog.GetOptions() {
+            let _ = dialog.SetOptions(opts | FOS_FILEMUSTEXIST | FOS_FORCEFILESYSTEM);
+        }
+        dialog.Show(owner).ok()?;
+        let item = dialog.GetResult().ok()?;
+        let raw = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let path = raw.to_string().ok();
+        CoTaskMemFree(Some(raw.0 as _));
+        path.map(std::path::PathBuf::from)
+    }
+}
+
+#[cfg(not(windows))]
+pub fn ask_setup_file(_app: &MainWindow) -> Option<std::path::PathBuf> {
+    Some(r"Harbor Sketch Setup.exe".into())
+}
+
 /// Opens the folder in File Explorer with the file selected. Goes through the
 /// shell, not `explorer /select,...`: a path with a space (such as
 /// "Residue Staging") made that argument unreadable and Explorer opened

@@ -18,11 +18,16 @@ pub fn rfc3339(t: SystemTime) -> String {
     )
 }
 
+/// Seconds since 1970 of an RFC 3339 time.
+pub fn seconds(t: &str) -> Option<i64> {
+    let n = |a: usize, b: usize| t.get(a..b)?.parse::<i64>().ok();
+    let days = days_from_civil(n(0, 4)?, n(5, 7)?, n(8, 10)?);
+    Some(days * 86_400 + n(11, 13)? * 3600 + n(14, 16)? * 60 + n(17, 19)?)
+}
+
 /// Whole days from an RFC 3339 time to `now`; 0 for a time in the future.
 pub fn days_since(then: &str, now: SystemTime) -> Option<u32> {
-    let n = |a: usize, b: usize| then.get(a..b)?.parse::<i64>().ok();
-    let days = days_from_civil(n(0, 4)?, n(5, 7)?, n(8, 10)?);
-    let secs = days * 86_400 + n(11, 13)? * 3600 + n(14, 16)? * 60 + n(17, 19)?;
+    let secs = seconds(then)?;
     let now = now.duration_since(UNIX_EPOCH).ok()?.as_secs() as i64;
     Some(((now - secs).max(0) / 86_400) as u32)
 }

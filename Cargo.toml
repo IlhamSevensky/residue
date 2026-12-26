@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/scan", "crates/winsys", "crates/quarantine", "crates/winops", "crates/removal", "crates/cli", "crates/app"]
+members = ["crates/core", "crates/record", "crates/scan", "crates/winsys", "crates/quarantine", "crates/winops", "crates/removal", "crates/cli", "crates/app"]
 
 [workspace.package]
 version = "0.0.0"
@@ -11,6 +11,7 @@ publish = false
 [workspace.dependencies]
 residue-core = { path = "crates/core" }
 residue-scan = { path = "crates/scan" }
+residue-record = { path = "crates/record" }
 residue-winsys = { path = "crates/winsys" }
 residue-quarantine = { path = "crates/quarantine" }
 residue-winops = { path = "crates/winops" }

@@ -15,5 +15,6 @@ pub mod paths;
 pub mod protect;
 pub mod system;
 pub mod time;
+pub mod trace;
 
 pub use model::*;

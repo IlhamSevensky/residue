@@ -21,7 +21,7 @@ mod helper;
 #[cfg(windows)]
 mod uninstaller;
 #[cfg(windows)]
-pub use engine::{fresh_scan, Engine, Problem};
+pub use engine::{fresh_scan, recordings, Engine, Problem};
 #[cfg(windows)]
 pub use helper::{run_if_helper, HELPER_ARG};
 #[cfg(windows)]
