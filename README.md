@@ -40,6 +40,8 @@ shortcuts and registry entries that point to nothing. Residue
 - **records an installation**, when you ask it to, so it knows later what belongs to that
   app instead of guessing.
 
+The app speaks English and Indonesian.
+
 It is not a "PC booster": it doesn't tune Windows or promise a faster PC. It shows how much
 space the caches of developer tools take, and what part of a folder is cache, but never
 selects them for you.
@@ -221,6 +223,7 @@ without scanning, run the app with `RESIDUE_PREVIEW_REPORT=docs/sample-report.js
 | `crates/winops` | The only crate that changes the machine |
 | `crates/removal` | Checks again, picks the quarantine, runs the administrator helper, uninstalls an app |
 | `crates/record` | Install recording: before and after, who made what, the listener |
+| `crates/text` | What the app says, in English and Indonesian |
 | `crates/cli` | The command line (`residue-cli.exe`) |
 | `crates/app` | The app (`residue.exe`): Slint UI, Mica, icon |
 

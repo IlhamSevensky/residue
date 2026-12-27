@@ -1,6 +1,7 @@
 //! Selecting, removing, restoring and deleting: what the window's buttons do.
 //! Everything that can take a while runs on a thread of its own.
 
+use residue_text::tr;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -20,8 +21,9 @@ mod quarantine;
 mod selection;
 
 pub use closing::{ask_to_stop, is_busy, keeps_open};
+pub use details::personal_files;
 pub use moving::kind_of;
-pub use quarantine::{day, tidy, when};
+pub use quarantine::{tidy, when};
 pub use selection::{can_still_move, merge, was_cut_off};
 
 use closing::{stop, Doing};
@@ -63,6 +65,8 @@ struct State {
     entries: Vec<Entry>,
     details: Option<usize>,
     skipped: Vec<Picked>,
+    /// The last removal, as its screen shows it.
+    done: Option<moving::Done>,
     last_group: Option<String>,
     conflict_copy: Option<PathBuf>,
     /// How many items of the restore at hand are back, and how many were asked for.
@@ -75,6 +79,17 @@ thread_local! {
 
 fn with<T>(f: impl FnOnce(&mut State) -> T) -> T {
     STATE.with(|s| f(&mut s.borrow_mut()))
+}
+
+/// Writes every text of these screens again, in the language of now.
+pub fn say_again(app: &MainWindow) {
+    app.set_notice(SharedString::new());
+    let done = with(|s| s.done.take());
+    if let Some(done) = done {
+        moving::show_done(app, &done);
+        with(|s| s.done = Some(done));
+    }
+    refresh(app);
 }
 
 pub fn last_report() -> Option<Report> {
@@ -171,10 +186,10 @@ pub fn connect(app: &MainWindow) {
             refresh(app);
             problem(
                 app,
-                "Couldn't save this.",
+                tr!("Couldn't save this."),
                 saved,
-                &format!(
-                    "{} is ignored and won't appear in later scans.",
+                tr!(
+                    "{0} is ignored and won't appear in later scans.",
                     f.app_guess
                 ),
             );
@@ -280,7 +295,7 @@ pub fn connect(app: &MainWindow) {
             app,
             Doing::Deleting,
             0,
-            "Deleting…",
+            tr!("Deleting…"),
             move |note| match &entry {
                 Entry::Removal(r) => desk().delete(r, note),
                 Entry::Damaged { scope, batch, .. } => desk().discard(*scope, batch, note),
@@ -294,9 +309,9 @@ pub fn connect(app: &MainWindow) {
                 }
                 problem(
                     app,
-                    "Couldn't delete everything.",
+                    tr!("Couldn't delete everything."),
                     r,
-                    "Deleted permanently.",
+                    tr!("Deleted permanently."),
                 )
             },
         )
@@ -332,9 +347,9 @@ pub fn connect(app: &MainWindow) {
                 app,
                 Doing::Restoring,
                 0,
-                "",
+                String::new(),
                 move |note| desk().settle(&r, note),
-                |app, r| problem(app, "Couldn't update the record.", r, ""),
+                |app, r| problem(app, tr!("Couldn't update the record."), r, String::new()),
             );
         }
     });

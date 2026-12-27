@@ -1,0 +1,12 @@
+// The choice of language, in setup and in About.
+
+import { ComboBox } from "std-widgets.slint";
+import { Ui } from "theme.slint";
+
+export component LanguageBox inherits ComboBox {
+    width: 180px;
+    accessible-label: @tr("Language");
+    model: Ui.languages;
+    current-index: Ui.language;
+    selected => { Ui.speak(self.current-index); }
+}

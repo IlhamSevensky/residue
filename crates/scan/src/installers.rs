@@ -103,13 +103,12 @@ pub(crate) fn package_cache(s: &mut Scan, msi: Option<&HashSet<String>>) {
                 "Empty folder that a setup left in the Package Cache.".to_string(),
             )
         } else {
-            let file = what
-                .as_deref()
-                .map(|f| format!(" ({f})"))
-                .unwrap_or_default();
             (
                 Evidence::new(EvidenceKind::Unclaimed, "No installed app and no registered product refers to it"),
-                format!("Setup files{file} kept to repair or uninstall an app that is no longer installed."),
+                match what {
+                    Some(file) => format!("Setup files ({file}) kept to repair or uninstall an app that is no longer installed."),
+                    None => "Setup files kept to repair or uninstall an app that is no longer installed.".into(),
+                },
             )
         };
         let mut f = Finding::new(

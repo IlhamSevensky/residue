@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/record", "crates/scan", "crates/winsys", "crates/quarantine", "crates/winops", "crates/removal", "crates/cli", "crates/app"]
+members = ["crates/text", "crates/core", "crates/record", "crates/scan", "crates/winsys", "crates/quarantine", "crates/winops", "crates/removal", "crates/cli", "crates/app"]
 
 [workspace.package]
 version = "0.0.0"
@@ -9,6 +9,7 @@ license = "MIT"
 publish = false
 
 [workspace.dependencies]
+residue-text = { path = "crates/text" }
 residue-core = { path = "crates/core" }
 residue-scan = { path = "crates/scan" }
 residue-record = { path = "crates/record" }

@@ -10,6 +10,10 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
 ## [Unreleased]
 
 ### Added
+- The app and its setup speak English and Indonesian. English is the default; the choice is
+  made in setup or in About and kept in `settings.json` (`language`). Reports, records and
+  the command line stay in English. Texts live in a new crate, `residue-text`; see
+  `docs/translating.md`. Each line of `whats-new.json` now has a text for each language.
 - Residue's own setup, in its own look (see `docs/installing.md`). It installs to a folder
   that only administrators can change, in Program Files or in another folder or drive;
   FAT32, exFAT, network and removable drives are refused with the reason. A newer version

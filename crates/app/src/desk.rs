@@ -271,10 +271,7 @@ pub mod fake {
                     "Made by a newer version of Residue. Update Residue to restore it.",
                     true,
                 )),
-                Some(_) => Some(damaged(
-                    "The record of this removal was changed outside Residue.",
-                    false,
-                )),
+                Some(_) => Some(damaged("The record was changed outside Residue.", false)),
                 None => None,
             };
             made.chain(odd).collect()

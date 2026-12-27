@@ -19,7 +19,9 @@ has branches, format versions, changelog and releases.
   writes the undo record first. `scan` and `winsys` read only.
 - Every fault gets a test that fails without the fix. Never skip or loosen a test to get a
   green run.
-- Everything in the repository is in English. App, people and company names in code,
+- Everything in the repository is in English, except the app's texts in its other
+  languages. Every text that people see is in English and Indonesian: see
+  [docs/translating.md](docs/translating.md). App, people and company names in code,
   tests, pictures and docs are made up (Zephyr, Orbit, `C:\Users\Ann`).
 - This repository is public. Don't describe a security hole in a commit, issue or log
   before its fix is on `staging`. Reports go through [SECURITY.md](SECURITY.md).
@@ -31,7 +33,7 @@ has branches, format versions, changelog and releases.
 
 ```sh
 cargo fmt --all --check
-cargo test -p residue-core -p residue-scan -p residue-quarantine -p residue-removal -p residue-record --locked
+cargo test -p residue-core -p residue-scan -p residue-quarantine -p residue-removal -p residue-record -p residue-text --locked
 ```
 
 Those crates run anywhere. For the rest:

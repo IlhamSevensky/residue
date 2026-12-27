@@ -1,5 +1,7 @@
 //! Small helpers for talking to the window that Slint generates.
 
+use residue_core::Target;
+use residue_text::tr;
 use slint::{ModelRc, SharedString, VecModel};
 
 /// Answers a callback of the window: `on!(app, pick.on_toggle, |app, i| toggle(app, i))`.
@@ -24,4 +26,18 @@ pub fn list<T: Clone + 'static>(items: impl IntoIterator<Item = T>) -> ModelRc<T
 /// A list of lines for the window.
 pub fn lines<T: Into<SharedString>>(lines: impl IntoIterator<Item = T>) -> ModelRc<SharedString> {
     list(lines.into_iter().map(Into::into))
+}
+
+/// What went wrong, in the language of the app.
+pub fn said(why: &impl std::fmt::Display) -> String {
+    residue_text::show(&why.to_string())
+}
+
+/// Where something is, as the lists show it. A path is the same in every language.
+pub fn place(target: &Target) -> String {
+    match target {
+        Target::Service { name } => tr!("Service {0}", name),
+        Target::Task { path } => tr!("Task {0}", path),
+        _ => target.display(),
+    }
 }

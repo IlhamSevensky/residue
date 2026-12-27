@@ -3,6 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
+#[cfg(windows)]
+use residue_text::tr;
 use slint::ComponentHandle;
 
 use crate::MainWindow;
@@ -296,8 +298,8 @@ mod dialog {
 #[cfg(windows)]
 pub fn ask_save_path(app: &MainWindow, folder: &Path, name: &str) -> Option<PathBuf> {
     use windows::Win32::UI::Shell::{FileSaveDialog, FOS_OVERWRITEPROMPT};
-    dialog::Dialog::new(&FileSaveDialog, "Export report", FOS_OVERWRITEPROMPT)?
-        .only("JSON report (*.json)", "*.json")
+    dialog::Dialog::new(&FileSaveDialog, &tr!("Export report"), FOS_OVERWRITEPROMPT)?
+        .only(&tr!("JSON report (*.json)"), "*.json")
         .named(name, "json")
         .starting_in(folder, false)
         .ask(app)
@@ -313,11 +315,15 @@ pub fn ask_save_path(_app: &MainWindow, folder: &Path, name: &str) -> Option<Pat
 #[cfg(windows)]
 pub fn ask_setup_file(app: &MainWindow) -> Option<PathBuf> {
     use windows::Win32::UI::Shell::{FileOpenDialog, FOS_FILEMUSTEXIST};
-    dialog::Dialog::new(&FileOpenDialog, "Choose the setup file", FOS_FILEMUSTEXIST)?
-        .only("Setup files (*.exe, *.msi)", "*.exe;*.msi")
-        // A folder of its own memory, apart from where reports are saved.
-        .remembered_as(0x5b1e_0c3a_6f0d_4d27_9a52_31c7_8e44_a1f6)
-        .ask(app)
+    dialog::Dialog::new(
+        &FileOpenDialog,
+        &tr!("Choose the setup file"),
+        FOS_FILEMUSTEXIST,
+    )?
+    .only(&tr!("Setup files (*.exe, *.msi)"), "*.exe;*.msi")
+    // A folder of its own memory, apart from where reports are saved.
+    .remembered_as(0x5b1e_0c3a_6f0d_4d27_9a52_31c7_8e44_a1f6)
+    .ask(app)
 }
 
 #[cfg(not(windows))]
@@ -370,8 +376,8 @@ pub fn open_page(url: &'static str) {
 #[cfg(windows)]
 pub fn ask_folder<T: ComponentHandle>(app: &T, from: &Path) -> Option<PathBuf> {
     use windows::Win32::UI::Shell::{FileOpenDialog, FOS_PICKFOLDERS};
-    let title = "Choose where to install Residue";
-    let mut dialog = dialog::Dialog::new(&FileOpenDialog, title, FOS_PICKFOLDERS)?;
+    let title = tr!("Choose where to install Residue");
+    let mut dialog = dialog::Dialog::new(&FileOpenDialog, &title, FOS_PICKFOLDERS)?;
     if let Some(near) = from.ancestors().find(|p| p.is_dir()) {
         dialog = dialog.starting_in(near, true);
     }

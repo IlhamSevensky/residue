@@ -19,6 +19,7 @@ mod ui;
 mod about;
 mod apps;
 mod desk;
+mod language;
 mod life;
 mod own;
 mod recording;
@@ -27,6 +28,8 @@ mod results;
 mod scanning;
 mod setup;
 mod tape;
+#[cfg(not(windows))]
+mod tour;
 mod updates;
 mod win;
 
@@ -129,6 +132,7 @@ fn main() {
         Ok(Some((job, result))) => std::process::exit(own::run_quiet(role, job, result)),
         Err(_) => std::process::exit(2),
     }
+    language::from_settings();
     let removing = args.iter().any(|a| a == "--uninstall") && role == own::Role::Installed;
     let own_window = role == own::Role::Setup || removing;
     if !own_window && starts_as_admin(&args) {
@@ -150,7 +154,7 @@ fn main() {
     let shown = Cell::new(false);
     let result = catch_unwind(AssertUnwindSafe(|| {
         choose_renderer()?;
-        window(role, before, &shown)
+        window(before, &shown)
     }));
     life::end(result.ok(), shown.get());
 }
@@ -193,11 +197,7 @@ fn connect(app: &MainWindow) {
 }
 
 /// Residue's window, from start to end.
-fn window(
-    role: own::Role,
-    before: life::Before,
-    shown: &Cell<bool>,
-) -> Result<(), slint::PlatformError> {
+fn window(before: life::Before, shown: &Cell<bool>) -> Result<(), slint::PlatformError> {
     // Setup and other copies see that this one is open.
     let _mark = own::mark_open();
     #[cfg(windows)]
@@ -217,6 +217,8 @@ fn window(
     ui.set_dark(dark);
     ui.set_motion(win::animations_enabled());
     ui.set_mica(mica);
+    language::show_in(&ui);
+    language::connect(&app);
     use_glass_where_it_blurs(&app);
     app.global::<About>().set_data_folder(
         data_dir()
@@ -227,26 +229,12 @@ fn window(
 
     scanning::connect(&app);
     connect(&app);
-    app.global::<About>().set_kind(
-        match role {
-            own::Role::Installed => "Installed",
-            _ => "Portable",
-        }
-        .into(),
-    );
     about::connect(&app);
     updates::connect(&app);
     setup::connect(&app);
     removal::connect(&app);
     if before.crashed && !removal::was_cut_off() {
-        app.set_crashed(
-            if before.report.is_empty() {
-                "Nothing was being moved, so nothing on this PC was changed."
-            } else {
-                "Nothing was being moved, so nothing on this PC was changed. A report was saved on this PC only."
-            }
-            .into(),
-        );
+        app.set_crashed(true);
         app.set_crashed_report(!before.report.is_empty());
     }
     app.set_oops_report(before.report.into());
@@ -283,6 +271,8 @@ fn window(
 
     app.show()?;
     shown.set(true);
+    #[cfg(not(windows))]
+    tour::main_window(&app);
     life::answer_the_bell(&app);
     #[cfg(windows)]
     residue_record::stop_left_over();

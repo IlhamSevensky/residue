@@ -92,7 +92,7 @@ component Row inherits Rectangle {
                 alignment: center;
                 Pill {
                     level: root.data.refused == "" ? 1 : 3;
-                    text: root.data.refused == "" ? "Uninstaller missing" : "Protected";
+                    text: root.data.refused == "" ? @tr("Uninstaller missing") : @tr("Protected");
                 }
             }
             Text {
@@ -107,7 +107,7 @@ component Row inherits Rectangle {
                 width: 96px;
                 alignment: center;
                 if root.data.refused == "": GhostButton {
-                    text: root.data.missing ? "Remove" : "Uninstall";
+                    text: root.data.missing ? @tr("Remove") : @tr("Uninstall");
                     label: self.text + " " + root.data.app;
                     clicked => { root.go(); }
                 }
@@ -136,7 +136,7 @@ export component AppsView inherits VerticalLayout {
     spacing: 16px;
     VerticalLayout {
         spacing: 4px;
-        Eyebrow { text: "Installed apps"; }
+        Eyebrow { text: @tr("Installed apps"); }
         Text {
             text: root.total;
             font-family: "Segoe UI Variable Display";
@@ -144,7 +144,7 @@ export component AppsView inherits VerticalLayout {
             font-weight: 700;
             color: P.tx;
         }
-        Body { text: "Uninstall an app and review what it leaves behind."; }
+        Body { text: @tr("Uninstall an app and review what it leaves behind."); }
         if root.notice != "": Text { text: root.notice; font-size: 13px; color: P.act; wrap: word-wrap; min-width: 0px; }
         if root.note != "": Text { text: root.note; font-size: 13px; color: P.mdt; wrap: word-wrap; min-width: 0px; }
     }
@@ -156,8 +156,8 @@ export component AppsView inherits VerticalLayout {
                 alignment: center;
                 HorizontalLayout {
                     spacing: 10px;
-                    GhostButton { text: "Review"; clicked => { root.pending-review(); } }
-                    GhostButton { text: "Dismiss"; clicked => { root.pending-dismiss(); } }
+                    GhostButton { text: @tr("Review"); clicked => { root.pending-review(); } }
+                    GhostButton { text: @tr("Dismiss"); clicked => { root.pending-dismiss(); } }
                 }
             }
         }
@@ -167,15 +167,15 @@ export component AppsView inherits VerticalLayout {
         spacing: 12px;
         LineEdit {
             horizontal-stretch: 1;
-            placeholder-text: "Search apps";
-            accessible-label: "Search apps";
+            placeholder-text: @tr("Search apps");
+            accessible-label: @tr("Search apps");
             text <=> root.query;
             edited => { root.changed-list(); }
         }
         ComboBox {
             width: 170px;
-            accessible-label: "Sort by";
-            model: ["Name", "Largest first", "Newest first"];
+            accessible-label: @tr("Sort by");
+            model: [@tr("Name"), @tr("Largest first"), @tr("Newest first")];
             current-index <=> root.sort;
             selected => { root.changed-list(); }
         }
@@ -183,7 +183,7 @@ export component AppsView inherits VerticalLayout {
     if root.rows.length == 0: VerticalLayout {
         vertical-stretch: 1;
         alignment: start;
-        Body { text: root.loading ? "Reading the installed apps…" : root.query == "" ? "No apps found." : "No app matches your search."; }
+        Body { text: root.loading ? @tr("Reading the installed apps…") : root.query == "" ? @tr("No apps found.") : @tr("No app matches your search."); }
     }
     if root.rows.length > 0: ListView {
         vertical-stretch: 1;
@@ -226,7 +226,7 @@ export component UninstallDialog inherits Dialog {
         VerticalLayout {
             horizontal-stretch: 1;
             spacing: 2px;
-            Title { text: root.data.missing ? "Remove " + root.data.app + " without its uninstaller?" : "Uninstall " + root.data.app + "?"; }
+            Title { text: root.data.missing ? @tr("Remove {0} without its uninstaller?", root.data.app) : @tr("Uninstall {0}?", root.data.app); }
             Body { text: root.data.sub; }
         }
     }
@@ -242,34 +242,34 @@ export component UninstallDialog inherits Dialog {
     VerticalLayout {
         spacing: 8px;
         if root.data.dir != "": Fact {
-            name: "Installed in";
+            name: @tr("Installed in");
             PathText { horizontal-stretch: 1; text: root.data.dir; color: P.tx; }
         }
         Fact {
-            name: "Installed for";
+            name: @tr("Installed for");
             Body { horizontal-stretch: 1; text: root.data.who; color: P.tx; font-size: 13px; }
             if root.data.admin: Shield { }
         }
         Fact {
-            name: "Personal files";
-            Body { horizontal-stretch: 1; text: root.data.ready ? root.data.personal : "Checking the app's folders…"; color: P.tx; font-size: 13px; }
+            name: @tr("Personal files");
+            Body { horizontal-stretch: 1; text: root.data.ready ? root.data.personal : @tr("Checking the app's folders…"); color: P.tx; font-size: 13px; }
         }
     }
     if root.data.running != "": Bar {
-        Body { horizontal-stretch: 1; text: root.data.running + " Close it first so its files can be removed."; color: P.tx; vertical-alignment: center; }
+        Body { horizontal-stretch: 1; text: @tr("{0} Close it first so its files can be removed.", root.data.running); color: P.tx; vertical-alignment: center; }
         VerticalLayout {
             alignment: center;
-            GhostButton { text: "Check again"; clicked => { root.check-again(); } }
+            GhostButton { text: @tr("Check again"); clicked => { root.check-again(); } }
         }
     }
     if root.data.launcher != "": Body { text: root.data.launcher; font-size: 13px; }
     HorizontalLayout {
         spacing: 10px;
         alignment: end;
-        if root.data.can-open: GhostButton { text: "Open folder"; clicked => { root.open-folder(); } }
-        GhostButton { text: "Cancel"; clicked => { root.dismiss(); } }
+        if root.data.can-open: GhostButton { text: @tr("Open folder"); clicked => { root.open-folder(); } }
+        GhostButton { text: @tr("Cancel"); clicked => { root.dismiss(); } }
         PrimaryButton {
-            text: root.data.missing ? "Review items" : "Uninstall";
+            text: root.data.missing ? @tr("Review items") : @tr("Uninstall");
             enabled: root.data.ready;
             clicked => { root.go(); }
         }
@@ -301,7 +301,7 @@ export component UninstallingView inherits Rectangle {
             VerticalLayout {
                 horizontal-stretch: 1;
                 spacing: 2px;
-                Eyebrow { text: "Uninstalling"; }
+                Eyebrow { text: @tr("Uninstalling"); }
                 Title { text: root.data.app; font-size: 28px; }
             }
         }
@@ -327,7 +327,7 @@ export component UninstallingView inherits Rectangle {
         if root.can-stop: HorizontalLayout {
             alignment: start;
             GhostButton {
-                text: "Stop waiting";
+                text: @tr("Stop waiting");
                 enabled: !root.stopping;
                 clicked => { root.stop(); }
             }
@@ -363,10 +363,10 @@ export component EndingView inherits Rectangle {
         HorizontalLayout {
             alignment: start;
             spacing: 10px;
-            if root.data.can-retry: PrimaryButton { text: "Try again"; clicked => { root.retry(); } }
-            if !root.data.can-retry: PrimaryButton { text: "Back to apps"; clicked => { root.back(); } }
-            if root.data.can-retry: GhostButton { text: "Back to apps"; clicked => { root.back(); } }
-            if root.data.can-force: GhostButton { text: "Remove without uninstaller"; clicked => { root.force(); } }
+            if root.data.can-retry: PrimaryButton { text: @tr("Try again"); clicked => { root.retry(); } }
+            if !root.data.can-retry: PrimaryButton { text: @tr("Back to apps"); clicked => { root.back(); } }
+            if root.data.can-retry: GhostButton { text: @tr("Back to apps"); clicked => { root.back(); } }
+            if root.data.can-force: GhostButton { text: @tr("Remove without uninstaller"); clicked => { root.force(); } }
         }
     }
 }

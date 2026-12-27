@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
 use residue_removal::Ended;
+use residue_text::tr;
 use slint::{ComponentHandle, Model};
 
 use super::with;
@@ -70,8 +71,8 @@ pub(super) fn show_closing(app: &MainWindow, what: Doing, done: usize, all: usiz
     app.set_closing_note(
         match what {
             _ if all < 2 => String::new(),
-            Doing::Moving => format!("{done} of {all} items moved"),
-            Doing::Restoring => format!("{done} of {all} items restored"),
+            Doing::Moving => tr!("{0} of {1} items moved", done, all),
+            Doing::Restoring => tr!("{0} of {1} items restored", done, all),
             Doing::Deleting => String::new(),
         }
         .into(),
@@ -81,13 +82,13 @@ pub(super) fn show_closing(app: &MainWindow, what: Doing, done: usize, all: usiz
 
 fn closing_text(what: Doing, left: usize) -> String {
     match (what, left) {
-        (Doing::Moving, 0) => "Residue closes by itself when this item is in Quarantine.".into(),
-        (Doing::Moving, 1) => "Residue closes by itself when this item is in Quarantine. The other one stays where it is.".into(),
-        (Doing::Moving, n) => format!("Residue closes by itself when this item is in Quarantine. The other {n} stay where they are."),
-        (Doing::Restoring, 0) => "Residue closes by itself when this item is back in its place.".into(),
-        (Doing::Restoring, 1) => "Residue closes by itself when this item is back in its place. The other one stays in Quarantine, and you can restore it later.".into(),
-        (Doing::Restoring, n) => format!("Residue closes by itself when this item is back in its place. The other {n} stay in Quarantine, and you can restore them later."),
-        (Doing::Deleting, _) => "Residue closes by itself when these items are deleted. That can take a moment.".into(),
+        (Doing::Moving, 0) => tr!("Residue closes by itself when this item is in Quarantine."),
+        (Doing::Moving, 1) => tr!("Residue closes by itself when this item is in Quarantine. The other one stays where it is."),
+        (Doing::Moving, n) => tr!("Residue closes by itself when this item is in Quarantine. The other {0} stay where they are.", n),
+        (Doing::Restoring, 0) => tr!("Residue closes by itself when this item is back in its place."),
+        (Doing::Restoring, 1) => tr!("Residue closes by itself when this item is back in its place. The other one stays in Quarantine, and you can restore it later."),
+        (Doing::Restoring, n) => tr!("Residue closes by itself when this item is back in its place. The other {0} stay in Quarantine, and you can restore them later.", n),
+        (Doing::Deleting, _) => tr!("Residue closes by itself when these items are deleted. That can take a moment."),
     }
 }
 
@@ -102,9 +103,9 @@ pub fn keeps_open(app: &MainWindow) -> bool {
         ask_to_stop(Ended::Closed);
         app.set_closing_keep(
             match what {
-                Doing::Moving => "Keep moving",
-                Doing::Restoring => "Keep restoring",
-                Doing::Deleting => "",
+                Doing::Moving => tr!("Keep moving"),
+                Doing::Restoring => tr!("Keep restoring"),
+                Doing::Deleting => String::new(),
             }
             .into(),
         );

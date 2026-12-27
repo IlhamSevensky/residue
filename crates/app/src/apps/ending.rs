@@ -4,11 +4,13 @@ use std::sync::Arc;
 
 use residue_core::app::*;
 use residue_removal::{OpError, Uninstalled};
+use residue_text::{show, tr};
 use slint::SharedString;
 
 use super::shelf::{shelf, Shelf};
 use super::{go_to_list, review_pending, show_pending, slow, with, UNINSTALLING};
 use crate::removal::{self, Left};
+use crate::ui::{place, said};
 use crate::{Ending, MainWindow, Screen};
 
 /// How an uninstall ended, with what it left when the app is gone.
@@ -45,18 +47,18 @@ pub(super) fn uninstall(app: &MainWindow, stop: &Arc<AtomicBool>) {
     }
     stop.store(false, Ordering::SeqCst);
     let (note, hint) = match a.identity.source {
-        AppSource::Store => ("Windows is removing the app…", ""),
+        AppSource::Store => (tr!("Windows is removing the app…"), String::new()),
         AppSource::Steam => (
-            "Waiting for Steam…",
-            "Confirm in Steam. Residue continues when the game is gone.",
+            tr!("Waiting for Steam…"),
+            tr!("Confirm in Steam. Residue continues when the game is gone."),
         ),
         AppSource::Epic => (
-            "Waiting for the Epic Games Launcher…",
-            "Confirm in the launcher. Residue continues when the game is gone.",
+            tr!("Waiting for the Epic Games Launcher…"),
+            tr!("Confirm in the launcher. Residue continues when the game is gone."),
         ),
         _ => (
-            "Waiting for the app's uninstaller…",
-            "Follow the steps in its window. Residue continues when it closes.",
+            tr!("Waiting for the app's uninstaller…"),
+            tr!("Follow the steps in its window. Residue continues when it closes."),
         ),
     };
     app.set_uninstall_note(note.into());
@@ -95,7 +97,7 @@ fn what_stays(left: &Left) -> String {
     if items.is_empty() {
         return match left.beside.as_slice() {
             [] => String::new(),
-            others => format!("Still installed: {}.", others.join(", ")),
+            others => tr!("Still installed: {0}.", others.join(", ")),
         };
     }
     let mut lines: Vec<String> = items
@@ -103,64 +105,33 @@ fn what_stays(left: &Left) -> String {
         .take(3)
         .map(|f| {
             let why = match (&f.protected, &f.view_only) {
-                (Some(why), _) => why.as_str(),
-                (None, Some(_)) => "can only be viewed",
-                (None, None) => "you chose to ignore it",
+                (Some(why), _) => show(why),
+                (None, Some(_)) => tr!("can only be viewed"),
+                (None, None) => tr!("you chose to ignore it"),
             };
-            format!("{}: {why}.", f.target.display())
+            tr!("{0}: {1}.", place(&f.target), why)
         })
         .collect();
     if items.len() > lines.len() {
-        lines.push(format!("And {} more.", items.len() - lines.len()));
+        lines.push(tr!("And {0} more.", items.len() - lines.len()));
     }
     lines.join("\n")
 }
 
 pub(super) fn ended(app: &MainWindow, end: End) {
-    let name = app.get_ask().app;
-    let mut show = 8;
-    let ending = match end {
+    let mut next = 8;
+    match end {
         End::Gone(left) if removal::can_still_move(&left) > 0 => {
             with(|s| {
                 s.pending.retain(|l| l.record.app.id != left.record.app.id);
                 s.pending.insert(0, *left)
             });
-            show = 2;
-            Ending::default()
+            next = 2;
+            app.set_ending(Ending::default());
         }
-        End::Gone(left) => Ending {
-            eyebrow: "Uninstall complete".into(),
-            heading: if left.report.findings.is_empty() {
-                "Nothing left behind".into()
-            } else {
-                "Nothing to remove".into()
-            },
-            text: if left.report.findings.is_empty() {
-                format!("{name} is gone and Residue found nothing it left.").into()
-            } else {
-                format!("{name} is gone. What is still there is not for Residue to remove.").into()
-            },
-            note: what_stays(&left).into(),
-            ..Default::default()
-        },
-        End::Other(Ok(Uninstalled::NeedsRestart)) => Ending {
-            eyebrow: "Restart needed".into(),
-            heading: "Restart to finish".into(),
-            text: format!("Windows removes the last files of {name} during the next restart. Open Residue after that to review what is left.").into(),
-            note: "Residue doesn't restart your PC. Save your work and restart when it suits you."
-                .into(),
-            ..Default::default()
-        },
-        End::Other(Ok(Uninstalled::OthersLeft(names))) => Ending {
-            eyebrow: "Partly uninstalled".into(),
-            heading: format!("{name} is still installed").into(),
-            text: "What you uninstalled is gone, but the same app is also installed another way. Uninstall that one too to review what is left.".into(),
-            note: format!("Still installed: {}.", names.join(", ")).into(),
-            ..Default::default()
-        },
         End::Other(Ok(Uninstalled::StillRunning)) => {
             app.set_apps_notice(
-                "The uninstaller is still running. Residue checks again the next time you open Apps."
+                tr!("The uninstaller is still running. Residue checks again the next time you open Apps.")
                     .into(),
             );
             if app.get_screen() == Screen::Uninstalling {
@@ -168,10 +139,60 @@ pub(super) fn ended(app: &MainWindow, end: End) {
             }
             return;
         }
+        end => {
+            let name = app.get_ask().app;
+            app.set_ending(ending_of(&end, &name));
+            with(|s| s.end = Some((name, end)));
+        }
+    }
+    // Whoever went to look at something else is not pulled away from it.
+    if app.get_screen() != Screen::Uninstalling {
+        with(|s| s.waiting_screen = Some(next));
+        show_pending(app);
+    } else if next == 2 {
+        review_pending(app);
+    } else {
+        app.set_screen(Screen::Uninstalled);
+    }
+}
+
+/// The screen for an uninstall that left nothing to review.
+pub(super) fn ending_of(end: &End, name: &str) -> Ending {
+    match end {
+        End::Gone(left) => Ending {
+            eyebrow: tr!("Uninstall complete").into(),
+            heading: if left.report.findings.is_empty() {
+                tr!("Nothing left behind").into()
+            } else {
+                tr!("Nothing to remove").into()
+            },
+            text: if left.report.findings.is_empty() {
+                tr!("{0} is gone and Residue found nothing it left.", name).into()
+            } else {
+                tr!("{0} is gone. What is still there is not for Residue to remove.", name).into()
+            },
+            note: what_stays(left).into(),
+            ..Default::default()
+        },
+        End::Other(Ok(Uninstalled::NeedsRestart)) => Ending {
+            eyebrow: tr!("Restart needed").into(),
+            heading: tr!("Restart to finish").into(),
+            text: tr!("Windows removes the last files of {0} during the next restart. Open Residue after that to review what is left.", name).into(),
+            note: tr!("Residue doesn't restart your PC. Save your work and restart when it suits you.")
+                .into(),
+            ..Default::default()
+        },
+        End::Other(Ok(Uninstalled::OthersLeft(names))) => Ending {
+            eyebrow: tr!("Partly uninstalled").into(),
+            heading: tr!("{0} is still installed", name).into(),
+            text: tr!("What you uninstalled is gone, but the same app is also installed another way. Uninstall that one too to review what is left.").into(),
+            note: tr!("Still installed: {0}.", names.join(", ")).into(),
+            ..Default::default()
+        },
         End::Other(other) => {
             let why = match other {
-                Err(e) => e.to_string(),
-                Ok(Uninstalled::NotUninstalled(why)) => why,
+                Err(e) => said(e),
+                Ok(Uninstalled::NotUninstalled(why)) => show(why),
                 Ok(_) => String::new(),
             };
             let own = with(|s| {
@@ -183,24 +204,14 @@ pub(super) fn ended(app: &MainWindow, end: End) {
                 })
             });
             Ending {
-                eyebrow: "Not uninstalled".into(),
-                heading: format!("{name} is still installed").into(),
-                text: "Residue didn't remove anything.".into(),
+                eyebrow: tr!("Not uninstalled").into(),
+                heading: tr!("{0} is still installed", name).into(),
+                text: tr!("Residue didn't remove anything.").into(),
                 note: why.into(),
                 can_retry: true,
                 can_force: own,
             }
         }
-    };
-    app.set_ending(ending);
-    // Whoever went to look at something else is not pulled away from it.
-    if app.get_screen() != Screen::Uninstalling {
-        with(|s| s.waiting_screen = Some(show));
-        show_pending(app);
-    } else if show == 2 {
-        review_pending(app);
-    } else {
-        app.set_screen(Screen::Uninstalled);
     }
 }
 
@@ -213,7 +224,7 @@ pub(super) fn force(app: &MainWindow) {
     if removal::is_busy() || UNINSTALLING.swap(true, Ordering::SeqCst) {
         return;
     }
-    app.set_uninstall_note("Checking what belongs to the app…".into());
+    app.set_uninstall_note(tr!("Checking what belongs to the app…").into());
     app.set_uninstall_hint(SharedString::new());
     app.set_uninstall_can_stop(false);
     app.set_screen(Screen::Uninstalling);

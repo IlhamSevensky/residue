@@ -8,7 +8,7 @@ use residue_removal::{
     Ended, Entry, Manifest, OpError, Phase, Removal, Scope, State as Moved, Watch,
     REMIND_AFTER_DAYS,
 };
-use residue_scan::summary::format_size;
+use residue_text::{bytes as size_of, day, show, tr, trn};
 use slint::{ComponentHandle, SharedString, Weak};
 
 use super::closing::{begin, is_busy, over, show_closing, stop, Doing, BUSY};
@@ -16,21 +16,8 @@ use super::moving::kind_of;
 use super::selection::{cut_text, refresh};
 use super::with;
 use crate::desk::{desk, Desk, Trouble};
-use crate::results::plural;
-use crate::ui::list;
+use crate::ui::{list, place, said};
 use crate::{life, win, Conflict, MainWindow, QuarantineEntry, QuarantineItem, Screen};
-
-/// `26 Dec 2026`
-pub fn day(y: u16, m: u16, d: u16) -> String {
-    const MONTHS: [&str; 12] = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-    ];
-    let month = MONTHS
-        .get((m as usize).wrapping_sub(1))
-        .copied()
-        .unwrap_or_default();
-    format!("{d} {month} {y}")
-}
 
 /// `Today, 19:42` or `26 Dec 2026, 19:42`.
 pub fn when(rfc3339: &str) -> String {
@@ -39,7 +26,7 @@ pub fn when(rfc3339: &str) -> String {
     };
     let now = win::local_time(&residue_core::time::rfc3339(SystemTime::now()));
     if now.is_some_and(|n| n[..3] == [y, m, d]) {
-        return format!("Today, {h:02}:{min:02}");
+        return format!("{}, {h:02}:{min:02}", tr!("Today"));
     }
     format!("{}, {h:02}:{min:02}", day(y, m, d))
 }
@@ -65,18 +52,15 @@ fn entry_row(desk: &dyn Desk, e: &Entry) -> QuarantineEntry {
             return QuarantineEntry {
                 title: when_of(batch).into(),
                 apps: if *newer {
-                    "Can't be restored with this version"
+                    tr!("Can't be restored with this version")
                 } else {
-                    "Can't be restored automatically"
+                    tr!("Can't be restored automatically")
                 }
                 .into(),
                 damaged: if *newer {
-                    why.into()
+                    show(why).into()
                 } else {
-                    format!(
-                        "{}, so Residue can't tell where everything belongs. The files are still here. Save a copy before you delete them.",
-                        why.trim_end_matches('.')
-                    )
+                    tr!("{0}, so Residue can't tell where everything belongs. The files are still here. Save a copy before you delete them.", show(why).trim_end_matches('.'))
                     .into()
                 },
                 newer: *newer,
@@ -94,13 +78,13 @@ fn entry_row(desk: &dyn Desk, e: &Entry) -> QuarantineEntry {
     let more = apps.len().saturating_sub(4);
     let mut names = apps[..apps.len() - more].join(", ");
     if more > 0 {
-        names.push_str(&format!(" and {more} more"));
+        names = tr!("{0} and {1} more", names, more);
     }
     let days = r.days_old(SystemTime::now());
     let reminder = if let Some(u) = desk.unfinished(r) {
         cut_text(&u)
     } else if days >= REMIND_AFTER_DAYS {
-        format!("In Quarantine for {days} days. If you haven't needed these items, you can delete them permanently.")
+        tr!("In Quarantine for {0} days. If you haven't needed these items, you can delete them permanently.", days)
     } else {
         String::new()
     };
@@ -117,9 +101,9 @@ fn entry_row(desk: &dyn Desk, e: &Entry) -> QuarantineEntry {
         }),
         items: list(r.held().map(|(_, i)| QuarantineItem {
             app: i.app.clone().into(),
-            kind: kind_of(&i.target).into(),
-            path: i.target.display().into(),
-            size: i.size_bytes.map(format_size).unwrap_or_default().into(),
+            kind: show(kind_of(&i.target)).into(),
+            path: place(&i.target).into(),
+            size: i.size_bytes.map(size_of).unwrap_or_default().into(),
         })),
     }
 }
@@ -136,19 +120,19 @@ pub(super) fn show_quarantine(app: &MainWindow, desk: &dyn Desk, entries: &[Entr
     app.set_quarantine_count(count as i32);
     app.set_quarantine_total(
         match (entries.len(), bytes) {
-            (0, _) => "Empty".to_string(),
-            (n, 0) if count == 0 => plural(n, "removal", "removals"),
-            (_, 0) => "0 bytes".to_string(),
-            _ => format_size(bytes),
+            (0, _) => tr!("Empty"),
+            (n, 0) if count == 0 => trn!(n, "{n} removal", "{n} removals"),
+            (_, 0) => tr!("0 bytes"),
+            _ => size_of(bytes),
         }
         .into(),
     );
     app.set_quarantine_hint(
         match (entries.len(), bytes) {
-            (0, _) => "Quarantine is empty. Removed items appear here so you can restore them.",
-            (_, 0) if count == 0 => "Residue can't put these files back by itself.",
-            (_, 0) => "You can restore these items at any time.",
-            _ => "Items here still use disk space. Restore them, or delete them permanently to free it.",
+            (0, _) => tr!("Quarantine is empty. Removed items appear here so you can restore them."),
+            (_, 0) if count == 0 => tr!("Residue can't put these files back by itself."),
+            (_, 0) => tr!("You can restore these items at any time."),
+            _ => tr!("Items here still use disk space. Restore them, or delete them permanently to free it."),
         }
         .into(),
     );
@@ -168,7 +152,7 @@ impl Watch for Note {
     fn phase(&self, p: Phase) {
         if p == Phase::AskingForAdmin {
             let _ = self.app.upgrade_in_event_loop(|app| {
-                app.set_notice("Waiting for administrator permission…".into())
+                app.set_notice(tr!("Waiting for administrator permission…").into())
             });
         }
     }
@@ -202,7 +186,7 @@ pub(super) fn run<T: Send + 'static>(
     app: &MainWindow,
     what: Doing,
     all: usize,
-    saying: &str,
+    saying: String,
     job: impl FnOnce(&Note) -> T + Send + 'static,
     after: impl FnOnce(&MainWindow, T) + Send + 'static,
 ) {
@@ -231,7 +215,10 @@ pub(super) fn run<T: Send + 'static>(
             refresh(&app);
             match result {
                 Some(r) => after(&app, r),
-                None => life::tell(&app, "What isn't back in its place is still in Quarantine."),
+                None => life::tell(
+                    &app,
+                    tr!("What isn't back in its place is still in Quarantine."),
+                ),
             }
             crate::apps::look_again(&app);
         });
@@ -250,7 +237,7 @@ pub(super) fn restore(app: &MainWindow, r: Removal, which: Option<Vec<(Scope, u3
         app,
         Doing::Restoring,
         count,
-        "Restoring…",
+        tr!("Restoring…"),
         move |note| desk().restore(&mine, which.as_deref(), note),
         move |app, troubles| {
             if app.get_interrupted() != "" {
@@ -258,11 +245,14 @@ pub(super) fn restore(app: &MainWindow, r: Removal, which: Option<Vec<(Scope, u3
             } else if troubles.is_empty() {
                 app.set_notice(
                     match only {
-                        Some(name) => format!("{name} was restored to its original location."),
+                        Some(name) => tr!("{0} was restored to its original location.", name),
                         None if count == 1 => {
-                            "The item was restored to its original location.".into()
+                            tr!("The item was restored to its original location.")
                         }
-                        None => format!("{count} items were restored to their original locations."),
+                        None => tr!(
+                            "{0} items were restored to their original locations.",
+                            count
+                        ),
                     }
                     .into(),
                 );
@@ -281,7 +271,7 @@ pub fn tidy(app: &MainWindow) {
     if !desk().needs_tidying() {
         return;
     }
-    app.set_tidy_note("Finishing an earlier deletion…".into());
+    app.set_tidy_note(tr!("Finishing an earlier deletion…").into());
     let weak = app.as_weak();
     std::thread::spawn(move || {
         life::guard_work("tidying up", || desk().tidy());
@@ -304,23 +294,23 @@ pub(super) fn save_copy(app: &MainWindow, scope: Scope, batch: String) {
         app,
         Doing::Deleting,
         0,
-        "Saving a copy…",
+        tr!("Saving a copy…"),
         move |_| desk().save_copy(scope, &batch, &to),
         move |app, r| {
             let note = match r {
-                Ok((0, _)) => "There were no files to copy.".to_string(),
-                Ok((n, 0)) => format!(
-                    "{} copied to {}.",
-                    plural(n as usize, "file", "files"),
+                Ok((0, _)) => tr!("There were no files to copy."),
+                Ok((n, 0)) => tr!(
+                    "{0} copied to {1}.",
+                    trn!(n as usize, "{n} file", "{n} files"),
                     shown.display()
                 ),
-                Ok((n, left)) => format!(
-                    "{} copied to {}. {} couldn't be read and stayed in Quarantine.",
-                    plural(n as usize, "file", "files"),
+                Ok((n, left)) => tr!(
+                    "{0} copied to {1}. {2} couldn't be read and stayed in Quarantine.",
+                    trn!(n as usize, "{n} file", "{n} files"),
                     shown.display(),
-                    plural(left, "file", "files")
+                    trn!(left, "{n} file", "{n} files")
                 ),
-                Err(e) => format!("Couldn't save a copy. {e}"),
+                Err(e) => format!("{} {}", tr!("Couldn't save a copy."), said(&e)),
             };
             app.set_notice(note.into());
         },
@@ -340,19 +330,19 @@ fn show_conflict(app: &MainWindow, r: &Removal, troubles: &[Trouble]) {
         .and_then(|n| desk().copy_of(r, first.scope, n))
         .filter(|p| p.is_dir());
     let title = match (troubles.len(), known.first()) {
-        (1, Some(i)) => format!("Can't restore {}", i.app),
-        (1, None) => "Can't restore these items".into(),
-        (n, _) => format!("Can't restore {n} items"),
+        (1, Some(i)) => tr!("Can't restore {0}", i.app),
+        (1, None) => tr!("Can't restore these items"),
+        (n, _) => tr!("Can't restore {0} items", n),
     };
-    let paths: Vec<String> = known.iter().take(5).map(|i| i.target.display()).collect();
+    let paths: Vec<String> = known.iter().take(5).map(|i| place(&i.target)).collect();
     let note = if first.why == OpError::Exists {
-        "Residue never overwrites anything. Move or rename what is there now, then restore again."
+        tr!("Residue never overwrites anything. Move or rename what is there now, then restore again.")
     } else {
-        "It stays in Quarantine."
+        tr!("It stays in Quarantine.")
     };
     app.set_conflict(Conflict {
         title: title.into(),
-        text: first.why.to_string().into(),
+        text: said(&first.why).into(),
         path: paths.join("\n").into(),
         note: note.into(),
         can_open: copy.is_some(),
@@ -368,9 +358,9 @@ pub(super) fn removal_at(entry: i32) -> Option<Removal> {
     })
 }
 
-pub(super) fn problem(app: &MainWindow, what: &str, r: Result<(), OpError>, done: &str) {
+pub(super) fn problem(app: &MainWindow, what: String, r: Result<(), OpError>, done: String) {
     app.set_notice(match r {
         Ok(()) => done.into(),
-        Err(e) => format!("{what} {e}").into(),
+        Err(e) => format!("{what} {}", said(&e)).into(),
     });
 }

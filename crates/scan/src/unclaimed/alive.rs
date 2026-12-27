@@ -296,6 +296,10 @@ pub(super) fn holds(n: &Name, me: &Name) -> bool {
         || (n.is_plain() && short >= 4 && long > short && n.likeness(me) == Likeness::Letters)
 }
 
+fn variable(name: &str) -> Holder {
+    Holder::Thing(format!("the environment variable {name}"))
+}
+
 fn similar_name(what: &str) -> Evidence {
     Evidence::new(
         EvidenceKind::SimilarName,
@@ -400,10 +404,9 @@ pub(crate) fn alive(s: &Scan) -> Alive {
             file_of(&mut a, &e.quiet_uninstall_string, &owner);
         }
     }
-    let thing = |what: &str, name: &str| Holder::Thing(format!("the {what} {name}"));
     if let Ok(r) = &s.inv.run {
         for v in &r.items {
-            let by = thing("startup entry", &v.name);
+            let by = Holder::Thing(format!("the startup entry {}", v.name));
             a.name(&v.name, &by);
             file_of(&mut a, &v.command, &by);
         }
@@ -411,7 +414,7 @@ pub(crate) fn alive(s: &Scan) -> Alive {
     if let Ok(r) = &s.inv.services {
         for v in &r.items {
             let shown = Some(v.display_name.trim()).filter(|n| !n.is_empty());
-            let by = thing("service", shown.unwrap_or(&v.name));
+            let by = Holder::Thing(format!("the service {}", shown.unwrap_or(&v.name)));
             a.name(&clean_app_name(&v.display_name), &by);
             file_of(&mut a, &v.image_path, &by);
             file_of(&mut a, &v.service_dll, &by);
@@ -420,7 +423,7 @@ pub(crate) fn alive(s: &Scan) -> Alive {
     if let Ok(r) = &s.inv.shortcuts {
         for v in &r.items {
             let name = name_from_path(&v.path);
-            let by = thing("shortcut", &name);
+            let by = Holder::Thing(format!("the shortcut {name}"));
             a.name(&clean_app_name(&name), &by);
             if v.place != ShortcutPlace::Desktop {
                 // Start menu folders are often named after the vendor.
@@ -437,7 +440,7 @@ pub(crate) fn alive(s: &Scan) -> Alive {
     if let Ok(r) = &s.inv.tasks {
         for t in &r.items {
             let name = t.path.rsplit('\\').next().unwrap_or("");
-            let by = thing("scheduled task", name);
+            let by = Holder::Thing(format!("the scheduled task {name}"));
             a.name(&clean_app_name(name), &by);
             for p in &t.programs {
                 file_of(&mut a, &format!("\"{}\"", p.trim().trim_matches('"')), &by);
@@ -456,7 +459,7 @@ pub(crate) fn alive(s: &Scan) -> Alive {
     let windows_dir = s.view.env("SystemRoot");
     let mut on_path: HashMap<String, Holder> = HashMap::new();
     for (name, value) in s.view.env_vars() {
-        let by = thing("environment variable", &name);
+        let by = variable(&name);
         for part in value.split(';').map(str::trim).filter(|p| p.len() > 3) {
             if !residue_core::paths::is_drive_absolute(part)
                 || s.view.path_state(part) != residue_core::system::PathState::Exists
@@ -582,8 +585,8 @@ pub(crate) fn alive(s: &Scan) -> Alive {
             let named = a.names.iter().find(|(n, _)| n.key().starts_with(o));
             on_path.get(*o).or(named.map(|(_, by)| by)).cloned()
         });
-        let variable = env_names.iter().find(|(k, _)| k.starts_with(folder));
-        let set = variable.map(|(_, n)| thing("environment variable", n));
+        let found = env_names.iter().find(|(k, _)| k.starts_with(folder));
+        let set = found.map(|(_, n)| variable(n));
         if let Some(by) = tool.or(set) {
             // An app is only named for certain by its own name.
             let by = match by {

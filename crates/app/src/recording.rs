@@ -14,16 +14,16 @@ use residue_core::EvidenceKind;
 use residue_record::recording::Output;
 use residue_record::{Status, Step};
 use residue_removal::OpError;
-use residue_scan::summary::{format_size, initials};
+use residue_scan::summary::initials;
+use residue_text::{bytes as size_of, show, tr, trn};
 use slint::{ComponentHandle, Weak};
 
 use crate::removal::{kind_of, when};
-use crate::results::{plural, tint};
+use crate::results::tint;
 use crate::tape::{self, Tape};
-use crate::ui::list;
+use crate::ui::{list, place, said};
 use crate::{life, win, MainWindow, Rec, RecordedApp, RecordedItem, Screen};
 
-/// The Record screen's number in the window.
 /// How often the window hears how the recording goes.
 const TICK: Duration = Duration::from_millis(400);
 
@@ -39,6 +39,8 @@ struct State {
     shown: Option<String>,
     /// The main app of the last recording.
     last: Option<String>,
+    /// The last recording, as its screen shows it.
+    result: Option<Output>,
     /// What is recorded, to ask again after a no.
     setup: Option<PathBuf>,
     tape: Option<Sender<Say>>,
@@ -76,7 +78,12 @@ fn note_of(r: &AppRecord) -> String {
     match r.installs.last() {
         Some(n) if n.complete => String::new(),
         _ if r.not_read.is_empty() => String::new(),
-        _ => format!("{}.", r.not_read.join(". ")),
+        _ => r
+            .not_read
+            .iter()
+            .map(|w| format!("{}.", show(w)))
+            .collect::<Vec<_>>()
+            .join(" "),
     }
 }
 
@@ -84,14 +91,14 @@ fn card(r: &AppRecord, there: Option<bool>) -> RecordedApp {
     let at = r.installs.last().map_or(&r.recorded_at, |n| &n.finished_at);
     let more = match r.installs.len() {
         0 | 1 => String::new(),
-        n => format!(" · {n} recordings"),
+        n => format!(" · {}", trn!(n, "{n} recording", "{n} recordings")),
     };
     RecordedApp {
         title: title(r).into(),
         ini: initials(&r.app.name).into(),
         tint: tint(&clean_app_name(&r.app.name)),
-        when: format!("Recorded {}{more}", lower_today(&when(at))).into(),
-        count: plural(r.items.len(), "item", "items").into(),
+        when: format!("{}{more}", tr!("Recorded {0}", lower_today(&when(at)))).into(),
+        count: trn!(r.items.len(), "{n} item", "{n} items").into(),
         note: note_of(r).into(),
         state: match there {
             Some(true) => 0,
@@ -102,7 +109,7 @@ fn card(r: &AppRecord, there: Option<bool>) -> RecordedApp {
 }
 
 fn lower_today(s: &str) -> String {
-    s.replacen("Today", "today", 1)
+    s.replacen(&tr!("Today"), &tr!("today"), 1)
 }
 
 fn show_list(app: &MainWindow, all: Vec<(AppRecord, Option<bool>)>) {
@@ -116,9 +123,13 @@ fn show_unfinished(app: &MainWindow) {
     let text = match tape::unfinished().filter(|_| !is_on()) {
         None => String::new(),
         Some(u) => {
-            let what = u.setup.unwrap_or_else(|| "An installation".into());
+            let what = u.setup.unwrap_or_else(|| tr!("An installation"));
             let at = lower_today(&when(&u.started_at));
-            format!("{what}, started {at}. Finish it once the app is installed.")
+            tr!(
+                "{0}, started {1}. Finish it once the app is installed.",
+                what,
+                at
+            )
         }
     };
     rec(app).set_unfinished(text.into());
@@ -135,12 +146,12 @@ fn refresh(app: &MainWindow) {
     });
 }
 
-fn step_text(s: Step) -> &'static str {
+fn step_text(s: Step) -> String {
     match s {
-        Step::Looking => "Looking at this PC…",
-        Step::AskingForAdmin => "Waiting for administrator permission…",
-        Step::StartingSetup => "Starting the setup…",
-        Step::Comparing => "Comparing…",
+        Step::Looking => tr!("Looking at this PC…"),
+        Step::AskingForAdmin => tr!("Waiting for administrator permission…"),
+        Step::StartingSetup => tr!("Starting the setup…"),
+        Step::Comparing => tr!("Comparing…"),
     }
 }
 
@@ -182,7 +193,7 @@ fn start(app: &MainWindow, setup: Option<PathBuf>, listen: bool) {
             show_unfinished(&app);
             life::tell(
                 &app,
-                "The recording stopped. What was written down until then is kept.",
+                tr!("The recording stopped. What was written down until then is kept."),
             );
         });
     });
@@ -242,7 +253,10 @@ fn not_started(app: &MainWindow, listen: bool, e: OpError) {
         r.set_no_permission_open(true);
         app.set_screen(Screen::Record);
     } else {
-        say(app, format!("The recording didn't start. {e}"));
+        say(
+            app,
+            format!("{} {}", tr!("The recording didn't start."), said(&e)),
+        );
     }
     show_unfinished(app);
     leave_if_asked(app);
@@ -269,14 +283,24 @@ fn ended(
             r.set_view(0);
             say(
                 app,
-                "Recording discarded. What you installed wasn't changed.",
+                tr!("Recording discarded. What you installed wasn't changed."),
             );
         }
         Some(Err(e)) => {
             r.set_view(0);
-            say(app, format!("The recording couldn't be saved. {e}"));
+            say(
+                app,
+                format!("{} {}", tr!("The recording couldn't be saved."), said(&e)),
+            );
         }
-        Some(Ok(out)) => show_result(app, &out),
+        Some(Ok(out)) => {
+            show_result(app, &out);
+            r.set_view(3);
+            with(|s| {
+                s.last = out.records.first().map(|r| r.app.id.clone());
+                s.result = Some(out);
+            });
+        }
     }
     show_unfinished(app);
     leave_if_asked(app);
@@ -286,23 +310,25 @@ fn show_result(app: &MainWindow, out: &Output) {
     let r = rec(app);
     let left_out = match out.left_out {
         0 => String::new(),
-        n => format!(
-            " {} from other programs {} left out.",
-            plural(n, "new item", "new items"),
-            if n == 1 { "was" } else { "were" }
+        n => trn!(
+            n,
+            "{n} new item from other programs was left out.",
+            "{n} new items from other programs were left out."
         ),
     };
     let Some(main) = out.records.first() else {
         r.set_has_result(false);
-        r.set_result_big("No new app".into());
+        r.set_result_big(tr!("No new app").into());
         r.set_result_text(
-            format!("Residue didn't see an app being installed, so nothing was saved.{left_out}")
-                .into(),
+            format!(
+                "{} {left_out}",
+                tr!("Residue didn't see an app being installed, so nothing was saved.")
+            )
+            .trim()
+            .into(),
         );
         r.set_result_note("".into());
         r.set_unsure_title("".into());
-        with(|s| s.last = None);
-        r.set_view(3);
         return;
     };
     let bytes: u64 = main
@@ -312,24 +338,24 @@ fn show_result(app: &MainWindow, out: &Output) {
         .map(|c| c.bytes)
         .sum();
     let added = if bytes > 0 {
-        format!("{} added {} to this PC.", title(main), format_size(bytes))
+        tr!("{0} added {1} to this PC.", title(main), size_of(bytes))
     } else {
-        format!("Residue knows what {} added to this PC.", title(main))
+        tr!("Residue knows what {0} added to this PC.", title(main))
     };
     r.set_has_result(true);
-    r.set_result_big(plural(main.items.len(), "item", "items").into());
-    r.set_result_text(format!("{added}{left_out}").into());
+    r.set_result_big(trn!(main.items.len(), "{n} item", "{n} items").into());
+    r.set_result_text(format!("{added} {left_out}").trim().into());
     let n = main.unconfirmed.len();
     r.set_unsure_title(if n == 0 {
         "".into()
     } else {
-        format!("{} not confirmed", plural(n, "item", "items")).into()
+        tr!("{0} not confirmed", trn!(n, "{n} item", "{n} items")).into()
     });
     r.set_unsure_text(
-        format!(
-            "Residue couldn't see which program created {}, so {} treated as part of {}.",
-            if n == 1 { "it" } else { "them" },
-            if n == 1 { "it isn't" } else { "they aren't" },
+        trn!(
+            n,
+            "Residue couldn't see which program created it, so it isn't treated as part of {0}.",
+            "Residue couldn't see which program created them, so they aren't treated as part of {0}.",
             clean_app_name(&main.app.name)
         )
         .into(),
@@ -337,11 +363,22 @@ fn show_result(app: &MainWindow, out: &Output) {
     let others: Vec<String> = out.records.iter().skip(1).map(title).collect();
     let mut note = note_of(main);
     if !others.is_empty() {
-        note = format!("Also recorded: {}. {note}", others.join(", "));
+        note = format!("{} {note}", tr!("Also recorded: {0}.", others.join(", ")));
     }
     r.set_result_note(note.trim().into());
-    with(|s| s.last = Some(main.app.id.clone()));
-    r.set_view(3);
+}
+
+/// Writes every text of these screens again, in the language of now.
+pub fn say_again(app: &MainWindow) {
+    say(app, "");
+    show_unfinished(app);
+    let all = with(|s| std::mem::take(&mut s.list));
+    show_list(app, all);
+    let result = with(|s| s.result.take());
+    if let Some(out) = result {
+        show_result(app, &out);
+        with(|s| s.result = Some(out));
+    }
 }
 
 fn row(i: &RecordItem) -> RecordedItem {
@@ -351,19 +388,19 @@ fn row(i: &RecordItem) -> RecordedItem {
         .iter()
         .find(|e| e.kind == EvidenceKind::UninstallEntry)
         .or(i.evidence.last());
-    let mut why = best.map(|e| e.detail.clone()).unwrap_or_default();
+    let mut why = best.map(|e| show(&e.detail)).unwrap_or_default();
     if !i.used_by.is_empty() {
-        why.push_str(&format!(". Also used by {}", i.used_by.join(", ")));
+        why = format!("{why}. {}", tr!("Also used by {0}", i.used_by.join(", ")));
     }
     RecordedItem {
-        kind: kind_of(&i.target).into(),
-        path: i.target.display().into(),
+        kind: show(kind_of(&i.target)).into(),
+        path: place(&i.target).into(),
         why: why.into(),
         size: i
             .contents
             .as_ref()
             .filter(|c| c.bytes > 0)
-            .map(|c| format_size(c.bytes))
+            .map(|c| size_of(c.bytes))
             .unwrap_or_default()
             .into(),
     }
@@ -446,7 +483,7 @@ pub fn connect(app: &MainWindow) {
     });
     on!(app, r.on_discard, |app| {
         rec(app).set_ending(true);
-        rec(app).set_step("Discarding…".into());
+        rec(app).set_step(tr!("Discarding…").into());
         order(Say::Discard)
     });
     on!(app, r.on_view_items, |app, i| {
@@ -462,8 +499,11 @@ pub fn connect(app: &MainWindow) {
             return;
         };
         match tape::forget(&id) {
-            Ok(()) => say(app, "Recording deleted. The app wasn't changed."),
-            Err(e) => say(app, format!("Couldn't delete the recording. {e}")),
+            Ok(()) => say(app, tr!("Recording deleted. The app wasn't changed.")),
+            Err(e) => say(
+                app,
+                format!("{} {}", tr!("Couldn't delete the recording."), said(&e)),
+            ),
         }
         rec(app).set_view(0);
         refresh(app);
@@ -492,7 +532,7 @@ pub fn connect(app: &MainWindow) {
         tape::discard_unfinished();
         say(
             app,
-            "Recording discarded. What you installed wasn't changed.",
+            tr!("Recording discarded. What you installed wasn't changed."),
         );
         show_unfinished(app);
     });

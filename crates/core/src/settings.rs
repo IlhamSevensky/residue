@@ -20,6 +20,8 @@ pub struct Settings {
     pub check_for_updates: bool,
     /// Ask for administrator permission when Residue opens.
     pub start_as_admin: bool,
+    /// `en` or `id`. The app falls back to English for one that it doesn't know.
+    pub language: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub checked_at: Option<String>,
     /// The newest version at the last look.
@@ -38,6 +40,7 @@ impl Default for Settings {
         Settings {
             check_for_updates: true,
             start_as_admin: true,
+            language: "en".into(),
             checked_at: None,
             newest: None,
             drawing_failed_at: None,

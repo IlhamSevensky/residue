@@ -21,7 +21,11 @@ const LATER: [&str; 17] = [
 ];
 
 fn main() {
-    slint_build::compile("ui/app.slint").expect("Slint UI failed to compile");
+    // The texts of the window are looked up by the English text alone, as in the code.
+    let config = slint_build::CompilerConfiguration::new()
+        .with_bundled_translations("../text/lang")
+        .with_default_translation_context(slint_build::DefaultTranslationContext::None);
+    slint_build::compile_with_config("ui/app.slint", config).expect("Slint UI failed to compile");
     println!("cargo:rerun-if-env-changed=RESIDUE_CHANNEL");
     println!("cargo:rerun-if-changed=assets");
 

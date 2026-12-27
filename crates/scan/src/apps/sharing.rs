@@ -163,11 +163,12 @@ pub(crate) fn users_of(others: &crate::unclaimed::Alive, i: &RecordItem) -> Vec<
 /// Why something on a record stays because of who else uses it.
 pub(crate) fn why_used(others: &crate::unclaimed::Alive, i: &RecordItem) -> Option<String> {
     // The name of the maker alone doesn't show that the other app uses it.
-    let how = match claim_on(others, i)? {
-        Claim::Maker(_) => "May be used by",
-        _ => "Used by",
-    };
-    Some(format!("{how} {}", users_of(others, i).join(", ")))
+    let maker = matches!(claim_on(others, i)?, Claim::Maker(_));
+    let who = users_of(others, i).join(", ");
+    Some(match maker {
+        true => format!("May be used by {who}"),
+        false => format!("Used by {who}"),
+    })
 }
 
 /// Something with a similar name, when nobody uses this by name. Only for things that

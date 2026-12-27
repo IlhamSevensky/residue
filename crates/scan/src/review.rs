@@ -319,13 +319,11 @@ fn finding(
         ),
         _ => (
             EvidenceClass::Proof,
-            format!("Starts a program of {app}, which was uninstalled."),
+            match without_uninstaller {
+                true => format!("Starts a program of {app}."),
+                false => format!("Starts a program of {app}, which was uninstalled."),
+            },
         ),
-    };
-    let verdict = if without_uninstaller {
-        verdict.replace(", which was uninstalled.", ".")
-    } else {
-        verdict
     };
     let mut evidence = i.evidence.clone();
     if !without_uninstaller {

@@ -585,9 +585,9 @@ fn a_window_hears_the_end_of_the_session() {
     }
     struct Hears(Arc<Mutex<Vec<&'static str>>>);
     impl life::Ending for Hears {
-        fn asked(&self) -> bool {
+        fn asked(&self) -> Option<String> {
             self.0.lock().unwrap().push("asked");
-            true
+            Some("Finishing one item".into())
         }
         fn finish(&self) {
             self.0.lock().unwrap().push("finish");

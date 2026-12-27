@@ -35,6 +35,7 @@ Each crate has one job. Dependencies go down this list, never up:
 | `residue-quarantine` | Decides what may move, and writes the undo record | Work through the `Ops` trait |
 | `residue-scan` | Finds leftovers | Work through the `SystemView` trait |
 | `residue-core` | Data types, paths, names, protected rules | Nothing outside of itself but its own small files |
+| `residue-text` | What the app says, in each language | Nothing outside of itself. Only the app uses it |
 
 - **Rules don't know Windows.** What to offer and what to protect is decided in `core`,
   `scan` and `quarantine`, which build and run their tests on any system. They see the
@@ -157,9 +158,10 @@ cargo test --workspace --locked
 ```
 
 On Linux or macOS, test the crates that need no Windows (`-p residue-core -p residue-scan
--p residue-quarantine -p residue-removal -p residue-record`), and let the compiler check
-the rest with `cargo clippy --target x86_64-pc-windows-gnu --workspace --all-targets`.
+-p residue-quarantine -p residue-removal -p residue-record -p residue-text`), and let the
+compiler check the rest with `cargo clippy --target x86_64-pc-windows-gnu --workspace --all-targets`.
 `cargo check -p residue-app` keeps the window's preview for other systems working.
 
 A commit does one thing. Its title says what changes for the reader, in the present tense;
-the body says why. Everything in the repository is in English.
+the body says why. Everything in the repository is in English, except the
+app's texts in its other languages.

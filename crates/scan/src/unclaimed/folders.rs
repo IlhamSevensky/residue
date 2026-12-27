@@ -111,18 +111,12 @@ fn told(s: &Scan, alive: &Alive, place: Place, folder: &str, path: &str) -> Told
 
 /// Words for a sign that is gone.
 fn sign_gone(app: &str, sign: &str) -> Evidence {
-    let what = if sign.starts_with('%') {
-        "program folder"
+    let text = if sign.starts_with('%') {
+        format!("The program folder that {app} has while it is installed no longer exists: {sign}")
     } else {
-        "settings"
+        format!("The settings that {app} has while it is installed no longer exist: {sign}")
     };
-    Evidence::new(
-        EvidenceKind::KnownAppGone,
-        format!(
-            "The {what} that {app} has while it is installed no longer exist{}: {sign}",
-            if what == "settings" { "" } else { "s" }
-        ),
-    )
+    Evidence::new(EvidenceKind::KnownAppGone, text)
 }
 
 /// A folder that nothing claims.

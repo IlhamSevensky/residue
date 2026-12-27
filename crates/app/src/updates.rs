@@ -6,10 +6,11 @@ use std::time::SystemTime;
 
 use residue_core::release::{Newest, Version};
 use residue_core::settings::Settings;
+use residue_text::tr;
 use slint::{ComponentHandle, ModelRc, SharedString};
 
 use crate::own::{self, Role};
-use crate::ui::list;
+use crate::ui::{list, said};
 use crate::{about, setup, About, MainWindow};
 
 pub fn settings() -> Settings {
@@ -42,10 +43,10 @@ fn show(app: &MainWindow, s: &Settings) {
 fn words(found: &Option<Newest>) -> SharedString {
     match found {
         Some(n) if n.version > Version::current() => {
-            format!("Residue {} is available.", n.version).into()
+            tr!("Residue {0} is available.", n.version).into()
         }
-        Some(_) => "You have the newest version.".into(),
-        None => "There is no released version yet.".into(),
+        Some(_) => tr!("You have the newest version.").into(),
+        None => tr!("There is no released version yet.").into(),
     }
 }
 
@@ -72,7 +73,7 @@ fn look(app: &MainWindow, asked: bool) {
             });
             match &found {
                 Ok(n) => about.set_check_note(words(n)),
-                Err(e) if asked => about.set_check_note(e.to_string().into()),
+                Err(e) if asked => about.set_check_note(said(e).into()),
                 Err(_) => {}
             }
             show(&app, &s);
@@ -107,7 +108,7 @@ fn update(app: &MainWindow) {
 fn show_coming(app: &MainWindow) {
     let about = app.global::<About>();
     about.set_coming(ModelRc::default());
-    about.set_coming_note("Asking GitHub…".into());
+    about.set_coming_note(tr!("Asking GitHub…").into());
     about.set_open(4);
     let Some(newest) = settings().newest else {
         return;
@@ -122,13 +123,13 @@ fn show_coming(app: &MainWindow) {
                 Ok(text) => {
                     let news = about::news_after(&text, Version::current());
                     about.set_coming_note(if news.is_empty() {
-                        "This version doesn't say what is new.".into()
+                        tr!("This version doesn't say what is new.").into()
                     } else {
                         SharedString::new()
                     });
                     about.set_coming(list(news));
                 }
-                Err(e) => about.set_coming_note(e.to_string().into()),
+                Err(e) => about.set_coming_note(said(&e).into()),
             }
         });
     });

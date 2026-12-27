@@ -1,6 +1,9 @@
 //! Starting a scan, showing how far it is, and saving its report.
 
+use std::cell::RefCell;
+
 use residue_core::Report;
+use residue_text::{show, tr};
 use slint::ComponentHandle;
 
 use crate::{apps, data_dir, life, recording, removal, win, MainWindow, Screen};
@@ -22,6 +25,18 @@ fn run_scan(_progress: &dyn Fn(f32, &str)) -> Result<Report, NoScan> {
         return Err(NoScan::Memory);
     }
     Err(NoScan::Other("Residue scans Windows only".into()))
+}
+
+thread_local! {
+    /// Why the last scan couldn't finish, in English.
+    static TROUBLE: RefCell<String> = RefCell::default();
+}
+
+/// Writes every text of the start screen again, in the language of now.
+pub fn say_again(app: &MainWindow) {
+    if app.get_scan_error() != "" {
+        app.set_scan_error(show(&TROUBLE.with_borrow(String::clone)).into());
+    }
 }
 
 /// Why there is no result.
@@ -54,7 +69,7 @@ fn start(app: &MainWindow) {
     }
     app.set_screen(Screen::Scanning);
     app.set_progress(0.0);
-    app.set_scan_where("Starting…".into());
+    app.set_scan_where(tr!("Starting…").into());
     app.set_notice("".into());
     app.set_scan_error("".into());
     let weak = app.as_weak();
@@ -62,7 +77,7 @@ fn start(app: &MainWindow) {
         let _awake = life::stay_awake();
         let w = weak.clone();
         let progress = move |p: f32, what: &str| {
-            let what = what.to_string();
+            let what = show(what);
             let _ = w.upgrade_in_event_loop(move |app| {
                 app.set_progress(p);
                 app.set_scan_where(what.into());
@@ -78,7 +93,10 @@ fn finished(app: &MainWindow, result: Option<Result<Report, NoScan>>) {
     match result {
         None => {
             app.set_screen(Screen::Home);
-            life::tell(app, "The scan stopped. Nothing on this PC was changed.");
+            life::tell(
+                app,
+                tr!("The scan stopped. Nothing on this PC was changed."),
+            );
         }
         Some(Err(NoScan::Memory)) => app.set_screen(Screen::NoMemory),
         Some(Ok(report)) => {
@@ -87,7 +105,8 @@ fn finished(app: &MainWindow, result: Option<Result<Report, NoScan>>) {
             app.set_screen(Screen::Results);
         }
         Some(Err(NoScan::Other(e))) => {
-            app.set_scan_error(e.into());
+            app.set_scan_error(show(&e).into());
+            TROUBLE.set(e);
             app.set_screen(Screen::Home);
         }
     }
@@ -100,7 +119,14 @@ fn export(app: &MainWindow) {
     };
     let stamp = residue_core::time::file_stamp(std::time::SystemTime::now());
     let Some(folder) = data_dir().map(|d| d.join("reports")) else {
-        app.set_notice("Couldn't save the report: LOCALAPPDATA is not set".into());
+        app.set_notice(
+            format!(
+                "{} {}",
+                tr!("Couldn't save the report."),
+                tr!("Windows doesn't say where app data is kept.")
+            )
+            .into(),
+        );
         return;
     };
     // The suggested folder has to exist for the dialog to start in it.
@@ -114,9 +140,9 @@ fn export(app: &MainWindow) {
         .and_then(|text| std::fs::write(&path, text).map_err(|e| e.to_string()));
     match saved {
         Ok(()) => {
-            app.set_notice(format!("Report saved to {}", path.display()).into());
+            app.set_notice(tr!("Report saved to {0}", path.display()).into());
             win::show_in_explorer(&path);
         }
-        Err(e) => app.set_notice(format!("Couldn't save the report: {e}").into()),
+        Err(e) => app.set_notice(format!("{} {e}", tr!("Couldn't save the report.")).into()),
     }
 }

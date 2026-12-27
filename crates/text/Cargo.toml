@@ -1,0 +1,13 @@
+[package]
+name = "residue-text"
+description = "What the Residue app says, in each language."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

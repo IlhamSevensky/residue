@@ -4,13 +4,13 @@ use std::collections::HashSet;
 
 use residue_core::{EvidenceClass, Finding, Report, Target};
 use residue_removal::{Ended, Entry, IgnoreList, Picked, Removal, Unfinished};
-use residue_scan::summary::format_size;
+use residue_text::{bytes as size_of, show, tr, trn};
 use slint::{ComponentHandle, SharedString};
 
 use super::quarantine::show_quarantine;
 use super::{ignore_list, with, Left, State};
 use crate::desk::desk;
-use crate::results::{plural, show_left_items, show_report};
+use crate::results::{show_left_items, show_report};
 use crate::ui::list;
 use crate::{MainWindow, Pick};
 
@@ -98,16 +98,16 @@ pub(super) fn refresh(app: &MainWindow) {
     let cut = cut_off(&entries).and_then(|r| desk.unfinished(r));
     app.set_interrupted_title(
         match &cut {
-            Some(u) if u.restoring => "The last restore was interrupted",
-            _ => "The last removal was interrupted",
+            Some(u) if u.restoring => tr!("The last restore was interrupted"),
+            _ => tr!("The last removal was interrupted"),
         }
         .into(),
     );
     app.set_interrupted_action(
         match &cut {
-            Some(u) if u.restoring && u.done < u.all => "Continue",
-            Some(u) if !u.restoring && u.done > 0 => "Restore",
-            _ => "",
+            Some(u) if u.restoring && u.done < u.all => tr!("Continue"),
+            Some(u) if !u.restoring && u.done > 0 => tr!("Restore"),
+            _ => String::new(),
         }
         .into(),
     );
@@ -115,7 +115,7 @@ pub(super) fn refresh(app: &MainWindow) {
     app.set_account_note(if desk.is_own_account() {
         SharedString::new()
     } else {
-        "Residue is running as another account, so items from your own account aren't shown. Start it without \"Run as administrator\" to see them.".into()
+        tr!("Residue is running as another account, so items from your own account aren't shown. Start it without \"Run as administrator\" to see them.").into()
     });
     let (report, left, deleted) = with(|s| {
         s.entries = entries;
@@ -131,9 +131,9 @@ pub(super) fn refresh(app: &MainWindow) {
     app.set_ignored_note(if hidden == 0 {
         SharedString::new()
     } else {
-        format!(
-            "{} hidden.",
-            plural(hidden, "ignored item", "ignored items")
+        tr!(
+            "{0} hidden.",
+            trn!(hidden, "{n} ignored item", "{n} ignored items")
         )
         .into()
     });
@@ -146,9 +146,10 @@ pub(super) fn refresh(app: &MainWindow) {
         .iter_mut()
         .map(|f| {
             let was = take_out_caches(f, &held);
-            let why =
-                || "Its cache is in Quarantine. Scan again to choose what happens to the rest.";
-            desk.blocked(f, of).or_else(|| was.then(|| why().into()))
+            let why = || {
+                "Its cache is in Quarantine. Scan again to choose what happens to the rest.".into()
+            };
+            desk.blocked(f, of).or_else(|| was.then(why))
         })
         .collect();
     let cards = match &left {
@@ -219,33 +220,39 @@ pub fn was_cut_off() -> bool {
 /// weren't changed.`
 pub(super) fn cut_text(u: &Unfinished) -> String {
     let why = match &u.why {
-        Ended::Shutdown => "Windows restarted before it finished.".to_string(),
-        Ended::Failed(why) => why.clone(),
-        _ => "Residue was closed before it finished.".to_string(),
+        Ended::Shutdown => tr!("Windows restarted before it finished."),
+        Ended::Failed(why) => show(why),
+        _ => tr!("Residue was closed before it finished."),
     };
     let rest = u.all - u.done;
     let what = match (u.restoring, u.done, rest) {
-        (false, 0, _) => "No items were changed.".to_string(),
-        (false, 1, 0) => "The item is in Quarantine.".to_string(),
-        (false, n, 0) => format!("All {n} items are in Quarantine."),
-        (false, n, 1) => format!(
-            "{n} of {} items are in Quarantine. The other one wasn't changed.",
+        (false, 0, _) => tr!("No items were changed."),
+        (false, 1, 0) => tr!("The item is in Quarantine."),
+        (false, n, 0) => tr!("All {0} items are in Quarantine.", n),
+        (false, n, 1) => tr!(
+            "{0} of {1} items are in Quarantine. The other one wasn't changed.",
+            n,
             u.all
         ),
-        (false, n, r) => format!(
-            "{n} of {} items are in Quarantine. The other {r} weren't changed.",
+        (false, n, r) => tr!(
+            "{0} of {1} items are in Quarantine. The other {2} weren't changed.",
+            n,
+            u.all,
+            r
+        ),
+        (true, _, 0) => tr!("Everything is back in its place."),
+        (true, 0, 1) => tr!("The item is still in Quarantine."),
+        (true, 0, r) => tr!("All {0} items are still in Quarantine.", r),
+        (true, n, 1) => tr!(
+            "{0} of {1} items are back. The other one is still in Quarantine.",
+            n,
             u.all
         ),
-        (true, _, 0) => "Everything is back in its place.".to_string(),
-        (true, 0, 1) => "The item is still in Quarantine.".to_string(),
-        (true, 0, r) => format!("All {r} items are still in Quarantine."),
-        (true, n, 1) => format!(
-            "{n} of {} items are back. The other one is still in Quarantine.",
-            u.all
-        ),
-        (true, n, r) => format!(
-            "{n} of {} items are back. The other {r} are still in Quarantine.",
-            u.all
+        (true, n, r) => tr!(
+            "{0} of {1} items are back. The other {2} are still in Quarantine.",
+            n,
+            u.all,
+            r
         ),
     };
     format!("{why} {what}")
@@ -292,14 +299,14 @@ pub(super) fn show_selection(app: &MainWindow) {
                 (c + 1, b + p.size_bytes.unwrap_or(0))
             })
     });
-    let items = plural(count, "item", "items");
+    let items = trn!(count, "{n} item", "{n} items");
     app.set_can_review(count > 0);
-    app.set_review_button(format!("Review {items}").into());
+    app.set_review_button(tr!("Review {0}", items).into());
     app.set_selected(
         match (count, bytes) {
-            (0, _) => "No items selected".to_string(),
-            (_, 0) => format!("{items} selected"),
-            _ => format!("{items} selected · {}", format_size(bytes)),
+            (0, _) => tr!("No items selected"),
+            (_, 0) => tr!("{0} selected", items),
+            _ => format!("{} · {}", tr!("{0} selected", items), size_of(bytes)),
         }
         .into(),
     );

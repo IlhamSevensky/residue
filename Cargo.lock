@@ -3775,12 +3775,14 @@ checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 name = "residue-app"
 version = "0.0.0"
 dependencies = [
+ "png",
  "raw-window-handle",
  "residue-core",
  "residue-quarantine",
  "residue-record",
  "residue-removal",
  "residue-scan",
+ "residue-text",
  "residue-winops",
  "residue-winsys",
  "serde",
@@ -3859,6 +3861,13 @@ name = "residue-scan"
 version = "0.0.0"
 dependencies = [
  "residue-core",
+ "serde_json",
+]
+
+[[package]]
+name = "residue-text"
+version = "0.0.0"
+dependencies = [
  "serde_json",
 ]
 

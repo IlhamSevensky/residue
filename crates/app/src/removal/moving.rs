@@ -7,15 +7,15 @@ use residue_core::{EvidenceClass, Finding, Target};
 use residue_removal::{
     in_order, Ended, Manifest, OpError, Outcome, Phase, Picked, State as Moved, Watch,
 };
-use residue_scan::summary::{format_size, kind_label};
+use residue_scan::summary::kind_label;
+use residue_text::{bytes as size_of, show, tr, trn};
 use slint::{ComponentHandle, Model, SharedString, Weak};
 
 use super::closing::{begin, over, show_closing, stop, Doing, BUSY};
 use super::selection::{picked_now, refresh};
 use super::{with, BEFORE};
 use crate::desk::desk;
-use crate::results::plural;
-use crate::ui::list;
+use crate::ui::{list, place};
 use crate::{life, MainWindow, ReviewRow, Screen, SkippedRow, WorkRow};
 
 pub fn kind_of(t: &Target) -> &'static str {
@@ -30,20 +30,20 @@ pub fn kind_of(t: &Target) -> &'static str {
 }
 
 /// The kind of an item that goes: a cache that goes alone is called that.
-fn kind_of_pick(p: &Picked) -> &'static str {
+fn kind_of_pick(p: &Picked) -> String {
     match p.part_of {
-        Some(_) => "Cache",
-        None => kind_of(&p.target),
+        Some(_) => tr!("Cache"),
+        None => show(kind_of(&p.target)),
     }
 }
 
 fn space_note(bytes: u64) -> String {
     if bytes == 0 {
-        "These items contain no files, so no disk space is freed.".into()
+        tr!("These items contain no files, so no disk space is freed.")
     } else {
-        format!(
-            "Disk space ({}) is freed after you delete these items from Quarantine.",
-            format_size(bytes)
+        tr!(
+            "Disk space ({0}) is freed after you delete these items from Quarantine.",
+            size_of(bytes)
         )
     }
 }
@@ -59,23 +59,27 @@ pub(super) fn review(app: &MainWindow) {
         .map(|p| ReviewRow {
             app: p.app.clone().into(),
             kind: kind_of_pick(p).into(),
-            path: p.target.display().into(),
-            size: p.size_bytes.map(format_size).unwrap_or_default().into(),
+            path: place(&p.target).into(),
+            size: p.size_bytes.map(size_of).unwrap_or_default().into(),
             admin: desk.asks_for_admin(&p.target),
         })
         .collect();
     let admin = rows.iter().filter(|r| r.admin).count();
     app.set_review_heading(
-        format!(
-            "Move {} to Quarantine?",
-            plural(found.len(), "item", "items")
+        tr!(
+            "Move {0} to Quarantine?",
+            trn!(found.len(), "{n} item", "{n} items")
         )
         .into(),
     );
     app.set_review_admin(match admin {
         0 => SharedString::new(),
-        1 => "1 item requires administrator permission. Windows will ask once.".into(),
-        n => format!("{n} items require administrator permission. Windows will ask once.").into(),
+        n => trn!(
+            n,
+            "{n} item requires administrator permission. Windows will ask once.",
+            "{n} items require administrator permission. Windows will ask once."
+        )
+        .into(),
     });
     app.set_review_space(space_note(found.iter().filter_map(|f| f.size_bytes).sum()).into());
     app.set_review_rows(list(rows));
@@ -93,9 +97,9 @@ struct Live {
 impl Watch for Live {
     fn phase(&self, p: Phase) {
         let note = match p {
-            Phase::Checking => "Checking the selected items again…",
-            Phase::AskingForAdmin => "Waiting for administrator permission…",
-            Phase::Working => "",
+            Phase::Checking => tr!("Checking the selected items again…"),
+            Phase::AskingForAdmin => tr!("Waiting for administrator permission…"),
+            Phase::Working => String::new(),
         };
         let _ = self
             .app
@@ -165,7 +169,7 @@ pub(super) fn start(app: &MainWindow, picked: Vec<Picked>) {
         })
         .collect();
     app.set_work_rows(list(rows));
-    app.set_work_heading("Moving to Quarantine".into());
+    app.set_work_heading(tr!("Moving to Quarantine").into());
     app.set_work_note(SharedString::new());
     app.set_work_done(0);
     app.set_work_can_stop(true);
@@ -192,7 +196,9 @@ pub(super) fn start(app: &MainWindow, picked: Vec<Picked>) {
             if broke {
                 life::tell(
                     &app,
-                    "The removal stopped. What was moved is in Quarantine and can be restored.",
+                    tr!(
+                        "The removal stopped. What was moved is in Quarantine and can be restored."
+                    ),
                 );
             }
         });
@@ -230,16 +236,19 @@ fn after_an_error(picked: Vec<Picked>, live: &Live) -> Outcome {
 /// Drive letter of Quarantine, for the message that it is full.
 fn full_drive(m: &Manifest) -> String {
     match desk().drive_of(m) {
-        Some(letter) => format!("Drive {letter} is full"),
-        None => "The drive is full".into(),
+        Some(letter) => tr!("Drive {0} is full", letter),
+        None => tr!("The drive is full"),
     }
+}
+
+/// What came of a removal, with what was left out and why, in English.
+pub(super) struct Done {
+    out: Outcome,
+    skipped: Vec<(Picked, String)>,
 }
 
 pub(super) fn finished(app: &MainWindow, out: Outcome) {
     let items = || out.records.iter().flat_map(|m| &m.items);
-    let end = out.records.iter().find_map(|m| Some((m, m.ended.clone()?)));
-    let moved = items().filter(|i| i.state.held()).count();
-    let bytes: u64 = out.records.iter().map(Manifest::held_bytes).sum();
     let mut skipped: Vec<(Picked, String)> = out
         .refused
         .iter()
@@ -257,30 +266,51 @@ pub(super) fn finished(app: &MainWindow, out: Outcome) {
             skipped.push((p.clone(), i.note.clone().unwrap_or_else(|| BEFORE.into())));
         }
     }
-    let again: Vec<Picked> = skipped.iter().map(|(p, _)| p.clone()).collect();
+    with(|s| {
+        s.skipped = skipped.iter().map(|(p, _)| p.clone()).collect();
+        let moved = items().any(|i| i.state.held());
+        s.last_group = moved.then(|| out.group.clone());
+    });
+    let done = Done { out, skipped };
+    show_done(app, &done);
+    with(|s| s.done = Some(done));
+    refresh(app);
+    app.set_screen(Screen::Moved);
+    crate::apps::look_again(app);
+}
+
+pub(super) fn show_done(app: &MainWindow, done: &Done) {
+    let (out, mut skipped) = (&done.out, done.skipped.clone());
+    let items = out.records.iter().flat_map(|m| &m.items);
+    let end = out.records.iter().find_map(|m| Some((m, m.ended.clone()?)));
+    let moved = items.filter(|i| i.state.held()).count();
+    let bytes: u64 = out.records.iter().map(Manifest::held_bytes).sum();
     // Nothing was even started when there was no room for the first record.
     let no_room = out.refused.iter().any(|(_, why)| *why == OpError::Full);
     let full = no_room || matches!(end, Some((_, Ended::Full)));
     let waiting = skipped.iter().filter(|(_, why)| why == BEFORE).count();
     let rest = match skipped.len() {
         0 => String::new(),
-        1 if moved > 0 => "The other item wasn't changed.".to_string(),
-        n if moved > 0 => format!("The other {n} items weren't changed."),
-        _ => "Nothing on this PC was changed.".to_string(),
+        n if moved > 0 => trn!(
+            n,
+            "The other item wasn't changed.",
+            "The other {n} items weren't changed."
+        ),
+        _ => tr!("Nothing on this PC was changed."),
     };
     let (title, text) = match &end {
         _ if full => (
             end.as_ref()
-                .map_or("The drive is full".into(), |(m, _)| full_drive(m)),
+                .map_or_else(|| tr!("The drive is full"), |(m, _)| full_drive(m)),
             if moved > 0 {
-                format!("{rest} Free up some space, then try again.")
+                format!("{rest} {}", tr!("Free up some space, then try again."))
             } else {
-                "Free up some space, then try again.".into()
+                tr!("Free up some space, then try again.")
             },
         ),
         Some((_, Ended::Failed(why))) => (
-            "Residue couldn't go on".to_string(),
-            format!("{why} {rest}"),
+            tr!("Residue couldn't go on"),
+            format!("{} {rest}", show(why)),
         ),
         _ => Default::default(),
     };
@@ -293,33 +323,26 @@ pub(super) fn finished(app: &MainWindow, out: Outcome) {
     app.set_result_stop_text(text.into());
     app.set_result_full(full);
     app.set_result_heading(if end.is_some() || full {
-        "Removal stopped".into()
+        tr!("Removal stopped").into()
     } else {
-        "Removal complete".into()
+        tr!("Removal complete").into()
     });
-    app.set_result_big(format!("{moved} moved").into());
+    app.set_result_big(tr!("{0} moved", moved).into());
     app.set_result_note(if moved == 0 {
-        "No items were changed.".into()
+        tr!("No items were changed.").into()
     } else if full {
-        "They are in Quarantine and can be restored.".into()
+        tr!("They are in Quarantine and can be restored.").into()
     } else {
         space_note(bytes).into()
     });
     app.set_result_skipped_title(
-        format!("{} skipped", plural(skipped.len(), "item", "items")).into(),
+        tr!("{0} skipped", trn!(skipped.len(), "{n} item", "{n} items")).into(),
     );
     app.set_result_skipped(list(skipped.iter().map(|(p, why)| SkippedRow {
         app: p.app.clone().into(),
-        path: p.target.display().into(),
-        why: why.into(),
+        path: place(&p.target).into(),
+        why: show(why).into(),
     })));
     app.set_result_can_retry(untried || !skipped.is_empty());
     app.set_result_can_undo(moved > 0);
-    with(|s| {
-        s.skipped = again;
-        s.last_group = (moved > 0).then(|| out.group.clone());
-    });
-    refresh(app);
-    app.set_screen(Screen::Moved);
-    crate::apps::look_again(app);
 }

@@ -59,7 +59,9 @@ names, errors, unsafe code, tests and comments. The rules that matter most:
   either: what only a recording says is at most a "Likely leftover".
 - **Protected rules first.** A new detector runs every finding through
   `protect::check` before it is added.
-- **English only**: code, comments, commit messages, documentation and text in the app.
+- **English** in code, comments, commit messages and documentation. Every text that people
+  see in the app is in English and Indonesian, and a test checks that:
+  [Languages](docs/translating.md).
 - **No real people's data** in code, tests, pictures or docs: made-up app and user
   names only (`C:\Users\Ann`).
 - **Tests that change the machine** use made-up items only, are gated by

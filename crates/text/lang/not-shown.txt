@@ -1,0 +1,139 @@
+# Texts in the code that the app never shows to anyone: names, paths, what only goes in
+# a report or a log. One a line, as `sync` shows it.
+
+# app
+Segoe Fluent Icons
+Cascadia Mono
+Segoe UI Variable Text
+Review 0 items
+Segoe UI Variable Display
+Residue Staging
+Tidepool Player
+a made-up error
+Reel Player
+Harbor Lane
+the window
+RESIDUE_PREVIEW_REPORT: {0}
+Drive E is formatted as exFAT, which can't keep other programs from changing Residue. Choose a drive formatted as NTFS.
+saved games
+tidying up
+HKLM:64:{0}
+Harbor Works
+Created by the installer on 2026-12-26
+Harbor Sketch
+Tideline Player
+Harbor Sketch Setup.exe
+looking for updates
+reading what is new
+
+# core
+Epic Games
+Go modules
+Go build
+NuGet packages
+NuGet downloads
+code cache
+Code Cache
+local storage
+session storage
+secure preferences
+local state
+login data
+login data-journal
+login data for account
+login data for account-journal
+web data
+web data-journal
+program files
+program files (x86)
+microsoft games
+common files
+internet explorer
+windows nt
+windows defender
+windows mail
+windows media player
+uninstall information
+reference assemblies
+installshield installation information
+package cache
+local settings
+administrative tools
+system tools
+windows powershell
+not a version: {0}
+Residue-Setup-{0}.exe
+Residue-Portable-{0}.exe
+(left out, because it may name a file)
+not known
+
+# scan
+Steam App
+microsoft visual c++
+microsoft .net
+microsoft asp.net
+microsoft windows desktop runtime
+microsoft edge webview2
+microsoft directx
+vulkan run time
+steamworks common redistributables
+microsoft gameinput
+Windows Installer: {0}
+Installed apps: {0}
+microsoft edge
+STEAM:{0}
+Store apps: {0}
+STORE:{0}
+Startup entries
+Scheduled tasks
+App Paths
+The products of Windows Installer could not be read
+Not all installed apps could be read
+Package Cache
+EPIC:{0}
+{0} can't be read
+Steam lists a game whose record is missing
+start menu
+
+# quarantine
+not hex
+Residue {0}
+Residue {0} ({1})
+
+# removal
+--quiet goes with a setup file, --update or --uninstall.
+Choose one: restore or delete.
+
+# record
+Steam App {0}
+microsoft visual studio tools for applications
+windows sdk
+nvidia physx
+epic online services
+Not a user.
+System Volume Information
+RECORDED:{0}
+
+# winops
+the thread keeps its own rights
+msiexec.exe /x {0} /norestart
+D:(A;;GA;;;{0})(A;;GA;;;BA)(A;;GA;;;SY)S:(ML;;NW;;;ME)
+Accept: {0}
+Test: failed at {0}.
+"{0}" --uninstall --quiet
+Finds files and settings left behind by removed apps
+del /f /q "%RESIDUE_FILE%" >nul 2>nul & if not exist "%RESIDUE_FILE%" (rmdir "%RESIDUE_DIR%" >nul 2>nul & exit) & {0} -n 2 127.0.0.1 >nul
+/d /v:off /s /c "for /l %i in (0,0,1) do @({0})"
+{0} is open {1}
+
+# winsys
+Saved Games
+{0}: could not be read
+Firewall rules: {0}
+What refers to the Package Cache could not be read in full: {0}
+could not list the running programs
+The Store app list could not be read
+Windows Installer error {0}
+A {0} folder could not be located
+No shortcut folders could be located
+Task Scheduler: {0}

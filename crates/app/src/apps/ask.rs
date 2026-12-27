@@ -4,13 +4,15 @@ use std::path::PathBuf;
 use residue_core::app::*;
 use residue_core::Target;
 use residue_removal::Before;
-use residue_scan::summary::{format_size, initials};
+use residue_scan::summary::initials;
+use residue_text::{bytes as size_of, tr, trn};
 use slint::{ComponentHandle, SharedString};
 
 use super::shelf::{shelf, Shelf};
 use super::{about, is_uninstalling, slow, with};
 use crate::removal;
-use crate::results::{plural, tint};
+use crate::removal::personal_files;
+use crate::results::tint;
 use crate::{Ask, MainWindow, Ui};
 
 /// The text of the dialog, before and after the app's folders were read.
@@ -19,11 +21,11 @@ pub(super) fn ask_text(a: &InstalledApp, before: Option<&Before>, elevated: bool
     let store = id.source == AppSource::Store;
     let missing = a.way == UninstallWay::Missing;
     let warn = if missing {
-        "Residue can move the app's folder, shortcuts and entries to Quarantine. It can't undo changes that only the uninstaller knew about, such as a driver."
+        tr!("Residue can move the app's folder, shortcuts and entries to Quarantine. It can't undo changes that only the uninstaller knew about, such as a driver.")
     } else if store {
-        "Windows removes the app and deletes its data."
+        tr!("Windows removes the app and deletes its data.")
     } else {
-        "The app's own uninstaller runs next and may delete settings and saved data. Residue can only restore what it moves to Quarantine itself."
+        tr!("The app's own uninstaller runs next and may delete settings and saved data. Residue can only restore what it moves to Quarantine itself.")
     };
     let personal: u64 = before.map_or(0, |b| {
         b.record
@@ -37,7 +39,7 @@ pub(super) fn ask_text(a: &InstalledApp, before: Option<&Before>, elevated: bool
     // Launchers ask in their own way, if at all.
     let own = matches!(id.source, AppSource::Classic | AppSource::WindowsInstaller);
     let asks = own && id.all_users && !elevated;
-    let mut sub = about(a, a.size_bytes.map(format_size));
+    let mut sub = about(a, a.size_bytes.map(size_of));
     if sub.is_empty() {
         sub = a.identity.source.label().into();
     }
@@ -49,53 +51,47 @@ pub(super) fn ask_text(a: &InstalledApp, before: Option<&Before>, elevated: bool
         ready: before.is_some(),
         missing,
         warn_title: if missing {
-            "The uninstaller is missing.".into()
+            tr!("The uninstaller is missing.").into()
         } else {
-            "This can't be undone.".into()
+            tr!("This can't be undone.").into()
         },
         warn: warn.into(),
         dir: if store {
-            "Managed by Windows".into()
+            tr!("Managed by Windows").into()
         } else {
             a.install_dir.clone().unwrap_or_default().into()
         },
         who: match (id.all_users, asks) {
-            (true, true) => "Everyone on this PC. Windows will ask for permission.",
-            (true, false) => "Everyone on this PC",
-            _ => "You",
+            (true, true) => tr!("Everyone on this PC. Windows will ask for permission."),
+            (true, false) => tr!("Everyone on this PC"),
+            _ => tr!("You"),
         }
         .into(),
         admin: asks,
         personal: match personal {
-            _ if store => "Windows deletes this app's data with it".into(),
-            0 => "None found".into(),
-            n => format!(
-                "{} that may be yours",
-                plural(
-                    n as usize,
-                    "document, photo, video or saved game",
-                    "documents, photos, videos or saved games"
-                )
-            )
-            .into(),
+            _ if store => tr!("Windows deletes this app's data with it").into(),
+            0 => tr!("None found").into(),
+            n => personal_files(n as usize).into(),
         },
         can_open: personal > 0,
         running: match before.map(|b| b.running.as_slice()).unwrap_or_default() {
             [] => SharedString::new(),
-            [one] => format!("{one} is running.").into(),
-            [one, more @ ..] => format!(
-                "{one} and {} are running.",
-                plural(more.len(), "other program", "other programs")
+            [one] => tr!("{0} is running.", one).into(),
+            [one, more @ ..] => trn!(
+                more.len(),
+                "{0} and {n} other program are running.",
+                "{0} and {n} other programs are running.",
+                one
             )
             .into(),
         },
         launcher: match id.source {
-            AppSource::Steam => "Steam opens and asks you to confirm.",
+            AppSource::Steam => tr!("Steam opens and asks you to confirm."),
             AppSource::Epic if a.way == UninstallWay::EpicLauncher => {
-                "The Epic Games Launcher opens. Uninstall the game there from its library."
+                tr!("The Epic Games Launcher opens. Uninstall the game there from its library.")
             }
-            AppSource::Epic => "The Epic Games Launcher opens and asks you to confirm.",
-            _ => "",
+            AppSource::Epic => tr!("The Epic Games Launcher opens and asks you to confirm."),
+            _ => String::new(),
         }
         .into(),
     }

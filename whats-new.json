@@ -1,24 +1,67 @@
 {
-  "_comment": "In-app \"What's new\". Keep in sync with CHANGELOG.md, newest first. One entry per production release; work only on staging goes in the upcoming entry with released: false. A security release says only \"Security update.\".",
+  "_comment": "In-app \"What's new\". Keep in sync with CHANGELOG.md, newest first. One entry per production release; work only on staging goes in the upcoming entry with released: false. Every line has a text for each language of the app. A security release says only \"Security update.\".",
   "releases": [
     {
       "version": "0.1.0",
       "released": false,
       "date": null,
       "added": [
-        "Scan your PC for what old apps left behind: folders and settings, and startup entries, shortcuts, services, scheduled tasks, sounds and firewall rules for programs that are gone.",
-        "Residue knows the folders of more than 1,800 apps, so it can more often say which app a forgotten folder came from.",
-        "See folders that uninstalled games left in your Steam libraries, and setup files that no installed app needs any more.",
-        "See how much space the caches of developer tools such as npm, Gradle and Cargo take. They have a group of their own and are never selected for you.",
-        "See how much of a folder is cache, settings, personal files and other data, and move only the cache if you like.",
-        "Move leftovers to Quarantine and restore them whenever you like. Nothing is deleted until you delete it from Quarantine yourself.",
-        "If the PC shuts down, the drive fills up or Residue is closed in the middle, nothing gets lost: Residue tells you what happened and how to go on.",
-        "Uninstall an app from the new Apps screen and review what it left behind.",
-        "Residue also finds the file types and Explorer menu entries that a removed app left, and tells apps with similar names apart.",
-        "Record an installation: Residue writes down what an installer adds to your PC, so it knows what belongs to the app when you remove it later.",
-        "Install Residue in a folder or on a drive you choose, or use the portable version. Both clean up after themselves when you remove them.",
-        "Get told when there is a new version. Residue asks GitHub at most once a day, and you can turn that off in About.",
-        "Residue asks for administrator permission when it opens, so a scan sees everything. Say no and it opens in limited mode."
+        {
+          "en": "Scan your PC for what old apps left behind: folders and settings, and startup entries, shortcuts, services, scheduled tasks, sounds and firewall rules for programs that are gone.",
+          "id": "Pindai PC untuk menemukan sisa aplikasi lama: folder dan pengaturan, juga entri startup, pintasan, layanan, tugas terjadwal, suara, dan aturan firewall milik program yang sudah tidak ada."
+        },
+        {
+          "en": "Residue knows the folders of more than 1,800 apps, so it can more often say which app a forgotten folder came from.",
+          "id": "Residue mengenali folder dari 1.800 lebih aplikasi, jadi lebih sering bisa menyebutkan asal folder yang terlupakan."
+        },
+        {
+          "en": "See folders that uninstalled games left in your Steam libraries, and setup files that no installed app needs any more.",
+          "id": "Lihat folder yang ditinggalkan game di library Steam, dan file setup yang tidak lagi dibutuhkan aplikasi mana pun."
+        },
+        {
+          "en": "See how much space the caches of developer tools such as npm, Gradle and Cargo take. They have a group of their own and are never selected for you.",
+          "id": "Lihat berapa banyak ruang yang dipakai cache alat developer seperti npm, Gradle, dan Cargo. Cache punya grup sendiri dan tidak pernah dipilih otomatis."
+        },
+        {
+          "en": "See how much of a folder is cache, settings, personal files and other data, and move only the cache if you like.",
+          "id": "Lihat berapa bagian folder yang berupa cache, pengaturan, file pribadi, dan data lain. Anda juga bisa memindahkan cache-nya saja."
+        },
+        {
+          "en": "Move leftovers to Quarantine and restore them whenever you like. Nothing is deleted until you delete it from Quarantine yourself.",
+          "id": "Pindahkan sisa aplikasi ke Karantina dan kembalikan kapan saja. Tidak ada yang dihapus sampai Anda menghapusnya sendiri dari Karantina."
+        },
+        {
+          "en": "If the PC shuts down, the drive fills up or Residue is closed in the middle, nothing gets lost: Residue tells you what happened and how to go on.",
+          "id": "Kalau PC mati, drive penuh, atau Residue ditutup di tengah proses, tidak ada yang hilang: Residue memberi tahu apa yang terjadi dan cara melanjutkannya."
+        },
+        {
+          "en": "Uninstall an app from the new Apps screen and review what it left behind.",
+          "id": "Uninstal aplikasi dari layar Aplikasi yang baru, lalu tinjau apa yang ditinggalkannya."
+        },
+        {
+          "en": "Residue also finds the file types and Explorer menu entries that a removed app left, and tells apps with similar names apart.",
+          "id": "Residue juga menemukan jenis file dan menu Explorer yang ditinggalkan aplikasi, dan bisa membedakan aplikasi yang namanya mirip."
+        },
+        {
+          "en": "Record an installation: Residue writes down what an installer adds to your PC, so it knows what belongs to the app when you remove it later.",
+          "id": "Rekam instalasi: Residue mencatat apa yang ditambahkan installer ke PC, sehingga tahu apa saja milik aplikasi itu saat Anda menghapusnya nanti."
+        },
+        {
+          "en": "Install Residue in a folder or on a drive you choose, or use the portable version. Both clean up after themselves when you remove them.",
+          "id": "Instal Residue di folder atau drive pilihan Anda, atau pakai versi portabel. Keduanya membersihkan jejaknya sendiri saat dihapus."
+        },
+        {
+          "en": "Get told when there is a new version. Residue asks GitHub at most once a day, and you can turn that off in About.",
+          "id": "Dapatkan pemberitahuan saat ada versi baru. Residue mengecek GitHub paling banyak sekali sehari, dan bisa dimatikan di Tentang."
+        },
+        {
+          "en": "Residue asks for administrator permission when it opens, so a scan sees everything. Say no and it opens in limited mode.",
+          "id": "Residue meminta izin administrator saat dibuka supaya pemindaian bisa melihat semuanya. Kalau Anda menolak, Residue terbuka dalam mode terbatas."
+        },
+        {
+          "en": "Use Residue in English or Indonesian. Choose the language during setup or in About.",
+          "id": "Pakai Residue dalam bahasa Inggris atau Indonesia. Pilih bahasanya saat setup atau di Tentang."
+        }
       ]
     }
   ]

@@ -1,35 +1,31 @@
 //! The pane with the details of one finding.
 
 use residue_core::{EvidenceClass, EvidenceKind, Finding, FolderFacts, Target};
-use residue_scan::summary::{format_size, initials};
+use residue_scan::summary::initials;
+use residue_text::{bytes as size_of, show, tr, trn};
 use slint::SharedString;
 
 use super::selection::show_selection;
 use super::with;
-use crate::results::{plural, tint};
-use crate::ui::{lines, list};
+use crate::results::tint;
+use crate::ui::{lines, list, place};
 use crate::{Details, InsideRow, MainWindow};
 
 fn count_files(c: Option<&FolderFacts>) -> String {
     match c {
-        Some(c) if c.files == 1 => "1 file".into(),
-        Some(c) if c.complete => format!("{} files", grouped(c.files)),
-        Some(c) => format!("More than {} files", grouped(c.files)),
+        Some(c) if c.complete || c.files == 1 => trn!(c.files, "{n} file", "{n} files"),
+        Some(c) => trn!(c.files, "More than {n} file", "More than {n} files"),
         None => String::new(),
     }
 }
 
-/// `1,204`
-fn grouped(n: u64) -> String {
-    let digits = n.to_string();
-    let mut out = String::new();
-    for (i, d) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(d);
-    }
-    out
+/// Files that are the person's own work, most likely.
+pub fn personal_files(n: usize) -> String {
+    trn!(
+        n,
+        "{n} document, photo, video or saved game that may be yours",
+        "{n} documents, photos, videos or saved games that may be yours"
+    )
 }
 
 /// Both sides of a finding: why it looks like a leftover, and why not.
@@ -38,34 +34,29 @@ fn details_of(id: usize, f: &Finding, blocked: Option<&String>, only_cache: bool
     let mut no = Vec::new();
     for e in &f.evidence {
         match e.kind {
-            EvidenceKind::RecentlyChanged | EvidenceKind::SimilarName => no.push(e.detail.clone()),
-            _ => yes.push(e.detail.clone()),
+            EvidenceKind::RecentlyChanged | EvidenceKind::SimilarName => no.push(show(&e.detail)),
+            _ => yes.push(show(&e.detail)),
         }
     }
     let personal = f.contents.as_ref().map_or(0, |c| c.personal) as usize;
     if f.is_cache() {
-        no.push("Getting it all again takes time, and an internet connection for downloads".into());
-    } else if personal > 0 {
-        no.push(format!(
-            "{} that may be yours",
-            plural(
-                personal,
-                "document, photo, video or saved game",
-                "documents, photos, videos or saved games"
-            )
+        no.push(tr!(
+            "Getting it all again takes time, and an internet connection for downloads"
         ));
+    } else if personal > 0 {
+        no.push(personal_files(personal));
     }
     let whole = f.contents.as_ref().map_or(0, |c| c.bytes);
     let cache = f.contents.as_ref().map_or(0, |c| c.inside.cache);
     if f.verdict.contains("saved games") {
-        no.push("It may contain saved games or settings".into());
+        no.push(tr!("It may contain saved games or settings"));
     }
     Details {
         id: id as i32,
         app: f.app_guess.clone().into(),
         ini: initials(&f.app_guess).into(),
         tint: tint(&f.app_guess),
-        path: f.target.display().into(),
+        path: place(&f.target).into(),
         level: match f.class {
             _ if f.is_cache() => 5,
             EvidenceClass::Proof => 0,
@@ -75,25 +66,25 @@ fn details_of(id: usize, f: &Finding, blocked: Option<&String>, only_cache: bool
         size: f
             .contents
             .as_ref()
-            .map(|c| format_size(c.bytes))
+            .map(|c| size_of(c.bytes))
             .unwrap_or_default()
             .into(),
         files: count_files(f.contents.as_ref()).into(),
-        about: f.verdict.clone().into(),
+        about: show(&f.verdict).into(),
         yes: lines(yes),
         no: lines(no),
         personal: match personal {
-            _ if f.is_cache() => "none expected. A cache holds copies.".into(),
-            0 => "None found".into(),
-            n => plural(n, "file", "files").into(),
+            _ if f.is_cache() => tr!("none expected. A cache holds copies.").into(),
+            0 => tr!("None found").into(),
+            n => trn!(n, "{n} file", "{n} files").into(),
         },
-        blocked: blocked.cloned().unwrap_or_default().into(),
+        blocked: blocked.map(|why| show(why)).unwrap_or_default().into(),
         folder: matches!(f.target, Target::Folder { .. }),
         cache: f.is_cache(),
         inside: list(inside_rows(f)),
-        all_note: format!("{}, the whole folder", format_size(whole)).into(),
+        all_note: tr!("{0}, the whole folder", size_of(whole)).into(),
         cache_note: if cache > 0 && cache < whole && blocked.is_none() {
-            format!("{}. Everything else stays.", format_size(cache)).into()
+            tr!("{0}. Everything else stays.", size_of(cache)).into()
         } else {
             SharedString::new()
         },
@@ -111,27 +102,27 @@ fn inside_rows(f: &Finding) -> Vec<InsideRow> {
     if i.is_empty() || !c.complete {
         return Vec::new();
     }
-    let files = match c.personal {
-        1 => "1 document, photo, video or saved game that may be yours".to_string(),
-        n => format!("{n} documents, photos, videos or saved games that may be yours"),
-    };
     let other = c.bytes.saturating_sub(i.cache + i.settings + i.personal);
     [
         (
             i.cache,
-            "Cache",
-            "Copies the app could load again".to_string(),
+            tr!("Cache"),
+            tr!("Copies the app could load again"),
         ),
         (
             i.settings,
-            "Settings and sign-in",
-            "Your options and accounts in the app".to_string(),
+            tr!("Settings and sign-in"),
+            tr!("Your options and accounts in the app"),
         ),
-        (i.personal, "Personal files", files),
+        (
+            i.personal,
+            tr!("Personal files"),
+            personal_files(c.personal as usize),
+        ),
         (
             other,
-            "Other data",
-            "Residue doesn't know what these files are".to_string(),
+            tr!("Other data"),
+            tr!("Residue doesn't know what these files are"),
         ),
     ]
     .into_iter()
@@ -141,7 +132,7 @@ fn inside_rows(f: &Finding) -> Vec<InsideRow> {
         kind: kind as i32,
         name: name.into(),
         note: note.into(),
-        size: format_size(bytes).into(),
+        size: size_of(bytes).into(),
         share: bytes as f32 / c.bytes.max(1) as f32,
     })
     .collect()

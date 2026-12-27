@@ -4,6 +4,7 @@
 import { Palette } from "std-widgets.slint";
 import { Ui, P, GhostButton, PrimaryButton, CheckBox, Bar } from "theme.slint";
 import { Body, Choice } from "removal.slint";
+import { LanguageBox } from "language.slint";
 
 export global Setup {
     // 1 install, 2 working, 3 installed, 4 update, 5 went wrong, 6 uninstall?,
@@ -89,7 +90,7 @@ component Foot inherits HorizontalLayout {
         horizontal-stretch: 1;
         Text {
             min-width: 0px;
-            text: root.asks ? "Windows will ask for administrator permission." : "";
+            text: root.asks ? @tr("Windows will ask for administrator permission.") : "";
             font-size: 12px;
             color: P.tx2;
             wrap: word-wrap;
@@ -123,36 +124,40 @@ export component SetupPages inherits VerticalLayout {
 
     if Setup.page == 1: VerticalLayout {
         spacing: 16px;
-        Head { title: "Install " + Ui.app-name; note: "Version " + Setup.version; }
-        Body { text: "Finds files and settings left behind by removed apps. Items you remove wait in Quarantine until you restore or delete them."; }
+        HorizontalLayout {
+            spacing: 16px;
+            Head { horizontal-stretch: 1; title: @tr("Install {0}", Ui.app-name); note: @tr("Version {0}", Setup.version); }
+            Mid { LanguageBox { } }
+        }
+        Body { text: @tr("Finds files and settings left behind by removed apps. Items you remove wait in Quarantine until you restore or delete them."); }
         VerticalLayout {
             spacing: 6px;
             Fact {
-                name: "Installs to";
+                name: @tr("Installs to");
                 value: Setup.dir;
-                GhostButton { text: "Change…"; label: "Change the folder"; clicked => { Setup.change-dir(); } }
+                GhostButton { text: @tr("Change…"); label: @tr("Change the folder"); clicked => { Setup.change-dir(); } }
             }
-            Fact { name: "Space needed"; value: Setup.space; }
-            if Setup.free != "": Fact { name: "Free space"; value: Setup.free; }
+            Fact { name: @tr("Space needed"); value: Setup.space; }
+            if Setup.free != "": Fact { name: @tr("Free space"); value: Setup.free; }
         }
         if Setup.dir-note != "": Warning { text: Setup.dir-note; }
         Check {
-            text: "Add a desktop shortcut";
+            text: @tr("Add a desktop shortcut");
             on: Setup.desktop;
             clicked => { Setup.desktop = !Setup.desktop; }
         }
         Fill { }
         Foot {
             asks: Setup.asks;
-            Mid { GhostButton { text: "Cancel"; clicked => { Setup.close(); } } }
-            PrimaryButton { text: "Install"; enabled: !Setup.dir-bad; clicked => { Setup.install(); } }
+            Mid { GhostButton { text: @tr("Cancel"); clicked => { Setup.close(); } } }
+            PrimaryButton { text: @tr("Install"); enabled: !Setup.dir-bad; clicked => { Setup.install(); } }
         }
     }
     if Setup.page == 2: VerticalLayout {
         spacing: 18px;
         Head {
-            title: Setup.work == 0 ? "Installing " + Ui.app-name : Setup.work == 1 ? "Updating " + Ui.app-name : Setup.portable ? "Removing " + Ui.app-name : "Uninstalling " + Ui.app-name;
-            note: "Version " + Setup.version;
+            title: Setup.work == 0 ? @tr("Installing {0}", Ui.app-name) : Setup.work == 1 ? @tr("Updating {0}", Ui.app-name) : Setup.portable ? @tr("Removing {0}", Ui.app-name) : @tr("Uninstalling {0}", Ui.app-name);
+            note: @tr("Version {0}", Setup.version);
         }
         Fill { }
         VerticalLayout {
@@ -177,86 +182,86 @@ export component SetupPages inherits VerticalLayout {
         Fill { }
         HorizontalLayout {
             alignment: end;
-            GhostButton { text: "Cancel"; enabled: Setup.can-stop; clicked => { Setup.stop(); } }
+            GhostButton { text: @tr("Cancel"); enabled: Setup.can-stop; clicked => { Setup.stop(); } }
         }
     }
     if Setup.page == 3: VerticalLayout {
         spacing: 18px;
         Head {
-            title: Setup.work == 1 ? Ui.app-name + " is updated" : Ui.app-name + " is installed";
-            note: "Version " + Setup.version;
+            title: Setup.work == 1 ? @tr("{0} is updated", Ui.app-name) : @tr("{0} is installed", Ui.app-name);
+            note: @tr("Version {0}", Setup.version);
         }
-        Body { text: "You can find it in the Start menu. To remove it later, use Installed apps in Windows Settings."; }
+        Body { text: @tr("You can find it in the Start menu. To remove it later, use Installed apps in Windows Settings."); }
         Fill { }
         Foot {
-            Mid { GhostButton { text: "Close"; clicked => { Setup.close(); } } }
-            PrimaryButton { text: "Open " + Ui.app-name; clicked => { Setup.open-app(); } }
+            Mid { GhostButton { text: @tr("Close"); clicked => { Setup.close(); } } }
+            PrimaryButton { text: @tr("Open {0}", Ui.app-name); clicked => { Setup.open-app(); } }
         }
     }
     if Setup.page == 4: VerticalLayout {
         spacing: 18px;
         Head {
-            title: Setup.older == Setup.version ? "Install " + Ui.app-name + " again" : "Update " + Ui.app-name;
-            note: Setup.older == Setup.version ? "Version " + Setup.version : "From version " + Setup.older + " to " + Setup.version;
+            title: Setup.older == Setup.version ? @tr("Install {0} again", Ui.app-name) : @tr("Update {0}", Ui.app-name);
+            note: Setup.older == Setup.version ? @tr("Version {0}", Setup.version) : @tr("From version {0} to {1}", Setup.older, Setup.version);
         }
-        Body { text: "Your Quarantine, recordings and settings stay as they are."; }
-        Fact { name: "Installed in"; value: Setup.dir; }
-        if Setup.is-open: Warning { text: "Residue is open. Setup closes it first."; }
+        Body { text: @tr("Your Quarantine, recordings and settings stay as they are."); }
+        Fact { name: @tr("Installed in"); value: Setup.dir; }
+        if Setup.is-open: Warning { text: @tr("Residue is open. Setup closes it first."); }
         if Setup.dir-note != "": Warning { text: Setup.dir-note; }
         Fill { }
         Foot {
             asks: Setup.asks;
-            Mid { GhostButton { text: "Cancel"; clicked => { Setup.close(); } } }
-            PrimaryButton { text: Setup.older == Setup.version ? "Install again" : "Update"; clicked => { Setup.install(); } }
+            Mid { GhostButton { text: @tr("Cancel"); clicked => { Setup.close(); } } }
+            PrimaryButton { text: Setup.older == Setup.version ? @tr("Install again") : @tr("Update"); clicked => { Setup.install(); } }
         }
     }
     if Setup.page == 5: VerticalLayout {
         spacing: 18px;
         Head {
-            title: Setup.work == 0 ? Ui.app-name + " couldn't be installed" : Setup.work == 1 ? Ui.app-name + " couldn't be updated" : Setup.portable ? Ui.app-name + " couldn't be removed" : Ui.app-name + " couldn't be uninstalled";
-            note: Setup.work < 2 ? "Nothing on this PC was changed." : "";
+            title: Setup.work == 0 ? @tr("{0} couldn't be installed", Ui.app-name) : Setup.work == 1 ? @tr("{0} couldn't be updated", Ui.app-name) : Setup.portable ? @tr("{0} couldn't be removed", Ui.app-name) : @tr("{0} couldn't be uninstalled", Ui.app-name);
+            note: Setup.work < 2 ? @tr("Nothing on this PC was changed.") : "";
         }
         Warning { text: Setup.trouble; }
         Fill { }
         Foot {
-            Mid { GhostButton { text: "Close"; clicked => { Setup.close(); } } }
-            PrimaryButton { text: "Try again"; clicked => { Setup.retry(); } }
+            Mid { GhostButton { text: @tr("Close"); clicked => { Setup.close(); } } }
+            PrimaryButton { text: @tr("Try again"); clicked => { Setup.retry(); } }
         }
     }
     if Setup.page == 6: VerticalLayout {
         spacing: 18px;
-        Head { title: Setup.portable ? "Remove " + Ui.app-name + "?" : "Uninstall " + Ui.app-name + "?"; note: "Version " + Setup.version; }
+        Head { title: Setup.portable ? @tr("Remove {0}?", Ui.app-name) : @tr("Uninstall {0}?", Ui.app-name); note: @tr("Version {0}", Setup.version); }
         Body {
-            text: Setup.shared ? "This deletes only this program file. Residue is also installed on this PC, so Quarantine, recordings and settings stay for that one." : "This removes the app and everything it keeps on this PC: scan reports, recordings, remembered folders and its registry entries.";
+            text: Setup.shared ? @tr("This deletes only this program file. Residue is also installed on this PC, so Quarantine, recordings and settings stay for that one.") : @tr("This removes the app and everything it keeps on this PC: scan reports, recordings, remembered folders and its registry entries.");
         }
         if !Setup.shared: Check {
-            text: "Keep my recordings and settings";
-            note: "For when you plan to use Residue again.";
+            text: @tr("Keep my recordings and settings");
+            note: @tr("For when you plan to use Residue again.");
             on: Setup.keep;
             clicked => { Setup.keep = !Setup.keep; }
         }
         Fill { }
         Foot {
             asks: Setup.asks;
-            Mid { GhostButton { text: "Cancel"; clicked => { Setup.close(); } } }
-            PrimaryButton { text: Setup.portable ? "Remove" : "Uninstall"; clicked => { Setup.uninstall(); } }
+            Mid { GhostButton { text: @tr("Cancel"); clicked => { Setup.close(); } } }
+            PrimaryButton { text: Setup.portable ? @tr("Remove") : @tr("Uninstall"); clicked => { Setup.uninstall(); } }
         }
     }
     if Setup.page == 7: VerticalLayout {
         spacing: 16px;
-        Head { title: "Quarantine isn't empty"; note: Setup.held; }
-        Text { text: "What should happen to them?"; font-size: 14px; color: P.tx; }
+        Head { title: @tr("Quarantine isn't empty"); note: Setup.held; }
+        Text { text: @tr("What should happen to them?"); font-size: 14px; color: P.tx; }
         VerticalLayout {
             spacing: 10px;
             Choice {
-                title: "Restore them all";
-                text: Setup.portable ? "Each item goes back to where it was. If one can't, Residue stays." : "Each item goes back to where it was. If one can't, Residue stays installed.";
+                title: @tr("Restore them all");
+                text: Setup.portable ? @tr("Each item goes back to where it was. If one can't, Residue stays.") : @tr("Each item goes back to where it was. If one can't, Residue stays installed.");
                 on: !Setup.delete-held;
                 chosen => { Setup.delete-held = false; }
             }
             Choice {
-                title: "Delete them permanently";
-                text: "This can't be undone.";
+                title: @tr("Delete them permanently");
+                text: @tr("This can't be undone.");
                 bad: true;
                 on: Setup.delete-held;
                 chosen => { Setup.delete-held = true; }
@@ -265,9 +270,9 @@ export component SetupPages inherits VerticalLayout {
         Fill { }
         Foot {
             asks: Setup.asks;
-            Mid { GhostButton { text: "Cancel"; clicked => { Setup.close(); } } }
+            Mid { GhostButton { text: @tr("Cancel"); clicked => { Setup.close(); } } }
             PrimaryButton {
-                text: Setup.delete-held ? (Setup.portable ? "Delete and remove" : "Delete and uninstall") : (Setup.portable ? "Restore and remove" : "Restore and uninstall");
+                text: Setup.delete-held ? (Setup.portable ? @tr("Delete and remove") : @tr("Delete and uninstall")) : (Setup.portable ? @tr("Restore and remove") : @tr("Restore and uninstall"));
                 clicked => { Setup.uninstall-held(); }
             }
         }
@@ -275,20 +280,20 @@ export component SetupPages inherits VerticalLayout {
     if Setup.page == 8: VerticalLayout {
         spacing: 18px;
         Head {
-            title: Setup.portable ? Ui.app-name + " is removed" : Ui.app-name + " is uninstalled";
+            title: Setup.portable ? @tr("{0} is removed", Ui.app-name) : @tr("{0} is uninstalled", Ui.app-name);
             note: Setup.last-note;
         }
         Fill { }
-        Foot { PrimaryButton { text: "Close"; clicked => { Setup.close(); } } }
+        Foot { PrimaryButton { text: @tr("Close"); clicked => { Setup.close(); } } }
     }
 }
 
 export component SetupWindow inherits Window {
     in property <bool> removing;
-    title: root.removing ? "Uninstall " + Ui.app-name : Ui.app-name + " Setup";
+    title: root.removing ? @tr("Uninstall {0}", Ui.app-name) : @tr("{0} Setup", Ui.app-name);
     icon: Ui.staging ? @image-url("../assets/residue-staging-256.png") : @image-url("../assets/residue-256.png");
     width: 600px;
-    height: 430px;
+    height: 460px;
     background: P.win;
     default-font-family: "Segoe UI Variable Text";
     property <bool> dark: Ui.dark;
@@ -304,7 +309,7 @@ export component RemoveDialog inherits Rectangle {
     TouchArea { }
     Rectangle {
         width: min(600px, root.width - 40px);
-        height: min(430px, root.height - 40px);
+        height: min(460px, root.height - 40px);
         border-radius: 12px;
         background: P.dlg;
         backdrop-blur: 30px;

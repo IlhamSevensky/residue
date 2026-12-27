@@ -6,11 +6,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use residue_core::app::*;
-use residue_scan::summary::{format_size, initials};
+use residue_scan::summary::initials;
+use residue_text::{bytes as size_of, day, show, tr, trn};
 use slint::{ComponentHandle, SharedString};
 
 use crate::removal::{self, Left};
-use crate::results::{plural, tint};
+use crate::results::tint;
 use crate::ui::list;
 use crate::{life, win, AppRow, MainWindow, Screen};
 
@@ -38,6 +39,10 @@ struct State {
     pending: Vec<Left>,
     /// Where the uninstall ended while another screen was open.
     waiting_screen: Option<i32>,
+    /// The last uninstall that left nothing to review, as its screen shows it.
+    end: Option<(SharedString, ending::End)>,
+    /// Part of Windows' list of apps couldn't be read.
+    not_all: bool,
 }
 
 thread_local! {
@@ -74,7 +79,7 @@ fn slow<T: Send + 'static>(
                 }
                 life::tell(
                     &app,
-                    "This stopped before it finished. Nothing was moved to Quarantine.",
+                    tr!("This stopped before it finished. Nothing was moved to Quarantine."),
                 );
             }
         });
@@ -83,7 +88,7 @@ fn slow<T: Send + 'static>(
 
 fn date(iso: &str) -> Option<String> {
     let n = |a: usize, b: usize| iso.get(a..b)?.parse::<u16>().ok();
-    Some(removal::day(n(0, 4)?, n(5, 7)?, n(8, 10)?))
+    Some(day(n(0, 4)?, n(5, 7)?, n(8, 10)?))
 }
 
 /// `Orbitcast Labs · 4.2.1 · Steam`
@@ -136,9 +141,9 @@ fn show_rows(app: &MainWindow) {
                     ini: initials(&a.identity.name).into(),
                     tint: tint(&a.identity.name),
                     sub: about(a, a.installed_on.as_deref().and_then(date)).into(),
-                    size: a.size_bytes.map(format_size).unwrap_or_default().into(),
+                    size: a.size_bytes.map(size_of).unwrap_or_default().into(),
                     missing: a.way == UninstallWay::Missing,
-                    refused: a.refused.clone().unwrap_or_default().into(),
+                    refused: a.refused.as_deref().map(show).unwrap_or_default().into(),
                 }
             })
             .collect()
@@ -146,28 +151,51 @@ fn show_rows(app: &MainWindow) {
     app.set_app_rows(list(rows));
 }
 
+fn show_total(app: &MainWindow) {
+    let (count, not_all) = with(|s| (s.loaded.then_some(s.list.len()), s.not_all));
+    app.set_apps_total(match count {
+        Some(n) => trn!(n, "{n} app", "{n} apps").into(),
+        None => tr!("Installed apps").into(),
+    });
+    app.set_apps_note(match not_all {
+        true => {
+            tr!("Some apps may be missing here, because part of Windows' list couldn't be read.")
+                .into()
+        }
+        false => SharedString::new(),
+    });
+}
+
+/// Writes every text of these screens again, in the language of now.
+pub fn say_again(app: &MainWindow) {
+    app.set_apps_notice(SharedString::new());
+    show_total(app);
+    show_rows(app);
+    show_pending(app);
+    let ending = with(|s| {
+        let (name, end) = s.end.as_ref()?;
+        Some(ending::ending_of(end, name))
+    });
+    if let Some(ending) = ending {
+        app.set_ending(ending);
+    }
+}
+
 /// Reads the installed apps again.
 fn load(app: &MainWindow) {
-    if !with(|s| s.loaded) {
-        app.set_apps_total("Installed apps".into());
-    }
+    show_total(app);
     app.set_apps_loading(true);
     slow(
         app,
         || shelf().map(|s| s.apps()).unwrap_or_default(),
         |app, list| {
             app.set_apps_loading(false);
-            app.set_apps_total(plural(list.apps.len(), "app", "apps").into());
-            app.set_apps_note(if list.not_read.is_empty() {
-                SharedString::new()
-            } else {
-                "Some apps may be missing here, because part of Windows' list couldn't be read."
-                    .into()
-            });
             with(|s| {
+                s.not_all = !list.not_read.is_empty();
                 s.list = list.apps;
                 s.loaded = true;
             });
+            show_total(app);
             show_rows(app);
         },
     );
@@ -191,8 +219,11 @@ pub fn show_pending(app: &MainWindow) {
             match l.record.state {
                 RecordState::Gone {
                     without_uninstaller: true,
-                } => format!("You can still review what {name} has on this PC."),
-                _ => format!("{name} was uninstalled. You can still review what it left."),
+                } => tr!("You can still review what {0} has on this PC.", name),
+                _ => tr!(
+                    "{0} was uninstalled. You can still review what it left.",
+                    name
+                ),
             }
         })
     });
