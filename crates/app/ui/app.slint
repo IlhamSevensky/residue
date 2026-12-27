@@ -592,12 +592,9 @@ export component MainWindow inherits Window {
     }
     changed screen => {
         if self.screen != Screen.results { self.cards-in = false; }
+        if self.screen != Screen.record { Rec.left(); }
     }
     // Results total counts up when the results screen opens.
-    changed screen => {
-        if root.screen != Screen.record { Rec.left(); }
-    }
-
     property <float> shown-total: root.screen == Screen.results ? root.total-mb : 0;
     animate shown-total { duration: 900ms; easing: ease-out; enabled: Ui.motion; }
 

@@ -13,6 +13,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use common::*;
 use serde_json::Value;
+use winreg::enums::HKEY_LOCAL_MACHINE;
 use winreg::RegKey;
 
 fn one_at_a_time() -> MutexGuard<'static, ()> {

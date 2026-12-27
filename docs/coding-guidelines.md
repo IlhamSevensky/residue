@@ -30,10 +30,12 @@ Each crate has one job. Dependencies go down this list, never up:
 | `residue-app`, `residue-cli` | Show things and take orders | Call the crates below |
 | `residue-removal` | Runs a scan, an uninstall or a removal from start to end | Start the administrator helper |
 | `residue-record` | Records what an installer does, and works out what is the app's | Start its own helper |
+| `residue-recorder` | The service: hands Windows' reports to the rules and writes down what they say | Read Windows, and write to one folder |
 | `residue-winops` | The only crate that changes the machine | Change Windows, when asked by the crates above |
 | `residue-winsys` | Reads Windows | Read only |
 | `residue-quarantine` | Decides what may move, and writes the undo record | Work through the `Ops` trait |
 | `residue-scan` | Finds leftovers | Work through the `SystemView` trait |
+| `residue-watch` | The rules for recording apps on their own | Nothing outside of itself but its own small files |
 | `residue-core` | Data types, paths, names, protected rules | Nothing outside of itself but its own small files |
 | `residue-text` | What the app says, in each language | Nothing outside of itself. Only the app uses it |
 
@@ -163,7 +165,7 @@ cargo test --workspace --locked
 ```
 
 On Linux or macOS, test the crates that need no Windows (`-p residue-core -p residue-scan
--p residue-quarantine -p residue-removal -p residue-record -p residue-text`), and let the
+-p residue-quarantine -p residue-removal -p residue-record -p residue-watch -p residue-text`), and let the
 compiler check the rest with `cargo clippy --target x86_64-pc-windows-gnu --workspace --all-targets`.
 `cargo check -p residue-app` keeps the window's preview for other systems working.
 

@@ -5,7 +5,7 @@ the test build and [telling us](https://github.com/IlhamSevensky/residue/issues/
 where a label was wrong or something didn't work.
 
 - **Reporting a bug or a wrong label:** open an issue with what happened, the item and its
-  label, your Windows version and the Residue version from **About**. Look through an exported
+  label, your Windows version and the Residue version from **Settings**. Look through an exported
   report before you attach it; it lists apps and folders on your PC.
 - **Suggesting something bigger:** open an issue first, so nobody builds something that
   doesn't fit. Residue uninstalls one app at a time, doesn't tune Windows, and never

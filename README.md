@@ -37,8 +37,8 @@ shortcuts and registry entries that point to nothing. Residue
 - **moves them to Quarantine** instead of deleting them, so you can put them back;
 - **uninstalls one app at a time** with the app's own uninstaller, then shows what that
   app left;
-- **records an installation**, when you ask it to, so it knows later what belongs to that
-  app instead of guessing.
+- **records installations**, one when you ask it to, or every new app on its own if you switch
+  that on, so it knows later what belongs to an app instead of guessing.
 
 The app speaks English and Indonesian.
 
@@ -56,9 +56,12 @@ selects them for you.
   changed or is in use is skipped, with the reason.
 - **It stays away from Windows.** The Windows folder, system registry keys and parts that
   many apps share are never offered.
+- **What runs in the background only listens.** If you let Residue record new apps on its own,
+  a small Windows service writes down what setups add. It has hardly any rights, no code that
+  removes something, and no way to the internet. It is off until you switch it on.
 - **Your data stays on your PC.** Residue has no account, no ads and no telemetry. Its only
   connection is to GitHub, to ask for the newest version at most once a day. That says
-  nothing about you or your apps, and you can turn it off in **About**.
+  nothing about you or your apps, and you can turn it off in **Settings**.
 
 ## What the labels mean
 
@@ -102,10 +105,10 @@ If you would rather not, you can [build it yourself](#building).
 
 **Residue asks for administrator permission** when it opens, if your account is an
 administrator's, because a scan can't see everything without it. Say no, and it opens in
-limited mode. You can turn the question off in **About**.
+limited mode. You can turn the question off in **Settings**.
 
 **Remove Residue** from Windows' Installed apps, or a portable one with **Remove…** in
-**About**. Everything it keeps goes with it. If something is still in Quarantine, it asks
+**Settings**. Everything it keeps goes with it. If something is still in Quarantine, it asks
 first whether to restore or delete it. More in
 [Installing, updating and removing Residue](docs/installing.md).
 
@@ -181,7 +184,7 @@ residue-cli delete <removal>  # delete it permanently
 
 Found something that doesn't work, or an item with the wrong label? Please
 [open an issue](https://github.com/IlhamSevensky/residue/issues/new/choose) with the app and
-item, its label, your Windows version and the Residue version from **About**. Wrong labels
+item, its label, your Windows version and the Residue version from **Settings**. Wrong labels
 are the most useful reports of all.
 
 ## Learn more

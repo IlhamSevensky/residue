@@ -1,8 +1,13 @@
 # Recording an installation
 
 Residue can write down what an installer adds to a PC, so that nothing has to be
-guessed when the app is removed later. It only runs when someone starts it: there is
-no service, no driver and no startup entry.
+guessed when the app is removed later. There are two ways to it, and both make the same
+[app records](app-record.md):
+
+- **By hand.** Someone presses **Record an installation**. Nothing runs before or after.
+- **On its own.** A small Windows service waits for setups, also when Residue is closed.
+  It is only there when someone chose it in setup or in **Settings**, and only with an
+  installed Residue. See [Automatic recording](#automatic-recording).
 
 ## What happens
 
@@ -98,7 +103,92 @@ All in `%LOCALAPPDATA%\Residue` (`Residue Staging` for staging builds):
 | `recording\seen.json` | goes with `active.json` | deleted when the recording ends |
 | `apps\*.json` | `APP_RECORD_VERSION` 1 | until the user deletes the recording |
 
+The service writes in `%ProgramData%\Residue\recorder` only:
+
+| File | Version | |
+|---|---|---|
+| `<16 digits>.json` | `NOTE_VERSION` 1 | one installation; deleted when Residue has made records of it, or after 90 days |
+| `unopened.json` | | folders of new apps that nobody has opened yet |
+| `health.json` | | since when the service listens, or why it can't |
+
 **Delete recording** removes the record only. Nothing leaves the PC.
+
+## Automatic recording
+
+### What the service may do
+
+`residue-recorder.exe` lies next to `residue.exe`, in the folder that only administrators
+can change. It depends on `residue-core`, `residue-watch` and `residue-winsys` alone, so it
+has no code that removes, changes or sends anything; CI checks that. It
+
+- runs as an account of its own that Windows makes for it (`NT SERVICE\ResidueRecorder`),
+  with no password, one right that every account has, and a restricted token: it can write
+  only where its own account is named, and that is one folder;
+- may start and read one session of Windows' own reports. Windows keeps that as a line for
+  the session and for each of the three providers, and Residue takes back exactly its own;
+- is refused by Windows' firewall, in both directions;
+- opens no window, no port and no pipe. Residue talks to it through Windows' service list
+  and reads its folder, and only administrators can do either.
+
+The folder can be read by administrators only, because its notes hold names of files of
+everyone who installs something. Residue hands each person their own.
+
+### When it listens
+
+Most of the time only the start and the end of programs are reported to it (`Trace::watch`).
+Their names stay in memory while they run and are never written down. When a program looks like a setup, it switches the same session to
+everything (`hear_all`), about 0.2 seconds after the setup has started, and back when nothing
+is being installed.
+
+What looks like a setup (`sign.rs`): Windows Installer, a name with "setup", "install",
+"update" or the like, and a program that starts from Downloads, the desktop, the top of a
+drive or a folder for temporary files. The net is wide on purpose. What comes of it is thrown
+away unless a line in Installed apps was made, or written again.
+
+An installation has ended when its programs are gone or idle and nothing new came for 30
+seconds. Then the first opening of the app is waited for, up to 10 minutes, and followed for
+one minute, because many apps make their folders only then. An app that is opened later than
+that, within 90 days, gets that minute as well. An uninstall alone makes no recording.
+
+### From a note to a record
+
+A note is what the service saw, in the words of `ledger.rs`. Residue turns it into records
+the next time it runs as administrator (`auto.rs`), with the same rules as a recording by
+hand. The service made no picture of the PC beforehand, so "before" is worked out: a thing is
+new when the installation was seen making it and it is there now. An update adds to the
+app's record.
+
+The note is read as something a stranger could have written: sizes, places and names are
+checked first (`Note::parse`). What Residue then does with a record is the same as always. A
+recording makes nothing "Safe to remove", and every item is checked again before it moves.
+
+### When it can't see everything
+
+| What happened | What the record says |
+|---|---|
+| Residue updates itself or the service crashed in the middle | It was stopped for a while. Windows starts it again, twice within a day |
+| Windows restarted in the middle | The same as for a recording by hand |
+| The setup stays open for four hours | The end wasn't recorded |
+| Windows dropped reports | Some changes may be missing |
+
+Windows reports a registry key that was opened before the service listened by the end of its
+name only. The rest is looked up among the keys that are there now. When two fit, the item
+goes under **Not confirmed**.
+
+### Switching it on and off
+
+An administrator does both, in setup (`--record-apps`, `--no-record-apps`) or in
+**Settings**. Off takes away the service, its rights, its firewall rules and its unfinished
+notes. Recordings stay. An update replaces the program and keeps the choice, and removing
+Residue removes all of it.
+
+A portable Residue doesn't have it: a service that runs all day must not lie in a folder
+where any program could replace it.
+
+### What it costs
+
+Measured on GitHub's Windows machines (`crates/cli/tests/auto_record.rs` prints it on each
+run): COSTLINE
 
 ## Limits
 
@@ -107,4 +197,6 @@ All in `%LOCALAPPDATA%\Residue` (`Residue Staging` for staging builds):
 - An app installed before Residue can't be recorded afterwards.
 - Store apps are not recorded: Windows removes them with their data.
 - What an app creates after the recording ended is found the usual way, by name.
+- The automatic recording doesn't notice a program that is only copied or unpacked by hand,
+  because no line in Installed apps is made. Record those by hand.
 - If very much happens at once Windows can drop reports. The record then says so.

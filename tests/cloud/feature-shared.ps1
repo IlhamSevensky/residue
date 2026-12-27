@@ -116,7 +116,7 @@ if ($mine.Count) {
     # Residue is removed now. What the person saved has to stay.
     $copy = "$env:USERPROFILE\Downloads\Residue-Staging-Portable.exe"
     New-Item -ItemType Directory -Force (Split-Path $copy) | Out-Null; Copy-Item $gui $copy; Copy-Item $data "$tmp\data" -Recurse
-    Start-App $copy; Press-Fixed 'About'; Press-Fixed 'Remove…'; Await 'Remove' | Out-Null; Shot '6-remove'
+    Start-App $copy; Press-Fixed 'Settings'; Press-Fixed 'Remove…'; Await 'Remove' | Out-Null; Shot '6-remove'
     Press-Fixed 'Remove'; Await 'Residue Staging is removed' 60 | Out-Null; Shot '7-removed'; Press-Fixed 'Close'; Start-Sleep 5
     Check 'A copy that the person saved is still there after Residue is removed' (Test-Path $second) $second
     Check 'and so is the one in Documents' ([bool](Get-ChildItem $to -Recurse -File -Filter Inbox))

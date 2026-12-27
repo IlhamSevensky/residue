@@ -121,9 +121,9 @@ $rec = @(All (T 'Record') | Sort-Object { $_.Current.BoundingRectangle.X })[-1]
 Click-At $rec; Screen '26-record-start'
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Wait 600
 if ((All (T 'Cancel')).Count) { Press-Fixed (T 'Cancel') }
-Press-Fixed (T 'About'); Wait 600; Screen '27-about'; Wheel -20; Screen '27-about-end'; Wheel 20
+Press-Fixed (T 'Settings'); Wait 600; Screen '27-about'; Wheel -20; Screen '27-about-end'; Wheel 20
 To-Top; Press-Fixed (T 'Show'); Wait 600; Screen '29-remembered'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Wait 500; Close-Dialog (T 'Close')
-if (!(All (T "What's new")).Count) { Press-Fixed (T 'About'); Wait 600 }
+if (!(All (T "What's new")).Count) { Press-Fixed (T 'Settings'); Wait 600 }
 Press-Fixed (T "What's new"); Wait 600; Screen '28-news'; Wait 1200; Wheel -30; Screen '28-news-end'
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Wait 600; Close-Dialog (T 'Close')
 
@@ -144,7 +144,7 @@ function Walk($tag, $lang) {
   Press-Near 'VSCodium' (& $t 'Show details'); Click-At (Into-View { @(All (& $t 'View details'))[0] } 'the details'); Screen "$tag-details"
   [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Wait 500
   if ((All (& $t 'Cancel')).Count) { Press-Fixed (& $t 'Cancel') } else { Close-Dialog (& $t 'Close') }
-  foreach ($s in 'Apps', 'Record', 'Quarantine', 'About') { Press-Fixed (& $t $s); Wait 900; Screen "$tag-$($s.ToLower())" }
+  foreach ($s in 'Apps', 'Record', 'Quarantine', 'Settings') { Press-Fixed (& $t $s); Wait 900; Screen "$tag-$($s.ToLower())" }
 }
 Say 'Dark' 'Windows is set to dark.' 300
 Stop-Recording
@@ -164,7 +164,7 @@ foreach ($k in 1..20) { [W]::SetCursorPos($r.R - 1 - $k * 22, $r.B - 1 - $k * 22
 [W]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Wait 900
 $b = $win.Current.BoundingRectangle; Note "The smallest window is $([int]$b.Width) x $([int]$b.Height)"
 Screen 'small-home'
-foreach ($s in 'Apps', 'Record', 'Quarantine', 'About') { Press-Fixed (T $s); Wait 900; Screen "small-$($s.ToLower())" }
+foreach ($s in 'Apps', 'Record', 'Quarantine', 'Settings') { Press-Fixed (T $s); Wait 900; Screen "small-$($s.ToLower())" }
 # As it draws for a week after the graphics card failed.
 Set-Setting 'drawing_failed_at' ((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))
 Open-Installed; Walk 'simple-id' 'id'

@@ -64,9 +64,9 @@ Take-Window $copy; Shot '1-limited'
 Check 'Without the rights it says Limited mode and offers to ask' ((All 'Limited mode').Count -and (All 'Run as administrator').Count)
 Press-Scan; Shot '2-limited-results'
 Check 'It scans, and says that places could not be read' (Has "couldn't be read") ((Names | Where-Object { $_ -match "couldn't be read|\d+ items? selected|leftovers? found" }) -join ' | ')
-Press-Fixed 'About'; Wait 500; Shot '3-about'
+Press-Fixed 'Settings'; Wait 500; Shot '3-about'
 $sw = @($win.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -like 'Always start as administrator*' })
-Check 'About has the switch' ([bool]$sw.Count) (($sw | ForEach-Object { "$($_.Current.Name) $($_.Current.ControlType.ProgrammaticName)" }) -join '; ')
+Check 'Settings has the switch' ([bool]$sw.Count) (($sw | ForEach-Object { "$($_.Current.Name) $($_.Current.ControlType.ProgrammaticName)" }) -join '; ')
 $box = @($sw | Where-Object { $x = $null; $_.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$x) })[0]
 if ($box) {
   $x = $null; $box.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$x) | Out-Null

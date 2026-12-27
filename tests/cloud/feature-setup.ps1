@@ -84,7 +84,7 @@ $copy = "$env:USERPROFILE\Downloads\Residue-Staging-Portable.exe"
 New-Item -ItemType Directory -Force (Split-Path $copy) | Out-Null
 Copy-Item $gui $copy
 Start-App $copy
-Press-Fixed 'About'
+Press-Fixed 'Settings'
 Shot '8-about'
 try { Press-Fixed 'Remove…' } catch { Press-Fixed 'Remove Residue from this PC' }
 Await 'Remove' | Out-Null; Shot '9-remove'
