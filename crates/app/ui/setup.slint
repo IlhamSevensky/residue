@@ -296,8 +296,12 @@ export component SetupWindow inherits Window {
     height: 460px;
     background: P.win;
     default-font-family: "Segoe UI Variable Text";
+    // The language box is a standard widget and follows the app's theme.
     property <bool> dark: Ui.dark;
     init => {
+        Palette.color-scheme = Ui.dark ? ColorScheme.dark : ColorScheme.light;
+    }
+    changed dark => {
         Palette.color-scheme = Ui.dark ? ColorScheme.dark : ColorScheme.light;
     }
     SetupPages { width: root.width; height: root.height; }

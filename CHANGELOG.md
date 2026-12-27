@@ -215,6 +215,7 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   and a total under 1 MB is shown in KB.
 
 ### Fixed
+- The language box in setup can be read when Windows uses its light theme.
 - Windows' own kinds of things, such as `HKLM\SOFTWARE\Classes\DVD`, are no longer offered
   as an app's file type when that app was the only one with an entry in it (found with VLC).
 - A folder that another installed app uses too, such as Thunderbird's with Betterbird, is no

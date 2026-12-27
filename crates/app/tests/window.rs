@@ -90,11 +90,11 @@ function Click($name) {{
     text
 }
 
+const TEXTS: &str =
+    r#"(Found | ForEach-Object { $_.Current.Name } | Where-Object { $_ }) -join "`n""#;
+
 fn texts(app: &Child) -> String {
-    ui(
-        app,
-        r#"(Found | ForEach-Object { $_.Current.Name } | Where-Object { $_ }) -join "`n""#,
-    )
+    ui(app, TEXTS)
 }
 
 fn open(slow: &str) -> Child {
@@ -134,8 +134,10 @@ fn lock_text() -> String {
     std::fs::read_to_string(data().join("open.lock")).unwrap()
 }
 
+const CLOSE: &str = "[R.W]::PostMessage($h, 0x10, 0, 0)";
+
 fn close(app: &Child) {
-    ui(app, "[R.W]::PostMessage($h, 0x10, 0, 0)");
+    ui(app, CLOSE);
 }
 
 fn clean() {
@@ -180,16 +182,18 @@ fn it_finishes_an_item_and_says_what_happened() {
     app.kill().unwrap();
     app.wait().unwrap();
     assert!(!lock_text().is_empty());
-    let mut app = open("1500");
+    let mut app = open("3000");
     assert!(texts(&app).contains("Residue closed unexpectedly"));
 
     // Closed in the middle of a restore: it finishes the item, then closes.
-    ui(
+    // All in one go, because starting PowerShell can take longer than an item does.
+    let said = ui(
         &app,
-        "Click 'Quarantine'; Start-Sleep 1; Click 'Restore all'",
+        &format!(
+            "Click 'Quarantine'; Start-Sleep 1; Click 'Restore all'; Start-Sleep 1; \
+             {CLOSE} | Out-Null; Start-Sleep -Milliseconds 500; {TEXTS}"
+        ),
     );
-    close(&app);
-    let said = texts(&app);
     let code = ends(&mut app, 20);
     assert_eq!(code, 0);
     println!("{} of {ITEMS} back", back());
