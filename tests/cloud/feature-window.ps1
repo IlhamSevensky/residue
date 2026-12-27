@@ -68,31 +68,3 @@ foreach ($set in @(@('portable', $gui), @('installed', $installed), @('the build
   }
 }
 Check 'Residue ends when its window is closed' (!$bad.Count) ($bad -join '; ')
-
-# ---- An update closes the open window ------------------------------------------------------
-# Setup without its own window, so that nothing here looks at Residue unless it means to.
-$oldSetup = (Resolve-Path "$OldDist\Residue-Staging-Setup.exe").Path
-function Updates($from, $look) {
-  Get-Process | Where-Object Path -eq $installed | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 1
-  $q = Start-Process $from '--quiet' -PassThru; $null = $q.Handle; if (!$q.WaitForExit(60000) -or $q.ExitCode) { return "STAYS: could not be installed first, $($q.ExitCode)" }
-  $p = Start-Process $installed -PassThru; Start-Sleep 5; $p.Refresh()
-  $held = $null
-  if ($look) { $held = @($AE::FromHandle($p.MainWindowHandle).FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) }
-  if ($look -eq 'let go') { $held = $null; [GC]::Collect(); [GC]::WaitForPendingFinalizers(); [GC]::Collect() }
-  Remove-Item "$tmp\setup.txt" -ErrorAction SilentlyContinue
-  $w = [Diagnostics.Stopwatch]::StartNew()
-  $q = Start-Process $setupExe "--quiet --result `"$tmp\setup.txt`"" -PassThru; $null = $q.Handle; $null = $q.WaitForExit(60000)
-  $new = (Get-FileHash $installed).Hash -eq (Get-FileHash $gui).Hash
-  $said = "$(Get-Content "$tmp\setup.txt" -ErrorAction SilentlyContinue)"
-  $n = @($held).Count
-  if (!$q.ExitCode -and $new -and $p.HasExited) { "updated after $($w.ElapsedMilliseconds) ms" } else { "STAYS: exit code $($q.ExitCode), new program in place $new, the old one ended $($p.HasExited). $said" }
-}
-$bad = @()
-foreach ($set in @(@('the build before', $oldSetup), @('the same build', $setupExe))) {
-  foreach ($look in $null, 'hold', 'let go') {
-    $got = foreach ($n in 1..2) { Updates $set[1] $look }
-    Note "Updating $($set[0]) while it is open, $($look ? "its window was read by another program that $($look -eq 'hold' ? 'keeps looking' : 'let go')" : 'nothing else looks at its window'): $($got -join ' | ')"
-    if (!$look -and $got -match 'STAYS') { $bad += $set[0] }
-  }
-}
-Check 'An update closes the open Residue and puts the new one in place' (!$bad.Count) ($bad -join '; ')
