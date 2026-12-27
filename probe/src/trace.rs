@@ -55,6 +55,9 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
 
+/// The session's own number, so that rights can be given for it alone.
+pub const OWN_SESSION: u128 = 0x6b1f0c52_1d0e_4c53_9a35_5f0c6a2d7e11;
+
 /// How a session keeps its events until someone takes them.
 #[derive(Debug, Clone, Copy)]
 pub struct Room {
@@ -85,6 +88,9 @@ fn properties(name: &[u16]) -> Vec<u64> {
     p.Wnode.BufferSize = size as u32;
     p.Wnode.Flags = WNODE_FLAG_TRACED_GUID;
     p.Wnode.ClientContext = 1;
+    if std::env::var_os("PROBE_OWN_SESSION").is_some() || std::env::args().any(|a| a == "own-session") {
+        p.Wnode.Guid = GUID::from_u128(OWN_SESSION);
+    }
     // Independent: an event this session can't take is then not lost for the
     // sessions of other programs, such as antivirus software.
     p.LogFileMode = if room.ring {

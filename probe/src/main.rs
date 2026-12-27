@@ -1,6 +1,8 @@
 //! Measures what listening all the time costs, and what is seen when it starts late.
 //! `probe <what> …`; see `.github/workflows/probe.yml` for how it is used.
 
+#[cfg(windows)]
+mod grant;
 mod plain;
 #[allow(dead_code)]
 mod trace;
@@ -268,6 +270,8 @@ fn main() {
         ["auto", m, user, word, secs, out] => auto(m, user, word, secs.parse().unwrap(), out),
         ["late", dir] => late(dir),
         ["work", dir] => work(dir),
+        ["grant", what] => grant::run(what, None),
+        ["grant", what, sid] => grant::run(what, Some(sid)),
         ["service", ..] => service::run(),
         _ => {
             eprintln!("unknown");

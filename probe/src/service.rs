@@ -39,7 +39,7 @@ unsafe extern "system" fn service_main(_: u32, _: *mut PWSTR) {
 
 fn job() {
     let a: Vec<String> = std::env::args().skip(2).collect();
-    let [m, user, secs, out, theirs] = a.as_slice() else { return };
+    let [m, user, secs, out, theirs, ..] = a.as_slice() else { return };
     let before = crate::used();
     let at = Instant::now();
     let mut notes = Vec::new();
@@ -51,6 +51,13 @@ fn job() {
         };
         let (tx, _rx) = std::sync::mpsc::channel();
         let r = crate::trace::Trace::start("Residue probe rights", user, ask, tx);
+        if one == "process" {
+            // Only a session, no provider: which of the two is refused?
+            let none = crate::trace::Ask { process: 0, file: 0, registry: 0 };
+            let (tx, _rx) = std::sync::mpsc::channel();
+            let r = crate::trace::Trace::start("Residue probe session", user, none, tx);
+            notes.push(format!("session: {}", r.map(|_| "ok".into()).unwrap_or_else(|e| e.to_string())));
+        }
         notes.push(format!("{one}: {}", r.map(|_| "ok".into()).unwrap_or_else(|e| e.to_string())));
     }
     notes.push(format!("read the user's file: {:?}", std::fs::read(theirs).map(|b| b.len())));

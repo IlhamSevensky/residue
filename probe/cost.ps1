@@ -51,29 +51,38 @@ switch ($Part) {
     $theirs = "$env:USERPROFILE\Downloads\zephyr-setup.exe"
     New-Item -ItemType Directory -Force (Split-Path $theirs) | Out-Null; Copy-Item $Exe $theirs
     icacls $theirs; whoami /user
+    $svc = ((sc.exe showsid probe) -match 'S-1-5-80-[\d-]+' | Out-String) -replace '(?s).*?(S-1-5-80-[\d-]+).*', '$1'
+    "service SID: $svc"
+    & $Exe grant show | Tee-Object "$Out\before.txt"
     $cases = @(
-      @{ name = 'system'; user = 'LocalSystem' },
-      @{ name = 'localservice'; user = 'NT AUTHORITY\LocalService' },
-      @{ name = 'virtual'; user = 'NT SERVICE\probe' },
-      @{ name = 'virtual in Performance Log Users'; user = 'NT SERVICE\probe'; group = $true },
-      @{ name = 'system, few privileges, write restricted'; user = 'LocalSystem'; few = $true }
+      @{ name = 'A system, few privileges'; user = 'LocalSystem'; privs = 'SeChangeNotifyPrivilege' },
+      @{ name = 'B system, write restricted'; user = 'LocalSystem'; sid = 'restricted' },
+      @{ name = 'C localservice, own session'; user = 'NT AUTHORITY\LocalService'; own = $true; sid = 'unrestricted' },
+      @{ name = 'D localservice, own session, rights for the service'; user = 'NT AUTHORITY\LocalService'; own = $true; sid = 'unrestricted'; grant = $true; privs = 'SeChangeNotifyPrivilege' },
+      @{ name = 'E virtual, own session, rights for the service'; user = 'NT SERVICE\probe'; own = $true; sid = 'unrestricted'; grant = $true; privs = 'SeChangeNotifyPrivilege' },
+      @{ name = 'F localservice, write restricted, rights for the service'; user = 'NT AUTHORITY\LocalService'; own = $true; sid = 'restricted'; grant = $true; privs = 'SeChangeNotifyPrivilege' },
+      @{ name = 'G system, write restricted, rights for the service'; user = 'LocalSystem'; own = $true; sid = 'restricted'; grant = $true; privs = 'SeChangeNotifyPrivilege' },
+      @{ name = 'H system again, to see that nothing broke'; user = 'LocalSystem' }
     )
     foreach ($c in $cases) {
-      foreach ($m in 'light', 'lean', 'full') {
+      foreach ($m in 'full') {
         "=== $($c.name), $m" | Tee-Object -Append "$Out\rights.txt"
-        sc.exe create probe binPath= "C:\probe\probe.exe service $m $sid 14 C:\probe\rights.txt `"$theirs`"" obj= $c.user start= demand
-        if ($c.few) { sc.exe privs probe SeChangeNotifyPrivilege/SeSystemProfilePrivilege; sc.exe sidtype probe restricted }
-        if ($c.group) { net localgroup 'Performance Log Users' 'NT SERVICE\probe' /add }
+        sc.exe create probe binPath= "C:\probe\probe.exe service $m $sid 14 C:\probe\rights.txt `"$theirs`" $($c.own ? 'own-session' : '')" obj= $c.user start= demand
+        if ($c.privs) { sc.exe privs probe $c.privs }
+        if ($c.sid) { sc.exe sidtype probe $c.sid }
+        if ($c.grant -and !$granted) { $granted = $true; & $Exe grant add $svc | Tee-Object "$Out\after.txt" }
+        icacls $dir /grant "*$($svc):(OI)(CI)F" | Out-Null
         Remove-Item C:\probe\rights.txt -ErrorAction SilentlyContinue
         sc.exe start probe | Select-Object -Last 3
         Start-Sleep 4
-        1..20 | ForEach-Object { cmd.exe /c exit; Set-Content "$env:RUNNER_TEMP\r$_.txt" x }
+        1..20 | ForEach-Object { cmd.exe /c exit; Set-Content "$env:RUNNER_TEMP\$m-$($c.name[0])-$_.txt" x }
         for ($i = 0; $i -lt 40 -and (sc.exe query probe | Out-String) -notmatch 'STOPPED'; $i++) { Start-Sleep 1 }
         (Get-Content C:\probe\rights.txt -ErrorAction SilentlyContinue) + '' | Tee-Object -Append "$Out\rights.txt"
-        if ($c.group) { net localgroup 'Performance Log Users' 'NT SERVICE\probe' /delete }
         sc.exe delete probe | Out-Null; Start-Sleep 1
       }
     }
+    # Another program that listens, as the administrator, still can.
+    & $Exe watch full $sid 3 "$Out\rights-admin.txt" "$Out\nothing"; Get-Content "$Out\rights-admin.txt"
   }
 }
 Get-ChildItem $Out -File | Where-Object Name -match '^(idle|busy)' | ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName }
