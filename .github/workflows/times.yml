@@ -1,5 +1,5 @@
-# Only on this work branch: Windows' list of what to delete at its next start.
-name: Service traces
+# Only on this work branch: one test of wip/accuracy on Windows, without the rest of CI.
+name: Recorder test
 on:
   push:
     branches: ['wip/accuracy-probe']
@@ -8,17 +8,12 @@ permissions:
 jobs:
   look:
     runs-on: windows-latest
+    env:
+      RESIDUE_PLANT_TESTS: '1'
     steps:
-      - shell: pwsh
-        run: |
-          $dir = 'C:\probe'; New-Item -ItemType Directory $dir | Out-Null; $exe = "$dir\svc.exe"
-          'class S : System.ServiceProcess.ServiceBase { static void Main() { Run(new S()); } }' | Set-Content "$dir\s.cs"
-          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /r:System.ServiceProcess.dll "/out:$exe" "$dir\s.cs"
-          icacls $dir /grant '*S-1-1-0:(OI)(CI)RX' | Out-Null
-          Add-Type -Namespace A -Name M -MemberDefinition '[DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool MoveFileExW(string a, IntPtr b, int f);'
-          function Queue($p) { $ok = [A.M]::MoveFileExW($p, [IntPtr]::Zero, 4); "$ok $([Runtime.InteropServices.Marshal]::GetLastWin32Error()) $p" }
-          sc.exe create ProbeSvc binPath= $exe obj= 'NT SERVICE\ProbeSvc' | Out-Null; sc.exe start ProbeSvc | Out-Null; Start-Sleep 4; sc.exe stop ProbeSvc | Out-Null; Start-Sleep 2; sc.exe delete ProbeSvc | Out-Null
-          $f = 'C:\Windows\ServiceProfiles\ProbeSvc'
-          Queue $f; Queue "$f\NTUSER.DAT"; Queue "$f\AppData\Local\Microsoft\Windows\UsrClass.dat"; Queue "$f\Documents"; Queue "\\?\$f"; Queue 'C:\probe'
-          '--- the list'; (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager').PendingFileRenameOperations
-          '--- also'; Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' | Format-List *Pending* | Out-String
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: wip/accuracy
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - run: git log --oneline -1; cargo test --locked -p residue-cli --test auto_record -- --nocapture
