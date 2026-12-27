@@ -93,3 +93,24 @@ $script:while_away = {
   Check "With that gone, the installed apps still start ($(@($kept | Where-Object exe).Count))" (!$dead.Count) ($dead -join ', ')
 }
 if ($items.Count) { Move-And-Back "$Out\scan-2-remembered.json" $items 'What the gone apps left' }
+
+# ---- The loosened part itself: a name that goes on in the middle of a word --------------
+# "Kritahub" was held back for Krita before. Now it may be listed, but only as a
+# possible leftover that says so and is never selected, however old it is.
+$made = @{}
+foreach ($a in $kept) {
+  $n = ("$($a.name)" -split ',')[0] -replace '\s*[\(\d].*$', '' -replace '[^\p{L}]', ''
+  if ($n.Length -lt 4) { continue }
+  $p = "$env:LOCALAPPDATA\$($n)hub"
+  if (Test-Path $p) { continue }
+  New-Item -ItemType Directory $p | Out-Null; Set-Content "$p\state.dat" 'made up'
+  foreach ($x in "$p\state.dat", $p) { (Get-Item $x).LastWriteTime = (Get-Date).AddDays(-400); (Get-Item $x).CreationTime = (Get-Date).AddDays(-400) }
+  $made[$p] = $a.id
+}
+foreach ($set in @(@('new', (First-Scan 'scan-3-new')), @('old', (First-Scan 'scan-3-old' $old)))) {
+  $got = @($set[1].findings | Where-Object { $_.target.path -and $made.ContainsKey($_.target.path) })
+  if ($set[0] -eq 'old') { Note "The old build lists $($got.Count) of the $($made.Count) folders with such a name"; continue }
+  $bad = @($got | Where-Object { !$_.protected -and ($_.class -ne 'weak' -or $_.would_preselect -or $_.evidence.kind -notcontains 'similar_name') })
+  Check "A name that goes on in the middle of an installed app's word is at most a possible leftover, and says why to keep it" (!$bad.Count) "$($got.Count) of $($made.Count) listed: $(($got | ForEach-Object { "$($_.class) $(Split-Path $_.target.path -Leaf): $(($_.evidence | Where-Object kind -eq 'similar_name').detail)" }) -join '; ')"
+}
+$made.Keys | ForEach-Object { Remove-Item -LiteralPath $_ -Recurse -Force }
