@@ -22,13 +22,15 @@ mod empty;
 mod programs;
 mod record;
 mod sharing;
+mod traces;
 
 pub(crate) use empty::{empty_menu_folders, empty_parents};
 pub(crate) use programs::programs_of;
 pub(crate) use record::is_settings;
 pub use record::{is_named_after, look_again, record_app};
 pub use sharing::only_begins_like;
-pub(crate) use sharing::{guests, shared_by_name, similar_to, why_used, Guest};
+pub(crate) use sharing::{guests, settings_of, shared_by_name, who_uses, why_held, Guest};
+pub(crate) use traces::{points_here, still_only_its, Points};
 
 /// The apps Residue knows of, and what it could not read.
 #[derive(Debug, Clone, Default)]

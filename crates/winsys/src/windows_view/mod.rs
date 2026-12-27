@@ -7,6 +7,7 @@ mod packages;
 mod registry;
 mod shortcuts;
 mod tasks;
+mod traces;
 
 use std::cell::RefCell;
 use std::io;
@@ -656,6 +657,30 @@ impl SystemView for WindowsView {
             .open_subkey_with_flags("Software", KEY_READ)
             .map_err(|e| SourceError::new(format!(r"HKCU\Software: {}", describe(&e))))?;
         Ok(k.enum_keys().flatten().collect())
+    }
+
+    fn named_files(&self) -> Vec<NamedFiles> {
+        traces::named_files()
+    }
+
+    fn extensions(&self) -> Vec<ExtensionEntry> {
+        traces::extensions()
+    }
+
+    fn registered_apps(&self) -> Vec<RegisteredApp> {
+        traces::registered_apps()
+    }
+
+    fn key_texts(&self, hive: Hive, key: &str) -> Option<Vec<String>> {
+        traces::key_texts(hive, key)
+    }
+
+    fn value_exists(&self, hive: Hive, key: &str, name: &str) -> Option<bool> {
+        traces::value_exists(hive, key, name)
+    }
+
+    fn program_maker(&self, path: &str) -> Option<String> {
+        traces::program_maker(path)
     }
 
     fn msi_product_codes(&self) -> Result<Vec<String>, SourceError> {

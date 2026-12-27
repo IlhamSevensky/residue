@@ -66,6 +66,10 @@ if ($app) {
   & $Cli uninstall $id --out "$tmp\review.json" 2>&1 | Select-Object -Last 3 | ForEach-Object { "U $_" }
   Judge 'review' (Get-Content "$tmp\review.json" -Raw | ConvertFrom-Json -Depth 40)
   Judge 'later' (Scan 'later')
+  # The person keeps what was ticked and nothing more, and scans again later.
+  $t = @((Get-Content "$tmp\review.json" -Raw | ConvertFrom-Json -Depth 40).findings | Where-Object would_preselect)
+  if ($t) { & $Cli remove "$tmp\review.json" @($t.id) --app $id 2>&1 | Select-Object -Last 2 | ForEach-Object { "U $_" } }
+  Judge 'cleaned' (Scan 'cleaned')
   # Someone who gets Residue only now: no history and no record.
   Remove-Item "$la\Residue*" -Recurse -Force
   Judge 'first' (Scan 'first')

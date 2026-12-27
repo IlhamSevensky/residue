@@ -30,6 +30,11 @@ pub struct AllowList {
     pub menu_roots: Vec<String>,
     /// Folders that hold shortcuts: Start menu, desktop, Startup.
     pub shortcut_roots: Vec<String>,
+    /// Folders whose subfolders may be removed only when the record of a removed app names
+    /// them: Common Files, and the user's own folder for names that begin with a dot.
+    pub common: Vec<String>,
+    pub profile: String,
+    pub temp: String,
     /// How far this one job may reach.
     pub reach: Reach,
 }
@@ -57,6 +62,19 @@ impl AllowList {
         })
     }
 
+    /// A folder in Common Files, in Temp, or one such as `.zephyrnote` in the user's folder.
+    fn is_apart(&self, path: &str) -> bool {
+        let Some(up) = parent(path).filter(|_| is_judgeable(path)) else {
+            return false;
+        };
+        let at = |r: &str, p: &str| !r.is_empty() && normalize(r) == normalize(p);
+        let common = |p: &str| self.common.iter().any(|c| at(c, p));
+        common(&up)
+            || parent(&up).is_some_and(|p| common(&p))
+            || at(&self.temp, &up)
+            || (at(&self.profile, &up) && file_name(path).starts_with('.'))
+    }
+
     pub fn check(&self, target: &Target) -> Result<(), OpError> {
         let no = |why: &str| Err(OpError::Refused(why.to_string()));
         if let Some(why) = protect::check(target, &self.protected) {
@@ -74,7 +92,24 @@ impl AllowList {
         ) {
             return Err(OpError::Refused(format!("Protected: {why}.")));
         }
+        let dead = matches!(
+            protect::trace(target),
+            Some(
+                protect::Trace::Compatibility
+                    | protect::Trace::EventSource
+                    | protect::Trace::DefaultApp
+            )
+        );
+        if dead {
+            return Ok(());
+        }
+        // Only for the app on a record, and only what that record names.
+        if named && protect::trace(target).is_some() {
+            return Ok(());
+        }
         match target {
+            Target::Folder { path } if named && self.is_apart(path) => Ok(()),
+            Target::File { path } if named && is_crash_dump(path) => Ok(()),
             Target::Folder { path } if self.is_menu_folder(path) => {
                 if protect::is_windows_menu_folder(file_name(path)) {
                     no("Windows keeps this Start menu folder.")
@@ -170,6 +205,19 @@ impl AllowList {
             }
         }
     }
+}
+
+/// `...\CrashDumps\zephyrnote.exe.4312.dmp`, as Windows names them.
+pub fn is_crash_dump(path: &str) -> bool {
+    let p = normalize(path);
+    let folder = parent(&p).is_some_and(|d| d.ends_with(r"\appdata\local\crashdumps"));
+    let mut parts = file_name(&p).rsplitn(3, '.');
+    folder
+        && parts.next() == Some("dmp")
+        && parts
+            .next()
+            .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+        && parts.next().is_some_and(|n| n.ends_with(".exe"))
 }
 
 /// An app's own settings: directly in HKCU\Software, or in its maker's key.

@@ -3,13 +3,13 @@
 use std::collections::HashSet;
 
 use residue_core::app::*;
-use residue_core::names::{clean_app_name, Likeness, Name};
+use residue_core::names::{clean_app_name, clean_publisher, Likeness, Name};
 use residue_core::paths::{file_name, is_within, normalize, parent};
 use residue_core::*;
 
 use super::record::{is_settings, names_of};
 use super::{entry_id, local_dir, uninstall_target, way_of};
-use crate::unclaimed::{is_system_dir, key, left_alone_by_name, roots, Claim};
+use crate::unclaimed::{is_system_dir, key, left_alone_by_name, roots, Asked, Claim, Who};
 use crate::{surely_missing, Scan};
 
 /// Another installed app that the same setup brought along, such as a runtime.
@@ -160,26 +160,69 @@ pub(crate) fn users_of(others: &crate::unclaimed::Alive, i: &RecordItem) -> Vec<
     }
 }
 
-/// Why something on a record stays because of who else uses it.
-pub(crate) fn why_used(others: &crate::unclaimed::Alive, i: &RecordItem) -> Option<String> {
-    // The name of the maker alone doesn't show that the other app uses it.
-    let maker = matches!(claim_on(others, i)?, Claim::Maker(_));
-    let who = users_of(others, i).join(", ");
-    Some(match maker {
-        true => format!("May be used by {who}"),
-        false => format!("Used by {who}"),
-    })
+/// Who else may use something on the record of a removed app.
+pub(crate) fn who_uses(
+    s: &Scan,
+    others: &crate::unclaimed::Alive,
+    rec: &AppRecord,
+    i: &RecordItem,
+) -> Who {
+    let has = |k: EvidenceKind| i.evidence.iter().any(|e| e.kind == k);
+    let maker = key(&clean_publisher(&rec.app.publisher));
+    let (path, reg) = match &i.target {
+        Target::Folder { path }
+            if parent(path).is_some_and(|p| file_name(&p).eq_ignore_ascii_case("packages")) =>
+        {
+            return Who::Free(None)
+        }
+        Target::Folder { path } => (Some(path.as_str()), None),
+        Target::RegKey { hive, key, .. } if settings_of(*hive, key) => (None, Some(key.as_str())),
+        _ => return Who::Free(None),
+    };
+    let full = path.or(reg).unwrap_or_default();
+    let name = file_name(full).trim_start_matches('.');
+    // "zephyrnote-updater" is as much in use as "Zephyrnote" is.
+    let me = Name::of(name);
+    let base = names_of(rec)
+        .into_iter()
+        .filter(|n| me.is_part_of(&Name::of(n)))
+        .max_by_key(String::len);
+    let up = parent(full).unwrap_or_default();
+    others.who(
+        s,
+        &Asked {
+            path,
+            name: base.as_deref().unwrap_or(name),
+            maker: &maker,
+            own: has(EvidenceKind::InstallFolder),
+            in_maker: maker.len() >= 3 && key(file_name(&up)) == maker,
+            full: Name::of(&clean_app_name(&rec.app.name)).likeness(&me) == Likeness::Same,
+            made: has(EvidenceKind::CreatedDuringInstall),
+        },
+    )
 }
 
-/// Something with a similar name, when nobody uses this by name. Only for things that
-/// are told apart by their names.
-pub(crate) fn similar_to(others: &crate::unclaimed::Alive, i: &RecordItem) -> Option<Evidence> {
-    let name = match &i.target {
-        Target::Folder { path } => file_name(path),
-        Target::RegKey { key, .. } if is_settings(key) => file_name(key),
-        _ => return None,
+/// Settings of an app: the user's, or those for everyone.
+pub(crate) fn settings_of(hive: Hive, key: &str) -> bool {
+    let t = Target::RegKey {
+        hive,
+        view: RegView::Native64,
+        key: key.into(),
     };
-    elsewhere(others, i).or_else(|| others.similar(&[name]))
+    is_settings(key) || protect::trace(&t) == Some(protect::Trace::SettingsForAll)
+}
+
+/// Why something on a record stays because of who else uses it.
+pub(crate) fn why_held(claim: &Claim) -> String {
+    match claim {
+        Claim::App(a) => format!("Used by {a}"),
+        Claim::Maker(a) => format!("May be used by {a}, which has the same maker"),
+        Claim::Thing(what) => format!("Used by {what}"),
+        Claim::Short => "Used by another app".into(),
+        Claim::Download(file) => format!(
+            "Used by {file} in Downloads. If that is only its setup file, delete it and look again"
+        ),
+    }
 }
 
 /// Whether something was found by its name alone, which only begins with that of the app

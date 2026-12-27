@@ -26,6 +26,7 @@ function Look($title) {
 }
 if ((Get-ItemProperty $k -ErrorAction SilentlyContinue).EnablePrefetcher -ne 3) { Set-ItemProperty $k EnablePrefetcher 3 -Type DWord; "P switched EnablePrefetcher on" }
 Set-Service SysMain -StartupType Automatic; Start-Service SysMain; "P SysMain now $((Get-Service SysMain).Status)"
+$began = Get-Date
 $apps = (Get-Content tests/cloud/apps.json -Raw | ConvertFrom-Json).apps | Where-Object id -in 'vlc', 'keepassxc', 'notepadpp'
 foreach ($a in $apps) {
   $ext = $a.args -eq 'msi' ? 'msi' : 'exe'; $f = "$env:RUNNER_TEMP\$($a.id).$ext"
@@ -33,6 +34,6 @@ foreach ($a in $apps) {
   if ((Get-FileHash $f).Hash -ne $a.sha256) { "P $($a.id): another file"; continue }
   $p = $ext -eq 'msi' ? (Start-Process msiexec.exe "/i `"$f`" /qn /norestart" -PassThru) : (Start-Process $f $a.args -PassThru); $p.WaitForExit(120000) | Out-Null
   $exe = Join-Path $a.folder $a.run; if (!(Test-Path $exe)) { "P $($a.id): not installed"; continue }
-  foreach ($i in 1, 2) { $p = $a.run_args ? (Start-Process $exe $a.run_args -PassThru) : (Start-Process $exe -PassThru); Start-Sleep 13; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 2 }
+  foreach ($i in 1, 2) { $p = $a.run_args ? (Start-Process $exe $a.run_args -PassThru) : (Start-Process $exe -PassThru); Start-Sleep 16; $null = $p.CloseMainWindow(); Start-Sleep 2; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 2 }
 }
-Start-Sleep 8; Look 'after'
+Start-Sleep 25; "P new: $((Get-ChildItem C:\Windows\Prefetch\*.pf | Where-Object LastWriteTime -gt $began).Name -join ', ')"; Look 'after'

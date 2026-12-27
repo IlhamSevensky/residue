@@ -161,7 +161,8 @@ function Around-Sync {
 # Not of any app here: only the name, or only the start of the path, looks right.
 function Around-Lookalikes {
   $script:now = 'around'
-  Val '+compatibility value of a folder beside it' 'HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers' "$pf\Zephyrnote2\zephyrnote.exe" '~ WIN7RTM' $true
+  if (Go) { Bytes "$pf\Zephyrnote2\zephyrnote2.exe" 2048 }
+  Val '+compatibility value of a folder beside it' 'HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers' "$pf\Zephyrnote2\zephyrnote2.exe" '~ WIN7RTM' $true
   Val '+compatibility value on a drive that is not here' 'HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers' 'X:\Zephyrnote\zephyrnote.exe' '~ WIN7RTM' $true
   Key '+event log source with its name and a file of Windows' 'HKLM\SYSTEM\CurrentControlSet\Services\EventLog\Application\Zephyrnote.NET' @{ '|EventMessageFile' = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\EventLogMessages.dll" } $true
   OneFile '+a file next to crash dumps' "$la\CrashDumps\zephyrnote.exe notes.txt" $true
@@ -254,6 +255,30 @@ function Around-Longer {
   Fold1 '+two words, installed: .app' "$up\.zephyr-tools" $true
   Key '+shared: HKLM maker\app that points to both' "HKLM\SOFTWARE\$n\Zephyr" @{ '|Path' = "$pf\Zephyr"; '|Tools' = "$pf\Zephyr Tools" } $true
 }
+# ---- T: the longer name goes, the shorter one of the same maker stays ---------------
+function Ztools-Setup {
+  $script:now = 'setup'; $z = "$pf\Zephyr Tools"; $n = 'Northfold Software'
+  Build "$z\ztools.exe" (By $n); Build "$z\uninstall.exe" (Uninst 'ZephyrTools' 'ztools.exe'); Line 'Zephyr Tools' 'ZephyrTools' $z 'ztools.exe' $n
+  Fold1 'program folder' $z
+  Key 'HKLM, maker\app' "HKLM\SOFTWARE\$n\Zephyr Tools" @{ '|Path' = $z }
+  Key 'file type, ProgID' "$classes\ZephyrTools.Set" @{ 'shell\open\command|' = "`"$z\ztools.exe`" `"%1`"" }
+  Key 'file extension' "$classes\.zset" @{ '|' = 'ZephyrTools.Set' }
+}
+function Ztools-First {
+  $script:now = 'first'; $n = 'Northfold Software'
+  Fold1 'Local, app name' "$la\Zephyr Tools"; Fold1 'Roaming, maker\app' "$ad\$n\Zephyr Tools"; Key 'HKCU, app name' 'HKCU\Software\Zephyr Tools' @{ '|Setting' = '1' }
+}
+function Around-Shorter {
+  $script:now = 'around'; $n = 'Northfold Software'
+  App 'Zephyr' 'Zephyr' 'zephyr.exe' $n
+  Fold1 'shorter name, same maker: Roaming' "$ad\Zephyr" $true
+  Fold1 'shorter name, same maker: Local' "$la\Zephyr" $true
+  Fold1 'shorter name, same maker: its own tools' "$ad\Zephyr\Zephyr Tools" $true
+  Fold1 'shared: Roaming, also used by installed Zephyr' "$ad\Zephyr Tools" $true 'from-zephyr.ini'
+  Fold1 'shorter name, same maker: longer folder' "$la\Zephyr Tools Library" $true
+  Key 'shorter name, same maker: HKCU' 'HKCU\Software\Zephyr' @{ '|Setting' = '1' } $true
+  Key 'shorter name, same maker: HKLM maker\app' "HKLM\SOFTWARE\$n\Zephyr" @{ '|Path' = "$pf\Zephyr"; '|Tools' = "$pf\Zephyr Tools" } $true
+}
 # ---- P: a portable copy of the removed app itself is still used ----------------------
 function Around-SameApp {
   $script:now = 'around'
@@ -283,8 +308,9 @@ $stories = @{
   q = @{ app = 'Orbit'; used = $true; around = { Around-Tarnwick; Around-Services; Around-Portable 'Fernhill' } }
   d = @{ app = 'Orbit'; around = { Around-Tarnwick; Around-Portable '' } }
   f = @{ app = 'Zephyr'; around = { Around-Longer } }
+  t = @{ app = 'Zephyr Tools'; around = { Around-Shorter } }
   h = @{ app = ''; around = { Around-Spellings } }
 }
-function Part($app, $which) { $f = "$app-$which"; if (Get-Command $f -ErrorAction SilentlyContinue) { & $f } }
+function Part($app, $which) { $f = "$($app -replace 'Zephyr Tools', 'Ztools')-$which"; if (Get-Command $f -ErrorAction SilentlyContinue) { & $f } }
 # All parts of a story, in the order of real life. A portable copy still uses the data (used).
 function Mark-Used($story) { if ($stories[$story].used) { foreach ($i in $items) { if ($i.when -eq 'first') { $i.trap = $true } } } }

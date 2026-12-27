@@ -106,6 +106,12 @@ impl Name {
         }
     }
 
+    /// Whether this is `short` with a word such as "updater" after it.
+    pub fn is_part_of(&self, short: &Name) -> bool {
+        let rest = self.key.strip_prefix(&short.key);
+        rest.is_some_and(|r| GENERIC.contains(&r))
+    }
+
     /// Whether this is `short` with more after it that can name something else:
     /// "Orbit Networks" for "Orbit". "orbit-updater" still says no more than "Orbit".
     pub fn says_more_than(&self, short: &Name) -> bool {

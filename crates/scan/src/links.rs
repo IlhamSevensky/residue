@@ -81,6 +81,66 @@ fn parse(text: &str) -> Option<Rule<'_>> {
     (!app.is_empty() && !named_by_windows).then_some(Rule { app, name, blocks })
 }
 
+/// Compatibility settings and event log sources whose every file is gone, and lines in the
+/// list for default apps that point to a key that is gone.
+pub(crate) fn dead_names(s: &mut Scan) {
+    use residue_core::protect::{trace, Trace};
+    let mut found = Vec::new();
+    for n in s.view.named_files() {
+        // Explorer keeps the names of every program that ever ran; that is Windows' own.
+        let kind = trace(&n.target);
+        let sure = |f: &String| !s.in_windows_dir(f) && gone(s.view, f, f);
+        if kind == Some(Trace::ShownName) || n.files.is_empty() || !n.files.iter().all(sure) {
+            continue;
+        }
+        let (what, first) = (n.target.clone(), &n.files[0]);
+        found.push((
+            what,
+            name_from_path(first),
+            format!("Names {first}, which no longer exists"),
+        ));
+    }
+    for r in s.view.registered_apps() {
+        let halves = [
+            r.points.clone(),
+            r.points
+                .to_lowercase()
+                .replacen(r"software\", r"software\wow6432node\", 1),
+        ];
+        let missing = |k: &String| s.view.key_exists(r.hive, k) == Some(false);
+        if r.points.trim().is_empty() || !halves.iter().all(missing) {
+            continue;
+        }
+        let t = Target::RegValue {
+            hive: r.hive,
+            view: r.view,
+            key: r.key,
+            name: r.name.clone(),
+        };
+        found.push((
+            t,
+            clean_app_name(&r.name),
+            format!("Points to {}, which no longer exists", r.points),
+        ));
+    }
+    for (target, app, why) in found {
+        let f = Finding::new(
+            target,
+            app,
+            EvidenceClass::Strong,
+            60,
+            vec![Evidence::new(EvidenceKind::TargetMissing, why)],
+            "Windows keeps it about a program that no longer exists.".into(),
+        );
+        s.add_with(f, None);
+    }
+}
+
+/// The program that a rule is only about, as stored.
+pub(crate) fn program_of(rule: &str) -> Option<&str> {
+    parse(rule).map(|r| r.app)
+}
+
 /// Rules for a program that is gone. Likely leftovers and not proof: a rule that
 /// blocks a program would no longer do so if the program came back.
 pub(crate) fn firewall(s: &mut Scan) {

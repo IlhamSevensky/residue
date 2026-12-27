@@ -9,9 +9,10 @@ use residue_core::*;
 
 use crate::apps::{
     any_installed, empty_menu_folders, empty_parents, guests, is_settings, list, only_begins_like,
-    programs_of, shared_by_name, similar_to, why_used,
+    points_here, programs_of, settings_of, shared_by_name, still_only_its, who_uses, why_held,
+    Points,
 };
-use crate::unclaimed::{alive, doubt, still_used};
+use crate::unclaimed::{alive, doubt, still_used, Who};
 use crate::{Inventory, Scan, ScanConfig};
 
 /// Findings for an app that is gone, or that is removed without its uninstaller.
@@ -242,6 +243,17 @@ fn present(s: &Scan, i: &RecordItem) -> bool {
             let mut run = s.inv.run.iter().flat_map(|r| &r.items);
             let mut fonts = s.inv.fonts.iter().flat_map(|r| &r.items);
             let mut shared = s.inv.shared.iter().flat_map(|r| &r.items);
+            if protect::trace(t).is_some()
+                || matches!(t, Target::RegValue { hive, key, name, .. } if protect::is_firewall_rule(*hive, key, name))
+            {
+                let Target::RegValue {
+                    hive, key, name, ..
+                } = t
+                else {
+                    return false;
+                };
+                return s.view.value_exists(*hive, key, name) == Some(true);
+            }
             run.any(|v| same(v.hive, v.view, &v.key, &v.name))
                 || fonts.any(|v| same(v.hive, v.view, &v.key, &v.name))
                 || shared.any(|v| same(v.hive, v.view, &v.key, &v.path))
@@ -300,7 +312,7 @@ fn finding(
                 text,
             )
         }
-        Target::RegKey { key, .. } if is_settings(key) => (
+        Target::RegKey { hive, key, .. } if settings_of(*hive, key) => (
             EvidenceClass::Strong,
             format!("Settings of {app}. Keep them if you plan to reinstall the app."),
         ),
@@ -320,6 +332,10 @@ fn finding(
             )
         }
         Target::File { .. } => (EvidenceClass::Strong, format!("Installed with {app}.")),
+        _ if has(EvidenceKind::PointsToApp) || has(EvidenceKind::NamedAfterProgram) => (
+            EvidenceClass::Strong,
+            format!("Windows keeps it about {app}, which was uninstalled."),
+        ),
         // Only a recording says so.
         _ if !has(EvidenceKind::StartsAppProgram) => (
             EvidenceClass::Strong,
@@ -343,12 +359,51 @@ fn finding(
             ),
         );
     }
-    let used = why_used(others, i);
+    let points = match &i.target {
+        Target::RegKey { hive, key, .. } if settings_of(*hive, key) => {
+            points_here(s, others, rec, &i.target)
+        }
+        _ => Points::Nowhere,
+    };
+    let made = has(EvidenceKind::CreatedDuringInstall);
     // Told apart by its name alone, so the person decides.
-    let similar = similar_to(others, i).filter(|_| used.is_none());
-    let class = match similar {
-        Some(_) if class == EvidenceClass::Proof => EvidenceClass::Strong,
-        _ => class,
+    let (used, similar, in_doubt) = match (&points, who_uses(s, others, rec, i)) {
+        (Points::Other(a), _) => (Some(format!("Points to the folder of {a}")), None, false),
+        // What names the app's own folder is the app's, whatever else has such a name.
+        (Points::Own(p), _) => {
+            let e = Evidence::new(
+                EvidenceKind::PointsToApp,
+                format!("Names {p}, where {app} was"),
+            );
+            (None, Some(e), false)
+        }
+        (_, Who::Held(c)) => (Some(why_held(&c)), None, false),
+        (_, Who::Doubt(e)) => (None, Some(e), true),
+        (_, Who::Free(e)) => (None, e, false),
+    };
+    // Settings for everyone with only the right name: shown, and not offered.
+    let used = match &i.target {
+        Target::RegKey {
+            hive: Hive::LocalMachine,
+            key,
+            ..
+        } if used.is_none()
+            && settings_of(Hive::LocalMachine, key)
+            && !made
+            && !matches!(points, Points::Own(_)) =>
+        {
+            Some("Only its name says whose it is".to_string())
+        }
+        _ => used,
+    };
+    let used = used.or_else(|| still_only_its(s, others, i));
+    let alike = similar
+        .as_ref()
+        .is_some_and(|e| e.kind == EvidenceKind::SimilarName);
+    let class = match class {
+        _ if in_doubt => EvidenceClass::Weak,
+        EvidenceClass::Proof if alike => EvidenceClass::Strong,
+        c => c,
     };
     evidence.extend(similar);
     let (class, verdict) = if only_begins_like(rec, i) {
@@ -358,6 +413,9 @@ fn finding(
             }
         }
         let verdict = format!("It has a longer name than {app}, so it may belong to another app.");
+        (EvidenceClass::Weak, verdict)
+    } else if in_doubt {
+        let verdict = format!("It has the name of {app}, but another app here has a similar one. Look inside before you move it.");
         (EvidenceClass::Weak, verdict)
     } else {
         (class, verdict)

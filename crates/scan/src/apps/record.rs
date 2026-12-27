@@ -193,8 +193,12 @@ pub fn record_app(view: &dyn SystemView, config: &ScanConfig, app: &InstalledApp
         rec.names.dedup();
         let vendor = key(&clean_publisher(&app.identity.publisher));
         data_folders(&s, &mut rec, &names, &vendor);
+        folders_apart(&s, &mut rec, &names, &vendor);
         settings_keys(&s, &mut rec, &names, &vendor);
     }
+
+    super::traces::record(&s, &mut rec);
+    super::traces::registered(&s, &mut rec);
 
     // Who else uses any of it: everyone but this app.
     let look_past = rec.clone();
@@ -247,9 +251,11 @@ pub fn look_again(view: &dyn SystemView, config: &ScanConfig, rec: &mut AppRecor
     let vendor = key(&clean_publisher(&rec.app.publisher));
     let names = names_of(rec);
     data_folders(&s, &mut new, &names, &vendor);
+    folders_apart(&s, &mut new, &names, &vendor);
     settings_keys(&s, &mut new, &names, &vendor);
     other_halves(&s, rec, &mut new);
     settings_for_everyone(&s, rec, &names, &mut new);
+    super::traces::registered(&s, &mut new);
     let covered = |t: &Target| {
         rec.items.iter().any(|i| match (&i.target, t) {
             (Target::Folder { path: have }, Target::Folder { path }) => {
@@ -407,6 +413,54 @@ fn data_folders(s: &Scan, rec: &mut AppRecord, names: &[String], vendor: &str) {
                     if !sub.is_link && named_after(&sub.name, names) {
                         add(rec, &sub.path);
                     }
+                }
+            }
+        }
+    }
+}
+
+/// Folders with exactly the app's name in places that many apps share: `.zephyrnote` in the
+/// user's folder, Temp and Common Files.
+fn folders_apart(s: &Scan, rec: &mut AppRecord, names: &[String], vendor: &str) {
+    let same = |n: &str| {
+        let n = Name::of(n);
+        n.key().len() >= 4
+            && names
+                .iter()
+                .any(|o| Name::of(o).likeness(&n) == Likeness::Same)
+    };
+    let add = |rec: &mut AppRecord, path: &str| {
+        rec.add(RecordItem {
+            contents: s.view.folder_facts(path),
+            target: Target::Folder { path: path.into() },
+            evidence: named_evidence(),
+            used_by: vec![],
+        });
+    };
+    let dirs = |p: &str| {
+        let all = s.view.list_dirs(p).unwrap_or_default();
+        all.into_iter().filter(|d| {
+            !d.is_link && !is_system_dir(&d.name) && left_alone_by_name(&d.name).is_none()
+        })
+    };
+    if let Some(p) = s.view.env("USERPROFILE") {
+        for d in dirs(&p).filter(|d| d.name.strip_prefix('.').is_some_and(same)) {
+            add(rec, &d.path);
+        }
+    }
+    if let Some(p) = s.view.env("LOCALAPPDATA") {
+        for d in dirs(&format!(r"{p}\Temp")).filter(|d| same(&d.name)) {
+            add(rec, &d.path);
+        }
+    }
+    for base in ["CommonProgramFiles", "CommonProgramFiles(x86)"] {
+        let Some(p) = s.view.env(base) else { continue };
+        for d in dirs(&p) {
+            if same(&d.name) {
+                add(rec, &d.path);
+            } else if vendor.len() >= 3 && key(&d.name) == vendor {
+                for sub in dirs(&d.path).filter(|d| same(&d.name)) {
+                    add(rec, &sub.path);
                 }
             }
         }

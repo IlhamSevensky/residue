@@ -275,6 +275,37 @@ pub struct DirEntry {
     pub is_link: bool,
 }
 
+/// Something in the registry that names files by their full path: a compatibility
+/// setting, a name that Explorer keeps, the source of an event log.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NamedFiles {
+    pub target: crate::model::Target,
+    pub files: Vec<String>,
+}
+
+/// One key such as `Software\Classes\.zeph`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExtensionEntry {
+    pub hive: Hive,
+    pub view: RegView,
+    pub key: String,
+    /// Every file type it names.
+    pub types: Vec<String>,
+    /// There is something else in it.
+    pub more: bool,
+}
+
+/// One value under `Software\RegisteredApplications`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RegisteredApp {
+    pub hive: Hive,
+    pub view: RegView,
+    pub key: String,
+    pub name: String,
+    /// The key it points to, below the same hive.
+    pub points: String,
+}
+
 /// Everything the scan needs from the machine. All methods are read-only.
 pub trait SystemView {
     fn path_state(&self, path: &str) -> PathState;
@@ -380,6 +411,30 @@ pub trait SystemView {
     /// Whether a key exists, by its path as Registry Editor shows it. `None`
     /// when that can't be told.
     fn key_exists(&self, _hive: Hive, _key: &str) -> Option<bool> {
+        None
+    }
+    /// Settings of Windows that name files by their full path.
+    fn named_files(&self) -> Vec<NamedFiles> {
+        Vec::new()
+    }
+    /// File extensions for everyone and for the current user.
+    fn extensions(&self) -> Vec<ExtensionEntry> {
+        Vec::new()
+    }
+    /// What `Software\RegisteredApplications` lists.
+    fn registered_apps(&self) -> Vec<RegisteredApp> {
+        Vec::new()
+    }
+    /// Every text in a key and the keys in it. `None` when not all of it can be read,
+    /// or there is very much.
+    fn key_texts(&self, _hive: Hive, _key: &str) -> Option<Vec<String>> {
+        None
+    }
+    fn value_exists(&self, _hive: Hive, _key: &str, _name: &str) -> Option<bool> {
+        None
+    }
+    /// The maker that a program's file names.
+    fn program_maker(&self, _path: &str) -> Option<String> {
         None
     }
     /// Product codes registered with Windows Installer, upper case with braces.

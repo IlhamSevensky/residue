@@ -11,31 +11,52 @@ env:
   # CI run of the staging build to measure next to the candidate.
   CI_RUN: '52052311279'
 jobs:
-  story:
+  build:
     if: "!contains(github.event.head_commit.message, '[prefetch]')"
+    runs-on: windows-latest
+    env:
+      RESIDUE_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo build --locked -p residue-cli
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: trial
+          path: target/debug/residue.exe
+          retention-days: 2
+  story:
+    needs: build
     name: ${{ matrix.build }} ${{ matrix.story }} ${{ matrix.how }}
     runs-on: windows-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        build: [today]
-        story: [a, c, g, e, n, p, b, o, q, d, f, h]
+        build: [trial]
+        story: [a, c, g, e, n, p, b, o, q, d, f, h, t]
         how: [plain]
         include:
-          - { build: today, story: a, how: rec }
-          - { build: today, story: a, how: recsetup }
-          - { build: today, story: b, how: rec }
-          - { build: today, story: n, how: rec }
-          - { build: today, story: f, how: rec }
+          - { build: trial, story: a, how: rec }
+          - { build: trial, story: a, how: recsetup }
+          - { build: trial, story: b, how: rec }
+          - { build: trial, story: n, how: rec }
+          - { build: trial, story: f, how: rec }
+          - { build: trial, story: p, how: rec }
+          - { build: today, story: t, how: plain }
+          - { build: today, story: p, how: rec }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - shell: pwsh
         run: |
-          gh run download $env:CI_RUN --name residue-staging-windows --dir "$env:RUNNER_TEMP\today"
-          $cli = (Get-ChildItem "$env:RUNNER_TEMP\today" -Recurse -Filter residue-cli-staging.exe)[0].FullName
+          if ('${{ matrix.build }}' -eq 'today') { gh run download $env:CI_RUN --name residue-staging-windows --dir "$env:RUNNER_TEMP\b" }
+          else { gh run download $env:GITHUB_RUN_ID --name trial --dir "$env:RUNNER_TEMP\b" }
+          $cli = (Get-ChildItem "$env:RUNNER_TEMP\b" -Recurse -Include residue-cli-staging.exe, residue.exe)[0].FullName
           ./.github/wip/accuracy.ps1 $cli '${{ matrix.build }}' '${{ matrix.story }}' '${{ matrix.how }}'
         timeout-minutes: 12
   prefetch:

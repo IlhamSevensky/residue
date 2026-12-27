@@ -63,6 +63,36 @@ pub(crate) struct Alive {
     downloads: Vec<(Name, String)>,
     /// Programs that were started before and are gone now: name and full path.
     ran: Vec<(String, String)>,
+    /// Programs that something here starts, by full path, and whose they are.
+    programs: Vec<(String, Holder)>,
+    /// The makers of the installed apps.
+    makers: HashMap<String, String>,
+    /// File names of programs that are still here.
+    files: HashSet<String>,
+}
+
+/// What a thing on the record of a removed app is, for the question who else may use it.
+pub(crate) struct Asked<'a> {
+    pub path: Option<&'a str>,
+    pub name: &'a str,
+    /// The removed app's maker, as one word.
+    pub maker: &'a str,
+    /// The app's own entry says that it was installed in this folder.
+    pub own: bool,
+    /// It is in the folder or key of the app's maker.
+    pub in_maker: bool,
+    /// It has the whole name of the app, not only that of one of its programs.
+    pub full: bool,
+    /// The app's installer was seen making it.
+    pub made: bool,
+}
+
+/// Who else may use something, by its name.
+pub(crate) enum Who {
+    Held(Claim),
+    /// Nothing shows that it does, but its name leaves a doubt.
+    Doubt(Evidence),
+    Free(Option<Evidence>),
 }
 
 /// Who a name or a folder in the inventory comes from.
@@ -107,6 +137,10 @@ impl Alive {
         }
     }
     fn file(&mut self, p: &str, by: &Holder) {
+        let full = normalize(p.trim().trim_matches('"'));
+        self.files
+            .insert(residue_core::paths::file_name(&full).to_string());
+        self.programs.push((full, by.clone()));
         if let Some(dir) = parent(p.trim().trim_matches('"')) {
             self.path(&dir, by);
         }
@@ -176,6 +210,170 @@ impl Alive {
         downloads
             .find(|(n, _)| holds(n, &me))
             .map(|(_, file)| Claim::Download(file.clone()))
+    }
+
+    /// Whether a program of this file name is still here.
+    pub(crate) fn has_program(&self, file: &str) -> bool {
+        self.files.contains(&file.to_lowercase())
+    }
+
+    fn maker_of(&self, s: &Scan, by: &Holder) -> Option<String> {
+        match by {
+            Holder::App(a) | Holder::Maker(a) => self.makers.get(a).cloned(),
+            Holder::Thing(_) => {
+                let mut all = self.programs.iter().filter(|(_, b)| b == by);
+                let one = |p: &String| s.view.program_maker(p).map(|m| key(&clean_publisher(&m)));
+                let first = one(&all.next()?.0)?;
+                all.all(|(p, _)| one(p).as_ref() == Some(&first))
+                    .then_some(first)
+            }
+        }
+        .filter(|m| m.len() >= 3)
+    }
+
+    /// The folder or key that something named after `app` has for itself, in one of the
+    /// places where apps keep their data.
+    fn has_its_own(&self, s: &Scan, app: &str) -> bool {
+        let same = |n: &str| Name::of(n).likeness(&Name::of(app)) == Likeness::Same;
+        super::roots(s).iter().any(|r| {
+            let program_files = normalize(r).contains(r"\program files");
+            !program_files
+                && s.view
+                    .list_dirs(r)
+                    .unwrap_or_default()
+                    .iter()
+                    .any(|d| same(&d.name))
+        }) || s
+            .view
+            .user_software_keys()
+            .unwrap_or_default()
+            .iter()
+            .any(|k| same(k))
+    }
+
+    /// Who else may use something of a removed app. Unlike [`Alive::claim`], a name counts
+    /// only as far as what has it can be what uses this.
+    pub(crate) fn who(&self, s: &Scan, q: &Asked) -> Who {
+        if let Some(p) = q.path {
+            let p = normalize(p);
+            let mut inside = self.paths.iter().filter(|(a, _)| is_within(a, &p));
+            if let Some((_, by)) = inside
+                .clone()
+                .find(|(_, by)| matches!(by, Holder::App(_)))
+                .or_else(|| inside.next())
+            {
+                return Who::Held(match by {
+                    Holder::App(a) | Holder::Maker(a) => Claim::App(a.clone()),
+                    Holder::Thing(t) => Claim::Thing(t.clone()),
+                });
+            }
+        }
+        let k = key(q.name);
+        if let Some((_, app)) = self.recorded.iter().find(|(n, _)| *n == k) {
+            return Who::Held(Claim::App(app.clone()));
+        }
+        let me = Name::of(q.name);
+        if q.own {
+            // Its entry says that it was here, so a name holds it only while nobody knows
+            // where the other one is.
+            let who = |by: &Holder| match by {
+                Holder::Maker(a) => Holder::App(a.clone()),
+                by => by.clone(),
+            };
+            let mut named = self.names.iter().filter(|(n, _)| holds(n, &me));
+            let lost = named.find(|(_, by)| !self.paths.iter().any(|(_, b)| who(b) == who(by)));
+            return match lost {
+                Some((_, Holder::App(a) | Holder::Maker(a))) => Who::Held(Claim::App(a.clone())),
+                Some((_, Holder::Thing(t))) => Who::Held(Claim::Thing(t.clone())),
+                None => Who::Free(self.similar(&[q.name])),
+            };
+        }
+        if k.len() < 3 {
+            return Who::Held(Claim::Short);
+        }
+        if let Some(by) = self.exact.get(&k) {
+            return Who::Held(match by {
+                Holder::App(a) | Holder::Maker(a) => Claim::App(a.clone()),
+                Holder::Thing(t) => Claim::Thing(t.clone()),
+            });
+        }
+        let mut doubt = None;
+        for (n, by) in self.names.iter().filter(|(n, _)| holds(n, &me)) {
+            let maker = self.maker_of(s, by);
+            let other_maker = maker
+                .as_deref()
+                .is_some_and(|m| !q.maker.is_empty() && m != q.maker);
+            let said = |why: &str| {
+                let who = match by {
+                    Holder::App(a) | Holder::Maker(a) => format!("{a} is installed"),
+                    Holder::Thing(t) => format!("There is {t}"),
+                };
+                Evidence::new(
+                    EvidenceKind::SimilarName,
+                    format!("{who}, which has a similar name{why}"),
+                )
+            };
+            match by {
+                // A maker's name holds the maker's own folder. "Harbor Mail" of Harbor
+                // isn't used by Harbor Chat for that.
+                Holder::Maker(a) if n.key() == me.key() => {
+                    return Who::Held(Claim::Maker(a.clone()));
+                }
+                Holder::Maker(_) if q.full || q.made => {}
+                Holder::Maker(_) => {
+                    doubt.get_or_insert_with(|| said(" and the same maker"));
+                }
+                Holder::Thing(t) => {
+                    // A service called like it that starts a program of another app is
+                    // that app's.
+                    let mut starts = self.programs.iter().filter(|(_, b)| b == by).peekable();
+                    let of_another = starts.peek().is_some()
+                        && starts.all(|(p, _)| {
+                            self.app_of(p)
+                                .is_some_and(|a| Name::of(a).likeness(&me) == Likeness::Different)
+                        });
+                    if of_another || (other_maker && q.in_maker) {
+                        continue;
+                    }
+                    if !other_maker {
+                        return Who::Held(Claim::Thing(t.clone()));
+                    }
+                    doubt.get_or_insert_with(|| said(" and another maker"));
+                }
+                Holder::App(a) => {
+                    if n.key() == me.key() {
+                        return Who::Held(Claim::App(a.clone()));
+                    }
+                    if other_maker && q.in_maker {
+                        continue;
+                    }
+                    let own = self.has_its_own(s, a);
+                    match (other_maker, own) {
+                        (true, true) => {}
+                        (false, true) => {
+                            doubt.get_or_insert_with(|| {
+                                said(" and the same maker. It has a folder or settings of its own")
+                            });
+                        }
+                        _ if q.made => {
+                            doubt.get_or_insert_with(|| said(""));
+                        }
+                        (true, false) => {
+                            doubt.get_or_insert_with(|| said(" and another maker"));
+                        }
+                        (false, false) => return Who::Held(Claim::App(a.clone())),
+                    }
+                }
+            }
+        }
+        if let Some(e) = doubt {
+            return Who::Doubt(e);
+        }
+        let mut downloads = self.downloads.iter();
+        if let Some((_, file)) = downloads.find(|(n, _)| holds(n, &me)).filter(|_| !q.made) {
+            return Who::Held(Claim::Download(file.clone()));
+        }
+        Who::Free(self.similar(&[q.name]))
     }
 
     /// Something whose name begins with the same letters as one of these, but not with
@@ -466,6 +664,8 @@ pub(crate) fn alive(s: &Scan) -> Alive {
             }
             // A publisher name says the vendor is still here, not which app.
             let maker = Holder::Maker(shown.clone());
+            a.makers
+                .insert(shown.clone(), key(&clean_publisher(&e.publisher)));
             a.name(&clean_publisher(&e.publisher), &maker);
             a.path(&e.install_location, &owner);
             file_of(&mut a, &e.uninstall_string, &owner);
@@ -639,6 +839,7 @@ pub(crate) fn alive(s: &Scan) -> Alive {
         }
         let by = Holder::App(app);
         for program in program_names(s, &dir) {
+            a.files.insert(format!("{}.exe", program.to_lowercase()));
             a.program(&program, &by);
         }
         for path in profile_folders(s, &dir) {

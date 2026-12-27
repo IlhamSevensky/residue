@@ -103,6 +103,7 @@ pub fn scan_with_progress(
     s.fonts();
     links::sounds(&mut s);
     links::firewall(&mut s);
+    links::dead_names(&mut s);
     progress(0.55, "Checking folders…");
     unclaimed::detect(&mut s, progress);
     recorded::detect(&mut s);

@@ -283,8 +283,103 @@ pub fn is_event_sound(hive: Hive, key: &str, name: &str) -> bool {
             if !app.is_empty() && !event.is_empty())
 }
 
+/// What Windows keeps about one program or one app, in a place that is otherwise its own.
+/// Only the record of a removed app leads there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Trace {
+    /// Compatibility settings of one program.
+    Compatibility,
+    /// The name that Explorer keeps of one program.
+    ShownName,
+    /// The source of an event log.
+    EventSource,
+    /// Crash reports of one program.
+    CrashReports,
+    /// Network tracing of one program.
+    NetworkTrace,
+    /// A line in the list of apps that can be a default app.
+    DefaultApp,
+    /// A file extension.
+    Extension,
+    /// Settings for everyone: `SOFTWARE\<app>` or `SOFTWARE\<maker>\<app>`.
+    SettingsForAll,
+}
+
+/// Which of them this is.
+pub fn trace(target: &Target) -> Option<Trace> {
+    let (hive, key, value) = match target {
+        Target::RegKey { hive, key, .. } => (*hive, key, None),
+        Target::RegValue {
+            hive, key, name, ..
+        } => (*hive, key, Some(name.as_str())),
+        _ => return None,
+    };
+    let k = normalize(key);
+    let all: Vec<&str> = k
+        .split('\\')
+        .filter(|p| !p.is_empty() && *p != "wow6432node")
+        .collect();
+    if let Some(name) = value {
+        return match all.as_slice() {
+            ["software", "microsoft", "windows nt", "currentversion", "appcompatflags", "layers"]
+                if is_judgeable(name) =>
+            {
+                Some(Trace::Compatibility)
+            }
+            ["software", "classes", "local settings", "software", "microsoft", "windows", "shell", "muicache"]
+                if hive == Hive::CurrentUser && is_judgeable(name) =>
+            {
+                Some(Trace::ShownName)
+            }
+            ["software", "registeredapplications"] if !name.is_empty() => Some(Trace::DefaultApp),
+            _ => None,
+        };
+    }
+    let machine = hive == Hive::LocalMachine;
+    match all.as_slice() {
+        ["system", "currentcontrolset", "services", "eventlog", "application", _] if machine => {
+            Some(Trace::EventSource)
+        }
+        ["software", "microsoft", "windows", "windows error reporting", "localdumps", exe]
+            if machine && exe.ends_with(".exe") =>
+        {
+            Some(Trace::CrashReports)
+        }
+        ["software", "microsoft", "tracing", name]
+            if machine && (name.ends_with("_rasapi32") || name.ends_with("_rasmancs")) =>
+        {
+            Some(Trace::NetworkTrace)
+        }
+        ["software", "classes", ext] if ext.starts_with('.') && ext.len() > 2 => {
+            Some(Trace::Extension)
+        }
+        ["software", top] | ["software", top, _]
+            if machine && !NEVER_KEYS.contains(top) && !top.starts_with("windows") =>
+        {
+            Some(Trace::SettingsForAll)
+        }
+        _ => None,
+    }
+}
+
 fn check_key(hive: Hive, key: &str, value: Option<&str>) -> Option<String> {
     let k = normalize(key);
+    let t = match value {
+        Some(name) => Target::RegValue {
+            hive,
+            view: crate::model::RegView::Native64,
+            key: key.into(),
+            name: name.into(),
+        },
+        None => Target::RegKey {
+            hive,
+            view: crate::model::RegView::Native64,
+            key: key.into(),
+        },
+    };
+    if trace(&t).is_some() {
+        return None;
+    }
     if value.is_some_and(|v| is_firewall_rule(hive, key, v) || is_event_sound(hive, key, v)) {
         return None;
     }

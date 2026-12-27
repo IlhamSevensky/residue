@@ -294,6 +294,9 @@ impl Seal for Seals {
 
 fn allow() -> AllowList {
     AllowList {
+        common: vec![],
+        profile: String::new(),
+        temp: String::new(),
         reach: Default::default(),
         protected: ProtectedRoots {
             never_inside: vec![r"C:\Windows".into()],

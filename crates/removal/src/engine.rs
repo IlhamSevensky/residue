@@ -253,6 +253,14 @@ fn allow_list() -> AllowList {
     );
     AllowList {
         reach: Reach::Scan,
+        common: ["CommonProgramFiles", "CommonProgramFiles(x86)"]
+            .iter()
+            .filter_map(|n| std::env::var(n).ok())
+            .collect(),
+        profile: folder("USERPROFILE").unwrap_or_default(),
+        temp: folder("LOCALAPPDATA")
+            .map(|l| format!(r"{l}\Temp"))
+            .unwrap_or_default(),
         protected,
         folder_parents: parents,
         known_nested: known_nested(),
