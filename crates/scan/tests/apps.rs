@@ -893,6 +893,33 @@ fn what_starts_a_program_in_a_folder_that_stays_does_too() {
 }
 
 #[test]
+fn a_record_cant_offer_what_starts_another_app() {
+    let own = format!(r"{PF}\Harbor");
+    let guard = format!(r"{PF}\Quillmark");
+    let mut pc = Pc::default()
+        .app("Harbor", &own)
+        .app("Quillmark", &guard)
+        .file(&format!(r"{guard}\svc.exe"));
+    pc.services = vec![ServiceEntry {
+        name: "QuillSvc".into(),
+        image_path: format!("\"{guard}\\svc.exe\""),
+        ..Default::default()
+    }];
+    let mut r = record_app(&pc, &config(), &find(&pc, "Harbor"));
+    r.add(recorded(Target::Service {
+        name: "QuillSvc".into(),
+    }));
+    pc.remove_entry("Harbor");
+    let left = leftovers(&pc, &config(), &gone(r.clone()));
+    let theirs = "Starts a program of Quillmark, which is installed";
+    assert_eq!(why(&left, "Service QuillSvc"), Some(theirs.into()));
+    // Once that app is gone too, nothing holds it.
+    pc.remove_entry("Quillmark");
+    let left = leftovers(&pc, &config(), &gone(r));
+    assert_eq!(why(&left, "Service QuillSvc"), None);
+}
+
+#[test]
 fn names_that_many_apps_share_are_nobodys_leftovers() {
     let own = format!(r"{PF}\Harbor");
     let squirrel = format!(r"{LOCAL}\SquirrelTemp");

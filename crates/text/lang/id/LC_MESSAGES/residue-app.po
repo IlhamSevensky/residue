@@ -2530,6 +2530,10 @@ msgid "Starts a program in {0}, which stays"
 msgstr "Menjalankan program di {0}, yang tetap ada"
 
 #: scan/src/review.rs
+msgid "Starts a program of {0}, which is installed"
+msgstr "Menjalankan program {0}, yang masih terinstal"
+
+#: scan/src/review.rs
 msgid "It is empty, and the shortcuts of {0} were in it"
 msgstr "Kosong, dan dulu berisi pintasan {0}"
 

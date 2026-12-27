@@ -257,6 +257,14 @@ impl Alive {
         }))
     }
 
+    /// The installed app whose folder this program is in.
+    pub(crate) fn app_of(&self, program: &str) -> Option<&str> {
+        self.paths.iter().find_map(|(dir, by)| match by {
+            Holder::App(app) if is_within(program, dir) => Some(app.as_str()),
+            _ => None,
+        })
+    }
+
     /// Whether this folder is itself an app's own. A program that lies loose in the
     /// folder above it, such as AppData\Local, says nothing about this one.
     pub(super) fn is_own(&self, path: &str) -> bool {
