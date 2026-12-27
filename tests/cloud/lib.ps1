@@ -252,6 +252,7 @@ function Start-App($exe) {
   if (!$at) { Shot 'no-window'; throw 'the window did not open' }
   $script:app = Get-Process -Id $w.Current.ProcessId
   $again = $app.Id -ne $first.Id
+  $script:opened = @{ ms = $i * 250; windows = $seen.Count; again = $again }
   Write-Host "The window is there after $($i * 250) ms; windows seen: $($seen.Count); Residue started itself again: $again"
   $script:hwnd = [IntPtr]$at
   # The 7 px on three sides are Windows' invisible window edge.
