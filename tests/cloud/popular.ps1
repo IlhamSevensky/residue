@@ -63,7 +63,7 @@ function Run-Residue($arguments, $log, $seconds, [switch]$answer) {
 }
 # ---- The service that records on its own ---------------------------------------
 $notes = "$env:ProgramData\Residue Staging\recorder"
-function Read-Notes { @(Get-ChildItem $notes -Filter '????????????????.json' -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Raw | ConvertFrom-Json -Depth 30 }) }
+function Read-Notes { @(Get-ChildItem $notes -ErrorAction SilentlyContinue | Where-Object Name -match '^[0-9a-f]{16}\.json$' | ForEach-Object { Get-Content $_.FullName -Raw | ConvertFrom-Json -Depth 30 }) }
 function Install-Recorder {
   $said = "$Out\setup.txt"
   $p = Start-Process "$Dist\Residue-Staging-Setup.exe" '--quiet', '--record-apps', '--result', "`"$said`"" -PassThru -Wait
