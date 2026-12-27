@@ -1,11 +1,16 @@
 //! Folder listing and sizes for the leftover-folder check. Junctions,
 //! symbolic links and cloud placeholders are never followed or offered.
 
+use std::collections::HashMap;
+use std::fs::{DirEntry, ReadDir};
 use std::os::windows::fs::MetadataExt;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
 use residue_core::inside::{self, CacheFolder, Kind};
-use residue_core::system::*;
+use residue_core::system::{self, SourceError};
 use residue_core::FolderFacts;
 
 const REPARSE_POINT: u32 = 0x400;
@@ -18,6 +23,11 @@ const NOT_LOCAL: u32 = REPARSE_POINT | OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA
 const MAX_ENTRIES: usize = 200_000;
 /// The same for a developer tool's cache, which holds many small files.
 const MAX_CACHE_ENTRIES: usize = 3_000_000;
+/// A walk that sees more entries than this is shared by several workers.
+const ALONE: usize = 1_000;
+const MAX_WORKERS: usize = 8;
+/// How many entries of one folder a worker takes at once.
+const AT_ONCE: usize = 256;
 
 fn days_since(t: SystemTime) -> Option<u32> {
     SystemTime::now()
@@ -27,7 +37,7 @@ fn days_since(t: SystemTime) -> Option<u32> {
 }
 
 /// The folders directly in `root`, links included and marked as such.
-pub fn list(root: &str) -> Result<Vec<DirEntry>, SourceError> {
+pub fn list(root: &str) -> Result<Vec<system::DirEntry>, SourceError> {
     let entries = std::fs::read_dir(root).map_err(|e| SourceError::new(e.to_string()))?;
     let mut out = Vec::new();
     for e in entries.flatten() {
@@ -52,7 +62,7 @@ pub fn list(root: &str) -> Result<Vec<DirEntry>, SourceError> {
                 }
             }
         }
-        out.push(DirEntry {
+        out.push(system::DirEntry {
             path: e.path().to_string_lossy().to_string(),
             name: e.file_name().to_string_lossy().to_string(),
             idle_days: newest.and_then(days_since),
@@ -63,17 +73,16 @@ pub fn list(root: &str) -> Result<Vec<DirEntry>, SourceError> {
 }
 
 /// Where in the folder the walk is.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, PartialEq)]
 enum Within {
     App,
-    /// In the cache folder with this number.
-    Cache(usize),
+    /// In the cache folder with this path.
+    Cache(Arc<str>),
     Settings,
 }
 
 #[derive(Default)]
 struct Part {
-    path: String,
     bytes: u64,
     files: u64,
     newest: Option<SystemTime>,
@@ -81,139 +90,286 @@ struct Part {
     doubt: bool,
 }
 
-fn later(a: Option<SystemTime>, b: SystemTime) -> SystemTime {
-    a.map_or(b, |a| a.max(b))
+/// What one worker saw. Every number is a sum or the latest time, so it doesn't matter
+/// which worker saw what.
+#[derive(Default)]
+struct Seen {
+    facts: FolderFacts,
+    newest: Option<SystemTime>,
+    parts: HashMap<Arc<str>, Part>,
+    /// Something could not be read.
+    gap: bool,
+}
+
+impl Seen {
+    fn part(&mut self, within: &Within) -> Option<&mut Part> {
+        match within {
+            Within::Cache(path) => Some(self.parts.entry(path.clone()).or_default()),
+            _ => None,
+        }
+    }
+
+    fn missed(&mut self, within: &Within) {
+        self.gap = true;
+        if let Some(part) = self.part(within) {
+            part.doubt = true;
+        }
+    }
+
+    fn add(&mut self, other: Seen) {
+        let (a, b) = (&mut self.facts, other.facts);
+        a.bytes += b.bytes;
+        a.files += b.files;
+        a.cloud += b.cloud;
+        a.personal += b.personal;
+        a.inside.personal += b.inside.personal;
+        a.inside.settings += b.inside.settings;
+        self.newest = self.newest.max(other.newest);
+        self.gap |= other.gap;
+        for (path, b) in other.parts {
+            let a = self.parts.entry(path).or_default();
+            a.bytes += b.bytes;
+            a.files += b.files;
+            a.newest = a.newest.max(b.newest);
+            a.doubt |= b.doubt;
+        }
+    }
+}
+
+enum Job {
+    Folder(PathBuf, Within),
+    /// Some of a folder's entries, for one that holds many.
+    Entries(Vec<DirEntry>, Within),
+}
+
+#[derive(Default)]
+struct Jobs {
+    waiting: Vec<Job>,
+    /// How many workers are on a job, which can still bring new ones.
+    busy: usize,
+}
+
+/// One walk through a folder, by one or more workers.
+struct Walk {
+    /// It is a developer tool's cache.
+    cache: bool,
+    limit: usize,
+    seen: AtomicUsize,
+    jobs: Mutex<Jobs>,
+    more: Condvar,
+}
+
+/// A worker is on a job for as long as this is there.
+struct Busy<'a>(&'a Walk);
+
+impl Drop for Busy<'_> {
+    fn drop(&mut self) {
+        let mut jobs = self.0.jobs();
+        jobs.busy -= 1;
+        if jobs.busy == 0 && jobs.waiting.is_empty() {
+            self.0.more.notify_all();
+        }
+    }
+}
+
+impl Walk {
+    fn jobs(&self) -> MutexGuard<'_, Jobs> {
+        self.jobs.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn add(&self, job: Job) {
+        self.jobs().waiting.push(job);
+        self.more.notify_one();
+    }
+
+    /// The next job; none when everything is done.
+    fn next(&self) -> Option<(Job, Busy<'_>)> {
+        let mut jobs = self.jobs();
+        loop {
+            if let Some(job) = jobs.waiting.pop() {
+                jobs.busy += 1;
+                return Some((job, Busy(self)));
+            }
+            if jobs.busy == 0 {
+                return None;
+            }
+            jobs = self.more.wait(jobs).unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
+    fn is_over_limit(&self) -> bool {
+        self.seen.load(Relaxed) > self.limit
+    }
+
+    /// Works until nothing is left, or until it has seen `enough` entries.
+    fn work(&self, enough: usize) -> Seen {
+        let mut out = Seen::default();
+        while self.seen.load(Relaxed) < enough {
+            let Some((job, _busy)) = self.next() else {
+                break;
+            };
+            match job {
+                // Left in the queue, it would keep the others going.
+                _ if self.is_over_limit() => {}
+                Job::Folder(path, within) => match std::fs::read_dir(&path) {
+                    Ok(entries) => self.folder(entries, &within, &mut out),
+                    Err(_) => out.missed(&within),
+                },
+                Job::Entries(entries, within) => {
+                    for e in entries {
+                        self.entry(&e, &within, &mut out);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    fn folder(&self, entries: ReadDir, within: &Within, out: &mut Seen) {
+        let mut few = Vec::new();
+        for e in entries {
+            if self.seen.fetch_add(1, Relaxed) >= self.limit {
+                return;
+            }
+            match e {
+                Ok(e) => few.push(e),
+                Err(_) => out.missed(within),
+            }
+            if few.len() == AT_ONCE {
+                self.add(Job::Entries(std::mem::take(&mut few), within.clone()));
+            }
+        }
+        for e in few {
+            self.entry(&e, within, out);
+        }
+    }
+
+    fn entry(&self, e: &DirEntry, within: &Within, out: &mut Seen) {
+        // What the folder itself says about a file is much faster to read than the file,
+        // and good enough for a cache.
+        let md = match self.cache {
+            true => e.metadata(),
+            false => std::fs::symlink_metadata(e.path()),
+        };
+        let Ok(md) = md else {
+            return out.missed(within);
+        };
+        let changed = md.modified().ok();
+        out.newest = out.newest.max(changed);
+        if let Some(part) = out.part(within) {
+            part.newest = part.newest.max(changed);
+        }
+        if md.file_attributes() & NOT_LOCAL != 0 {
+            if let Some(part) = out.part(within) {
+                part.doubt = true;
+            }
+            // A junction or symbolic link is only a pointer; the rest is a file that has
+            // to be downloaded first.
+            if !md.is_symlink() {
+                out.facts.cloud += 1;
+            }
+            return;
+        }
+        let name = e.file_name();
+        let name = name.to_string_lossy();
+        if md.is_dir() {
+            let deeper = match within {
+                Within::App if !self.cache => {
+                    let here = e.path().to_string_lossy().into_owned();
+                    let there = |p: &str| std::path::Path::new(p).is_dir();
+                    if inside::is_cache(&here, &there) {
+                        let cache = Within::Cache(here.into());
+                        if let Some(part) = out.part(&cache) {
+                            part.newest = changed;
+                        }
+                        cache
+                    } else if inside::is_settings_folder(&name) {
+                        Within::Settings
+                    } else {
+                        Within::App
+                    }
+                }
+                same => same.clone(),
+            };
+            return self.add(Job::Folder(e.path(), deeper));
+        }
+        out.facts.files += 1;
+        out.facts.bytes += md.len();
+        let kind = inside::kind_of_file(&name);
+        if kind == Kind::Personal {
+            out.facts.personal += 1;
+            out.facts.inside.personal += md.len();
+        } else if *within == Within::Settings
+            || (*within == Within::App && kind == Kind::Settings && !self.cache)
+        {
+            out.facts.inside.settings += md.len();
+        }
+        if let Some(part) = out.part(within) {
+            part.files += 1;
+            match kind {
+                Kind::Personal => part.doubt = true,
+                _ => part.bytes += md.len(),
+            }
+        }
+    }
 }
 
 /// What is inside a folder right now.
 pub fn facts(path: &str) -> Option<FolderFacts> {
+    // A folder that can't be opened at all has no facts.
     let first = std::fs::read_dir(path).ok()?;
     let cache = residue_core::caches::at(path, &|n| std::env::var(n).ok()).is_some();
-    let limit = if cache {
-        MAX_CACHE_ENTRIES
-    } else {
-        MAX_ENTRIES
+    let walk = Walk {
+        cache,
+        limit: if cache {
+            MAX_CACHE_ENTRIES
+        } else {
+            MAX_ENTRIES
+        },
+        seen: AtomicUsize::new(0),
+        jobs: Mutex::default(),
+        more: Condvar::new(),
     };
-    let mut out = FolderFacts {
-        complete: true,
-        ..Default::default()
-    };
-    let mut newest = std::fs::symlink_metadata(path)
-        .ok()
-        .and_then(|m| m.modified().ok());
-    let mut seen = 0usize;
-    let mut parts: Vec<Part> = Vec::new();
-    let mut open = Some((first, Within::App));
-    let mut stack: Vec<(std::path::PathBuf, Within)> = Vec::new();
-    while let Some((entries, within)) = open {
-        let part = match within {
-            Within::Cache(i) => Some(i),
-            _ => None,
-        };
-        for e in entries {
-            seen += 1;
-            if seen > limit {
-                out.complete = false;
-                break;
-            }
-            // What the folder itself says about a file is much faster to read than
-            // the file, and good enough for a cache.
-            let of = |e: &std::fs::DirEntry| match cache {
-                true => e.metadata(),
-                false => std::fs::symlink_metadata(e.path()),
-            };
-            let Some((e, md)) = e.ok().and_then(|e| of(&e).ok().map(|m| (e, m))) else {
-                out.complete = false;
-                if let Some(i) = part {
-                    parts[i].doubt = true;
-                }
-                continue;
-            };
-            if let Ok(t) = md.modified() {
-                newest = Some(later(newest, t));
-                if let Some(i) = part {
-                    parts[i].newest = Some(later(parts[i].newest, t));
+    let mut all = Seen::default();
+    walk.folder(first, &Within::App, &mut all);
+    // Most folders are small and done before other workers would have started.
+    all.add(walk.work(ALONE));
+    if !walk.jobs().waiting.is_empty() {
+        let workers = std::thread::available_parallelism().map_or(1, |n| n.get().min(MAX_WORKERS));
+        std::thread::scope(|s| {
+            let others: Vec<_> = (1..workers)
+                .map(|_| s.spawn(|| walk.work(usize::MAX)))
+                .collect();
+            all.add(walk.work(usize::MAX));
+            for other in others {
+                match other.join() {
+                    Ok(seen) => all.add(seen),
+                    Err(_) => all.gap = true,
                 }
             }
-            let attrs = md.file_attributes();
-            if attrs & NOT_LOCAL != 0 {
-                if let Some(i) = part {
-                    parts[i].doubt = true;
-                }
-                // A junction or symbolic link is only a pointer; the rest is
-                // a file that has to be downloaded first.
-                if !md.is_symlink() {
-                    out.cloud += 1;
-                }
-            } else if md.is_dir() {
-                let here = e.path().to_string_lossy().into_owned();
-                let there = |p: &str| std::path::Path::new(p).is_dir();
-                let deeper = match within {
-                    Within::App if cache => Within::App,
-                    Within::App if inside::is_cache(&here, &there) => {
-                        parts.push(Part {
-                            path: here,
-                            newest: md.modified().ok(),
-                            ..Default::default()
-                        });
-                        Within::Cache(parts.len() - 1)
-                    }
-                    Within::App if inside::is_settings_folder(&e.file_name().to_string_lossy()) => {
-                        Within::Settings
-                    }
-                    same => same,
-                };
-                stack.push((e.path(), deeper));
-            } else {
-                out.files += 1;
-                out.bytes += md.len();
-                let kind = inside::kind_of_file(&e.file_name().to_string_lossy());
-                if kind == Kind::Personal {
-                    out.personal += 1;
-                    out.inside.personal += md.len();
-                } else if let Some(i) = part {
-                    parts[i].bytes += md.len();
-                } else if within == Within::Settings || (kind == Kind::Settings && !cache) {
-                    out.inside.settings += md.len();
-                }
-                if let Some(i) = part {
-                    parts[i].files += 1;
-                    parts[i].doubt |= kind == Kind::Personal;
-                }
-            }
-        }
-        open = None;
-        if seen > limit {
-            break;
-        }
-        while let Some((dir, w)) = stack.pop() {
-            match std::fs::read_dir(&dir) {
-                Ok(r) => {
-                    open = Some((r, w));
-                    break;
-                }
-                Err(_) => {
-                    out.complete = false;
-                    if let Within::Cache(i) = w {
-                        parts[i].doubt = true;
-                    }
-                }
-            }
-        }
+        });
     }
+    Some(sum_up(path, all, walk.is_over_limit()))
+}
+
+fn sum_up(path: &str, all: Seen, over_limit: bool) -> FolderFacts {
+    let itself = std::fs::symlink_metadata(path).and_then(|m| m.modified());
+    let mut out = all.facts;
+    out.complete = !all.gap && !over_limit;
+    out.changed_at = all.newest.max(itself.ok()).map(residue_core::time::rfc3339);
     // A folder that wasn't read to its end may hold something else as well.
-    parts.retain(|p| !p.doubt && p.bytes > 0 && out.complete);
-    parts.sort_by_key(|p| p.path.to_lowercase());
-    out.inside.cache = parts.iter().map(|p| p.bytes).sum();
+    let mut parts: Vec<_> = all.parts.into_iter().collect();
+    parts.retain(|(_, p)| !p.doubt && p.bytes > 0 && out.complete);
+    parts.sort_by_key(|(path, _)| path.to_lowercase());
+    out.inside.cache = parts.iter().map(|(_, p)| p.bytes).sum();
     out.inside.cache_folders = parts
         .into_iter()
-        .map(|p| CacheFolder {
-            path: p.path,
+        .map(|(path, p)| CacheFolder {
+            path: path.to_string(),
             bytes: p.bytes,
             files: p.files,
             changed_at: p.newest.map(residue_core::time::rfc3339),
         })
         .collect();
-    out.changed_at = newest.map(residue_core::time::rfc3339);
-    Some(out)
+    out
 }
