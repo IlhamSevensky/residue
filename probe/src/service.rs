@@ -81,9 +81,10 @@ fn job() {
             let since = Instant::now();
             let mut kept = 0;
             let mut wide = false;
+            let mut late = (0, 0);
             let (mut starts, mut files, mut keys) = (0, 0, 0);
             while since.elapsed().as_secs_f64() < total && !STOP.load(SeqCst) {
-                std::thread::sleep(Duration::from_millis(250));
+                std::thread::sleep(Duration::from_millis(if m == "real" { 5 } else { 250 }));
                 if m == "one" {
                     // The last seconds but three: everything, then only starts again.
                     let left = total - since.elapsed().as_secs_f64();
@@ -103,6 +104,19 @@ fn job() {
                 }
                 for e in rx.try_iter() {
                     kept += 1;
+                    if let (false, "real", crate::plain::Change::Started { image, .. }) = (wide, m.as_str(), &e.change) {
+                        if image.contains("zephyr-setup") {
+                            let seen = crate::now();
+                            let r = trace.more(true);
+                            notes.push(format!("setup seen after {} ms, listening after {} ms: {r:?}", (seen - e.time) / 10_000, (crate::now() - e.time) / 10_000));
+                            wide = true;
+                        }
+                    }
+                    match &e.change {
+                        crate::plain::Change::Created { path, .. } if path.contains("late-files") => late.0 += 1,
+                        crate::plain::Change::KeyCreated { key } if key.path.contains("Zephyr late") => late.1 += 1,
+                        _ => {}
+                    }
                     match &e.change {
                         crate::plain::Change::Started { image, .. } if image.contains(':') => starts += 1,
                         crate::plain::Change::Created { .. } => files += 1,
@@ -111,6 +125,8 @@ fn job() {
                     }
                 }
             }
+            let unplaced = crate::trace::UNPLACED.lock().unwrap().iter().filter(|k| k.contains("Zephyr late")).count();
+            notes.push(format!("of the late setup: files {} of 600, keys named {}, keys with only their end {unplaced}, of 42", late.0, late.1));
             notes.push(format!("starts with a path {starts}, new files {files}, new keys {keys}"));
             crate::append(out, &crate::report(m, since.elapsed().as_secs_f64(), Some(&trace), kept, before));
         }

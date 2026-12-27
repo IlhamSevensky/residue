@@ -26,14 +26,14 @@ jobs:
 
   cost:
     needs: build
-    if: contains(github.event.head_commit.message, '[cost]') || contains(github.event.head_commit.message, '[plan]')
+    if: contains(github.event.head_commit.message, '[cost]') || contains(github.event.head_commit.message, '[real]')
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2025, windows-11-arm]
-        part: ${{ fromJSON(contains(github.event.head_commit.message, '[plan]') && '["plan","idle2","busy2"]' || '["idle","busy","late","rights"]') }}
+        part: ${{ fromJSON(contains(github.event.head_commit.message, '[real]') && '["real"]' || '["idle","busy","late","rights"]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }

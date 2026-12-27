@@ -13,6 +13,26 @@ function Watch($mode, $secs, $file) {
 }
 "$((Get-CimInstance Win32_OperatingSystem).Caption) $([Environment]::OSVersion.Version), $env:NUMBER_OF_PROCESSORS processors" | Tee-Object "$Out\machine.txt"
 switch ($Part) {
+  'real' {
+    # The whole way once: a setup starts, the limited service notices it and listens.
+    $dir = (New-Item -ItemType Directory -Force 'C:\probe').FullName
+    icacls $dir /grant '*S-1-1-0:(OI)(CI)F' | Out-Null
+    $svc = ((sc.exe showsid probe) -match 'S-1-5-80-[\d-]+' | Out-String) -replace '(?s).*?(S-1-5-80-[\d-]+).*', '$1'
+    Copy-Item $Exe "$dir\probe.exe"; & $Exe grant add $svc | Out-Null
+    $d = (New-Item -ItemType Directory -Force "$env:USERPROFILE\Downloads\late").FullName; Copy-Item $Exe "$d\zephyr-setup.exe"
+    foreach ($type in 'unrestricted', 'restricted') { foreach ($i in 1..3) {
+      "=== virtual account, $type, $i"
+      sc.exe create probe binPath= "C:\probe\probe.exe service real $sid 12 C:\probe\rights.txt C:\x own-session" obj= 'NT SERVICE\probe' start= demand | Out-Null
+      sc.exe privs probe SeChangeNotifyPrivilege | Out-Null; sc.exe sidtype probe $type | Out-Null
+      Remove-Item C:\probe\rights.txt, "$d\late-files" -Recurse -Force -ErrorAction SilentlyContinue
+      Remove-Item 'HKCU:\Software\Zephyr late', 'HKLM:\SOFTWARE\Zephyr late' -Recurse -Force -ErrorAction SilentlyContinue
+      sc.exe start probe | Out-Null; Start-Sleep 4
+      & "$d\zephyr-setup.exe" late $d
+      for ($k = 0; $k -lt 30 -and (sc.exe query probe | Out-String) -notmatch 'STOPPED'; $k++) { Start-Sleep 1 }
+      Get-Content C:\probe\rights.txt -ErrorAction SilentlyContinue | Where-Object { $_ -match 'late|seen|listen|mode' }
+      sc.exe delete probe | Out-Null; Start-Sleep 1
+    } }
+  }
   'idle2' {
     # At rest: only what the plan would use, with other times between hand-overs.
     foreach ($m in 'none', 'light', 'light-fast', 'light-20') { (Watch $m 55 "$Out\idle.txt").WaitForExit() }

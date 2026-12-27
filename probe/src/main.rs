@@ -204,11 +204,20 @@ fn auto(m: &str, user: &str, word: &str, secs: f64, out: &str) -> std::io::Resul
 
 /// A made-up setup that writes at once: 600 files, one every 5 ms.
 fn late(dir: &str) -> std::io::Result<()> {
+    use winreg::{enums::*, RegKey};
+    // Setups open their settings right at the start and make keys much later.
+    let user = RegKey::predef(HKEY_CURRENT_USER);
+    let pc = RegKey::predef(HKEY_LOCAL_MACHINE);
+    let _ = (user.open_subkey("Environment"), pc.open_subkey("SOFTWARE"));
     let d = Path::new(dir).join("late-files");
     std::fs::create_dir_all(&d)?;
     for i in 0..600 {
         std::fs::write(d.join(format!("{i}.txt")), b"x")?;
         std::thread::sleep(Duration::from_millis(4));
+    }
+    for i in 0..20 {
+        user.create_subkey(format!(r"Software\Zephyr late\{i}"))?;
+        pc.create_subkey(format!(r"SOFTWARE\Zephyr late\{i}"))?;
     }
     Ok(())
 }

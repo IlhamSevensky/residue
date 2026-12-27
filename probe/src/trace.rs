@@ -75,6 +75,8 @@ impl Room {
 
 pub static ROOM: Mutex<Room> = Mutex::new(Room::TODAY);
 pub static TAKEN: [std::sync::atomic::AtomicU64; 3] = [const { std::sync::atomic::AtomicU64::new(0) }; 3];
+/// New keys of which only the end is known, for someone with more rights to place.
+pub static UNPLACED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 pub static NAMES_KEPT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// `EVENT_TRACE_PROPERTIES` with room for the session's name behind it.
@@ -484,7 +486,12 @@ impl Decoder {
             (false, false, _) => format!(r"{base}\{relative}"),
             (false, true, Some(b)) => format!(r"{b}\{relative}"),
             // The program opened the key above before anyone listened.
-            (false, true, None) if made => self.names.guess(relative)?,
+            (false, true, None) if made => {
+                if relative.get(..9).is_some_and(|r| r.eq_ignore_ascii_case("software\\")) {
+                    UNPLACED.lock().unwrap().push(relative.to_string());
+                }
+                self.names.guess(relative)?
+            }
             _ => return None,
         };
         let full = full.trim_end_matches('\\').to_string();
