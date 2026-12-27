@@ -58,7 +58,7 @@ jobs:
           WANTED: ${{ inputs.apps }}
         run: |
           jq -c --arg w "$WANTED" '[.apps[].id] | if $w == "" then . else map(select(. as $i | $w | split(",") | map(gsub(" "; "")) | index($i))) end' tests/cloud/popular.json | sed 's/^/apps=/' >> "$GITHUB_OUTPUT"
-          jq -c --arg w "$WANTED" '((.groups | keys) + (.groups | keys | map(sub("^names"; "review"))) + ["finds", "steam", "packages", "caches", "inside", "setup", "limited", "interrupted", "shared", "updated", "language", "window", "open", "kinds", "recorder", "speed"]) | if $w == "" then . else map(select(. as $i | $w | split(",") | map(gsub(" "; "")) | index($i))) end' tests/cloud/names.json | sed 's/^/cases=/' >> "$GITHUB_OUTPUT"
+          jq -c --arg w "$WANTED" '((.groups | keys) + (.groups | keys | map(sub("^names"; "review"))) + ["finds", "steam", "packages", "caches", "inside", "setup", "limited", "interrupted", "shared", "updated", "language", "window", "open", "kinds", "recorder", "speed", "together"]) | if $w == "" then . else map(select(. as $i | $w | split(",") | map(gsub(" "; "")) | index($i))) end' tests/cloud/names.json | sed 's/^/cases=/' >> "$GITHUB_OUTPUT"
 
   windows:
     name: Real apps (Windows)

@@ -110,7 +110,9 @@ $busy = @(Read-Notes).Count
 $said = Quietly $setupExe '--quiet'
 Note "Residue installed again in the middle of LibreOffice's setup: $said; notes then: $busy"
 Wait-Job $job -Timeout 400 | Out-Null; Receive-Job $job | Select-Object -Last 2 | Write-Host
-Wait-Notes 400
+# A recording waits for the first opening for ten minutes.
+$so = "$env:ProgramFiles\LibreOffice\program\soffice.exe"; if (Test-Path $so) { Use $so 20 | Out-Null }
+Wait-Notes 800
 $n = Read-Notes
 $lo = @(Records | Where-Object { $_.app.name -match 'LibreOffice' })[0]
 Check 'An app whose setup ran during that is recorded, and the record says that something is missing' ($lo -and @($lo.items).Count -gt 3 -and @($lo.not_read | Where-Object { $_ }).Count) "$(@($lo.items).Count) items; $(@($lo.not_read) -join '; '); notes: $(($n | ForEach-Object { "$($_.kind) $($_.stage) $($_.gaps)" }) -join '; ')"
@@ -119,12 +121,12 @@ Check "Nothing of Residue or another app is on LibreOffice's record" (!$wrong.Co
 
 # ---- Residue is removed: nothing of the service may stay -------------------------------------------
 Say 'Remove Residue' 'The service, its rights and its rules have to go too.' 500
-Start-Process $installed '--uninstall'
-Find-Window 'Residue Staging Setup' 40; Wait 1000; Shot '6-remove'
+$null = (Get-ItemProperty $homeKey).UninstallString -match '^"([^"]+)"\s*(.*)$'; Start-Process $Matches[1] $Matches[2]
+Find-Window 'Uninstall Residue Staging' 40; Wait 1000; Shot '6-remove'
 Note "It says: $((Names) -join ' | ')"
-Press-Fixed (@('Uninstall', 'Remove') | Where-Object { (All $_).Count } | Select-Object -First 1)
-Await 'Close' 90 | Out-Null; for ($i = 0; $i -lt 60 -and !(Has 'removed|uninstalled'); $i++) { Wait 500 }
-Shot '7-removed'; Close-Dialog; Start-Sleep 8
+Press-Fixed 'Uninstall'
+Await 'Residue Staging is uninstalled' 90 | Out-Null; Wait 500; Shot '7-removed'
+Press-Fixed 'Close'; Start-Sleep 10
 Stop-Recording
 $left = Differences (Given) $was
 Check 'Removing Residue takes the service, its account, its rights and its firewall rules along' (!(Ours $left).Count) ((Ours $left) -join ' || ')
