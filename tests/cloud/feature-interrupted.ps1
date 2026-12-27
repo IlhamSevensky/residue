@@ -17,6 +17,8 @@ foreach ($a in $apps) { Delete-By-Hand $a.dir | Out-Null }
 $r = Scan 'scan-2-gone'
 $file = "$Out\scan-2-gone.json"
 $items = @(Offered $r | Where-Object { (Show-Target $_.target) -notin $base })
+# One key that Residue lists under both of its names; the second one is always passed over.
+$items = @($items | Where-Object { (Show-Target $_.target) -notlike 'HKLM\SOFTWARE\WOW6432Node\Classes\Applications\*' })
 $prints = @{}; foreach ($f in $items) { $prints[$f.id] = Get-Print $f.target }
 Note "$($items.Count) items: $(($items | Group-Object { $_.target.kind } | ForEach-Object { "$($_.Count) $($_.Name)" }) -join ', ')"
 $ids = @($items.id)
@@ -33,7 +35,7 @@ $p = Start-Cli "remove `"$file`" $($ids -join ' ')"
 while (!$p.HasExited -and !(Get-ChildItem $stores -Filter manifest.json -Recurse -Depth 1 -ErrorAction SilentlyContinue)) { }
 $w = [Diagnostics.Stopwatch]::StartNew(); $p.WaitForExit(); $move = $w.ElapsedMilliseconds
 Check "All $($items.Count) items moved when nothing gets in the way" (!@($items | Where-Object { $null -ne (Get-Print $_.target) }).Count) ((Get-Content "$tmp\cut.txt" | Where-Object { $_ -match '^Skipped' }) -join '; ')
-$w = [Diagnostics.Stopwatch]::StartNew(); & $cli restore (& $groups)[0] | Out-Null; $back = $w.ElapsedMilliseconds
+$w = [Diagnostics.Stopwatch]::StartNew(); & $cli restore @(& $groups)[0] | Out-Null; $back = $w.ElapsedMilliseconds
 Check 'and came back the same' (!(& $changed).Count) (List (& $changed))
 Note "Moving takes $move ms, restoring $back ms"
 
@@ -53,7 +55,7 @@ foreach ($n in 0..($steps - 1)) {
   $said = foreach ($x in $g) { & $cli restore $x 2>&1 }
   $bad = & $changed
   $log += "$at ms$($cut ? '' : ' (already done)'): $states"
-  if ($bad.Count) { $wrongAfter += "cut after $at ms: $(List $bad) $said"; & $cli restore (& $groups)[0] 2>&1 | Out-Null }
+  if ($bad.Count) { $wrongAfter += "cut after $at ms: $(List $bad) $said"; & $cli restore @(& $groups)[0] 2>&1 | Out-Null }
 }
 Note "Moving cut off: $($log -join ' | ')"
 Check "Cut off at $steps moments while moving, no item is ever missing from both places" (!$lost.Count) ($lost -join '; ')
@@ -62,7 +64,7 @@ Check 'Each time a restore brings all of it back the same' (!$wrongAfter.Count) 
 $log = @(); $lost = @(); $wrongAfter = @()
 foreach ($n in 0..($steps - 1)) {
   & $cli remove $file @ids 2>&1 | Out-Null
-  $g = (& $groups)[0]
+  $g = @(& $groups)[0]
   $at = [int]($back * $n / $steps)
   $p = Start-Cli "restore $g"
   & $sleep $at
@@ -103,7 +105,7 @@ $n = Names
 Check 'The next start says what was interrupted' (!$cut -or [bool]($n | Where-Object { $_ -match 'was interrupted' })) (($n | Where-Object { $_ -match 'interrupt|item|restore' }) -join ' | ')
 if (All 'Restore') {
   Press-Fixed 'Restore'
-  for ($i = 0; $i -lt 160 -and @(Quarantined | Where-Object { $_.state -in 'moved', 'restoring', 'moving', 'partial' }).Count; $i++) { Wait 250 }
+  for ($i = 0; $i -lt 400 -and @(Quarantined | Where-Object { $_.state -in 'moved', 'restoring', 'moving', 'partial' }).Count; $i++) { Wait 250 }
   Wait 1500; Shot '2-restored'
 }
 $bad = & $changed

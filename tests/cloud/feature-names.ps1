@@ -68,6 +68,9 @@ $h2 = Scan 'scan-2-remembered'
 foreach ($set in @(@('a first scan', $n2), @('the scan that remembers', $h2))) {
   $wrong = @(& $fresh $set[1] | Where-Object { (Owner-Of $_.target) -in $kept.id })
   Check "With half of them gone, $($set[0]) offers nothing of the $($kept.Count) others" (!$wrong.Count) (($wrong | ForEach-Object { "$($_.class): $(Show-Target $_.target) [made by $(Owner-Of $_.target)]" }) -join '; ')
+  # A folder with the gone app's name in which an installed one keeps its things too.
+  $shared = @(& $fresh $set[1] | Where-Object { $p = $_.target.path; $p -and ($owner.Keys | Where-Object { $owner[$_] -in $kept.id -and $_.StartsWith("$p\", 'OrdinalIgnoreCase') }) })
+  Check "$($set[0]): no offered folder holds something of an installed app" (!$shared.Count) (($shared | ForEach-Object { $p = $_.target.path; "$($_.class): $p, used by $(($owner.Keys | Where-Object { $owner[$_] -in $kept.id -and $_.StartsWith("$p\", 'OrdinalIgnoreCase') } | ForEach-Object { $owner[$_] } | Select-Object -Unique) -join ', '); reasons to keep it: $(($_.evidence | Where-Object kind -in 'recently_changed', 'similar_name').detail -join ', ')" }) -join '; ')
   $before = @(& $fresh $set[1] | Where-Object { (!(Owner-Of $_.target) -and (Is-In $start $_.target)) -or (Was-Class $classes0 $_.target) })
   Check "$($set[0]): nothing that was there before the apps is newly offered" (!$before.Count) (List $before)
 }
