@@ -499,11 +499,15 @@ fn keeping_and_removing(f: &Files, usual: &Path) {
     assert_eq!(held(), 2);
     // A copy can't go where it would be deleted with Residue.
     let list = Engine::new().list();
-    let batch = list.iter().find_map(|e| match e {
-        Entry::Removal(r) => r.records.iter().find(|m| m.scope == Scope::User),
-        Entry::Damaged { .. } => None,
-    });
-    let copy = |to: &Path| Engine::new().save_copy(Scope::User, &batch.unwrap().batch, None, to);
+    let record = list
+        .iter()
+        .find_map(|e| match e {
+            Entry::Removal(r) => r.records.iter().find(|m| m.scope == Scope::User),
+            Entry::Damaged { .. } => None,
+        })
+        .unwrap();
+    let items: Vec<u32> = record.held().map(|i| i.n).collect();
+    let copy = |to: &Path| Engine::new().save_copy(Scope::User, &record.batch, Some(&items), to);
     for inside in [data.clone(), data.join("quarantine")] {
         let no = copy(&inside).unwrap_err().to_string();
         assert!(no.contains("belongs to Residue"), "{no}");
