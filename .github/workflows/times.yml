@@ -14,7 +14,7 @@ jobs:
         machine: [1, 2]
     env:
       BEFORE: 3391b098e77a6abce3d082ab91beaaf000bcc24e
-      AFTER: 518452d
+      AFTER: 9ad55c9
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
