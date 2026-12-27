@@ -11,7 +11,7 @@ jobs:
     strategy:
       matrix:
         include:
-          - { name: before, ref: da54dfc }
+          - { name: before, ref: da54dfcff8fe02b59e1702d23207ba26bd448c53 }
           - { name: now, ref: '' }
     steps:
       - uses: actions/checkout@v4
