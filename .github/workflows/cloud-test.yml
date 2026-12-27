@@ -21,6 +21,10 @@ on:
       old_run:
         description: 'For features: CI run of an older build to compare the scans with'
         required: false
+        default: '52019786551'
+      older_run:
+        description: 'For the feature updated: CI run of a build older than that'
+        required: false
         default: '51995177411'
 
 permissions:
@@ -54,7 +58,7 @@ jobs:
           WANTED: ${{ inputs.apps }}
         run: |
           jq -c --arg w "$WANTED" '[.apps[].id] | if $w == "" then . else map(select(. as $i | $w | split(",") | map(gsub(" "; "")) | index($i))) end' tests/cloud/popular.json | sed 's/^/apps=/' >> "$GITHUB_OUTPUT"
-          jq -c --arg w "$WANTED" '((.groups | keys) + ["finds", "steam", "packages", "caches", "inside", "setup", "limited", "interrupted"]) | if $w == "" then . else map(select(. as $i | $w | split(",") | map(gsub(" "; "")) | index($i))) end' tests/cloud/names.json | sed 's/^/cases=/' >> "$GITHUB_OUTPUT"
+          jq -c --arg w "$WANTED" '((.groups | keys) + ["finds", "steam", "packages", "caches", "inside", "setup", "limited", "interrupted", "shared", "updated", "language", "window", "open"]) | if $w == "" then . else map(select(. as $i | $w | split(",") | map(gsub(" "; "")) | index($i))) end' tests/cloud/names.json | sed 's/^/cases=/' >> "$GITHUB_OUTPUT"
 
   windows:
     name: Real apps (Windows)
@@ -204,11 +208,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CI_RUN: ${{ inputs.ci_run }}
           OLD_RUN: ${{ inputs.old_run }}
+          OLDER_RUN: ${{ matrix.case == 'updated' && inputs.older_run || '' }}
         run: |
           $run = $env:CI_RUN
           if (!$run) { $run = gh run list --workflow ci.yml --branch staging --status success --limit 1 --json databaseId --jq '.[0].databaseId' }
           gh run download $run --name residue-staging-windows --dir dist
           if ($env:OLD_RUN) { gh run download $env:OLD_RUN --name residue-staging-windows --dir dist-old }
+          if ($env:OLDER_RUN) { gh run download $env:OLDER_RUN --name residue-staging-windows --dir dist-older }
       - name: Test
         shell: pwsh
         timeout-minutes: 42

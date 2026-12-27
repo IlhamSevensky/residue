@@ -5,11 +5,12 @@
 //! again for itself.
 
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use residue_core::channel::{self, Channel};
 use residue_core::release::{self, Newest, Version};
-use residue_quarantine::{OpError, Scope};
+use residue_quarantine::{valid_batch, OpError, Scope};
 use residue_winops::account::with_usual_rights;
 use residue_winops::own::{self, delete_when_free, Held as HeldFile};
 pub use residue_winops::own::{
@@ -405,14 +406,82 @@ fn forget_own_part(
     if !entries(engine, Scope::User).is_empty() {
         return refuse("Something is still in Quarantine, so Residue keeps it.");
     }
-    let what = if keep {
-        dir.join("quarantine")
-    } else {
+    if !keep {
         // This window's own file is in there.
         crate::session::end();
-        dir
+    }
+    with_usual_rights(|| forget_data(&dir, keep))
+}
+
+/// Files that Residue keeps in its folder. Those next to them, such as `.bak`, begin the
+/// same.
+const OWN_FILES: [&str; 5] = [
+    "history.json",
+    "ignored.json",
+    "news-seen.txt",
+    "open.lock",
+    residue_core::settings::FILE,
+];
+
+/// Folders that hold nothing but Residue's own files.
+const OWN_FOLDERS: [&str; 3] = ["reports", "apps", "recording"];
+
+const QUARANTINE: &str = "quarantine";
+
+/// Deletes what Residue made in `dir`, or only the quarantine. Anything else, such as a
+/// copy that the person saved there, stays with the folders around it.
+fn forget_data(dir: &Path, only_quarantine: bool) -> Result<(), OpError> {
+    clear(&dir.join(QUARANTINE), |name, is_dir| match is_dir {
+        true => valid_batch(name),
+        false => name == "spare" || name == "busy.lock",
+    })?;
+    if only_quarantine {
+        return Ok(());
+    }
+    for folder in OWN_FOLDERS {
+        clear(&dir.join(folder), |_, is_dir| !is_dir)?;
+    }
+    clear(dir, |name, is_dir| {
+        !is_dir && OWN_FILES.iter().any(|f| name.starts_with(f))
+    })
+}
+
+/// Deletes what `ours` says yes to in a folder, and the folder when nothing else is in it.
+/// A link in its place goes without a look at what it leads to.
+fn clear(dir: &Path, ours: impl Fn(&str, bool) -> bool) -> Result<(), OpError> {
+    let io = |e: std::io::Error| match e.kind() {
+        ErrorKind::PermissionDenied => OpError::AccessDenied,
+        _ => OpError::Io(e.to_string()),
     };
-    with_usual_rights(|| fsops::delete_tree(&what))
+    match fs::symlink_metadata(dir) {
+        Ok(m) if m.is_dir() => {}
+        Ok(_) => return fsops::delete_tree(dir),
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(io(e)),
+    }
+    for e in fs::read_dir(dir).map_err(io)? {
+        let e = e.map_err(io)?;
+        let is_dir = e.file_type().map_err(io)?.is_dir();
+        if !ours(&e.file_name().to_string_lossy(), is_dir) {
+            continue;
+        }
+        if is_dir {
+            fsops::delete_tree(&e.path())?;
+        } else {
+            fs::remove_file(e.path()).map_err(io)?;
+        }
+    }
+    match fs::remove_dir(dir) {
+        Err(e) if !matches!(e.kind(), ErrorKind::DirectoryNotEmpty | ErrorKind::NotFound) => {
+            Err(io(e))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// The folder in which files stay that aren't Residue's own, once it has been removed.
+pub fn stays() -> Option<PathBuf> {
+    data_dir().filter(|d| d.exists())
 }
 
 /// A portable Residue deletes its own file once it has ended. An installed one is
@@ -644,6 +713,53 @@ pub fn run_quiet(role: Role, job: Quiet, result: Option<PathBuf>) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_the_person_saved_stays() {
+        let dir = std::env::temp_dir().join(format!("residue-forget-{}", std::process::id()));
+        let batch = "20261227-101500-7f3a";
+        let put = |path: &str| {
+            let path = dir.join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, b"x").unwrap();
+        };
+        let ours = [
+            "history.json",
+            "history.json.bak",
+            "settings.json",
+            "ignored.json",
+            "news-seen.txt",
+            "open.lock",
+            r"reports\scan-1.json",
+            r"apps\zephyr.json",
+            r"recording\seen.json",
+            r"quarantine\spare",
+            r"quarantine\20261227-101500-7f3a\manifest.json",
+        ];
+        ours.iter().for_each(|p| put(p));
+        forget_data(&dir, true).unwrap();
+        assert!(!dir.join("quarantine").exists() && dir.join("history.json").exists());
+        // Nothing but its own: everything goes.
+        forget_data(&dir, false).unwrap();
+        assert!(!dir.exists());
+
+        let theirs = [
+            format!(r"Residue {batch}\Mail\inbox.db"),
+            format!(r"reports\Residue {batch}\letter.txt"),
+            format!(r"quarantine\Residue {batch}\letter.txt"),
+            "Trip.pdf".to_string(),
+        ];
+        ours.iter().for_each(|p| put(p));
+        theirs.iter().for_each(|p| put(p));
+        forget_data(&dir, false).unwrap();
+        for p in &theirs {
+            assert_eq!(fs::read(dir.join(p)).unwrap(), b"x", "{p}");
+        }
+        for p in ours {
+            assert!(!dir.join(p).exists(), "{p}");
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn a_test_feed_is_on_this_pc() {

@@ -70,6 +70,9 @@ An installed Residue is removed from Windows' Installed apps, a portable one wit
 permanently. Nothing goes without that answer. When one item can't go back to its place,
 Residue stays installed and says which.
 
+Only what Residue made is deleted. A file of yours that lies in one of these folders stays
+where it is, and the last page says so.
+
 **Keep my recordings and settings** leaves them for a Residue that is installed again.
 
 The program goes last, so an uninstall that was cut off can be started again. A program

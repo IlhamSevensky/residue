@@ -107,33 +107,97 @@ export component GhostButton inherits Rectangle {
     }
 }
 
-// The one main action of a screen or dialog.
+// A small ring that turns, for something that takes a moment.
+component Spinner inherits Rectangle {
+    in property <color> tint;
+    property <angle> turn;
+    width: 16px;
+    height: 16px;
+    Timer {
+        interval: 33ms;
+        running: Ui.motion;
+        triggered => { root.turn = Math.mod(root.turn / 1deg + 14, 360) * 1deg; }
+    }
+    Rectangle {
+        border-radius: self.width / 2;
+        border-width: 2px;
+        border-color: root.tint.with-alpha(0.25);
+    }
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: root.tint;
+        stroke-width: 2px;
+        stroke-line-cap: round;
+        MoveTo { x: 8 + 7 * Math.cos(root.turn); y: 8 + 7 * Math.sin(root.turn); }
+        ArcTo {
+            x: 8 + 7 * Math.cos(root.turn + 100deg);
+            y: 8 + 7 * Math.sin(root.turn + 100deg);
+            radius-x: 7;
+            radius-y: 7;
+            sweep: true;
+        }
+    }
+}
+
+component ButtonText inherits Text {
+    font-size: 15px;
+    font-weight: 700;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+}
+
+// The one main action of a screen or dialog. While `busy` it can't be pressed; when that
+// lasts, it says `busy-text`. Its width has room for both texts, so nothing moves.
 export component PrimaryButton inherits Rectangle {
     in property <string> text;
     in property <bool> enabled: true;
+    in property <bool> busy;
+    in property <string> busy-text;
     callback clicked();
+    property <bool> usable: root.enabled && !root.busy;
+    // Something this short would only flash.
+    property <bool> waited;
+    property <bool> says-busy: root.busy && root.waited;
+    changed busy => { root.waited = false; }
+    Timer {
+        interval: 300ms;
+        running: root.busy && !root.waited;
+        triggered => { root.waited = true; }
+    }
     accessible-role: button;
-    accessible-label: root.text;
-    accessible-enabled: root.enabled;
-    accessible-action-default => { if root.enabled { root.clicked(); } }
+    accessible-label: root.busy ? root.busy-text : root.text;
+    accessible-description: root.busy ? root.text : "";
+    accessible-enabled: root.usable;
+    accessible-action-default => { if root.usable { root.clicked(); } }
+    min-width: max(usual.preferred-width, root.busy-text == "" ? 0px : waiting.preferred-width + 24px) + 48px;
     min-height: 44px;
     border-radius: self.height / 2;
-    background: !root.enabled ? P.lob : ta.has-hover ? P.act : P.ac;
+    background: root.busy ? P.hib : !root.enabled ? P.lob : ta.has-hover ? P.act : P.ac;
     animate background { duration: 150ms; enabled: Ui.motion; }
-    HorizontalLayout {
-        padding-left: 24px;
-        padding-right: 24px;
-        Text {
-            text: root.text;
-            font-size: 15px;
-            font-weight: 700;
-            color: root.enabled ? P.onac : P.tx2;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
+    usual := ButtonText {
+        width: 100%;
+        height: 100%;
+        visible: !root.says-busy;
+        text: root.text;
+        color: root.busy ? P.hit : root.enabled ? P.onac : P.tx2;
+    }
+    waiting := ButtonText {
+        x: (root.width - self.width) / 2 + 12px;
+        height: 100%;
+        visible: root.says-busy;
+        text: root.busy-text;
+        color: P.hit;
+    }
+    if root.says-busy: Spinner {
+        x: waiting.x - 24px;
+        y: (root.height - self.height) / 2;
+        tint: P.hit;
     }
     ta := TouchArea {
-        enabled: root.enabled;
+        enabled: root.usable;
         clicked => { root.clicked(); }
     }
 }

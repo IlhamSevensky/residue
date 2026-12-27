@@ -191,14 +191,19 @@ fn uninstall<T: Pages>(w: &T, held: Held) {
         move |watch| own::uninstall(role, held, keep, watch),
         move |w| {
             let s = w.setup();
-            s.set_last_note(
-                if keep && !s.get_shared() {
-                    tr!("Your recordings and settings are still here. The program file goes when you close this window.")
-                } else {
-                    tr!("The last file goes when you close this window.")
-                }
-                .into(),
-            );
+            let mut note = if keep && !s.get_shared() {
+                tr!("Your recordings and settings are still here. The program file goes when you close this window.")
+            } else {
+                tr!("The last file goes when you close this window.")
+            };
+            if let Some(dir) = own::stays().filter(|_| !keep && !s.get_shared()) {
+                note += " ";
+                note += &tr!(
+                    "Files that you saved in {0} are still there.",
+                    dir.display()
+                );
+            }
+            s.set_last_note(note.into());
             s.set_page(REMOVED);
         },
     );
@@ -416,7 +421,8 @@ pub fn run(removing: bool, shown: &Cell<bool>) -> Result<(), slint::PlatformErro
         let Some(w) = weak.upgrade() else { return };
         let s = w.setup();
         let from = s.get_dir().to_string();
-        if let Some(dir) = win::ask_folder(&w, Path::new(&from)) {
+        let title = tr!("Choose where to install Residue");
+        if let Some(dir) = win::ask_folder(&w, &title, Path::new(&from)) {
             show_place(&s, &dir.to_string_lossy());
         }
     });

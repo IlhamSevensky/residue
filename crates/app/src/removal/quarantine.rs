@@ -286,8 +286,8 @@ pub fn tidy(app: &MainWindow) {
 }
 
 pub(super) fn save_copy(app: &MainWindow, what: Kept) {
-    let start = crate::data_dir().unwrap_or_default();
-    let Some(to) = win::ask_folder(app, &start) else {
+    let title = tr!("Choose where to save the copy");
+    let Some(to) = win::ask_folder(app, &title, &crate::documents()) else {
         return;
     };
     let shown = to.clone();

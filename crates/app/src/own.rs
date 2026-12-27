@@ -126,6 +126,9 @@ mod fake {
     pub fn another_is_open() -> bool {
         false
     }
+    pub fn stays() -> Option<PathBuf> {
+        set("RESIDUE_PREVIEW_STAYS").map(PathBuf::from)
+    }
     pub fn has_machine_part() -> bool {
         true
     }
