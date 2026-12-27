@@ -12,13 +12,15 @@ use residue_removal::{
 use residue_text::{bytes as size_of, day, show, tr, trn};
 use slint::{ComponentHandle, SharedString, Weak};
 
-use super::closing::{begin, is_busy, over, show_closing, stop, Doing, BUSY};
+use super::closing::{begin, is_busy, over, show_closing, stop, Asked, Doing, BUSY};
 use super::moving::kind_of;
 use super::selection::{cut_text, refresh};
 use super::with;
 use crate::desk::{desk, Desk, Kept, Trouble};
 use crate::ui::{list, place, said};
-use crate::{life, win, Conflict, MainWindow, QuarantineEntry, QuarantineItem, Screen};
+use crate::{
+    life, win, Busy, BusyButton, Conflict, MainWindow, QuarantineEntry, QuarantineItem, Screen,
+};
 
 /// `Today, 19:42` or `26 Dec 2026, 19:42`.
 pub fn when(rfc3339: &str) -> String {
@@ -187,15 +189,15 @@ pub(super) fn run<T: Send + 'static>(
     app: &MainWindow,
     what: Doing,
     all: usize,
-    saying: String,
+    asked: Asked,
     job: impl FnOnce(&Note) -> T + Send + 'static,
     after: impl FnOnce(&MainWindow, T) + Send + 'static,
 ) {
     if BUSY.swap(true, Ordering::SeqCst) {
         return;
     }
-    begin(what);
-    app.set_notice(saying.into());
+    begin(app, what, asked);
+    app.set_notice(app.global::<Busy>().get_what());
     with(|s| s.progress = (0, all));
     let note = Note {
         app: app.as_weak(),
@@ -205,6 +207,7 @@ pub(super) fn run<T: Send + 'static>(
     std::thread::spawn(move || {
         let kind = match what {
             Doing::Deleting => "deletion",
+            Doing::Copying => "copy",
             _ => "restore",
         };
         let result = life::guard_work(kind, || job(&note));
@@ -234,11 +237,27 @@ pub(super) fn restore(app: &MainWindow, r: Removal, which: Option<Vec<(Scope, u3
         .filter(|w| w.len() == 1)
         .and_then(|w| r.held().find(|(s, i)| (*s, i.n) == w[0]))
         .map(|(_, i)| i.app.clone());
+    let entry = with(|s| {
+        let is_it = |e: &Entry| matches!(e, Entry::Removal(o) if o.group == r.group);
+        s.entries.iter().position(is_it)
+    });
+    let item = which.as_ref().filter(|w| w.len() == 1).and_then(|w| {
+        let mut held = r.held();
+        held.position(|(s, i)| (s, i.n) == w[0])
+    });
+    let asked = Asked {
+        entry: entry.map_or(-1, |e| e as i32),
+        button: match item {
+            Some(_) => BusyButton::Restore,
+            None => BusyButton::RestoreAll,
+        },
+        item: item.map_or(-1, |i| i as i32),
+    };
     run(
         app,
         Doing::Restoring,
         count,
-        tr!("Restoring…"),
+        asked,
         move |note| desk().restore(&mine, which.as_deref(), note),
         move |app, troubles| {
             if app.get_interrupted() != "" {
@@ -285,7 +304,8 @@ pub fn tidy(app: &MainWindow) {
     });
 }
 
-pub(super) fn save_copy(app: &MainWindow, what: Kept) {
+/// Copies files out of Quarantine; `entry` is the removal whose button asked for it.
+pub(super) fn save_copy(app: &MainWindow, what: Kept, entry: Option<i32>) {
     let title = tr!("Choose where to save the copy");
     let Some(to) = win::ask_folder(app, &title, &crate::documents()) else {
         return;
@@ -293,9 +313,13 @@ pub(super) fn save_copy(app: &MainWindow, what: Kept) {
     let shown = to.clone();
     run(
         app,
-        Doing::Deleting,
+        Doing::Copying,
         0,
-        tr!("Saving a copy…"),
+        entry.map_or(Asked::ELSEWHERE, |entry| Asked {
+            entry,
+            button: BusyButton::Copy,
+            item: -1,
+        }),
         move |_| desk().save_copy(&what, &to),
         move |app, r| {
             let note = match r {

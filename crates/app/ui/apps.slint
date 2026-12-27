@@ -329,7 +329,8 @@ export component UninstallingView inherits Rectangle {
             alignment: start;
             GhostButton {
                 text: @tr("Stop waiting");
-                enabled: !root.stopping;
+                busy: root.stopping;
+                busy-text: @tr("Stopping…");
                 clicked => { root.stop(); }
             }
         }

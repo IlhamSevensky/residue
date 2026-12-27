@@ -104,6 +104,7 @@ impl<T: Pages> Watch for Live<T> {
         let _ = self.window.upgrade_in_event_loop(move |w| {
             if too_late {
                 w.setup().set_can_stop(false);
+                w.setup().set_stopping(false);
             }
             w.setup().set_done(done);
             w.setup().set_doing(what);
@@ -140,6 +141,7 @@ fn work<T: Pages>(
         _ => 0.6,
     };
     s.set_can_stop(until > 0.0);
+    s.set_stopping(false);
     s.set_page(WORKING);
     let live = Live {
         window: w.as_weak(),
@@ -311,6 +313,7 @@ pub fn connect<T: Pages>(w: &T) {
     on!(w, s.on_stop, |w| {
         STATE.with(|s| s.borrow().stop.store(true, Ordering::SeqCst));
         w.setup().set_can_stop(false);
+        w.setup().set_stopping(true);
         w.setup().set_doing(tr!("Stopping…").into())
     });
     on!(w, s.on_uninstall, |w| {
