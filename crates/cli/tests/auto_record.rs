@@ -50,7 +50,11 @@ fn rights() -> Vec<Vec<u8>> {
         "2e8b41f7-c6d9-4a35-b07e-91d35af2684c",
     ]
     .iter()
-    .map(|name| key.get_raw_value(name).map(|v| v.bytes.to_vec()).unwrap_or_default())
+    .map(|name| {
+        key.get_raw_value(name)
+            .map(|v| v.bytes.to_vec())
+            .unwrap_or_default()
+    })
     .collect()
 }
 

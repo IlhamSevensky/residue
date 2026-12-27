@@ -151,7 +151,7 @@ pub fn main_window(app: &MainWindow) {
         main("record-sees", 300, |a| {
             a.global::<crate::Auto>().set_sees_open(true)
         }),
-        main("", 500, |a| {
+        main("", 500, move |a| {
             a.global::<crate::Auto>().set_sees_open(false);
             recorder(Automatic::On)(a)
         }),
