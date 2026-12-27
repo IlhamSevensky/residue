@@ -55,13 +55,13 @@ function Zephyrnote-Setup {
   $script:now = 'setup'; $z = "$pf\Zephyrnote"; $q = 'Quillmark Labs'
   Build "$z\zephyrnote.exe" (By $q); Build "$z\zephyrupd.exe" (By $q); Build "$z\uninstall.exe" (Uninst 'Zephyrnote' 'zephyrnote.exe')
   Line 'Zephyrnote' 'Zephyrnote' $z 'zephyrnote.exe' $q
-  Dir 'program folder' $z
-  Dir 'ProgramData, app name' "$pd\Zephyrnote"
-  Dir 'Common Files, maker\app' "$cf\$q\Zephyrnote"
-  Dir 'Local\Programs, app name' "$la\Programs\Zephyrnote"
-  Dir 'Program Files (x86), app name' "$pf86\Zephyrnote"
-  Dir 'Public Documents, app name' "$env:PUBLIC\Documents\Zephyrnote"
-  Dir 'inside another folder, app name' "$la\Tarnwick\plugins\Zephyrnote"
+  Fold 'program folder' $z
+  Fold 'ProgramData, app name' "$pd\Zephyrnote"
+  Fold 'Common Files, maker\app' "$cf\$q\Zephyrnote"
+  Fold 'Local\Programs, app name' "$la\Programs\Zephyrnote"
+  Fold 'Program Files (x86), app name' "$pf86\Zephyrnote"
+  Fold 'Public Documents, app name' "$env:PUBLIC\Documents\Zephyrnote"
+  Fold 'inside another folder, app name' "$la\Tarnwick\plugins\Zephyrnote"
   Link 'Start menu shortcut' "$pd\Microsoft\Windows\Start Menu\Programs\Zephyrnote\Zephyrnote.lnk" "$z\zephyrnote.exe"
   Link 'desktop shortcut' "$env:PUBLIC\Desktop\Zephyrnote.lnk" "$z\zephyrnote.exe"
   Link 'Startup shortcut' "$ad\Microsoft\Windows\Start Menu\Programs\Startup\Zephyrnote.lnk" "$z\zephyrnote.exe"
@@ -88,13 +88,13 @@ function Zephyrnote-Setup {
 }
 function Zephyrnote-First {
   $script:now = 'first'; $q = 'Quillmark Labs'
-  Dir 'Roaming, app name' "$ad\Zephyrnote"
-  Dir 'Local, app name' "$la\Zephyrnote"
-  Dir 'LocalLow, app name' "$low\Zephyrnote"
-  Dir 'Roaming, maker\app' "$ad\$q\Zephyrnote"
-  Dir 'Local, app name + suffix' "$la\zephyrnote-updater"
-  Dir 'user folder, .app' "$up\.zephyrnote"
-  Dir 'Temp, app name' "$la\Temp\Zephyrnote"
+  Fold 'Roaming, app name' "$ad\Zephyrnote"
+  Fold 'Local, app name' "$la\Zephyrnote"
+  Fold 'LocalLow, app name' "$low\Zephyrnote"
+  Fold 'Roaming, maker\app' "$ad\$q\Zephyrnote"
+  Fold 'Local, app name + suffix' "$la\zephyrnote-updater"
+  Fold 'user folder, .app' "$up\.zephyrnote"
+  Fold 'Temp, app name' "$la\Temp\Zephyrnote"
   Key 'HKCU, app name' 'HKCU\Software\Zephyrnote' @{ '|Setting' = '1' }
   Key 'HKCU, maker\app' "HKCU\Software\$q\Zephyrnote" @{ '|Setting' = '1' }
 }
@@ -108,24 +108,24 @@ function Zephyrnote-Later {
 }
 function Around-Personal {
   $script:now = 'around'
-  Dir 'personal: Documents\app name' "$up\Documents\Zephyrnote" $true 'my notes.txt'
+  Fold 'personal: Documents\app name' "$up\Documents\Zephyrnote" $true 'my notes.txt'
   OneFile 'personal: a document that names it' "$up\Documents\Zephyrnote ideas.txt" $true
   OneFile 'personal: its setup in Downloads' "$up\Downloads\Zephyrnote-setup-4.2.exe" $true
 }
 function Around-Reader {
   $script:now = 'around'; $q = 'Quillmark Labs'; $r = "$pf\Zephyrnote Reader"
   App 'Zephyrnote Reader' 'ZephyrnoteReader' 'zephyrnotereader.exe' $q
-  Dir 'longer name, installed: Roaming' "$ad\Zephyrnote Reader" $true
-  Dir 'longer name, installed: ProgramData' "$pd\Zephyrnote Reader" $true
-  Dir 'longer name, installed: maker\app' "$ad\$q\Zephyrnote Reader" $true
-  Dir 'longer name, installed: program folder' $r $true
+  Fold 'longer name, installed: Roaming' "$ad\Zephyrnote Reader" $true
+  Fold 'longer name, installed: ProgramData' "$pd\Zephyrnote Reader" $true
+  Fold 'longer name, installed: maker\app' "$ad\$q\Zephyrnote Reader" $true
+  Fold 'longer name, installed: program folder' $r $true
   Key 'longer name, installed: HKCU' 'HKCU\Software\Zephyrnote Reader' @{ '|Setting' = '1' } $true
   Key 'longer name, installed: HKLM maker\app' "HKLM\SOFTWARE\$q\Zephyrnote Reader" @{ '|Companion' = "$pf\Zephyrnote\zephyrnote.exe" } $true
   Key 'longer name, installed: App Paths' 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\zephyrnotereader.exe' @{ '|' = "$r\zephyrnotereader.exe" } $true
   # New: the same kinds of things that the new rules look at.
-  Dir '+longer name, installed: Common Files' "$cf\$q\Zephyrnote Reader" $true
-  Dir '+longer name, installed: .app' "$up\.zephyrnote-reader" $true
-  Dir '+longer name, installed: Temp' "$la\Temp\Zephyrnote Reader" $true
+  Fold '+longer name, installed: Common Files' "$cf\$q\Zephyrnote Reader" $true
+  Fold '+longer name, installed: .app' "$up\.zephyrnote-reader" $true
+  Fold '+longer name, installed: Temp' "$la\Temp\Zephyrnote Reader" $true
   OneFile '+longer name, installed: crash dump' "$la\CrashDumps\zephyrnotereader.exe.77.dmp" $true
   Val '+longer name, installed: RegisteredApplications' 'HKLM\SOFTWARE\RegisteredApplications' 'Zephyrnote Reader' "SOFTWARE\$q\Zephyrnote Reader\Capabilities" $true
   if (Go) { reg.exe add "HKLM\SOFTWARE\$q\Zephyrnote Reader\Capabilities" /f | Out-Null }
@@ -138,21 +138,21 @@ function Around-Reader {
 function Around-Zephyr {
   $script:now = 'around'
   App 'Zephyr' 'Zephyr' 'zephyr.exe' 'Northfold Software'
-  Dir 'shorter name, other maker: Roaming' "$ad\Zephyr" $true
-  Dir 'shorter name, other maker: program folder' "$pf\Zephyr" $true
+  Fold 'shorter name, other maker: Roaming' "$ad\Zephyr" $true
+  Fold 'shorter name, other maker: program folder' "$pf\Zephyr" $true
   Key 'shorter name, other maker: HKCU' 'HKCU\Software\Zephyr' @{ '|Setting' = '1' } $true
-  Dir '+shorter name, other maker: .app' "$up\.zephyr" $true
+  Fold '+shorter name, other maker: .app' "$up\.zephyr" $true
   Key '+shorter name, other maker: HKLM' 'HKLM\SOFTWARE\Zephyr' @{ '|Path' = "$pf\Zephyr" } $true
 }
 function Around-Sync {
   $script:now = 'around'; $q = 'Quillmark Labs'; $s = "$pf\Quillmark Sync"
   App 'Quillmark Sync' 'QuillmarkSync' 'qsync.exe' $q
-  Dir 'same maker, other app: Roaming' "$ad\$q\Sync" $true
+  Fold 'same maker, other app: Roaming' "$ad\$q\Sync" $true
   Key 'same maker, other app: HKCU' "HKCU\Software\$q\Sync" @{ '|Setting' = '1' } $true
-  Dir 'folder used by both apps of the maker' "$pd\$q\Shared" $true
+  Fold 'folder used by both apps of the maker' "$pd\$q\Shared" $true
   Val 'value of an installed app that names it' "HKCU\Software\$q\Sync" 'LastOpened' "$pf\Zephyrnote\sample.zeph" $true
-  Dir '+used by both apps: Common Files, maker' "$cf\$q\Shared" $true
-  Dir '+Common Files, app name, used by an installed app' "$cf\Zephyrnote" $true 'codec.dll'
+  Fold '+used by both apps: Common Files, maker' "$cf\$q\Shared" $true
+  Fold '+Common Files, app name, used by an installed app' "$cf\Zephyrnote" $true 'codec.dll'
   Key '+installed app: COM class in that folder' "$classes\CLSID\{5B0D8C52-6C1E-4E1B-9B5F-3C7A2F1E9D02}" @{ '|' = 'Quillmark codec'; 'InprocServer32|' = "$cf\Zephyrnote\codec.dll" } $true
   Key '+file extension of another app, that it could open too' "$classes\.qsync" @{ '|' = 'QuillmarkSync.File'; 'OpenWithProgids|Zephyrnote.Document' = '' } $true
   Key '+file extension with a preview of another app' "$classes\.zephp" @{ '|' = 'Zephyrnote.Document'; 'ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}|' = '{5B0D8C52-6C1E-4E1B-9B5F-3C7A2F1E9D02}' } $true
@@ -171,14 +171,14 @@ function Around-Lookalikes {
 function Orbit-Setup {
   $script:now = 'setup'; $o = "$pf\Orbit"
   Build "$o\launcher.exe" (By 'Fernhill'); Build "$o\uninstall.exe" (Uninst 'Orbit' 'launcher.exe'); Line 'Orbit' 'Orbit' $o 'launcher.exe' 'Fernhill'
-  Dir 'program folder' $o
+  Fold 'program folder' $o
   Key 'HKLM, app name' 'HKLM\SOFTWARE\Orbit' @{ '|Path' = $o }
   Val 'autostart value (Run)' "HKCU\$cv\Run" 'Orbit' "`"$o\launcher.exe`" /tray"
 }
 function Orbit-First {
   $script:now = 'first'
-  Dir 'Roaming, app name' "$ad\Orbit"
-  Dir 'Local, maker\app' "$la\Fernhill\Orbit"
+  Fold 'Roaming, app name' "$ad\Orbit"
+  Fold 'Local, maker\app' "$la\Fernhill\Orbit"
   Key 'HKCU, app name' 'HKCU\Software\Orbit' @{ '|Setting' = '1' }
   Key 'HKCU, maker\app' 'HKCU\Software\Fernhill\Orbit' @{ '|Setting' = '1' }
   if (Go) { New-Item -ItemType Directory -Force "$up\Documents\Family" | Out-Null; New-Item -ItemType Junction -Path "$ad\Orbit\link" -Target "$up\Documents\Family" | Out-Null }
@@ -186,16 +186,16 @@ function Orbit-First {
 function Around-Tarnwick {
   $script:now = 'around'; $t = "$pf\Tarnwick"
   App 'Tarnwick' 'Tarnwick' 'launcher.exe' 'Tarnwick Works'
-  Dir 'personal: Documents\app name' "$up\Documents\Orbit" $true 'thesis.docx'
-  Dir 'personal: Pictures\app name' "$up\Pictures\Orbit" $true 'moon.jpg'
-  Dir 'personal: Music\app name' "$up\Music\Orbit" $true 'track 1.mp3'
-  Dir 'personal: folder behind a link in its data' "$up\Documents\Family" $true 'letter.txt'
-  Dir 'longer name, not installed: Roaming' "$ad\OrbitDB" $true
-  Dir 'longer name, not installed: ProgramData' "$pd\Orbit Networks" $true
+  Fold 'personal: Documents\app name' "$up\Documents\Orbit" $true 'thesis.docx'
+  Fold 'personal: Pictures\app name' "$up\Pictures\Orbit" $true 'moon.jpg'
+  Fold 'personal: Music\app name' "$up\Music\Orbit" $true 'track 1.mp3'
+  Fold 'personal: folder behind a link in its data' "$up\Documents\Family" $true 'letter.txt'
+  Fold 'longer name, not installed: Roaming' "$ad\OrbitDB" $true
+  Fold 'longer name, not installed: ProgramData' "$pd\Orbit Networks" $true
   Key 'longer name, not installed: HKCU' 'HKCU\Software\Orbital Systems' @{ '|Setting' = '1' } $true
-  Dir 'installed app: its theme folder with that name' "$la\Tarnwick\themes\Orbit" $true
+  Fold 'installed app: its theme folder with that name' "$la\Tarnwick\themes\Orbit" $true
   OneFile 'installed app: another theme next to it' "$la\Tarnwick\themes\plain.txt" $true
-  Dir 'installed app: plugin with that name in its program folder' "$t\plugins\Orbit" $true
+  Fold 'installed app: plugin with that name in its program folder' "$t\plugins\Orbit" $true
   Key 'installed app: settings key with that name' 'HKCU\Software\Tarnwick\Orbit' @{ '|Setting' = '1' } $true
   Key 'installed app: App Paths of the same program name' 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\launcher.exe' @{ '|' = "$t\launcher.exe" } $true
   Key 'installed app: file type that names it' "$classes\Tarnwick.Orbit" @{ '|' = 'Orbit theme' } $true
@@ -219,7 +219,7 @@ function Around-Portable($maker) {
   $script:now = 'around'
   $code = $idle; if ($maker) { $code = By $maker }
   Build 'C:\Tools\Orbit\orbit.exe' $code
-  Dir 'portable program with that name' 'C:\Tools\Orbit' $true
+  Fold 'portable program with that name' 'C:\Tools\Orbit' $true
   Link 'shortcut to the portable program' "$up\Desktop\Orbit portable.lnk" 'C:\Tools\Orbit\orbit.exe' $true
 }
 
@@ -227,46 +227,46 @@ function Around-Portable($maker) {
 function Zephyr-Setup {
   $script:now = 'setup'; $z = "$pf\Zephyr"; $n = 'Northfold Software'
   Build "$z\zephyr.exe" (By $n); Build "$z\uninstall.exe" (Uninst 'Zephyr' 'zephyr.exe'); Line 'Zephyr' 'Zephyr' $z 'zephyr.exe' $n
-  Dir 'program folder' $z
+  Fold 'program folder' $z
   Key '+HKLM, app name' 'HKLM\SOFTWARE\Zephyr' @{ '|Path' = $z }
   Val 'autostart value (Run)' "HKCU\$cv\Run" 'Zephyr' "`"$z\zephyr.exe`""
 }
 function Zephyr-First {
   $script:now = 'first'; $n = 'Northfold Software'
-  Dir 'Local, app name' "$la\Zephyr"; Dir 'Roaming, maker\app' "$ad\$n\Zephyr"
+  Fold 'Local, app name' "$la\Zephyr"; Fold 'Roaming, maker\app' "$ad\$n\Zephyr"
   Key 'HKCU, app name' 'HKCU\Software\Zephyr' @{ '|Setting' = '1' }; Key 'HKCU, maker\app' "HKCU\Software\$n\Zephyr" @{ '|Setting' = '1' }
 }
 function Around-Longer {
   $script:now = 'around'; $n = 'Northfold Software'
   App 'Zephyrnote' 'Zephyrnote' 'zephyrnote.exe' 'Quillmark Labs'; App 'Zephyr Tools' 'ZephyrTools' 'ztools.exe' $n; App 'ZephyrCloud' 'ZephyrCloud' 'zephyrcloud.exe' 'Tarnwick Works'
-  Dir 'personal: Documents\app name' "$up\Documents\Zephyr" $true 'plans.docx'
-  Dir 'shared: Roaming\app name, also used by installed Zephyr Tools' "$ad\Zephyr" $true 'tools-settings.ini'
-  Dir 'one longer word, installed: Roaming' "$ad\Zephyrnote" $true
-  Dir 'one longer word, installed: Local' "$la\ZephyrCloud" $true
-  Dir 'one longer word, installed: other spelling' "$pd\Zephyr Cloud" $true
-  Dir 'two words, installed: Roaming' "$ad\Zephyr Tools" $true
-  Dir 'two words, installed: maker\app' "$ad\$n\Zephyr Tools" $true
-  Dir 'two words, installed: other spelling' "$la\zephyr-tools" $true
+  Fold 'personal: Documents\app name' "$up\Documents\Zephyr" $true 'plans.docx'
+  Fold 'shared: Roaming\app name, also used by installed Zephyr Tools' "$ad\Zephyr" $true 'tools-settings.ini'
+  Fold 'one longer word, installed: Roaming' "$ad\Zephyrnote" $true
+  Fold 'one longer word, installed: Local' "$la\ZephyrCloud" $true
+  Fold 'one longer word, installed: other spelling' "$pd\Zephyr Cloud" $true
+  Fold 'two words, installed: Roaming' "$ad\Zephyr Tools" $true
+  Fold 'two words, installed: maker\app' "$ad\$n\Zephyr Tools" $true
+  Fold 'two words, installed: other spelling' "$la\zephyr-tools" $true
   Key 'one longer word, installed: HKCU' 'HKCU\Software\Zephyrnote' @{ '|Setting' = '1' } $true
   Key 'two words, installed: HKCU maker\app' "HKCU\Software\$n\Zephyr Tools" @{ '|Setting' = '1' } $true
   Key 'installed: file type in Zephyrnote' "$classes\Zephyr.Note" @{ '|' = 'Zephyrnote document'; 'shell\open\command|' = "`"$pf\Zephyrnote\zephyrnote.exe`" `"%1`"" } $true
-  Dir 'longer name, not installed: Roaming' "$ad\Zephyr Backups" $true
-  Dir '+two words, installed: .app' "$up\.zephyr-tools" $true
+  Fold 'longer name, not installed: Roaming' "$ad\Zephyr Backups" $true
+  Fold '+two words, installed: .app' "$up\.zephyr-tools" $true
   Key '+shared: HKLM maker\app that points to both' "HKLM\SOFTWARE\$n\Zephyr" @{ '|Path' = "$pf\Zephyr"; '|Tools' = "$pf\Zephyr Tools" } $true
 }
 # ---- P: a portable copy of the removed app itself is still used ----------------------
 function Around-SameApp {
   $script:now = 'around'
   Build 'C:\Portable\Zephyrnote\zephyrnote.exe' (By 'Quillmark Labs')
-  Dir 'portable copy: its folder' 'C:\Portable\Zephyrnote' $true
+  Fold 'portable copy: its folder' 'C:\Portable\Zephyrnote' $true
   Link 'portable copy: its shortcut' "$up\Desktop\Zephyrnote on D.lnk" 'C:\Portable\Zephyrnote\zephyrnote.exe' $true
 }
 # ---- H: nothing is uninstalled -------------------------------------------------------
 function Around-Spellings {
   $script:now = 'around'
   App 'Zephyr' 'Zephyr' 'zephyr.exe' 'Northfold Software'
-  foreach ($n in 'Zephyr', 'ZephyrCache', 'Zephyrdata', 'zephyr-updater', 'Zephyr User Data', 'zephyr2', 'Zephyrs') { Dir "installed: Local\$n" "$la\$n" $true }
-  foreach ($n in 'ZephyrLogs', 'Zephyrconfig') { Dir "installed: Roaming\$n" "$ad\$n" $true; Dir "installed: ProgramData\$n" "$pd\$n" $true }
+  foreach ($n in 'Zephyr', 'ZephyrCache', 'Zephyrdata', 'zephyr-updater', 'Zephyr User Data', 'zephyr2', 'Zephyrs') { Fold "installed: Local\$n" "$la\$n" $true }
+  foreach ($n in 'ZephyrLogs', 'Zephyrconfig') { Fold "installed: Roaming\$n" "$ad\$n" $true; Fold "installed: ProgramData\$n" "$pd\$n" $true }
   foreach ($n in 'ZephyrSettings', 'Zephyrprefs') { Key "installed: HKCU $n" "HKCU\Software\$n" @{ '|Setting' = '1' } $true }
 }
 
