@@ -237,7 +237,7 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   button that was pressed says "Restoring…", "Deleting…" or "Copying…" and the others are
   grey until it is done. "Stop waiting" says "Stopping…", and Cancel in setup says
   "Finishing…" once it is too late to cancel, with the reason beside it. In the side bar a
-  ring turns on the open tab and the tabs that can't be opened yet are grey; About stays
+  ring turns on the open tab and the tabs that can't be opened yet are grey; Settings stays
   open to use. Screen readers hear what is going on too.
 - Windows' own kinds of things, such as `HKLM\SOFTWARE\Classes\DVD`, are no longer offered
   as an app's file type when that app was the only one with an entry in it (found with VLC).
