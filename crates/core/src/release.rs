@@ -1,10 +1,10 @@
 //! Residue's own releases: what GitHub says about the newest one, and the file that
 //! installs it.
 //!
-//! The setup file is the program itself with a short ending. The ending says that it
-//! is a setup, and holds the fingerprint of the program before it. What gets
-//! installed is that program without the ending, so an installed Residue and the
-//! portable one are the same file, byte for byte.
+//! The setup file is the program itself, with the recorder behind it and a short ending.
+//! The ending says that it is a setup, and holds the fingerprints of both. What gets
+//! installed is that program without the rest, so an installed Residue and the portable
+//! one are the same file, byte for byte.
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -14,9 +14,9 @@ pub const PROJECT: &str = "https://github.com/IlhamSevensky/residue";
 /// The newest release; GitHub leaves out drafts and pre-releases here.
 pub const FEED: &str = "https://api.github.com/repos/IlhamSevensky/residue/releases/latest";
 
-const MARK: &[u8; 16] = b"RESIDUE-SETUP-01";
-/// Fingerprint and mark.
-pub const ENDING: usize = 32 + MARK.len();
+const MARK: &[u8; 16] = b"RESIDUE-SETUP-02";
+/// Both fingerprints, the size of the recorder, and the mark.
+pub const ENDING: usize = 32 + 32 + 8 + MARK.len();
 /// Far more than Residue has; a bigger file is not one of ours.
 pub const MAX_SETUP: u64 = 200 * 1024 * 1024;
 
@@ -154,9 +154,19 @@ pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Makes the setup file out of the program.
-pub fn pack(program: &[u8]) -> Vec<u8> {
-    [program, &sha256(program), MARK].concat()
+/// What a setup file holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Packed<'a> {
+    pub program: &'a [u8],
+    /// The service that records apps on its own.
+    pub recorder: &'a [u8],
+}
+
+/// Makes the setup file out of the programs.
+pub fn pack(p: Packed) -> Vec<u8> {
+    let size = (p.recorder.len() as u64).to_le_bytes();
+    let prints = [sha256(p.program), sha256(p.recorder)].concat();
+    [p.program, p.recorder, &prints, &size, MARK].concat()
 }
 
 /// Whether these last bytes of a file say that it is a setup.
@@ -164,13 +174,18 @@ pub fn is_setup(ending: &[u8]) -> bool {
     ending.len() >= ENDING && ending.ends_with(MARK)
 }
 
-/// The program inside a setup file. `None` when it isn't a setup or is damaged.
-pub fn unpack(setup: &[u8]) -> Option<&[u8]> {
+/// The programs inside a setup file. `None` when it isn't a setup or is damaged.
+pub fn unpack(setup: &[u8]) -> Option<Packed<'_>> {
     if !is_setup(setup) {
         return None;
     }
-    let (program, ending) = setup.split_at(setup.len() - ENDING);
-    (program.starts_with(b"MZ") && ending[..32] == sha256(program)).then_some(program)
+    let (programs, ending) = setup.split_at(setup.len() - ENDING);
+    let size = u64::from_le_bytes(ending[64..72].try_into().ok()?);
+    let at = programs.len().checked_sub(usize::try_from(size).ok()?)?;
+    let (program, recorder) = programs.split_at(at);
+    let whole = |bytes: &[u8], print: &[u8]| bytes.starts_with(b"MZ") && print == sha256(bytes);
+    let good = whole(program, &ending[..32]) && whole(recorder, &ending[32..64]);
+    good.then_some(Packed { program, recorder })
 }
 
 #[cfg(test)]
@@ -234,15 +249,27 @@ mod tests {
     }
 
     #[test]
-    fn a_setup_holds_the_program_exactly() {
-        let program = b"MZ the program".to_vec();
-        let setup = pack(&program);
-        assert_eq!(unpack(&setup), Some(&program[..]));
+    fn a_setup_holds_both_programs_exactly() {
+        let inside = Packed {
+            program: b"MZ the program",
+            recorder: b"MZ the service",
+        };
+        let setup = pack(inside);
+        assert_eq!(unpack(&setup), Some(inside));
         assert!(is_setup(&setup[setup.len() - ENDING..]));
-        assert!(!is_setup(&program) && unpack(&program).is_none());
-        let mut damaged = setup.clone();
-        damaged[5] ^= 1;
-        assert!(is_setup(&damaged) && unpack(&damaged).is_none());
+        assert!(!is_setup(inside.program) && unpack(inside.program).is_none());
+        // Somewhere in one of the programs, in the size, or cut off at the front.
+        for i in [
+            5,
+            inside.program.len() + 5,
+            setup.len() - 24,
+            setup.len() - 17,
+        ] {
+            let mut damaged = setup.clone();
+            damaged[i] ^= 1;
+            assert!(is_setup(&damaged) && unpack(&damaged).is_none(), "{i}");
+        }
         assert!(unpack(&setup[1..]).is_none());
+        assert!(unpack(&setup[setup.len() - ENDING..]).is_none());
     }
 }

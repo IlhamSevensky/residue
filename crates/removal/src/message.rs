@@ -38,6 +38,9 @@ pub enum Job {
     Install {
         dir: String,
         desktop: bool,
+        /// Whether apps are recorded on their own from now on.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        record: Option<bool>,
         /// Of the setup file, so that no other file can take its place meanwhile.
         sha256: String,
     },
@@ -48,6 +51,10 @@ pub enum Job {
         feed: Option<String>,
         /// The Residue that asks, which may stay open.
         from: u32,
+    },
+    /// Switches the recording of new apps on or off.
+    Record {
+        on: bool,
     },
     /// Takes out what Residue has outside the person's own folders.
     Uninstall {
@@ -98,6 +105,9 @@ pub struct Reply {
     pub manifest: Option<Manifest>,
     /// Items that could not be restored, by number.
     pub problems: Vec<(u32, OpError)>,
+    /// What went wrong with something that is no reason to go back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aside: Option<OpError>,
 }
 
 /// What is going on, for the progress screen.

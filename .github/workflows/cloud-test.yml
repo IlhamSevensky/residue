@@ -13,10 +13,10 @@ on:
       part:
         description: 'What to test'
         type: choice
-        options: [all, remove, uninstall, record, popular, features]
+        options: [all, remove, uninstall, record, popular, automatic, features]
         default: all
       apps:
-        description: 'For popular: ids from tests/cloud/popular.json; for features: cases. With commas (empty: all)'
+        description: 'For popular and automatic: ids from tests/cloud/popular.json; for features: cases. With commas (empty: all)'
         required: false
       old_run:
         description: 'For features: CI run of an older build to compare the scans with'
@@ -31,7 +31,7 @@ permissions:
   contents: read
   actions: read
 
-concurrency: cloud-test-${{ (inputs.part == 'popular' || inputs.part == 'features') && inputs.part || 'main' }}
+concurrency: cloud-test-${{ (inputs.part == 'popular' || inputs.part == 'automatic' || inputs.part == 'features') && inputs.part || 'main' }}
 
 jobs:
   # Cheap Linux minutes, so a typing mistake never costs a Windows run.
@@ -63,7 +63,7 @@ jobs:
   windows:
     name: Real apps (Windows)
     needs: scripts
-    if: inputs.part != 'popular' && inputs.part != 'features'
+    if: inputs.part != 'popular' && inputs.part != 'automatic' && inputs.part != 'features'
     runs-on: windows-latest
     timeout-minutes: 32
     steps:
@@ -123,7 +123,7 @@ jobs:
   popular:
     name: ${{ matrix.app }}
     needs: scripts
-    if: inputs.part == 'popular'
+    if: inputs.part == 'popular' || inputs.part == 'automatic'
     runs-on: windows-latest
     timeout-minutes: 35
     strategy:
@@ -148,7 +148,8 @@ jobs:
         timeout-minutes: 30
         env:
           APP: ${{ matrix.app }}
-        run: ./tests/cloud/popular.ps1 -App $env:APP -Dist dist -Out cloud-out
+          PART: ${{ inputs.part }}
+        run: ./tests/cloud/popular.ps1 -App $env:APP -Dist dist -Out cloud-out -Automatic:($env:PART -eq 'automatic')
       # Reports and pictures only; the apps' own files never leave the machine.
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -176,9 +177,11 @@ jobs:
           path: out
       - name: Put it on the branch cloud-test-popular
         env:
+          PART: ${{ inputs.part }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 repo/tests/cloud/table.py out >> "$GITHUB_STEP_SUMMARY"
+          python3 repo/tests/cloud/table.py out | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$PART" = popular ] || exit 0
           cd out
           echo "Run ${{ github.run_id }}" > run.txt
           git init -q -b cloud-test-popular

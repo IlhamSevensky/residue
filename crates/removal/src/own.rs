@@ -17,10 +17,11 @@ pub use residue_winops::own::{
     another_is_open, free_space, has_machine_part, has_stray_graphics, installed, is_running_in,
     load_from_windows, mark_open, place_in, start_safely, usual_place, Installed, Open, Place,
 };
+pub use residue_winops::recorder::State;
 pub use residue_winops::rights::{
     can_ask, open, open_program, restart_as_admin, run_if_opening, start_again,
 };
-use residue_winops::{fsops, net};
+use residue_winops::{fsops, net, recorder};
 
 use crate::engine::{data_dir, Engine};
 use crate::message::*;
@@ -56,19 +57,30 @@ pub fn role() -> Role {
     }
 }
 
-/// Installs from this setup file, asking for an administrator when needed.
-pub fn install(dir: &str, desktop: bool, watch: &dyn Watch) -> Result<(), OpError> {
+/// What was chosen in setup.
+#[derive(Debug, Clone, Copy)]
+pub struct Wanted<'a> {
+    pub dir: &'a str,
+    pub desktop: bool,
+    /// Whether apps are recorded on their own from now on. `None` leaves it as it is.
+    pub record: Option<bool>,
+}
+
+/// Installs from this setup file, asking for an administrator when needed. When only the
+/// recorder doesn't work, Residue is installed and the reason is returned.
+pub fn install(wanted: &Wanted, watch: &dyn Watch) -> Result<Option<OpError>, OpError> {
     // Held until the end: the helper copies the very file that was looked at here.
     let mut me = HeldFile::own()?;
     let sha256 = release::hex(&release::sha256(&me.bytes()?));
     let job = Job::Install {
-        dir: dir.to_string(),
-        desktop,
+        dir: wanted.dir.to_string(),
+        desktop: wanted.desktop,
+        record: wanted.record,
         sha256,
     };
     let engine = Engine::new();
     knows_quarantine(&engine.list())?;
-    engine.run(Scope::Machine, job, watch).map(|_| ())
+    engine.run(Scope::Machine, job, watch).map(|r| r.aside)
 }
 
 /// Quarantine outlives the program, so an older setup can meet records of a newer one.
@@ -84,12 +96,11 @@ fn knows_quarantine(held: &[Entry]) -> Result<(), OpError> {
 
 /// The administrator's part of [`install`]. `spare` are programs that may stay open.
 pub(crate) fn install_here(
-    dir: &str,
-    desktop: bool,
+    wanted: &Wanted,
     sha256: Option<&str>,
     spare: &[u32],
     watch: &dyn Watch,
-) -> Result<(), OpError> {
+) -> Result<Option<OpError>, OpError> {
     let mut me = HeldFile::own()?;
     let setup = me.bytes()?;
     if sha256.is_some_and(|s| s != release::hex(&release::sha256(&setup))) {
@@ -97,7 +108,7 @@ pub(crate) fn install_here(
     }
     // The helper may run as another account, so [`install`] has looked already.
     knows_quarantine(&Engine::new().list())?;
-    let program = own::program_of(&setup)?;
+    let programs = own::programs_of(&setup)?;
     let there = installed().filter(Installed::is_there);
     if let Some(i) = &there {
         no_older(&i.version)?;
@@ -105,7 +116,7 @@ pub(crate) fn install_here(
     // An installed Residue stays where it is.
     let dir = match there {
         Some(i) => i.dir,
-        None => own::place_in(dir).and_then(|p| match p.note {
+        None => own::place_in(wanted.dir).and_then(|p| match p.note {
             Some(why) => refuse(why),
             None => Ok(p.dir),
         })?,
@@ -113,14 +124,38 @@ pub(crate) fn install_here(
     own::install(
         &own::Install {
             dir: &dir,
-            program,
+            programs,
             version: &channel::version(),
-            desktop,
+            desktop: wanted.desktop,
+            record: wanted.record,
             spare,
             stop: &|| watch.stop(),
         },
         &|done, what| watch.share(done, what),
     )
+}
+
+/// Whether apps are recorded on their own on this PC.
+pub fn records_apps() -> State {
+    recorder::state()
+}
+
+/// Switches that on or off, asking for an administrator when needed.
+pub fn record_apps(on: bool, watch: &dyn Watch) -> Result<(), OpError> {
+    let job = Job::Record { on };
+    Engine::new().run(Scope::Machine, job, watch).map(|_| ())
+}
+
+/// The administrator's part of [`record_apps`].
+pub(crate) fn record_apps_here(on: bool) -> Result<(), OpError> {
+    if !on {
+        return recorder::turn_off(false);
+    }
+    // The service runs all day, so its program has to lie where nobody can change it.
+    match installed().filter(|i| i.is_this() && i.is_there()) {
+        Some(i) => recorder::turn_on(&i.dir),
+        None => refuse("Only an installed Residue can record apps on its own."),
+    }
 }
 
 /// An older Residue may not understand what a newer one kept.
@@ -224,7 +259,7 @@ pub(crate) fn update_here(feed: Option<&str>, from: u32, watch: &dyn Watch) -> R
     if setup.len() as u64 != file.size || release::hex(&release::sha256(&setup)) != file.sha256 {
         return refuse(wrong);
     }
-    if own::program_of(&setup).is_err() {
+    if own::programs_of(&setup).is_err() {
         return refuse(wrong);
     }
     let folder = Path::new(&here.dir).join(own::UPDATE);
@@ -547,14 +582,29 @@ pub(crate) fn uninstall_here(
         own::close_installed(i, &[from, std::process::id()])?;
     }
     settle_store(engine, Scope::Machine, held, watch)?;
-    if entries(engine, Scope::Machine).is_empty() {
-        own::forget_machine_part()?;
+    let Some(i) = program else {
+        if entries(engine, Scope::Machine).is_empty() {
+            own::forget_machine_part()?;
+        }
+        return watch.before_last();
+    };
+    let records = recorder::state() != State::Off;
+    if records {
+        recorder::turn_off(true)?;
     }
-    watch.before_last()?;
-    match &program {
-        Some(i) => own::uninstall(i, &|done, what| watch.share(done, what)),
-        None => Ok(()),
+    let ready = if entries(engine, Scope::Machine).is_empty() {
+        own::forget_machine_part()
+    } else {
+        Ok(())
+    };
+    if let Err(e) = ready.and_then(|()| watch.before_last()) {
+        // Residue stays after all.
+        if records && i.is_there() {
+            let _ = recorder::turn_on(&i.dir);
+        }
+        return Err(e);
     }
+    own::uninstall(&i, &|done, what| watch.share(done, what))
 }
 
 /// The command lines without a window, for tools that manage many PCs.
@@ -562,6 +612,7 @@ pub enum Quiet {
     Install {
         dir: Option<String>,
         desktop: bool,
+        record: Option<bool>,
         spare: Vec<u32>,
     },
     Update,
@@ -588,6 +639,11 @@ pub fn quiet_job(role: Role, args: &[String]) -> Result<Option<(Quiet, Option<Pa
             Quiet::Install {
                 dir: value("--dir"),
                 desktop: has("--desktop-shortcut"),
+                record: match (has("--record-apps"), has("--no-record-apps")) {
+                    (true, true) => return Err("Choose one: record apps or not.".into()),
+                    (false, false) => None,
+                    (on, _) => Some(on),
+                },
                 spare: spare.split(',').filter_map(|p| p.parse().ok()).collect(),
             },
             result,
@@ -619,13 +675,23 @@ pub fn run_quiet(role: Role, job: Quiet, result: Option<PathBuf>) -> i32 {
         Quiet::Install {
             dir,
             desktop,
+            record,
             spare,
         } => {
-            let dir = dir.unwrap_or_else(usual_place);
-            if Engine::new().is_elevated() {
-                install_here(&dir, desktop, None, &spare, &Silent)
+            let wanted = Wanted {
+                dir: &dir.unwrap_or_else(usual_place),
+                desktop,
+                record,
+            };
+            let aside = if Engine::new().is_elevated() {
+                install_here(&wanted, None, &spare, &Silent)
             } else {
-                install(&dir, desktop, &Silent)
+                install(&wanted, &Silent)
+            };
+            match aside {
+                // Not what was asked for, though Residue itself is there.
+                Ok(Some(why)) if record.is_some() => Err(why),
+                other => other.map(|_| ()),
             }
         }
         Quiet::Update => update(&Silent),
@@ -747,5 +813,13 @@ mod tests {
         };
         assert_eq!((dir.as_deref(), spare), (Some(r"D:\Apps"), vec![12, 16]));
         assert_eq!(result, Some(PathBuf::from(r"C:\r.txt")));
+        let record = |line: &str| match read(Role::Setup, line) {
+            Ok(Some((Quiet::Install { record, .. }, _))) => record,
+            _ => panic!("{line}"),
+        };
+        assert_eq!(record("--quiet"), None);
+        assert_eq!(record("--quiet --record-apps"), Some(true));
+        assert_eq!(record("--quiet --no-record-apps"), Some(false));
+        assert!(read(Role::Setup, "--quiet --record-apps --no-record-apps").is_err());
     }
 }

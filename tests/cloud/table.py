@@ -14,11 +14,11 @@ def cell(text):
 
 
 out = [f"# Popular apps ({rows[0]['residue'] if rows else 'no results'})", ""]
-out += ["| App | Version | Setup | Result | Really left | Offered | Protected | Missed | Wrong claims | Restored the same | Checks |", "|---|---|---|---|---|---|---|---|---|---|---|"]
+out += ["| App | Version | Setup | Recorded automatically | Result | Really left | Offered | Protected | Missed | Wrong claims | Restored the same | Checks |", "|---|---|---|---|---|---|---|---|---|---|---|---|"]
 for r in rows:
     same = {True: "yes", False: "**no**", None: "-"}[r["restored"]]
     out.append("| " + " | ".join(cell(x) for x in [
-        r["name"], r["version"], r["type"], r["result"], len(r["left"]), len(r["shown"]), len(r["held"]), len(r["missed"]),
+        r["name"], r["version"], r["type"], r.get("automatic") or "-", r["result"], len(r["left"]), len(r["shown"]), len(r["held"]), len(r["missed"]),
         f"**{len(r['wrong'])}**" if r["wrong"] else 0, same, f"{r['passed']} of {r['passed'] + r['failed']}"]) + " |")
 for r in rows:
     out += ["", f"## {r['name']}", ""]

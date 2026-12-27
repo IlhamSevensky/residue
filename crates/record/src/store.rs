@@ -123,6 +123,20 @@ impl Files {
         keep::write(&path, &serde_json::to_vec(&r)?, |b| parse(b).is_some())
     }
 
+    /// Notes that someone has looked at a recording that was made on its own.
+    pub fn mark_seen(&self, id: &str) -> io::Result<()> {
+        let path = self.apps().join(AppRecord::file_name(id));
+        let parse = |b: &[u8]| AppRecord::from_json(std::str::from_utf8(b).ok()?);
+        let Kept::Good(mut r) = keep::read(&path, parse) else {
+            return Ok(());
+        };
+        if !r.unseen {
+            return Ok(());
+        }
+        r.unseen = false;
+        keep::write(&path, &serde_json::to_vec(&r)?, |b| parse(b).is_some())
+    }
+
     /// Deletes a record. Nothing the app made is touched.
     pub fn delete(&self, id: &str) -> io::Result<()> {
         keep::forget(&self.apps().join(AppRecord::file_name(id)))

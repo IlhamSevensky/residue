@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use residue_core::acl;
 use residue_core::channel::Channel;
 use residue_core::paths::{file_name, is_judgeable, is_within, normalize, parent};
-use residue_core::release;
+use residue_core::release::{self, Packed};
 use residue_core::time::nanos;
 use residue_core::{Hive, RegView};
 use residue_quarantine::OpError;
@@ -33,7 +33,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use crate::account::{folder, with_usual_rights};
 use crate::life::Mark;
-use crate::{from_win, fsops, inuse, machine, regops, wide};
+use crate::{from_win, fsops, inuse, machine, recorder, regops, wide};
 
 /// Room for the program twice (the old one stays until the new one is in place) and
 /// a little for Windows.
@@ -49,6 +49,11 @@ fn name() -> &'static str {
 
 fn exe_name() -> &'static str {
     Channel::current().exe_name()
+}
+
+/// The programs in Residue's folder: Residue, and the service that records apps.
+fn programs() -> [&'static str; 2] {
+    [exe_name(), Channel::current().recorder_name()]
 }
 
 /// The line in Installed apps.
@@ -167,8 +172,8 @@ impl Held {
     }
 }
 
-/// The program inside a setup file, which has to be whole.
-pub fn program_of(setup: &[u8]) -> Result<&[u8], OpError> {
+/// The programs inside a setup file, which has to be whole.
+pub fn programs_of(setup: &[u8]) -> Result<Packed<'_>, OpError> {
     release::unpack(setup)
         .ok_or_else(|| OpError::Refused("This setup file is damaged. Download it again.".into()))
 }
@@ -366,8 +371,9 @@ fn is_free(dir: &str) -> Result<(), OpError> {
 /// The names setup uses in the program's folder.
 fn is_ours(file: &str) -> bool {
     let n = file.to_lowercase();
-    let exe = exe_name();
-    n == exe || n == UPDATE || n == format!("{exe}.new") || n.starts_with(&format!("{exe}.old-"))
+    let part =
+        |exe: &str| n == exe || n == format!("{exe}.new") || n.starts_with(&format!("{exe}.old-"));
+    n == UPDATE || programs().iter().any(|p| part(p))
 }
 
 /// Where a new version is downloaded to, inside the program's folder.
@@ -378,10 +384,12 @@ pub type Say<'a> = &'a dyn Fn(f32, &str);
 
 pub struct Install<'a> {
     pub dir: &'a str,
-    pub program: &'a [u8],
+    pub programs: Packed<'a>,
     /// As shown in Installed apps.
     pub version: &'a str,
     pub desktop: bool,
+    /// Whether apps are recorded on their own from now on. `None` leaves it as it is.
+    pub record: Option<bool>,
     /// Programs that may keep running: the setup, and a Residue that is updating.
     pub spare: &'a [u32],
     /// Asked until the new program goes in place; from there on it is quicker to
@@ -418,8 +426,9 @@ fn fail_for_test(step: &str) -> Result<(), OpError> {
 }
 
 /// Installs, or replaces an older version in the same folder. When something fails,
-/// everything is as it was before.
-pub fn install(i: &Install, say: Say) -> Result<(), OpError> {
+/// everything is as it was before. Only the recorder is no reason to go back: what went
+/// wrong with it is returned.
+pub fn install(i: &Install, say: Say) -> Result<Option<OpError>, OpError> {
     say(0.05, "Checking the folder…");
     let drive = i.dir.get(..3).unwrap_or_default();
     good_drive(drive)?;
@@ -429,7 +438,8 @@ pub fn install(i: &Install, say: Say) -> Result<(), OpError> {
             i.dir
         ));
     }
-    let need = i.program.len() as u64 + SPARE;
+    let size = i.programs.program.len() + i.programs.recorder.len();
+    let need = size as u64 + SPARE;
     if free_space(drive).is_some_and(|free| free < need) {
         return refuse(format!(
             "There isn't enough space on drive {}. Setup needs {} MB.",
@@ -464,18 +474,23 @@ pub fn install(i: &Install, say: Say) -> Result<(), OpError> {
 
     say(0.3, "Copying the program…");
     sweep(dir);
-    let new = dir.join(format!("{}.new", exe_name()));
-    {
-        let new = new.clone();
-        undo.add(move || drop(fs::remove_file(new)));
-    }
-    let mut out = fs::File::create(&new).map_err(fsops::io)?;
-    out.write_all(i.program)
-        .and_then(|()| out.sync_all())
-        .map_err(fsops::io)?;
-    drop(out);
-    if fs::read(&new).map_err(fsops::io)? != i.program {
-        return Err(OpError::Io("The copy is not the same.".into()));
+    let files = programs()
+        .into_iter()
+        .zip([i.programs.program, i.programs.recorder]);
+    for (name, bytes) in files {
+        let new = dir.join(format!("{name}.new"));
+        {
+            let new = new.clone();
+            undo.add(move || drop(fs::remove_file(new)));
+        }
+        let mut out = fs::File::create(&new).map_err(fsops::io)?;
+        out.write_all(bytes)
+            .and_then(|()| out.sync_all())
+            .map_err(fsops::io)?;
+        drop(out);
+        if fs::read(&new).map_err(fsops::io)? != bytes {
+            return Err(OpError::Io("The copy is not the same.".into()));
+        }
     }
     fail_for_test("copy")?;
     if (i.stop)() {
@@ -483,21 +498,30 @@ pub fn install(i: &Install, say: Say) -> Result<(), OpError> {
     }
 
     say(0.6, "Putting the program in place…");
-    let old = dir.join(format!("{}.old-{:x}", exe_name(), nanos()));
-    if fsops::present(&exe)? {
-        {
-            let (exe, old) = (exe.clone(), old.clone());
-            undo.add(move || {
-                if old.exists() {
-                    let _ = fs::rename(old, exe);
-                }
-            });
+    let records = recorder::state() != recorder::State::Off;
+    if records && recorder::pause()? {
+        undo.add(|| drop(recorder::start()));
+    }
+    let mut replaced = Vec::new();
+    for name in programs() {
+        let exe = dir.join(name);
+        let new = dir.join(format!("{name}.new"));
+        if fsops::present(&exe)? {
+            let old = dir.join(format!("{name}.old-{:x}", nanos()));
+            {
+                let (exe, old) = (exe.clone(), old.clone());
+                undo.add(move || {
+                    if old.exists() {
+                        let _ = fs::rename(old, exe);
+                    }
+                });
+            }
+            replace(&new, &exe, &old)?;
+            replaced.push(old);
+        } else {
+            fs::rename(&new, &exe).map_err(fsops::io)?;
+            undo.add(move || drop(fs::remove_file(exe)));
         }
-        replace(&new, &exe, &old)?;
-    } else {
-        fs::rename(&new, &exe).map_err(fsops::io)?;
-        let exe = exe.clone();
-        undo.add(move || drop(fs::remove_file(exe)));
     }
     fail_for_test("placed")?;
 
@@ -531,11 +555,22 @@ pub fn install(i: &Install, say: Say) -> Result<(), OpError> {
     fail_for_test("links")?;
     undo.0.clear();
     // Gone at once unless it still runs; then when Windows restarts.
-    if old.exists() && fs::remove_file(&old).is_err() {
-        at_restart(&old);
+    for old in replaced {
+        if old.exists() && fs::remove_file(&old).is_err() {
+            at_restart(&old);
+        }
     }
+    let wanted = i.record.unwrap_or(records);
+    if wanted {
+        say(0.95, "Starting the recorder…");
+    }
+    let trouble = match wanted {
+        true => recorder::turn_on(i.dir),
+        false if records => recorder::turn_off(false),
+        false => Ok(()),
+    };
     say(1.0, "Done");
-    Ok(())
+    Ok(trouble.err())
 }
 
 /// Puts `new` in place of `exe`, which goes on as `old`.
@@ -559,27 +594,28 @@ fn replace(new: &Path, exe: &Path, old: &Path) -> Result<(), OpError> {
 
 /// Removes what an earlier update or a power cut left. What still runs stays.
 pub fn sweep(dir: &Path) {
-    let exe = dir.join(exe_name());
-    let mut old: Vec<PathBuf> = Vec::new();
-    for e in fs::read_dir(dir).into_iter().flatten().flatten() {
-        let n = e.file_name().to_string_lossy().to_lowercase();
-        if n.starts_with(&format!("{}.old-", exe_name())) {
-            old.push(e.path());
-        } else if n == format!("{}.new", exe_name()) {
-            let _ = fs::remove_file(e.path());
-        } else if n == UPDATE {
-            let _ = fsops::delete_tree(&e.path());
+    let _ = fsops::delete_tree(&dir.join(UPDATE));
+    for name in programs() {
+        let exe = dir.join(name);
+        let mut old: Vec<PathBuf> = Vec::new();
+        for e in fs::read_dir(dir).into_iter().flatten().flatten() {
+            let n = e.file_name().to_string_lossy().to_lowercase();
+            if n.starts_with(&format!("{name}.old-")) {
+                old.push(e.path());
+            } else if n == format!("{name}.new") {
+                let _ = fs::remove_file(e.path());
+            }
         }
-    }
-    // The power went between the two renames: the old program is all there is.
-    if !exe.exists() {
-        old.sort();
-        if let Some(last) = old.pop() {
-            let _ = fs::rename(last, &exe);
+        // The power went between the two renames: the old program is all there is.
+        if !exe.exists() {
+            old.sort();
+            if let Some(last) = old.pop() {
+                let _ = fs::rename(last, &exe);
+            }
         }
-    }
-    for o in old {
-        let _ = fs::remove_file(o);
+        for o in old {
+            let _ = fs::remove_file(o);
+        }
     }
 }
 
@@ -619,7 +655,7 @@ fn write_entry(i: &Install, exe: &Path) -> Result<(), OpError> {
     ] {
         regops::write_text(&key, n, &v)?;
     }
-    let kb = (i.program.len() / 1024) as u32;
+    let kb = ((i.programs.program.len() + i.programs.recorder.len()) / 1024) as u32;
     for (n, v) in [("NoModify", 1), ("NoRepair", 1), ("EstimatedSize", kb)] {
         regops::write_number(&key, n, v)?;
     }
@@ -691,7 +727,7 @@ fn close(dir: &str, spare: &[u32], stop: &dyn Fn() -> bool) -> Result<(), OpErro
     let update = Path::new(dir).join(UPDATE);
     let running = || -> Vec<u32> {
         let setups = inuse::processes_inside(&update.to_string_lossy());
-        inuse::processes_inside(dir)
+        windows_in(dir)
             .into_iter()
             .filter(|p| !setups.contains(p))
             .filter(|p| !spare.contains(p) && *p != std::process::id())
@@ -735,9 +771,19 @@ fn is_in_this_session(pid: u32) -> bool {
     theirs.is_none() || theirs == session(std::process::id())
 }
 
-/// Whether a program runs from this folder now.
+/// Whether Residue runs from this folder now.
 pub fn is_running_in(dir: &str) -> bool {
-    !inuse::processes_inside(dir).is_empty()
+    !windows_in(dir).is_empty()
+}
+
+/// The Residues that run from this folder. The recorder has no window that someone could
+/// have open; it is stopped by itself.
+fn windows_in(dir: &str) -> Vec<u32> {
+    let recorder = recorder::program_in(dir);
+    let recorders = inuse::processes_inside(&recorder.to_string_lossy());
+    let mut all = inuse::processes_inside(dir);
+    all.retain(|p| !recorders.contains(p));
+    all
 }
 
 /// Asks each window a person can close, which has a title. The one that the window
@@ -787,11 +833,14 @@ pub fn uninstall(i: &Installed, say: Say) -> Result<(), OpError> {
     // Another name first, so that a Residue installed again in the meantime isn't the
     // one that gets deleted.
     let mut last = Vec::new();
-    if i.exe().exists() {
-        let old = dir.join(format!("{}.old-{:x}", exe_name(), nanos()));
-        fs::rename(i.exe(), &old).map_err(fsops::io)?;
-        if fs::remove_file(&old).is_err() {
-            last.push(old);
+    for name in programs() {
+        let exe = dir.join(name);
+        if exe.exists() {
+            let old = dir.join(format!("{name}.old-{:x}", nanos()));
+            fs::rename(&exe, &old).map_err(fsops::io)?;
+            if fs::remove_file(&old).is_err() {
+                last.push(old);
+            }
         }
     }
     drop(_held);

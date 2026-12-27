@@ -5,14 +5,9 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 
 #: app/ui/about.slint
-msgid "About {0}"
-msgstr "Tentang {0}"
-
-#: app/ui/about.slint
-#: app/ui/setup.slint
-#: app/src/about.rs
-msgid "Version {0}"
-msgstr "Versi {0}"
+#: app/ui/app.slint
+msgid "Settings"
+msgstr "Pengaturan"
 
 #: app/ui/about.slint
 #: app/ui/app.slint
@@ -38,6 +33,47 @@ msgid "Reports that you export stay in English."
 msgstr "Laporan yang Anda ekspor tetap berbahasa Inggris."
 
 #: app/ui/about.slint
+#: app/ui/automatic.slint
+#: app/ui/setup.slint
+msgid "Record new apps automatically"
+msgstr "Rekam aplikasi baru otomatis"
+
+#: app/ui/about.slint
+#: app/ui/automatic.slint
+msgid "Starting the service…"
+msgstr "Menjalankan layanan…"
+
+#: app/ui/about.slint
+#: app/ui/automatic.slint
+msgid "Removing the service…"
+msgstr "Menghapus layanan…"
+
+#: app/ui/about.slint
+msgid "Automatic recording needs the installed version."
+msgstr "Rekam otomatis butuh versi yang diinstal."
+
+#: app/ui/about.slint
+#: app/ui/automatic.slint
+msgid "Residue's service isn't running, so new apps aren't recorded."
+msgstr "Layanan Residue tidak berjalan, jadi aplikasi baru tidak terekam."
+
+#: app/ui/about.slint
+msgid "A small Windows service waits for setups, also when Residue is closed."
+msgstr "Layanan Windows kecil menunggu setup dijalankan, juga saat Residue ditutup."
+
+#: app/ui/about.slint
+msgid "Off. There is no service on this PC. Your recordings stay."
+msgstr "Mati. Tidak ada layanan di PC ini. Rekaman yang sudah ada tetap tersimpan."
+
+#: app/ui/about.slint
+msgid "Always start as administrator"
+msgstr "Selalu buka sebagai administrator"
+
+#: app/ui/about.slint
+msgid "Windows asks once when Residue opens. Without it, some places can't be scanned."
+msgstr "Windows bertanya sekali saat Residue dibuka. Tanpa izin ini, beberapa lokasi tidak bisa dipindai."
+
+#: app/ui/about.slint
 msgid "Check for updates automatically"
 msgstr "Cek pembaruan otomatis"
 
@@ -57,14 +93,6 @@ msgstr "Cek sekarang"
 #: app/src/updates.rs
 msgid "Asking GitHub…"
 msgstr "Bertanya ke GitHub…"
-
-#: app/ui/about.slint
-msgid "Always start as administrator"
-msgstr "Selalu buka sebagai administrator"
-
-#: app/ui/about.slint
-msgid "Windows asks once when Residue opens. Without it, some places can't be scanned."
-msgstr "Windows bertanya sekali saat Residue dibuka. Tanpa izin ini, beberapa lokasi tidak bisa dipindai."
 
 #: app/ui/about.slint
 msgid "Remembered folders"
@@ -90,6 +118,10 @@ msgstr "Hapus Residue dari PC ini"
 #: app/ui/about.slint
 msgid "Deletes this program and everything it keeps. Asks first when Quarantine isn't empty."
 msgstr "Menghapus program ini dan semua yang disimpannya. Bertanya dulu kalau Karantina belum kosong."
+
+#: app/ui/about.slint
+msgid "Deletes this program, its service and everything it keeps. Asks first when Quarantine isn't empty."
+msgstr "Menghapus program ini, layanannya, dan semua yang disimpannya. Bertanya dulu kalau Karantina belum kosong."
 
 #: app/ui/about.slint
 msgid "Remove…"
@@ -120,6 +152,7 @@ msgid "Open the Winapp2 project in the browser"
 msgstr "Buka proyek Winapp2 di browser"
 
 #: app/ui/about.slint
+#: app/ui/automatic.slint
 #: app/ui/life.slint
 #: app/ui/record.slint
 #: app/ui/removal.slint
@@ -238,10 +271,6 @@ msgid "Quarantine"
 msgstr "Karantina"
 
 #: app/ui/app.slint
-msgid "About"
-msgstr "Tentang"
-
-#: app/ui/app.slint
 msgid "Residue closed unexpectedly"
 msgstr "Residue tertutup tiba-tiba"
 
@@ -300,6 +329,7 @@ msgid "Residue runs without administrator permission, so some places can't be sc
 msgstr "Residue berjalan tanpa izin administrator, jadi beberapa lokasi tidak bisa dipindai."
 
 #: app/ui/app.slint
+#: app/ui/automatic.slint
 msgid "Run as administrator"
 msgstr "Buka sebagai administrator"
 
@@ -482,6 +512,98 @@ msgstr "Coba lagi"
 msgid "Remove without uninstaller"
 msgstr "Hapus tanpa program uninstal"
 
+#: app/ui/automatic.slint
+msgid "What it writes down"
+msgstr "Apa saja yang dicatat"
+
+#: app/ui/automatic.slint
+msgid "What automatic recording writes down"
+msgstr "Yang dicatat rekam otomatis"
+
+#: app/ui/automatic.slint
+msgid "Written down"
+msgstr "Dicatat"
+
+#: app/ui/automatic.slint
+msgid "Names of new files, folders and settings while a setup runs"
+msgstr "Nama file, folder, dan pengaturan baru selama setup berjalan"
+
+#: app/ui/automatic.slint
+msgid "Which program made them, and when"
+msgstr "Program mana yang membuatnya, dan kapan"
+
+#: app/ui/automatic.slint
+msgid "What a new app makes when it is first opened"
+msgstr "Yang dibuat aplikasi baru saat pertama kali dibuka"
+
+#: app/ui/automatic.slint
+msgid "Never"
+msgstr "Tidak pernah dicatat"
+
+#: app/ui/automatic.slint
+msgid "What is in your files, or what you type"
+msgstr "Isi file atau apa yang Anda ketik"
+
+#: app/ui/automatic.slint
+msgid "Which programs you open day to day"
+msgstr "Program yang Anda buka sehari-hari"
+
+#: app/ui/automatic.slint
+msgid "Anything sent over the internet"
+msgstr "Apa pun yang dikirim lewat internet"
+
+#: app/ui/automatic.slint
+msgid "To notice a setup, the service sees the names of programs as they start. It keeps no list of them. Recordings stay on this PC, where other people who use it can't read yours. Administrators can."
+msgstr "Untuk mengenali setup, layanan ini melihat nama program saat dijalankan, tapi tidak menyimpan daftarnya. Rekaman tetap di PC ini. Orang lain yang memakai PC ini tidak bisa membaca rekaman Anda, kecuali administrator."
+
+#: app/ui/automatic.slint
+msgid "Automatic recording needs the installed version"
+msgstr "Rekam otomatis butuh versi yang diinstal"
+
+#: app/ui/automatic.slint
+msgid "Automatic recording has stopped"
+msgstr "Rekam otomatis berhenti"
+
+#: app/ui/automatic.slint
+msgid "Recording {0}"
+msgstr "Merekam {0}"
+
+#: app/ui/automatic.slint
+msgid "Recording new apps automatically"
+msgstr "Aplikasi baru direkam otomatis"
+
+#: app/ui/automatic.slint
+msgid "Its service has to run from a folder that only administrators can change."
+msgstr "Layanannya harus berjalan dari folder yang hanya bisa diubah administrator."
+
+#: app/ui/automatic.slint
+msgid "Started at {0}. It is saved when the setup has finished."
+msgstr "Dimulai pukul {0}. Rekaman disimpan setelah setup selesai."
+
+#: app/ui/automatic.slint
+msgid "Residue needs administrator permission to change this."
+msgstr "Residue butuh izin administrator untuk mengubah ini."
+
+#: app/ui/automatic.slint
+msgid "Also when Residue is closed."
+msgstr "Juga saat Residue ditutup."
+
+#: app/ui/automatic.slint
+msgid "Off. Residue records only what you start yourself."
+msgstr "Mati. Residue hanya merekam yang Anda mulai sendiri."
+
+#: app/ui/automatic.slint
+msgid "Open download page"
+msgstr "Buka halaman unduhan"
+
+#: app/ui/automatic.slint
+msgid "Turn on again"
+msgstr "Nyalakan lagi"
+
+#: app/ui/automatic.slint
+msgid "Turning on…"
+msgstr "Menyalakan…"
+
 #: app/ui/life.slint
 msgid "Finishing one item"
 msgstr "Menyelesaikan satu item"
@@ -512,6 +634,7 @@ msgid "Scan again"
 msgstr "Pindai lagi"
 
 #: app/ui/life.slint
+#: app/ui/setup.slint
 msgid "Back"
 msgstr "Kembali"
 
@@ -527,6 +650,11 @@ msgstr "Sudah tidak terinstal"
 #: app/ui/record.slint
 msgid "Can't tell"
 msgstr "Tidak diketahui"
+
+#: app/ui/record.slint
+#: app/src/about.rs
+msgid "New"
+msgstr "Baru"
 
 #: app/ui/record.slint
 msgid "View items"
@@ -830,6 +958,11 @@ msgid "Install {0}"
 msgstr "Instal {0}"
 
 #: app/ui/setup.slint
+#: app/src/about.rs
+msgid "Version {0}"
+msgstr "Versi {0}"
+
+#: app/ui/setup.slint
 msgid "Installs to"
 msgstr "Lokasi instalasi"
 
@@ -848,6 +981,10 @@ msgstr "Perlu ruang"
 #: app/ui/setup.slint
 msgid "Free space"
 msgstr "Ruang kosong"
+
+#: app/ui/setup.slint
+msgid "A small Windows service writes down what setups add, so the apps can be removed completely later. It removes nothing and never uses the internet. You can switch it off in Settings."
+msgstr "Layanan Windows kecil mencatat apa saja yang ditambahkan setup, supaya aplikasinya nanti bisa dihapus sampai bersih. Layanan ini tidak menghapus apa pun dan tidak memakai internet. Bisa dimatikan di Pengaturan."
 
 #: app/ui/setup.slint
 msgid "Add a desktop shortcut"
@@ -952,6 +1089,10 @@ msgid "Remove {0}?"
 msgstr "Hapus {0}?"
 
 #: app/ui/setup.slint
+msgid "This removes the app, its recording service and everything it keeps on this PC: scan reports, recordings, remembered folders and its registry entries."
+msgstr "Ini menghapus aplikasi, layanan rekamnya, dan semua yang disimpannya di PC ini: laporan pemindaian, rekaman, folder yang diingat, dan entri registry-nya."
+
+#: app/ui/setup.slint
 msgid "This deletes only this program file. Residue is also installed on this PC, so Quarantine, recordings and settings stay for that one."
 msgstr "Yang dihapus hanya file program ini. Residue juga terinstal di PC ini, jadi Karantina, rekaman, dan pengaturan tetap ada untuk yang terinstal."
 
@@ -1027,10 +1168,6 @@ msgstr "Uninstal {0}"
 #: app/ui/setup.slint
 msgid "{0} Setup"
 msgstr "Setup {0}"
-
-#: app/src/about.rs
-msgid "New"
-msgstr "Baru"
 
 #: app/src/about.rs
 msgid "Changed"
@@ -1259,6 +1396,14 @@ msgstr "Anda masih bisa meninjau apa yang dimiliki {0} di PC ini."
 msgid "{0} was uninstalled. You can still review what it left."
 msgstr "{0} sudah di-uninstal. Anda masih bisa meninjau sisanya."
 
+#: app/src/automatic.rs
+msgid "The service is running. New apps are recorded."
+msgstr "Layanan berjalan. Aplikasi baru akan direkam."
+
+#: app/src/automatic.rs
+msgid "The service was removed. Your recordings stay."
+msgstr "Layanan sudah dihapus. Rekaman Anda tetap ada."
+
 #. translate {0}
 #: app/src/desk.rs
 #: app/src/results.rs
@@ -1333,6 +1478,16 @@ msgid "Adding Residue to the Start menu…"
 msgstr "Menambahkan Residue ke menu Start…"
 
 #: app/src/own.rs
+#: winops/src/own.rs
+msgid "Starting the recorder…"
+msgstr "Menjalankan perekam…"
+
+#: app/src/own.rs
+#: winops/src/recorder.rs
+msgid "The recorder doesn't start."
+msgstr "Perekam tidak mau berjalan."
+
+#: app/src/own.rs
 #: removal/src/own.rs
 #: winops/src/own.rs
 msgid "Closing Residue…"
@@ -1352,6 +1507,10 @@ msgstr "Mengunduh versi baru…"
 msgid "{n} recording"
 msgid_plural "{n} recordings"
 msgstr[0] "{n} rekaman"
+
+#: app/src/recording.rs
+msgid "Recorded automatically {0}"
+msgstr "Direkam otomatis {0}"
 
 #: app/src/recording.rs
 msgid "Recorded {0}"
@@ -2034,6 +2193,14 @@ msgstr "Laporan tidak bisa disimpan."
 #: app/src/scanning.rs
 msgid "Report saved to {0}"
 msgstr "Laporan disimpan di {0}"
+
+#: app/src/setup.rs
+msgid "New apps aren't recorded yet."
+msgstr "Aplikasi baru belum direkam."
+
+#: app/src/setup.rs
+msgid "You can try again in Residue's Settings."
+msgstr "Anda bisa mencobanya lagi di Pengaturan Residue."
 
 #: app/src/setup.rs
 msgid "Your recordings and settings are still here. The program file goes when you close this window."
@@ -3095,6 +3262,10 @@ msgid "The setup file was changed. Download it again."
 msgstr "File setup-nya berubah. Unduh lagi."
 
 #: removal/src/own.rs
+msgid "Only an installed Residue can record apps on its own."
+msgstr "Hanya Residue yang diinstal yang bisa merekam aplikasi secara otomatis."
+
+#: removal/src/own.rs
 msgid "A newer version of Residue ({0}) is already installed. To go back to {1}, uninstall that one first."
 msgstr "Versi Residue yang lebih baru ({0}) sudah terinstal. Untuk kembali ke {1}, uninstal yang itu dulu."
 
@@ -3264,6 +3435,10 @@ msgid "The installer renamed it from something that may be older"
 msgstr "Installer mengganti namanya dari sesuatu yang mungkin lebih lama"
 
 #: record/src/recording.rs
+msgid "The installer created a setting with this name, but Residue couldn't see whether it was this one"
+msgstr "Program instalasi membuat pengaturan dengan nama ini, tapi Residue tidak bisa memastikan apakah ini yang dimaksud"
+
+#: record/src/recording.rs
 msgid "{0} was installed in it on {1}"
 msgstr "{0} diinstal di dalamnya pada {1}"
 
@@ -3302,6 +3477,14 @@ msgstr "PC di-restart sebelum rekaman selesai"
 #: record/src/recording.rs
 msgid "Residue was closed before the recording was finished"
 msgstr "Residue ditutup sebelum rekaman selesai"
+
+#: record/src/recording.rs
+msgid "The recorder was stopped for a while in the middle"
+msgstr "Perekam sempat berhenti di tengah jalan"
+
+#: record/src/recording.rs
+msgid "The setup stayed open for hours, so the end wasn't recorded"
+msgstr "Setup terbuka berjam-jam, jadi bagian akhirnya tidak terekam"
 
 #: record/src/recording.rs
 msgid "Too much happened at once, so some changes were missed"
@@ -3515,6 +3698,18 @@ msgstr "Proses administrator tidak berjalan."
 #: winops/src/pipe.rs
 msgid "Another program answered."
 msgstr "Yang menjawab program lain."
+
+#: winops/src/recorder/service.rs
+msgid "The recorder doesn't stop. Restart Windows, then try again."
+msgstr "Perekam tidak mau berhenti. Restart Windows, lalu coba lagi."
+
+#: winops/src/recorder.rs
+msgid "The recorder is missing. Install Residue again."
+msgstr "File perekam hilang. Instal ulang Residue."
+
+#: winops/src/recorder.rs
+msgid "The recorder can't listen. {0}"
+msgstr "Perekam tidak bisa memantau. {0}"
 
 #: winops/src/regops.rs
 msgid "Not a key an app would own."

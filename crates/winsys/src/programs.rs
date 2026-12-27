@@ -4,6 +4,7 @@ use windows::core::PWSTR;
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::System::Diagnostics::ToolHelp::*;
 use windows::Win32::System::Threading::*;
+use windows::Win32::System::WindowsProgramming::QueryUnbiasedInterruptTime;
 use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ};
 use winreg::RegKey;
 
@@ -61,6 +62,18 @@ pub fn processes() -> Vec<(u32, u32, String)> {
 pub fn uptime() -> u64 {
     // SAFETY: only reads a counter.
     unsafe { windows::Win32::System::SystemInformation::GetTickCount64() / 1000 }
+}
+
+/// How long Windows has been running without the time that the PC slept, in milliseconds.
+pub fn awake() -> u64 {
+    let mut ticks = 0;
+    // SAFETY: a live out pointer.
+    let read = unsafe { QueryUnbiasedInterruptTime(&mut ticks) };
+    if read.as_bool() {
+        ticks / 10_000
+    } else {
+        uptime() * 1000
+    }
 }
 
 /// Windows' version, such as `10.0.26100`.

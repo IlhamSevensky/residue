@@ -47,20 +47,24 @@
           "id": "Rekam instalasi: Residue mencatat apa yang ditambahkan installer ke PC, sehingga tahu apa saja milik aplikasi itu saat Anda menghapusnya nanti."
         },
         {
+          "en": "Let Residue record new apps on its own. A small Windows service writes down what setups add, also when Residue is closed. It removes nothing, never uses the internet, and stays off until you switch it on in setup or in Settings.",
+          "id": "Residue bisa merekam aplikasi baru otomatis. Layanan Windows kecil mencatat apa saja yang ditambahkan setup, juga saat Residue ditutup. Layanan ini tidak menghapus apa pun, tidak memakai internet, dan mati sampai Anda menyalakannya di setup atau di Pengaturan."
+        },
+        {
           "en": "Install Residue in a folder or on a drive you choose, or use the portable version. Both clean up after themselves when you remove them.",
           "id": "Instal Residue di folder atau drive pilihan Anda, atau pakai versi portabel. Keduanya membersihkan jejaknya sendiri saat dihapus."
         },
         {
-          "en": "Get told when there is a new version. Residue asks GitHub at most once a day, and you can turn that off in About.",
-          "id": "Dapatkan pemberitahuan saat ada versi baru. Residue mengecek GitHub paling banyak sekali sehari, dan bisa dimatikan di Tentang."
+          "en": "Get told when there is a new version. Residue asks GitHub at most once a day, and you can turn that off in Settings.",
+          "id": "Dapatkan pemberitahuan saat ada versi baru. Residue mengecek GitHub paling banyak sekali sehari, dan bisa dimatikan di Pengaturan."
         },
         {
           "en": "Residue asks for administrator permission when it opens, so a scan sees everything. Say no and it opens in limited mode.",
           "id": "Residue meminta izin administrator saat dibuka supaya pemindaian bisa melihat semuanya. Kalau Anda menolak, Residue terbuka dalam mode terbatas."
         },
         {
-          "en": "Use Residue in English or Indonesian. Choose the language during setup or in About.",
-          "id": "Pakai Residue dalam bahasa Inggris atau Indonesia. Pilih bahasanya saat setup atau di Tentang."
+          "en": "Use Residue in English or Indonesian. Choose the language during setup or in Settings.",
+          "id": "Pakai Residue dalam bahasa Inggris atau Indonesia. Pilih bahasanya saat setup atau di Pengaturan."
         }
       ]
     }

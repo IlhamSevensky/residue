@@ -4,6 +4,7 @@
 //! from it.
 
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::time::Duration;
@@ -22,7 +23,7 @@ use crate::removal::{kind_of, when};
 use crate::results::tint;
 use crate::tape::{self, Tape};
 use crate::ui::{list, place, said};
-use crate::{life, win, MainWindow, Rec, RecordedApp, RecordedItem, Screen};
+use crate::{automatic, life, win, MainWindow, Rec, RecordedApp, RecordedItem, Screen};
 
 /// How often the window hears how the recording goes.
 const TICK: Duration = Duration::from_millis(400);
@@ -35,6 +36,8 @@ enum Say {
 #[derive(Default)]
 struct State {
     list: Vec<(AppRecord, Option<bool>)>,
+    /// The apps that were recorded since the last look at this screen.
+    fresh: HashSet<String>,
     /// The app whose items are shown.
     shown: Option<String>,
     /// The main app of the last recording.
@@ -65,7 +68,7 @@ fn rec(app: &MainWindow) -> Rec<'_> {
     app.global::<Rec>()
 }
 
-fn say(app: &MainWindow, text: impl AsRef<str>) {
+pub fn say(app: &MainWindow, text: impl AsRef<str>) {
     rec(app).set_notice(text.as_ref().into());
 }
 
@@ -93,11 +96,18 @@ fn card(r: &AppRecord, there: Option<bool>) -> RecordedApp {
         0 | 1 => String::new(),
         n => format!(" · {}", trn!(n, "{n} recording", "{n} recordings")),
     };
+    let own = r.installs.last().is_some_and(|n| n.automatic);
+    let at = lower_today(&when(at));
+    let at = if own {
+        tr!("Recorded automatically {0}", at)
+    } else {
+        tr!("Recorded {0}", at)
+    };
     RecordedApp {
         title: title(r).into(),
         ini: initials(&r.app.name).into(),
         tint: tint(&clean_app_name(&r.app.name)),
-        when: format!("{}{more}", tr!("Recorded {0}", lower_today(&when(at)))).into(),
+        when: format!("{at}{more}").into(),
         count: trn!(r.items.len(), "{n} item", "{n} items").into(),
         note: note_of(r).into(),
         state: match there {
@@ -105,6 +115,7 @@ fn card(r: &AppRecord, there: Option<bool>) -> RecordedApp {
             Some(false) => 1,
             None => 2,
         },
+        fresh: with(|s| s.fresh.contains(&r.app.id)),
     }
 }
 
@@ -112,7 +123,21 @@ fn lower_today(s: &str) -> String {
     s.replacen(&tr!("Today"), &tr!("today"), 1)
 }
 
-fn show_list(app: &MainWindow, all: Vec<(AppRecord, Option<bool>)>) {
+fn show_list(app: &MainWindow, mut all: Vec<(AppRecord, Option<bool>)>) {
+    let looks = app.get_screen() == Screen::Record && rec(app).get_view() == 0;
+    for (r, _) in all.iter_mut().filter(|(r, _)| r.unseen) {
+        with(|s| s.fresh.insert(r.app.id.clone()));
+        if looks {
+            r.unseen = false;
+            tape::seen(&r.app.id);
+        }
+    }
+    let ids: HashSet<&String> = all.iter().map(|(r, _)| &r.app.id).collect();
+    let fresh = with(|s| {
+        s.fresh.retain(|id| ids.contains(id));
+        s.fresh.len()
+    });
+    rec(app).set_fresh(fresh as i32);
     let cards = all.iter().map(|(r, there)| card(r, *there));
     rec(app).set_apps(list(cards));
     with(|s| s.list = all);
@@ -137,7 +162,7 @@ fn show_unfinished(app: &MainWindow) {
 
 /// Reads the recorded apps on a thread, since seeing which are still installed
 /// can take a second.
-fn refresh(app: &MainWindow) {
+pub fn refresh(app: &MainWindow) {
     show_unfinished(app);
     let weak = app.as_weak();
     std::thread::spawn(move || {
@@ -461,6 +486,7 @@ pub fn connect(app: &MainWindow) {
             refresh(app);
         }
         app.set_screen(Screen::Record);
+        automatic::look(app);
     });
     on!(app, r.on_choose_setup, |app| {
         if let Some(p) = win::ask_setup_file(app) {
@@ -545,6 +571,17 @@ pub fn connect(app: &MainWindow) {
         app.set_screen(Screen::Record);
         order(if finish { Say::Finish } else { Say::Discard })
     });
-    // An interrupted recording is worth a word at once, not only on this screen.
-    show_unfinished(app);
+    on!(app, r.on_left, |app| {
+        // Only what was really shown counts as seen.
+        let seen = |r: &AppRecord| !r.unseen;
+        with(|s| {
+            let State { list, fresh, .. } = s;
+            fresh.retain(|id| list.iter().any(|(r, _)| r.app.id == *id && !seen(r)));
+        });
+        rec(app).set_fresh(with(|s| s.fresh.len()) as i32);
+    });
+    on!(app, r.on_run_as_admin, |app| app.invoke_run_as_admin());
+    // An interrupted recording is worth a word at once, not only on this screen, and so
+    // are apps that were recorded since the last time.
+    refresh(app);
 }

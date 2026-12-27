@@ -17,6 +17,7 @@ mod ui;
 
 mod about;
 mod apps;
+mod automatic;
 mod desk;
 mod language;
 mod life;
@@ -249,6 +250,7 @@ fn window(before: life::Before, shown: &Cell<bool>) -> Result<(), slint::Platfor
     app.set_oops_report(before.report.into());
     apps::connect(&app);
     recording::connect(&app);
+    automatic::connect(&app);
     {
         let weak = app.as_weak();
         app.window()

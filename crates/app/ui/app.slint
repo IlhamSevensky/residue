@@ -9,6 +9,8 @@ export { AppRow, Ask, Ending }
 export { Ui, P, Busy, BusyButton, Pick, Rec, RecordedApp, RecordedItem, Details, InsideRow, ReviewRow, WorkRow, SkippedRow, QuarantineEntry, Conflict }
 import { About, AboutDialogs, News, NewsPart, Remembered } from "about.slint";
 export { About, News, NewsPart, Remembered }
+import { Auto, Recorder, AutoDialogs } from "automatic.slint";
+export { Auto, Recorder }
 import { ClosingDialog, OopsDialog, MemoryView } from "life.slint";
 import { Setup, SetupWindow, RemoveDialog } from "setup.slint";
 export { Setup, SetupWindow }
@@ -601,6 +603,7 @@ export component MainWindow inherits Window {
     }
     changed screen => {
         if self.screen != Screen.results { self.cards-in = false; }
+        if self.screen != Screen.record { Rec.left(); }
     }
     // Results total counts up when the results screen opens.
     property <float> shown-total: root.screen == Screen.results ? root.total-mb : 0;
@@ -661,6 +664,7 @@ export component MainWindow inherits Window {
                 RailButton {
                     label: Rec.view == 2 ? @tr("Recording") : @tr("Record");
                     glyph: "\u{E7C8}";
+                    badge: Rec.fresh;
                     on: root.screen == Screen.record;
                     busy: root.keeps-here;
                     clicked => { root.show-record(); }
@@ -682,8 +686,8 @@ export component MainWindow inherits Window {
             HorizontalLayout {
                 alignment: center;
                 RailButton {
-                    label: @tr("About");
-                    glyph: "\u{E946}";
+                    label: @tr("Settings");
+                    glyph: "\u{E713}";
                     dot: About.unread;
                     on: About.open > 0;
                     clicked => { About.working = false; About.open = 1; }
@@ -1175,6 +1179,8 @@ export component MainWindow inherits Window {
     RecordDialogs { width: root.width; height: root.height; }
 
     AboutDialogs { width: root.width; height: root.height; }
+
+    AutoDialogs { width: root.width; height: root.height; }
 
     if root.removing-open: RemoveDialog { width: root.width; height: root.height; }
 

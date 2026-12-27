@@ -13,12 +13,16 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use residue_core::release;
+use residue_removal::own::State;
 use residue_removal::{own, Engine, Entry, Picked, Quiet, Scope};
 use winreg::enums::*;
 use winreg::RegKey;
 
 const NAME: &str = "Residue Staging";
 const EXE: &str = "residue-staging.exe";
+const RECORDER: &str = "residue-recorder-staging.exe";
+/// What setup puts in Residue's folder.
+const PROGRAMS: [&str; 2] = [RECORDER, EXE];
 
 fn var(n: &str) -> PathBuf {
     PathBuf::from(std::env::var(n).unwrap())
@@ -115,6 +119,8 @@ fn no_data() {
     }
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
     assert!(hklm.open_subkey(format!(r"SOFTWARE\{NAME}")).is_err());
+    let account = Path::new(r"C:\Users").join("ResidueStagingRecorder");
+    assert!(!account.exists(), "the service's own folder");
 }
 
 /// Whether ordinary programs may not change anything in the folder.
@@ -233,6 +239,30 @@ struct Files {
     second: PathBuf,
     program: Vec<u8>,
     newer: Vec<u8>,
+    recorder: Vec<u8>,
+}
+
+impl Files {
+    fn setup_of(&self, program: &[u8]) -> Vec<u8> {
+        release::pack(release::Packed {
+            program,
+            recorder: &self.recorder,
+        })
+    }
+}
+
+/// The service's program, as setup files have it in them.
+fn recorder() -> Vec<u8> {
+    let mut cargo = Command::new(env!("CARGO"));
+    cargo.args(["build", "--locked", "-p", "residue-recorder"]);
+    let target = Path::new(env!("CARGO_BIN_EXE_residue-app"))
+        .parent()
+        .unwrap();
+    if target.ends_with("release") {
+        cargo.arg("--release");
+    }
+    assert!(cargo.status().unwrap().success());
+    std::fs::read(target.join("residue-recorder.exe")).unwrap()
 }
 
 fn files(dir: &Path) -> Files {
@@ -245,10 +275,11 @@ fn files(dir: &Path) -> Files {
         second: dir.join("Residue-Setup-2.exe"),
         program,
         newer,
+        recorder: recorder(),
     };
     std::fs::write(&f.portable, &f.program).unwrap();
-    std::fs::write(&f.first, release::pack(&f.program)).unwrap();
-    std::fs::write(&f.second, release::pack(&f.newer)).unwrap();
+    std::fs::write(&f.first, f.setup_of(&f.program)).unwrap();
+    std::fs::write(&f.second, f.setup_of(&f.newer)).unwrap();
     f
 }
 
@@ -282,6 +313,7 @@ fn installs_updates_goes_back_and_leaves_nothing() {
     going_back(&f, &usual);
     updating(&f, &usual);
     closing_an_open_one(&f, &usual);
+    with_the_recorder(&f, &usual);
     keeping_and_removing(&f, &usual);
     a_portable_one(&f);
     another_drive(&f, &temp, &usual);
@@ -353,7 +385,7 @@ fn installing(f: &Files, usual: &Path) {
         // Nothing holds it, so nothing loaded it.
         std::fs::remove_file(p).unwrap();
     }
-    assert_eq!(names_in(usual), [EXE]);
+    assert_eq!(names_in(usual), PROGRAMS);
     assert_eq!(std::fs::read(usual.join(EXE)).unwrap(), f.program);
     is_locked(usual);
     assert!(start_menu().exists() && !desktop().exists());
@@ -367,7 +399,7 @@ fn installing(f: &Files, usual: &Path) {
     // Another setup replaces it in the same place, whatever folder it is given.
     let args = ["--quiet", "--dir", r"C:\Elsewhere", "--desktop-shortcut"];
     assert_eq!(run(&f.second, &args, &[]).0, 0);
-    assert_eq!(names_in(usual), [EXE]);
+    assert_eq!(names_in(usual), PROGRAMS);
     assert_eq!(std::fs::read(usual.join(EXE)).unwrap(), f.newer);
     assert!(desktop().exists() && !Path::new(r"C:\Elsewhere").exists());
     assert_eq!(run(&f.first, &["--quiet"], &[]).0, 0);
@@ -385,7 +417,7 @@ fn installing(f: &Files, usual: &Path) {
     assert_eq!(std::fs::read(usual.join(EXE)).unwrap(), f.program);
     k.set_value("DisplayVersion", &real).unwrap();
     // A damaged setup installs nothing.
-    let mut bytes = release::pack(&f.newer);
+    let mut bytes = f.setup_of(&f.newer);
     let at = bytes.len() - 100;
     bytes[at] ^= 1;
     let bad = next_to_it.join("Residue-Setup-bad.exe");
@@ -404,7 +436,7 @@ fn going_back(f: &Files, usual: &Path) {
         let (code, said) = run(&f.second, &["--quiet"], &[("RESIDUE_FAIL_AT", step)]);
         assert_eq!(code, 1, "{step}");
         assert!(said.contains(step), "{said}");
-        assert_eq!(names_in(usual), [EXE], "{step}");
+        assert_eq!(names_in(usual), PROGRAMS, "{step}");
         assert_eq!(std::fs::read(usual.join(EXE)).unwrap(), f.program, "{step}");
         assert_eq!(std::fs::read(start_menu()).unwrap(), link, "{step}");
         assert_eq!(said_there("InstallDate"), day, "{step}");
@@ -434,7 +466,7 @@ fn updating(f: &Files, usual: &Path) {
     };
     // No release yet.
     assert_eq!(update(&[]).0, 1);
-    let setup = release::pack(&f.newer);
+    let setup = f.setup_of(&f.newer);
     // A download that was changed, or cut off.
     let mut wrong = setup.clone();
     wrong[5000] ^= 1;
@@ -442,13 +474,13 @@ fn updating(f: &Files, usual: &Path) {
         web.publish(&setup, sent);
         let (code, said) = update(&[]);
         assert_eq!(code, 1, "{said}");
-        assert_eq!(names_in(usual), [EXE]);
+        assert_eq!(names_in(usual), PROGRAMS);
         assert_eq!(std::fs::read(&exe).unwrap(), f.program);
     }
     web.publish(&setup, &setup);
     for step in ["copy", "swap", "links"] {
         assert_eq!(update(&[("RESIDUE_FAIL_AT", step)]).0, 1);
-        assert_eq!(names_in(usual).len(), 1, "{step}: {:?}", names_in(usual));
+        assert_eq!(names_in(usual).len(), 2, "{step}: {:?}", names_in(usual));
         assert_eq!(std::fs::read(&exe).unwrap(), f.program, "{step}");
     }
     let (code, said) = update(&[("RESIDUE_USE_HELPER", "1")]);
@@ -458,7 +490,7 @@ fn updating(f: &Files, usual: &Path) {
     is_locked(usual);
     // The old program ran during the update; the next setup or start clears it up.
     assert_eq!(run(&f.second, &["--quiet"], &[]).0, 0);
-    assert_eq!(names_in(usual), [EXE]);
+    assert_eq!(names_in(usual), PROGRAMS);
 }
 
 /// Setup and uninstall ask a Residue that is open to close, and it really ends.
@@ -490,6 +522,47 @@ fn closing_an_open_one(f: &Files, usual: &Path) {
     assert_eq!((code, said.as_str()), (0, ""));
     no_program(usual);
     assert_eq!(run(&f.second, &["--quiet"], &[]).0, 0);
+}
+
+/// The service that records apps comes, stays over updates and goes with Residue.
+fn with_the_recorder(f: &Files, usual: &Path) {
+    let runs = || own::records_apps() == State::On { runs: true };
+    assert_eq!(own::records_apps(), State::Off, "nobody asked for it");
+    let args = ["--quiet", "--record-apps"];
+    let helper = [("RESIDUE_USE_HELPER", "1")];
+    let (code, said) = run(&f.first, &args, &helper);
+    assert_eq!((code, said.as_str()), (0, ""));
+    assert!(runs());
+    // An update that fails in the middle leaves it as it was.
+    let (code, _) = run(&f.second, &["--quiet"], &[("RESIDUE_FAIL_AT", "placed")]);
+    assert_eq!(code, 1);
+    assert!(runs());
+    assert_eq!(names_in(usual), PROGRAMS);
+    // A newer one takes its place, also one with another recorder.
+    let changed = [&f.recorder[..], b"a newer recorder"].concat();
+    let third = f.first.with_file_name("Residue-Setup-3.exe");
+    let packed = release::pack(release::Packed {
+        program: &f.program,
+        recorder: &changed,
+    });
+    std::fs::write(&third, packed).unwrap();
+    assert_eq!(run(&third, &["--quiet"], &helper).0, 0);
+    assert!(runs());
+    assert_eq!(std::fs::read(usual.join(RECORDER)).unwrap(), changed);
+    assert_eq!(names_in(usual), PROGRAMS);
+    // Off and on again.
+    assert_eq!(run(&f.first, &["--quiet", "--no-record-apps"], &[]).0, 0);
+    assert_eq!(own::records_apps(), State::Off);
+    assert_eq!(run(&f.first, &args, &[]).0, 0);
+    assert!(runs());
+    let args = ["--uninstall", "--quiet", "--remove-data"];
+    let (code, said) = run(&usual.join(EXE), &args, &helper);
+    assert_eq!((code, said.as_str()), (0, ""));
+    assert_eq!(own::records_apps(), State::Off);
+    no_program(usual);
+    no_data();
+    assert_eq!(run(&f.first, &["--quiet"], &[]).0, 0);
+    assert_eq!(own::records_apps(), State::Off);
 }
 
 fn keeping_and_removing(f: &Files, usual: &Path) {
@@ -642,13 +715,13 @@ fn another_drive(f: &Files, temp: &Path, usual: &Path) {
     std::fs::remove_file(second.join("mine.txt")).unwrap();
     // An empty folder that anyone can change is replaced by a locked one.
     assert_eq!(run(&f.first, &["--quiet", "--dir", r"R:\"], &[]).0, 0);
-    assert_eq!(names_in(&second), [EXE]);
+    assert_eq!(names_in(&second), PROGRAMS);
     is_locked(&second);
     assert!(!usual.exists());
     assert_eq!(said_there("InstallLocation"), second.to_string_lossy());
     // Updates and removal follow it there.
     let web = GitHub::new();
-    let setup = release::pack(&f.newer);
+    let setup = f.setup_of(&f.newer);
     web.publish(&setup, &setup);
     let feed = [("RESIDUE_TEST_FEED", web.base.as_str())];
     assert_eq!(run(&second.join(EXE), &["--update", "--quiet"], &feed).0, 0);

@@ -296,3 +296,36 @@ export component Bar inherits Rectangle {
         @children
     }
 }
+
+export component Switch inherits Rectangle {
+    in property <bool> on;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback toggled();
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.toggled(); } }
+    width: 42px;
+    height: 22px;
+    border-radius: 11px;
+    opacity: root.enabled ? 1 : 0.5;
+    background: root.on ? P.ac : P.lob;
+    border-width: root.on ? 0px : 1px;
+    border-color: P.tx2;
+    animate background { duration: 150ms; enabled: Ui.motion; }
+    Rectangle {
+        x: root.on ? 23px : 3px;
+        animate x { duration: 150ms; easing: ease-out; enabled: Ui.motion; }
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: root.on ? P.onac : P.tx2;
+    }
+    TouchArea {
+        enabled: root.enabled;
+        clicked => { root.toggled(); }
+    }
+}

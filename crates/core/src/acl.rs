@@ -68,6 +68,23 @@ fn pairs(text: &str) -> impl Iterator<Item = &str> {
         .filter_map(|i| text.get(i..i + 2))
 }
 
+/// Who is let in, and with which rights. `None` for a list that says anything more than
+/// that, such as a refusal.
+pub fn allow_list(sddl: &str) -> Option<Vec<(String, u32)>> {
+    let (_, dacl) = sddl.split_once("D:")?;
+    let start = dacl.find('(')?;
+    dacl[start..]
+        .split_terminator(')')
+        .map(|e| {
+            let parts: Vec<&str> = e.strip_prefix('(')?.split(';').collect();
+            match parts.as_slice() {
+                ["A", "", rights, "", "", who] => Some((who.to_string(), mask(rights)?)),
+                _ => None,
+            }
+        })
+        .collect()
+}
+
 /// The rights as bits, from a number or from two-letter names.
 fn mask(rights: &str) -> Option<u32> {
     if let Some(hex) = rights.strip_prefix("0x") {
@@ -109,6 +126,27 @@ fn mask(rights: &str) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn who_is_let_in() {
+        let list = |s| allow_list(s);
+        let all = [("SY".to_string(), 0x12_0fff), ("S-1-5-80-1".into(), 0x80)];
+        let text = "D:(A;;0x120fff;;;SY)(A;;0x80;;;S-1-5-80-1)";
+        assert_eq!(list(text), Some(all.to_vec()));
+        let letters = list("O:SYG:SYD:P(A;;CCLO;;;BA)");
+        assert_eq!(letters, Some(vec![("BA".into(), 0x81)]));
+        for odd in [
+            "",
+            "D:",
+            "D:NO_ACCESS_CONTROL",
+            "D:(D;;0x80;;;BU)",
+            "D:(A;OICI;0x80;;;BU)",
+            "D:(A;;XX;;;BU)",
+            "D:(A;;0x80;;;BU)S:(AU;SA;0x80;;;WD)",
+        ] {
+            assert_eq!(list(odd), None, "{odd}");
+        }
+    }
 
     #[test]
     fn who_can_swap_a_folder() {

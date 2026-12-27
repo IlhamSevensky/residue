@@ -3758,6 +3758,8 @@ dependencies = [
  "residue-record",
  "residue-removal",
  "residue-scan",
+ "residue-watch",
+ "residue-winops",
  "residue-winsys",
  "serde_json",
  "windows 0.101.0",
@@ -3790,10 +3792,21 @@ dependencies = [
  "residue-core",
  "residue-quarantine",
  "residue-scan",
+ "residue-watch",
  "residue-winops",
  "residue-winsys",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "residue-recorder"
+version = "0.0.0"
+dependencies = [
+ "residue-core",
+ "residue-watch",
+ "residue-winsys",
+ "winresource",
 ]
 
 [[package]]
@@ -3826,11 +3839,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "residue-watch"
+version = "0.0.0"
+dependencies = [
+ "residue-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "residue-winops"
 version = "0.0.0"
 dependencies = [
  "residue-core",
  "residue-quarantine",
+ "residue-watch",
  "residue-winsys",
  "windows 0.101.0",
 ]

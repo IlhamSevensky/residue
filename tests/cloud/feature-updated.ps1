@@ -14,7 +14,7 @@ $apps = @(
 # The older Residue is installed first, with its own setup.
 Start-Process $oldSetup; Find-Window 'Residue Staging Setup'; Press-Fixed 'Install'
 Await 'Open Residue Staging' 60 | Out-Null; Press-Fixed 'Close'
-$exe = @(Get-ChildItem $home1 -Filter *.exe)[0].FullName
+$exe = @(Get-ChildItem $home1 -Filter residue-staging.exe)[0].FullName
 $hashOld = (Get-FileHash $exe).Hash
 $base = @(Shown (Scan 'scan-0-before' $old) | ForEach-Object { Show-Target $_.target })
 $apps = @($apps | Where-Object { (Installs $_.id @('--scope', 'machine')) -or (Installs $_.id) } | Where-Object { Find-App $_ })

@@ -1050,6 +1050,7 @@ fn a_setup_file_is_not_an_app_that_uses_the_folders() {
         setup_path: Some(setup.to_uppercase()),
         version: "2.0".into(),
         complete: true,
+        automatic: false,
     }];
     assert_eq!(why(&leftovers(&pc, &config(), &known), &data), None);
 

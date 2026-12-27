@@ -116,12 +116,12 @@ impl<T: Pages> Watch for Live<T> {
 }
 
 /// Does `job` on another thread, with the working page meanwhile.
-fn work<T: Pages>(
+fn work<T: Pages, R: Send + 'static>(
     w: &T,
     kind: Work,
     again: Again,
-    job: impl FnOnce(&dyn Watch) -> Result<(), OpError> + Send + 'static,
-    done: impl FnOnce(&T) + Send + 'static,
+    job: impl FnOnce(&dyn Watch) -> Result<R, OpError> + Send + 'static,
+    done: impl FnOnce(&T, R) + Send + 'static,
 ) {
     let stop = STATE.with(|s| {
         let mut s = s.borrow_mut();
@@ -153,7 +153,7 @@ fn work<T: Pages>(
             .unwrap_or_else(|| Err(crate::life::broken()));
         let stopped = live.stop.load(Ordering::SeqCst);
         let _ = live.window.upgrade_in_event_loop(move |w| match result {
-            Ok(()) => done(&w),
+            Ok(what) => done(&w, what),
             Err(_) if stopped => w.stopped(),
             Err(e) => {
                 w.setup().set_trouble(said(&e).into());
@@ -166,18 +166,35 @@ fn work<T: Pages>(
 fn install<T: Pages>(w: &T) {
     let s = w.setup();
     let (dir, desktop) = (s.get_dir().to_string(), s.get_desktop());
-    let kind = if s.get_older().is_empty() {
-        Work::Install
+    // An update leaves the recorder as it is.
+    let (kind, record) = if s.get_older().is_empty() {
+        (Work::Install, Some(s.get_record()))
     } else {
-        Work::Update
+        (Work::Update, None)
     };
     work(
         w,
         kind,
         Again::Install,
-        move |watch| own::install(&dir, desktop, watch),
-        |w| {
+        move |watch| {
+            let wanted = own::Wanted {
+                dir: &dir,
+                desktop,
+                record,
+            };
+            own::install(&wanted, watch)
+        },
+        |w, aside: Option<OpError>| {
             language::keep();
+            let aside = aside.map(|why| {
+                format!(
+                    "{} {} {}",
+                    tr!("New apps aren't recorded yet."),
+                    said(&why),
+                    tr!("You can try again in Residue's Settings.")
+                )
+            });
+            w.setup().set_aside(aside.unwrap_or_default().into());
             w.setup().set_page(INSTALLED)
         },
     );
@@ -191,7 +208,7 @@ fn uninstall<T: Pages>(w: &T, held: Held) {
         Work::Uninstall,
         Again::Uninstall,
         move |watch| own::uninstall(role, held, keep, watch),
-        move |w| {
+        move |w, ()| {
             let s = w.setup();
             let mut note = if keep && !s.get_shared() {
                 tr!("Your recordings and settings are still here. The program file goes when you close this window.")
@@ -216,7 +233,7 @@ pub fn update(app: &crate::MainWindow) {
     app.setup()
         .set_version(app.global::<crate::About>().get_new_version());
     app.set_removing_open(true);
-    work(app, Work::Update, Again::Update, own::update, |w| {
+    work(app, Work::Update, Again::Update, own::update, |w, ()| {
         if let Some(i) = own::installed() {
             // With the same rights as now, so Windows doesn't ask again.
             if own::start_again(&i.exe(), crate::AS_IS).is_ok() {

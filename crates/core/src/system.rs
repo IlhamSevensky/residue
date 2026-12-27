@@ -330,6 +330,10 @@ pub trait SystemView {
     /// What is inside a folder, at any depth, without following links. `None`
     /// when it can't be opened at all.
     fn folder_facts(&self, path: &str) -> Option<FolderFacts>;
+    /// When a file or folder was made, in milliseconds since 1970.
+    fn made_at(&self, _path: &str) -> Option<u64> {
+        None
+    }
     /// Full paths of the programs running right now that this user may see.
     fn running_programs(&self) -> Result<Vec<String>, SourceError> {
         Ok(Vec::new())
