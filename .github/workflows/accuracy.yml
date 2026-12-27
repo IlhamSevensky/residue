@@ -2,7 +2,7 @@
 name: Accuracy probe
 on:
   push:
-    branches: ['wip/accuracy-probe']
+    branches: ['off']
 permissions:
   contents: read
   actions: read
