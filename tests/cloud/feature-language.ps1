@@ -87,7 +87,7 @@ To-Top; Screens '12-all-groups'
 Click-At (Into-View { @(All (T 'Show details'))[0] }); Screen '13-items'
 Click-At (Into-View { @(All (T 'View details'))[0] }); Screen '14-details'; Wait 1200
 if ((All (T 'Select for removal')).Count) { Press-Fixed (T 'Select for removal') }
-$review = { @(Names | Where-Object { $_ -match ('^' + ([regex]::Escape((T 'Review {n} item')) -replace '\\\{n}', '\d+') + '$') })[-1] }
+$review = { @(Names | Where-Object { $_ -match ('^' + (T 'Review {0}' '\d+ .+') + '$') })[-1] }
 if (!(& $review)) { Shot 'no-review'; throw "no button to review; there is: $((Names) -join ' | ')" }
 Press-Fixed (& $review); Await (T 'Move to Quarantine') | Out-Null; Screen '15-review'; Wait 1500
 Press-Fixed (T 'Move to Quarantine'); Wait 200; Screen '16-moving'
