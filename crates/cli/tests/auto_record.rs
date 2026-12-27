@@ -154,7 +154,10 @@ fn a_service_records_what_nobody_told_it_about() {
     powershell(&uses);
     let said = residue(&["recordings"]);
     assert!(said.contains("Residue Test Harbor"), "{said}");
-    assert!(notes().is_empty(), "picked up");
+    // Something else on this machine may be installing itself right now.
+    let left = notes();
+    println!("left: {left:#?}");
+    assert!(!left.iter().any(|n| n.id == note.id), "picked up");
     let rec = record_of("Residue Test Harbor").expect("no record");
     println!("{rec:#}");
     assert_eq!(rec["app"]["id"], "HKLM:64:ResidueTestHarbor_is1");
@@ -190,7 +193,8 @@ fn a_service_records_what_nobody_told_it_about() {
     uninstall_harbor(&app);
     run("msiexec", &["/x", &at(dir, "vale.msi"), "/qn"]);
     std::thread::sleep(Duration::from_secs(40));
-    assert!(notes().is_empty(), "{:#?}", notes());
+    let ours = |n: &Note| n.stage == Stage::Done && n.setup.contains("Residue Test");
+    assert!(!notes().iter().any(ours), "{:#?}", notes());
 
     recorder::turn_off(true).unwrap();
     assert_eq!(recorder::state(), State::Off);
