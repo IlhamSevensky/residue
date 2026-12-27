@@ -1,6 +1,6 @@
 # Compares exe/before and exe/now on this machine, in turns.
 $ErrorActionPreference = 'Stop'
-$versions = 'before', 'now', 'small' | Where-Object { Test-Path "exe/$_/residue.exe" }
+$versions = 'before', 'now' | Where-Object { Test-Path "exe/$_/residue.exe" }
 function Median($v) { $s = @($v | Sort-Object); $s[[int][math]::Floor($s.Count / 2)] }
 
 "== File size (bytes)"
@@ -67,12 +67,12 @@ function Scans($title, $times) {
   foreach ($v in $versions) { '{0,-8} median {1:n0} ms' -f $v, (Median ($r[$v] | ForEach-Object { $_[0] })) }
 }
 Scans 'Scan, as the machine is (the first one fills the file cache)' 4
-'== Where the time goes'; foreach ($v in $versions) { if (Test-Path exe/$v/scan_times.exe) { $v; & exe/$v/scan_times.exe } }
+if (Test-Path exe/now/scan_times.exe) { '== Where the time goes'; & exe/now/scan_times.exe }
 
 "== Making large folders: 90,000 files"
 [M]::Fill('C:\Program Files\Zephyrold', 400, 150); [M]::Fill("$env:LOCALAPPDATA\Orbitold", 200, 150)
 Scans 'Scan with two large leftover folders' 3
-foreach ($v in $versions) { if (Test-Path exe/$v/scan_times.exe) { $v; & exe/$v/scan_times.exe } }
+if (Test-Path exe/now/scan_times.exe) { & exe/now/scan_times.exe }
 "== Moving and restoring the large folder"
 foreach ($v in $versions) {
   $exe = Resolve-Path "exe/$v/residue.exe"
