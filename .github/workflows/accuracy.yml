@@ -12,6 +12,7 @@ env:
   CI_RUN: '52052311279'
 jobs:
   story:
+    if: "!contains(github.event.head_commit.message, '[prefetch]')"
     name: ${{ matrix.build }} ${{ matrix.story }} ${{ matrix.how }}
     runs-on: windows-latest
     timeout-minutes: 15
@@ -37,3 +38,17 @@ jobs:
           $cli = (Get-ChildItem "$env:RUNNER_TEMP\today" -Recurse -Filter residue-cli-staging.exe)[0].FullName
           ./.github/wip/accuracy.ps1 $cli '${{ matrix.build }}' '${{ matrix.story }}' '${{ matrix.how }}'
         timeout-minutes: 12
+  prefetch:
+    if: contains(github.event.head_commit.message, '[prefetch]')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: ./.github/wip/prefetch.ps1
