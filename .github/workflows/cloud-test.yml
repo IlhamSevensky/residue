@@ -180,7 +180,7 @@ jobs:
           PART: ${{ inputs.part }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 repo/tests/cloud/table.py out >> "$GITHUB_STEP_SUMMARY"
+          python3 repo/tests/cloud/table.py out | tee -a "$GITHUB_STEP_SUMMARY"
           [ "$PART" = popular ] || exit 0
           cd out
           echo "Run ${{ github.run_id }}" > run.txt
