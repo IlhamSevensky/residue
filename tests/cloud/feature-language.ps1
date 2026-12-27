@@ -35,7 +35,7 @@ $r = Scan 'scan-2-gone'
 # ---- Looking at a screen -------------------------------------------------------------------
 $script:screens = [ordered]@{}
 # Words that only English has. Paths, names of apps and Windows' own messages are left out.
-$english = '\b(the|and|is|are|was|were|this|that|your|you|with|from|can|will|items?|folders?|files|removed|restore|scan|settings|nothing|what|when|safe|leftovers?|possible|likely|uninstall(ed)?|details|show|hide|cancel|close|back|open)\b'
+$english = '\b(the|and|is|are|was|were|this|that|your|you|with|from|can|will|items|folders|files|removed|restore|scan|settings|nothing|what|when|safe|leftovers?|possible|likely|uninstall(ed)?|details|show|hide|cancel|close|back|open)\b'
 function Screen($name) {
   Wait 700; Shot $name
   $n = @($win.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -and $_.Current.BoundingRectangle.Width -gt 0 } | ForEach-Object { $_.Current.Name } | Select-Object -Unique)
@@ -105,9 +105,11 @@ if ($held) { Remove-Item $held.target.path -Recurse -Force; Close-Dialog (T 'Clo
 Screen '20-restored'
 Check 'Everything that was moved is back' (!@(Quarantined | Where-Object state -in 'moved', 'restoring', 'moving').Count)
 Press-Fixed (T 'Apps'); Wait 1800; Screen '21-apps'; Wait 800
+Click-At (@(All (T 'Search apps')) | Where-Object { $_.Current.BoundingRectangle.Width -gt 100 } | Select-Object -Last 1)
+[System.Windows.Forms.SendKeys]::SendWait('WinMerge'); Wait 900
 $row = @(Names | Where-Object { $_ -like ((T 'Uninstall {0}' 'WinMerge') + '*') })[0]
 if ($row) {
-  Press $row; Wait 2500; Screen '22-uninstall'; Wait 1000
+  Press-Fixed $row; Wait 2500; Screen '22-uninstall'; Wait 1000
   $script:quiet = @((Get-Process | Where-Object { $_.Path -notlike '*unins*' }).Id)
   Click-At (@(All (T 'Uninstall') | Sort-Object { $_.Current.BoundingRectangle.Bottom })[-1])
   Wait 500; Screen '23-uninstalling'
@@ -120,6 +122,8 @@ Click-At $rec; Screen '26-record-start'
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Wait 600
 if ((All (T 'Cancel')).Count) { Press-Fixed (T 'Cancel') }
 Press-Fixed (T 'About'); Wait 600; Screen '27-about'; Wheel -20; Screen '27-about-end'; Wheel 20
+To-Top; Press-Fixed (T 'Show'); Wait 600; Screen '29-remembered'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Wait 500; Close-Dialog (T 'Close')
+if (!(All (T "What's new")).Count) { Press-Fixed (T 'About'); Wait 600 }
 Press-Fixed (T "What's new"); Wait 600; Screen '28-news'; Wait 1200; Wheel -30; Screen '28-news-end'
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Wait 600; Close-Dialog (T 'Close')
 
@@ -152,7 +156,12 @@ Theme 1
 Open-Installed; Walk 'light-en' 'en'
 # The smallest window that it allows.
 Set-Setting 'language' 'id'; Open-Installed
-[W]::SetWindowPos($hwnd, [IntPtr]::Zero, 0, $CAP, 300, 300, 0x0040) | Out-Null; Wait 1000
+[W]::SetWindowPos($hwnd, [IntPtr]::Zero, 0, $CAP, 780, 760, 0x0040) | Out-Null; Wait 800
+$r = New-Object RECT; [W]::DwmGetWindowAttribute($hwnd, 9, [ref]$r, 16) | Out-Null
+# Pulled by its corner, as a person does it.
+[W]::SetCursorPos($r.R - 1, $r.B - 1) | Out-Null; Wait 400; [W]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Wait 200
+foreach ($k in 1..20) { [W]::SetCursorPos($r.R - 1 - $k * 22, $r.B - 1 - $k * 22) | Out-Null; Wait 40 }
+[W]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Wait 900
 $b = $win.Current.BoundingRectangle; Note "The smallest window is $([int]$b.Width) x $([int]$b.Height)"
 Screen 'small-home'
 foreach ($s in 'Apps', 'Record', 'Quarantine', 'About') { Press-Fixed (T $s); Wait 900; Screen "small-$($s.ToLower())" }

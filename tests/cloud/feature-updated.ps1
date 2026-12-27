@@ -25,7 +25,8 @@ Scan 'scan-1-installed' $old | Out-Null
 Uninstalls '^VSCodium' | Out-Null
 foreach ($a in $apps) { Delete-By-Hand $a.dir | Out-Null }
 # Two kinds that these apps don't leave, made up: a service and a scheduled task.
-sc.exe create ResidueTestService binPath= 'C:\Program Files\Made up\service.exe' | Out-Null
+# With a name to show, as real services have: Windows adds one when a service is made again.
+sc.exe create ResidueTestService binPath= 'C:\Program Files\Made up\service.exe' DisplayName= 'Residue test service' | Out-Null
 schtasks.exe /create /tn 'Residue test task' /tr '"C:\Program Files\Made up\task.exe"' /sc monthly /f | Out-Null
 
 $prints = @{}; $target = @{}
