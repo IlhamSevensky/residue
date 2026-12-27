@@ -106,6 +106,18 @@ impl Name {
         }
     }
 
+    /// The name without a last word such as "updater", which says nothing about the app.
+    pub fn base(&self) -> Option<Name> {
+        let mut ends = self.ends.clone();
+        ends.retain(|e| *e < self.key.len());
+        let at = *ends.last()?;
+        GENERIC.contains(&&self.key[at..]).then(|| Name {
+            key: self.key[..at].to_string(),
+            ends,
+            plain: self.plain,
+        })
+    }
+
     /// Whether this is `short` with a word such as "updater" after it.
     pub fn is_part_of(&self, short: &Name) -> bool {
         let rest = self.key.strip_prefix(&short.key);

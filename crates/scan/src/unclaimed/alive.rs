@@ -195,7 +195,10 @@ impl Alive {
             return Some(Claim::Short);
         }
         let me = Name::of(name);
-        let named = self.names.iter().filter(|(n, _)| holds(n, &me));
+        // What holds "Zephyrnote" holds "zephyrnote-updater".
+        let base = me.base().filter(|b| b.key().len() >= 4);
+        let held = |n: &Name| holds(n, &me) || base.as_ref().is_some_and(|b| holds(n, b));
+        let named = self.names.iter().filter(|(n, _)| held(n));
         for by in self
             .exact
             .get(&k)
@@ -862,6 +865,21 @@ pub(crate) fn alive(s: &Scan) -> Alive {
         }
         for path in profile_folders(s, &dir) {
             a.path(&path, &by);
+        }
+    }
+    // The maker that a program names is still here too, also when no installer brought it:
+    // its folder can hold what that program keeps.
+    let loose: HashSet<String> = a
+        .programs
+        .iter()
+        .filter(|(p, by)| matches!(by, Holder::Thing(_)) && !s.in_windows_dir(p))
+        .filter(|(p, _)| a.app_of(p).is_none())
+        .map(|(p, _)| p.clone())
+        .collect();
+    for p in loose {
+        if let Some(maker) = s.view.program_maker(&p) {
+            let by = Holder::Thing(residue_core::paths::file_name(&p).to_string());
+            a.name(&clean_publisher(&maker), &by);
         }
     }
     let env_names: Vec<(String, String)> = s
