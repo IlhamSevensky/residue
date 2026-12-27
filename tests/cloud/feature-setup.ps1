@@ -79,7 +79,10 @@ if ($block) {
   Check 'With one item in the way Residue stays, and says which' ((Test-Path $exe) -and [bool](Names | Where-Object { $_ -match 'WinMerge|could|can.t' })) ((Names | Where-Object { $_.Length -gt 25 }) -join ' | ')
   Check 'The new file there is untouched' ((Get-Content -LiteralPath $block.target.path) -eq 'made after the removal')
   Remove-Item -LiteralPath $block.target.path -Force
-  Press-Fixed 'Try again'
+  # Try again starts over with the question, so nothing goes without an answer.
+  Press-Fixed 'Try again'; Wait 800; Shot '6-asked-again'
+  if (All 'Uninstall') { Press-Fixed 'Uninstall'; Wait 800 }
+  if (All 'Restore and uninstall') { Press-Fixed 'Restore and uninstall' }
 }
 Await 'Residue Staging is uninstalled' 60 | Out-Null; Wait 500; Shot '7-uninstalled'
 Press-Fixed 'Close'

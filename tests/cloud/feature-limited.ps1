@@ -72,8 +72,9 @@ if ($box) {
   $x = $null; $box.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$x) | Out-Null
   Check 'It is on at first' ($x.Current.ToggleState -eq 'On')
   Click-At $box; Wait 500
-  $set = Get-Content "C:\Users\tester\AppData\Local\Residue Staging\settings.json" -Raw | ConvertFrom-Json
-  Check 'Switched off, it is remembered' ($set.start_as_admin -eq $false)
+  $file = @(Get-ChildItem 'C:\Users\tester*\AppData\Local\Residue Staging\settings.json' -Force -ErrorAction SilentlyContinue)[0]
+  $set = $file ? (Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json) : $null
+  Check 'Switched off, it is remembered' ($set -and $set.start_as_admin -eq $false) "$($file.FullName) start_as_admin: $($set.start_as_admin)"
 }
 Shot '4-switched-off'
 Stop-Process -Id $app.Id -Force; $script:app = $null; Wait 500
