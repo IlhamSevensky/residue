@@ -70,23 +70,51 @@ fn job() {
     let hklm = winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE).create_subkey(r"SOFTWARE\ResidueProbe");
     notes.push(format!("write to HKLM: {:?}", hklm.map(|_| ())));
     let start = at.elapsed();
+    let list = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+    let list = winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE).open_subkey(list);
+    notes.push(format!("read Installed apps: {:?}", list.as_ref().map(|k| k.enum_keys().count())));
+    let own = std::fs::write(r"C:\ProgramData\Residue probe\note.txt", b"x");
+    notes.push(format!("write to its own folder: {own:?}"));
     match crate::begin("Residue probe service", m, user) {
-        Ok((trace, rx)) => {
+        Ok((Some(trace), rx)) => {
+            let total: f64 = secs.parse().unwrap_or(10.0);
             let since = Instant::now();
             let mut kept = 0;
-            let mut seen_images = 0;
-            while since.elapsed().as_secs_f64() < secs.parse::<f64>().unwrap_or(10.0) && !STOP.load(SeqCst) {
-                std::thread::sleep(Duration::from_millis(500));
+            let mut wide = false;
+            let (mut starts, mut files, mut keys) = (0, 0, 0);
+            while since.elapsed().as_secs_f64() < total && !STOP.load(SeqCst) {
+                std::thread::sleep(Duration::from_millis(250));
+                if m == "one" {
+                    // The last seconds but three: everything, then only starts again.
+                    let left = total - since.elapsed().as_secs_f64();
+                    if !wide && left < 12.0 && left > 5.0 {
+                        crate::append(out, &crate::report("light part", since.elapsed().as_secs_f64(), Some(&trace), kept, before));
+                        let t = Instant::now();
+                        let r = trace.more(true);
+                        notes.push(format!("more: {r:?} in {:?}", t.elapsed()));
+                        wide = true;
+                    } else if wide && left < 4.0 {
+                        crate::append(out, &crate::report("full part", since.elapsed().as_secs_f64(), Some(&trace), kept, before));
+                        let t = Instant::now();
+                        let r = trace.more(false);
+                        notes.push(format!("less: {r:?} in {:?}", t.elapsed()));
+                        wide = false;
+                    }
+                }
                 for e in rx.try_iter() {
                     kept += 1;
-                    if matches!(&e.change, crate::plain::Change::Started { image, .. } if image.contains(':')) {
-                        seen_images += 1;
+                    match &e.change {
+                        crate::plain::Change::Started { image, .. } if image.contains(':') => starts += 1,
+                        crate::plain::Change::Created { .. } => files += 1,
+                        crate::plain::Change::KeyCreated { .. } => keys += 1,
+                        _ => {}
                     }
                 }
             }
-            notes.push(format!("starts seen with a path: {seen_images}"));
-            crate::append(out, &crate::report(m, since.elapsed().as_secs_f64(), trace.as_ref(), kept, before));
+            notes.push(format!("starts with a path {starts}, new files {files}, new keys {keys}"));
+            crate::append(out, &crate::report(m, since.elapsed().as_secs_f64(), Some(&trace), kept, before));
         }
+        Ok(_) => {}
         Err(e) => notes.push(format!("listen: {e}")),
     }
     crate::append(out, &format!("{} ({start:?})", notes.join("\n")));

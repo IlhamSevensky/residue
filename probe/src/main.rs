@@ -56,6 +56,10 @@ pub fn mode(name: &str) -> Option<(Ask, Room)> {
         "light" => (light, small(8, 16, 1000)),
         // The same, ten times a second.
         "light-fast" => (light, small(8, 16, 100)),
+        // As fast as Windows likes to.
+        "light-20" => (light, small(8, 16, 20)),
+        // One session that can grow: program starts, and more while something is installed.
+        "one" | "back" => (light, small(8, 256, 100)),
         // New, renamed and deleted files and new keys, without what is only opened.
         "lean" => (lean, small(16, 64, 1000)),
         // What a recording listens to today.
@@ -99,6 +103,11 @@ fn watch(m: &str, user: &str, secs: f64, out: &str, stop: &str) -> std::io::Resu
     let _ = std::fs::remove_file(stop);
     let before = used();
     let (trace, rx) = begin("Residue probe", m, user)?;
+    if let (Some(t), "back") = (&trace, m) {
+        t.more(true)?;
+        std::thread::sleep(Duration::from_millis(700));
+        t.more(false)?;
+    }
     println!("ready");
     let since = Instant::now();
     let mut kept = 0;

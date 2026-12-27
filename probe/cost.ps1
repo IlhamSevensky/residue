@@ -13,6 +13,53 @@ function Watch($mode, $secs, $file) {
 }
 "$((Get-CimInstance Win32_OperatingSystem).Caption) $([Environment]::OSVersion.Version), $env:NUMBER_OF_PROCESSORS processors" | Tee-Object "$Out\machine.txt"
 switch ($Part) {
+  'idle2' {
+    # At rest: only what the plan would use, with other times between hand-overs.
+    foreach ($m in 'none', 'light', 'light-fast', 'light-20') { (Watch $m 55 "$Out\idle.txt").WaitForExit() }
+  }
+  'busy2' {
+    & $Exe work $env:RUNNER_TEMP | Out-Null
+    $rows = foreach ($i in 1..11) {
+      foreach ($m in 'none', 'one', 'back' | Sort-Object { Get-Random }) {
+        $p = Watch $m 600 "$Out\busy.txt"
+        $r = & $Exe work $env:RUNNER_TEMP
+        New-Item $stop -Force | Out-Null; $p.WaitForExit()
+        "$i,$m,$r"
+      }
+    }
+    $rows
+  }
+  'plan' {
+    # The way the plan has it: an account of its own, no rights but listening.
+    $dir = (New-Item -ItemType Directory -Force 'C:\probe').FullName
+    $own = (New-Item -ItemType Directory -Force 'C:\ProgramData\Residue probe').FullName
+    $svc = ((sc.exe showsid probe) -match 'S-1-5-80-[\d-]+' | Out-String) -replace '(?s).*?(S-1-5-80-[\d-]+).*', '$1'
+    icacls $own /inheritance:r /grant '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "*$($svc):(OI)(CI)M" | Out-Null
+    icacls $dir /grant "*$($svc):(OI)(CI)F" | Out-Null
+    Copy-Item $Exe "$dir\probe.exe"
+    $theirs = "$env:USERPROFILE\Downloads\zephyr-setup.exe"; New-Item -ItemType Directory -Force (Split-Path $theirs) | Out-Null; Copy-Item $Exe $theirs
+    & $Exe grant add $svc
+    foreach ($type in 'restricted', 'unrestricted') {
+      "=== virtual account, $type"
+      sc.exe create probe binPath= "C:\probe\probe.exe service one $sid 70 C:\probe\rights.txt `"$theirs`" own-session" obj= 'NT SERVICE\probe' start= demand
+      sc.exe privs probe SeChangeNotifyPrivilege; sc.exe sidtype probe $type; sc.exe failure probe reset= 86400 actions= restart/1000/restart/1000/`"`"/0
+      Remove-Item C:\probe\rights.txt -ErrorAction SilentlyContinue
+      sc.exe start probe | Select-Object -Last 3
+      Start-Sleep 60
+      1..20 | ForEach-Object { cmd.exe /c exit; Set-Content "$env:RUNNER_TEMP\p-$type-$_.txt" x; New-Item "HKCU:\Software\Residue probe $type\$_" -Force | Out-Null }
+      for ($i = 0; $i -lt 40 -and (sc.exe query probe | Out-String) -notmatch 'STOPPED'; $i++) { Start-Sleep 1 }
+      Get-Content C:\probe\rights.txt -ErrorAction SilentlyContinue
+      # Ended by force: does Windows start it again, and does it take its session over?
+      sc.exe start probe | Out-Null; Start-Sleep 3
+      $one = (Get-Process probe).Id; Stop-Process -Id $one -Force; Start-Sleep 4
+      $two = (Get-Process probe -ErrorAction SilentlyContinue).Id
+      "ended $one, running now: $two; $((logman query -ets | Select-String 'Residue') -join '; ')"
+      sc.exe stop probe | Out-Null; Start-Sleep 2
+      "after stop: $((Get-Process probe -ErrorAction SilentlyContinue).Id); $((logman query -ets | Select-String 'Residue') -join '; ')"
+      sc.exe delete probe | Out-Null; Start-Sleep 1
+    }
+    & $Exe grant undo
+  }
   'idle' {
     foreach ($m in 'none', 'light', 'light-fast', 'lean', 'full', 'ring') { (Watch $m 100 "$Out\idle.txt").WaitForExit() }
   }

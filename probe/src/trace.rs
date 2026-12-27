@@ -204,6 +204,17 @@ impl Trace {
 
     /// Stops and waits until every event has been handed over. Returns how many
     /// were lost.
+    /// Turns the file and registry reports of a running session on or off.
+    pub fn more(&self, on: bool) -> io::Result<()> {
+        let ask = Ask::default();
+        for (provider, keywords) in [(FILE, ask.file), (REGISTRY, ask.registry)] {
+            let what = if on { EVENT_CONTROL_CODE_ENABLE_PROVIDER.0 } else { EVENT_CONTROL_CODE_DISABLE_PROVIDER.0 };
+            // SAFETY: a live session handle.
+            check(unsafe { EnableTraceEx2(self.handle, &provider, what, 5, if on { keywords } else { 0 }, 0, 10_000, None) })?;
+        }
+        Ok(())
+    }
+
     /// Kernel memory of the session in KB.
     pub fn kernel_kb(&self) -> u32 {
         let mut buf = properties(&self.name);
