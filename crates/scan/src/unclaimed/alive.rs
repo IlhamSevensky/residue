@@ -293,7 +293,10 @@ impl Alive {
                 Holder::Maker(a) => Holder::App(a.clone()),
                 by => by.clone(),
             };
-            let mut named = self.names.iter().filter(|(n, _)| holds(n, &me));
+            // "Harbor" as a maker's name says nothing about where "Harbor Mail" was.
+            let mut named = self.names.iter().filter(|(n, by)| {
+                holds(n, &me) && (n.key() == me.key() || !matches!(by, Holder::Maker(_)))
+            });
             let lost = named.find(|(_, by)| !self.paths.iter().any(|(_, b)| who(b) == who(by)));
             return match lost {
                 Some((_, Holder::App(a) | Holder::Maker(a))) => Who::Held(Claim::App(a.clone())),
