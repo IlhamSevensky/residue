@@ -74,6 +74,7 @@ pub fn look(app: &MainWindow) {
 }
 
 fn switch(app: &MainWindow, on: bool) {
+    auto(app).set_wanted(on);
     auto(app).set_changing(true);
     auto(app).set_trouble("".into());
     let weak = app.as_weak();

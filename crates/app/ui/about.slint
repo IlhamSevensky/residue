@@ -100,7 +100,7 @@ component Line inherits Rectangle { height: 1px; background: P.ln; }
 
 component SettingsBox inherits Dialog {
     label: @tr("Settings");
-    property <bool> records: Auto.state != Recorder.off && Auto.state != Recorder.portable;
+    property <bool> records: Auto.changing ? Auto.wanted : Auto.state != Recorder.off && Auto.state != Recorder.portable;
     wanted: 600px;
     HorizontalLayout {
         spacing: 14px;
@@ -159,7 +159,7 @@ component SettingsBox inherits Dialog {
                     Line { }
                     Setting {
                         title: @tr("Record new apps automatically");
-                        text: Auto.trouble != "" ? Auto.trouble : Auto.state == Recorder.portable ? @tr("Automatic recording needs the installed version.") : Auto.state == Recorder.trouble ? @tr("Residue's service isn't running, so new apps aren't recorded.") : root.records ? @tr("A small Windows service waits for setups, also when Residue is closed.") : @tr("Off. There is no service on this PC. Your recordings stay.");
+                        text: Auto.waits ? (Auto.wanted ? @tr("Starting the service…") : @tr("Removing the service…")) : Auto.trouble != "" ? Auto.trouble : Auto.state == Recorder.portable ? @tr("Automatic recording needs the installed version.") : Auto.state == Recorder.trouble ? @tr("Residue's service isn't running, so new apps aren't recorded.") : root.records ? @tr("A small Windows service waits for setups, also when Residue is closed.") : @tr("Off. There is no service on this PC. Your recordings stay.");
                         on: root.records;
                         enabled: Auto.state != Recorder.portable && !Auto.changing;
                         toggled => { Auto.set(!root.records); }

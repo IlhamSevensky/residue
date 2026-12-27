@@ -39,6 +39,16 @@ msgid "Record new apps automatically"
 msgstr "Rekam aplikasi baru otomatis"
 
 #: app/ui/about.slint
+#: app/ui/automatic.slint
+msgid "Starting the service…"
+msgstr "Menjalankan layanan…"
+
+#: app/ui/about.slint
+#: app/ui/automatic.slint
+msgid "Removing the service…"
+msgstr "Menghapus layanan…"
+
+#: app/ui/about.slint
 msgid "Automatic recording needs the installed version."
 msgstr "Rekam otomatis butuh versi yang diinstal."
 
@@ -230,6 +240,10 @@ msgid "Dismiss"
 msgstr "Abaikan"
 
 #: app/ui/app.slint
+msgid "Scanning…"
+msgstr "Memindai…"
+
+#: app/ui/app.slint
 msgid "Scan"
 msgstr "Pindai"
 
@@ -318,10 +332,6 @@ msgstr "Residue berjalan tanpa izin administrator, jadi beberapa lokasi tidak bi
 #: app/ui/automatic.slint
 msgid "Run as administrator"
 msgstr "Buka sebagai administrator"
-
-#: app/ui/app.slint
-msgid "Scanning…"
-msgstr "Memindai…"
 
 #: app/ui/app.slint
 msgid "No leftovers found"
@@ -488,6 +498,13 @@ msgstr "Berhenti menunggu"
 #: app/ui/apps.slint
 #: app/ui/removal.slint
 #: app/ui/setup.slint
+#: app/src/setup.rs
+msgid "Stopping…"
+msgstr "Menghentikan…"
+
+#: app/ui/apps.slint
+#: app/ui/removal.slint
+#: app/ui/setup.slint
 msgid "Try again"
 msgstr "Coba lagi"
 
@@ -582,6 +599,10 @@ msgstr "Buka halaman unduhan"
 #: app/ui/automatic.slint
 msgid "Turn on again"
 msgstr "Nyalakan lagi"
+
+#: app/ui/automatic.slint
+msgid "Turning on…"
+msgstr "Menyalakan…"
 
 #: app/ui/life.slint
 msgid "Finishing one item"
@@ -881,11 +902,6 @@ msgid "Skipped"
 msgstr "Dilewati"
 
 #: app/ui/removal.slint
-#: app/src/setup.rs
-msgid "Stopping…"
-msgstr "Menghentikan…"
-
-#: app/ui/removal.slint
 msgid "Stop"
 msgstr "Hentikan"
 
@@ -896,6 +912,11 @@ msgstr "Lihat Karantina"
 #: app/ui/removal.slint
 msgid "Undo"
 msgstr "Urungkan"
+
+#: app/ui/removal.slint
+#: app/src/removal/closing.rs
+msgid "Restoring…"
+msgstr "Mengembalikan…"
 
 #: app/ui/removal.slint
 msgid "Storage settings"
@@ -912,6 +933,16 @@ msgstr "Kembalikan semua"
 #: app/ui/removal.slint
 msgid "Hold to delete permanently"
 msgstr "Tahan untuk hapus permanen"
+
+#: app/ui/removal.slint
+#: app/src/removal/closing.rs
+msgid "Deleting…"
+msgstr "Menghapus…"
+
+#: app/ui/removal.slint
+#: app/src/removal/closing.rs
+msgid "Copying…"
+msgstr "Menyalin…"
 
 #: app/ui/removal.slint
 #: app/src/removal/selection.rs
@@ -978,6 +1009,18 @@ msgstr "Menghapus {0}"
 #: app/ui/setup.slint
 msgid "Uninstalling {0}"
 msgstr "Menguninstal {0}"
+
+#: app/ui/setup.slint
+msgid "This can't be cancelled now, so that nothing is left half done."
+msgstr "Tahap ini tidak bisa dibatalkan, supaya tidak ada yang tertinggal setengah jadi."
+
+#: app/ui/setup.slint
+msgid "Removing…"
+msgstr "Menghapus…"
+
+#: app/ui/setup.slint
+msgid "Finishing…"
+msgstr "Menyelesaikan…"
 
 #: app/ui/setup.slint
 msgid "{0} is updated"
@@ -1585,6 +1628,14 @@ msgid "Couldn't delete the recording."
 msgstr "Rekaman tidak bisa dihapus."
 
 #: app/src/removal/closing.rs
+msgid "Moving…"
+msgstr "Memindahkan…"
+
+#: app/src/removal/closing.rs
+msgid "Saving…"
+msgstr "Menyimpan…"
+
+#: app/src/removal/closing.rs
 msgid "{0} of {1} items moved"
 msgstr "{0} dari {1} item dipindahkan"
 
@@ -1619,6 +1670,14 @@ msgstr "Residue tertutup sendiri setelah item ini kembali ke tempatnya. {0} item
 #: app/src/removal/closing.rs
 msgid "Residue closes by itself when these items are deleted. That can take a moment."
 msgstr "Residue tertutup sendiri setelah item ini terhapus. Ini bisa memakan waktu sebentar."
+
+#: app/src/removal/closing.rs
+msgid "Residue closes by itself when the copy is saved. That can take a moment."
+msgstr "Residue tertutup sendiri setelah salinannya tersimpan. Ini bisa memakan waktu sebentar."
+
+#: app/src/removal/closing.rs
+msgid "Residue closes by itself in a moment."
+msgstr "Residue tertutup sendiri sebentar lagi."
 
 #: app/src/removal/closing.rs
 msgid "Keep moving"
@@ -1697,10 +1756,6 @@ msgstr "Ini tidak bisa disimpan."
 #: app/src/removal/mod.rs
 msgid "{0} is ignored and won't appear in later scans."
 msgstr "{0} diabaikan dan tidak muncul di pemindaian berikutnya."
-
-#: app/src/removal/mod.rs
-msgid "Deleting…"
-msgstr "Menghapus…"
 
 #: app/src/removal/mod.rs
 msgid "Couldn't delete everything."
@@ -1845,10 +1900,6 @@ msgid "What isn't back in its place is still in Quarantine."
 msgstr "Yang belum kembali ke tempatnya masih ada di Karantina."
 
 #: app/src/removal/quarantine.rs
-msgid "Restoring…"
-msgstr "Mengembalikan…"
-
-#: app/src/removal/quarantine.rs
 msgid "{0} was restored to its original location."
 msgstr "{0} sudah kembali ke tempat asalnya."
 
@@ -1867,10 +1918,6 @@ msgstr "Menyelesaikan penghapusan sebelumnya…"
 #: app/src/removal/quarantine.rs
 msgid "Choose where to save the copy"
 msgstr "Pilih tempat menyimpan salinan"
-
-#: app/src/removal/quarantine.rs
-msgid "Saving a copy…"
-msgstr "Menyimpan salinan…"
 
 #: app/src/removal/quarantine.rs
 msgid "There were no files to copy."

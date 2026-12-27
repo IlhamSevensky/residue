@@ -32,6 +32,8 @@ export global Setup {
     in property <float> done;
     in property <string> doing;
     in property <bool> can-stop;
+    // Cancel was pressed, and it can still stop.
+    in property <bool> stopping;
     // Which work went on: 0 install, 1 update, 2 uninstall.
     in property <int> work;
     in property <string> trouble;
@@ -193,12 +195,26 @@ export component SetupPages inherits VerticalLayout {
                     background: P.ac;
                 }
             }
-            Text { text: Setup.doing; font-size: 13px; color: P.tx2; }
+            Text { text: Setup.doing; font-size: 13px; color: P.tx2; accessible-live-region: polite; }
         }
         Fill { }
         HorizontalLayout {
-            alignment: end;
-            GhostButton { text: @tr("Cancel"); enabled: Setup.can-stop; clicked => { Setup.stop(); } }
+            spacing: 14px;
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                text: Setup.can-stop || Setup.stopping ? "" : @tr("This can't be cancelled now, so that nothing is left half done.");
+                font-size: 12px;
+                color: P.tx2;
+                wrap: word-wrap;
+                vertical-alignment: center;
+            }
+            GhostButton {
+                text: @tr("Cancel");
+                busy: !Setup.can-stop;
+                busy-text: Setup.stopping ? @tr("Stopping…") : Setup.work == 2 ? @tr("Removing…") : @tr("Finishing…");
+                clicked => { Setup.stop(); }
+            }
         }
     }
     if Setup.page == 3: VerticalLayout {

@@ -1,6 +1,6 @@
 // Recording new apps on its own: the bar with the switch, and what the service writes down.
 
-import { Ui, P, GhostButton, PrimaryButton, Bar, Switch } from "theme.slint";
+import { Ui, P, GhostButton, PrimaryButton, Bar, Switch, Patience } from "theme.slint";
 import { Dialog, Title, Body } from "removal.slint";
 
 export enum Recorder {
@@ -21,6 +21,10 @@ export global Auto {
     in property <string> since;
     // The switch was pressed and Windows is at work.
     in property <bool> changing;
+    // What it is being switched to.
+    in property <bool> wanted;
+    // That takes long enough to say so.
+    in-out property <bool> waits;
     // Why the last press didn't work.
     in property <string> trouble;
     in-out property <bool> sees-open;
@@ -127,7 +131,7 @@ export component AutoBar inherits Bar {
     callback run-as-admin();
     // Without an administrator's permission it can only be looked at.
     property <bool> limited: !Ui.elevated;
-    property <bool> is-on: Auto.state == Recorder.on || Auto.state == Recorder.busy;
+    property <bool> is-on: Auto.changing ? Auto.wanted : Auto.state == Recorder.on || Auto.state == Recorder.busy;
     warn: Auto.state == Recorder.trouble;
     VerticalLayout {
         alignment: center;
@@ -150,7 +154,7 @@ export component AutoBar inherits Bar {
             min-width: 0px;
         }
         Text {
-            text: Auto.trouble != "" ? Auto.trouble : Auto.state == Recorder.portable ? @tr("Its service has to run from a folder that only administrators can change.") : Auto.state == Recorder.trouble ? @tr("Residue's service isn't running, so new apps aren't recorded.") : Auto.state == Recorder.busy ? @tr("Started at {0}. It is saved when the setup has finished.", Auto.since) : root.limited ? @tr("Residue needs administrator permission to change this.") : Auto.state == Recorder.on ? @tr("Also when Residue is closed.") : @tr("Off. Residue records only what you start yourself.");
+            text: Auto.waits ? (Auto.wanted ? @tr("Starting the service…") : @tr("Removing the service…")) : Auto.trouble != "" ? Auto.trouble : Auto.state == Recorder.portable ? @tr("Its service has to run from a folder that only administrators can change.") : Auto.state == Recorder.trouble ? @tr("Residue's service isn't running, so new apps aren't recorded.") : Auto.state == Recorder.busy ? @tr("Started at {0}. It is saved when the setup has finished.", Auto.since) : root.limited ? @tr("Residue needs administrator permission to change this.") : Auto.state == Recorder.on ? @tr("Also when Residue is closed.") : @tr("Off. Residue records only what you start yourself.");
             font-size: 13px;
             color: root.warn ? P.tx : P.tx2;
             wrap: word-wrap;
@@ -162,7 +166,7 @@ export component AutoBar inherits Bar {
         alignment: center;
         if Auto.state == Recorder.portable: GhostButton { text: @tr("Open download page"); clicked => { Auto.get-installed(); } }
         if Auto.state != Recorder.portable && root.limited: GhostButton { text: @tr("Run as administrator"); clicked => { root.run-as-admin(); } }
-        if Auto.state == Recorder.trouble && !root.limited: GhostButton { text: @tr("Turn on again"); enabled: !Auto.changing; clicked => { Auto.set(true); } }
+        if Auto.state == Recorder.trouble && !root.limited: GhostButton { text: @tr("Turn on again"); busy: Auto.changing; busy-text: @tr("Turning on…"); clicked => { Auto.set(true); } }
         if Auto.state != Recorder.portable && Auto.state != Recorder.trouble && !root.limited: Switch {
             on: root.is-on;
             enabled: !Auto.changing;
@@ -172,7 +176,10 @@ export component AutoBar inherits Bar {
     }
 }
 
-export component SeesDialog inherits Rectangle {
+export component AutoDialogs inherits Rectangle {
+    patience := Patience { busy: Auto.changing; }
+    property <bool> waits: patience.shown;
+    changed waits => { Auto.waits = root.waits; }
     if Auto.sees-open: Dialog {
         label: @tr("What automatic recording writes down");
         wanted: 620px;

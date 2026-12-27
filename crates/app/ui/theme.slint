@@ -73,46 +73,30 @@ export component Pill inherits Rectangle {
     }
 }
 
-export component GhostButton inherits Rectangle {
-    in property <string> text;
-    // What a screen reader says, when the text alone doesn't say enough.
-    in property <string> label: root.text;
-    in property <bool> enabled: true;
-    callback clicked();
-    accessible-role: button;
-    accessible-label: root.label;
-    accessible-enabled: root.enabled;
-    accessible-action-default => { if root.enabled { root.clicked(); } }
-    opacity: root.enabled ? 1 : 0.5;
-    border-radius: self.height / 2;
-    border-width: 1px;
-    border-color: P.ln;
-    background: ta.has-hover ? P.sf2 : P.sf;
-    animate background { duration: 150ms; enabled: Ui.motion; }
-    min-height: 34px;
-    HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 16px;
-        Text {
-            text: root.text;
-            font-size: 13px;
-            color: P.tx;
-            vertical-alignment: center;
-            horizontal-alignment: center;
-        }
-    }
-    ta := TouchArea {
-        enabled: root.enabled;
-        clicked => { root.clicked(); }
+// Says after a moment that something is still going on: what is over sooner would only
+// flash.
+export component Patience inherits Rectangle {
+    in property <bool> busy;
+    out property <bool> shown: root.busy && root.waited;
+    property <bool> waited;
+    width: 0px;
+    height: 0px;
+    changed busy => { root.waited = false; }
+    Timer {
+        interval: 300ms;
+        running: root.busy && !root.waited;
+        triggered => { root.waited = true; }
     }
 }
 
 // A small ring that turns, for something that takes a moment.
-component Spinner inherits Rectangle {
+export component Spinner inherits Rectangle {
     in property <color> tint;
     property <angle> turn;
+    property <float> middle: self.width / 2px;
+    property <float> r: root.middle - 1;
     width: 16px;
-    height: 16px;
+    height: self.width;
     Timer {
         interval: 33ms;
         running: Ui.motion;
@@ -126,75 +110,132 @@ component Spinner inherits Rectangle {
     Path {
         width: 100%;
         height: 100%;
-        viewbox-width: 16;
-        viewbox-height: 16;
+        viewbox-width: root.middle * 2;
+        viewbox-height: root.middle * 2;
         stroke: root.tint;
         stroke-width: 2px;
         stroke-line-cap: round;
-        MoveTo { x: 8 + 7 * Math.cos(root.turn); y: 8 + 7 * Math.sin(root.turn); }
+        MoveTo { x: root.middle + root.r * Math.cos(root.turn); y: root.middle + root.r * Math.sin(root.turn); }
         ArcTo {
-            x: 8 + 7 * Math.cos(root.turn + 100deg);
-            y: 8 + 7 * Math.sin(root.turn + 100deg);
-            radius-x: 7;
-            radius-y: 7;
+            x: root.middle + root.r * Math.cos(root.turn + 100deg);
+            y: root.middle + root.r * Math.sin(root.turn + 100deg);
+            radius-x: root.r;
+            radius-y: root.r;
             sweep: true;
         }
     }
 }
 
-component ButtonText inherits Text {
-    font-size: 15px;
-    font-weight: 700;
-    horizontal-alignment: center;
-    vertical-alignment: center;
+// What stands on a button: its text, or a ring and `busy-text` while it is busy. There is
+// room for both, so the button keeps its size.
+export component ButtonFace inherits Rectangle {
+    in property <string> text;
+    in property <string> busy-text;
+    in property <bool> busy;
+    in property <length> size: 13px;
+    in property <int> weight: 400;
+    in property <color> tint;
+    in property <length> pad: 16px;
+    property <length> ring: root.busy-text == "" ? 0px : 24px;
+    min-width: max(usual.preferred-width, waiting.preferred-width + root.ring) + 2 * root.pad;
+    patience := Patience { busy: root.busy; }
+    usual := Text {
+        width: 100%;
+        height: 100%;
+        visible: !patience.shown;
+        text: root.text;
+        font-size: root.size;
+        font-weight: root.weight;
+        color: root.tint;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    waiting := Text {
+        x: (root.width - self.width + root.ring) / 2;
+        height: 100%;
+        visible: patience.shown;
+        text: root.busy-text;
+        font-size: root.size;
+        font-weight: root.weight;
+        color: root.tint;
+        vertical-alignment: center;
+    }
+    if patience.shown: Spinner {
+        x: waiting.x - root.ring;
+        y: (root.height - self.height) / 2;
+        width: root.size + 1px;
+        tint: root.tint;
+    }
 }
 
-// The one main action of a screen or dialog. While `busy` it can't be pressed; when that
-// lasts, it says `busy-text`. Its width has room for both texts, so nothing moves.
-export component PrimaryButton inherits Rectangle {
+// While `busy` it can't be pressed, and says `busy-text` when that lasts.
+export component GhostButton inherits Rectangle {
     in property <string> text;
+    // What a screen reader says, when the text alone doesn't say enough.
+    in property <string> label: root.text;
     in property <bool> enabled: true;
+    // What a screen reader says about a button that can't be pressed.
+    in property <string> why;
     in property <bool> busy;
     in property <string> busy-text;
     callback clicked();
     property <bool> usable: root.enabled && !root.busy;
-    // Something this short would only flash.
-    property <bool> waited;
-    property <bool> says-busy: root.busy && root.waited;
-    changed busy => { root.waited = false; }
-    Timer {
-        interval: 300ms;
-        running: root.busy && !root.waited;
-        triggered => { root.waited = true; }
-    }
     accessible-role: button;
-    accessible-label: root.busy ? root.busy-text : root.text;
-    accessible-description: root.busy ? root.text : "";
+    accessible-label: root.busy ? root.busy-text : root.label;
+    accessible-description: root.busy ? root.label : root.enabled ? "" : root.why;
     accessible-enabled: root.usable;
     accessible-action-default => { if root.usable { root.clicked(); } }
-    min-width: max(usual.preferred-width, root.busy-text == "" ? 0px : waiting.preferred-width + 24px) + 48px;
+    opacity: root.enabled || root.busy ? 1 : 0.5;
+    border-radius: self.height / 2;
+    border-width: 1px;
+    border-color: P.ln;
+    background: root.busy ? P.hib : ta.has-hover ? P.sf2 : P.sf;
+    animate background { duration: 150ms; enabled: Ui.motion; }
+    min-height: 34px;
+    min-width: face.min-width;
+    face := ButtonFace {
+        width: 100%;
+        height: 100%;
+        text: root.text;
+        busy-text: root.busy-text;
+        busy: root.busy;
+        tint: root.busy ? P.hit : P.tx;
+    }
+    ta := TouchArea {
+        enabled: root.usable;
+        clicked => { root.clicked(); }
+    }
+}
+
+// The one main action of a screen or dialog.
+export component PrimaryButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <string> why;
+    in property <bool> busy;
+    in property <string> busy-text;
+    callback clicked();
+    property <bool> usable: root.enabled && !root.busy;
+    accessible-role: button;
+    accessible-label: root.busy ? root.busy-text : root.text;
+    accessible-description: root.busy ? root.text : root.enabled ? "" : root.why;
+    accessible-enabled: root.usable;
+    accessible-action-default => { if root.usable { root.clicked(); } }
+    min-width: face.min-width;
     min-height: 44px;
     border-radius: self.height / 2;
     background: root.busy ? P.hib : !root.enabled ? P.lob : ta.has-hover ? P.act : P.ac;
     animate background { duration: 150ms; enabled: Ui.motion; }
-    usual := ButtonText {
+    face := ButtonFace {
         width: 100%;
         height: 100%;
-        visible: !root.says-busy;
         text: root.text;
-        color: root.busy ? P.hit : root.enabled ? P.onac : P.tx2;
-    }
-    waiting := ButtonText {
-        x: (root.width - self.width) / 2 + 12px;
-        height: 100%;
-        visible: root.says-busy;
-        text: root.busy-text;
-        color: P.hit;
-    }
-    if root.says-busy: Spinner {
-        x: waiting.x - 24px;
-        y: (root.height - self.height) / 2;
-        tint: P.hit;
+        busy-text: root.busy-text;
+        busy: root.busy;
+        size: 15px;
+        weight: 700;
+        pad: 24px;
+        tint: root.busy ? P.hit : root.enabled ? P.onac : P.tx2;
     }
     ta := TouchArea {
         enabled: root.usable;

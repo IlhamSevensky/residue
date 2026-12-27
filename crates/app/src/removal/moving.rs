@@ -11,7 +11,7 @@ use residue_scan::summary::kind_label;
 use residue_text::{bytes as size_of, show, tr, trn};
 use slint::{ComponentHandle, Model, SharedString, Weak};
 
-use super::closing::{begin, over, show_closing, stop, Doing, BUSY};
+use super::closing::{begin, over, show_closing, stop, Asked, Doing, BUSY};
 use super::selection::{picked_now, refresh};
 use super::{with, BEFORE};
 use crate::desk::desk;
@@ -159,7 +159,7 @@ pub(super) fn start(app: &MainWindow, picked: Vec<Picked>) {
     if picked.is_empty() || BUSY.swap(true, Ordering::SeqCst) {
         return;
     }
-    begin(Doing::Moving);
+    begin(app, Doing::Moving, Asked::ELSEWHERE);
     let rows: Vec<WorkRow> = picked
         .iter()
         .map(|p| WorkRow {

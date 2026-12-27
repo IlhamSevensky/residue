@@ -2,14 +2,14 @@
 // removal screens in removal.slint.
 
 import { Palette, ScrollView } from "std-widgets.slint";
-import { Ui, P, Pill, GhostButton, PrimaryButton, CheckBox, Bar } from "theme.slint";
-import { Pick, DetailsDialog, ReviewDialog, ConflictDialog, ProgressView, ResultView, QuarantineView, Details, InsideRow, ReviewRow, WorkRow, SkippedRow, QuarantineEntry, Conflict } from "removal.slint";
+import { Ui, P, Pill, GhostButton, PrimaryButton, CheckBox, Bar, Patience, Spinner } from "theme.slint";
+import { Busy, BusyButton, Pick, DetailsDialog, ReviewDialog, ConflictDialog, ProgressView, ResultView, QuarantineView, Details, InsideRow, ReviewRow, WorkRow, SkippedRow, QuarantineEntry, Conflict } from "removal.slint";
 import { AppsView, UninstallDialog, UninstallingView, EndingView, AppRow, Ask, Ending } from "apps.slint";
 export { AppRow, Ask, Ending }
-export { Ui, P, Pick, Rec, RecordedApp, RecordedItem, Details, InsideRow, ReviewRow, WorkRow, SkippedRow, QuarantineEntry, Conflict }
+export { Ui, P, Busy, BusyButton, Pick, Rec, RecordedApp, RecordedItem, Details, InsideRow, ReviewRow, WorkRow, SkippedRow, QuarantineEntry, Conflict }
 import { About, AboutDialogs, News, NewsPart, Remembered } from "about.slint";
 export { About, News, NewsPart, Remembered }
-import { Auto, Recorder, SeesDialog } from "automatic.slint";
+import { Auto, Recorder, AutoDialogs } from "automatic.slint";
 export { Auto, Recorder }
 import { ClosingDialog, OopsDialog, MemoryView } from "life.slint";
 import { Setup, SetupWindow, RemoveDialog } from "setup.slint";
@@ -90,11 +90,20 @@ component RailButton inherits Rectangle {
     in property <int> badge;
     // Something new to see there.
     in property <bool> dot;
+    // What goes on, while it keeps the person on this screen. A ring turns on the tab that
+    // is open, the others can't be pressed, and a screen reader says why.
+    in property <string> busy;
+    property <bool> waits: root.busy != "" && root.on;
+    property <bool> usable: root.busy == "";
     callback clicked();
     accessible-role: tab;
     accessible-label: root.label;
+    accessible-description: root.busy;
+    accessible-enabled: root.usable || root.on;
     accessible-item-selected: root.on;
-    accessible-action-default => { root.clicked(); }
+    accessible-action-default => { if root.usable { root.clicked(); } }
+    opacity: root.usable || root.on ? 1 : 0.45;
+    animate opacity { duration: 150ms; enabled: Ui.motion; }
     width: 80px;
     height: 64px;
     border-radius: 14px;
@@ -108,7 +117,8 @@ component RailButton inherits Rectangle {
             font-family: "Segoe Fluent Icons";
             font-size: 20px;
             horizontal-alignment: center;
-            color: root.on ? root.tone : P.tx2;
+            color: root.waits ? transparent : root.on ? root.tone : P.tx2;
+            if root.waits: Spinner { width: 18px; tint: root.tone; }
         }
         Text {
             text: root.label;
@@ -140,6 +150,7 @@ component RailButton inherits Rectangle {
         background: P.ac;
     }
     ta := TouchArea {
+        enabled: root.usable;
         clicked => { root.clicked(); }
     }
 }
@@ -604,6 +615,11 @@ export component MainWindow inherits Window {
         triggered => { root.pulse = !root.pulse; }
     }
 
+    patience := Patience { busy: Busy.what != ""; }
+    property <bool> busy-shown: patience.shown;
+    changed busy-shown => { Busy.shown = root.busy-shown; }
+    property <string> keeps-here: root.screen == Screen.scanning ? @tr("Scanning…") : Busy.shown ? Busy.what : "";
+
     HorizontalLayout {
         // Side rail
         VerticalLayout {
@@ -618,6 +634,7 @@ export component MainWindow inherits Window {
                     label: @tr("Scan");
                     glyph: "\u{E721}";
                     on: root.screen == Screen.home || root.screen == Screen.scanning || root.screen == Screen.no-memory;
+                    busy: root.keeps-here;
                     clicked => { root.restart(); }
                 }
             }
@@ -628,6 +645,7 @@ export component MainWindow inherits Window {
                     glyph: "\u{E71D}";
                     badge: root.apps-badge;
                     on: root.screen == Screen.apps || root.screen == Screen.uninstalling || root.screen == Screen.uninstalled || (root.of-app && root.on-findings);
+                    busy: root.keeps-here;
                     clicked => { root.show-apps(); }
                 }
             }
@@ -637,6 +655,7 @@ export component MainWindow inherits Window {
                     label: @tr("Leftovers");
                     glyph: "\u{E74D}";
                     on: !root.of-app && root.on-findings;
+                    busy: root.keeps-here;
                     clicked => { root.show-leftovers(); }
                 }
             }
@@ -647,6 +666,7 @@ export component MainWindow inherits Window {
                     glyph: "\u{E7C8}";
                     badge: Rec.fresh;
                     on: root.screen == Screen.record;
+                    busy: root.keeps-here;
                     clicked => { root.show-record(); }
                 }
             }
@@ -658,6 +678,7 @@ export component MainWindow inherits Window {
                     tone: P.qt;
                     badge: root.quarantine-count;
                     on: root.screen == Screen.quarantine;
+                    busy: root.keeps-here;
                     clicked => { root.show-quarantine(); }
                 }
             }
@@ -1159,7 +1180,7 @@ export component MainWindow inherits Window {
 
     AboutDialogs { width: root.width; height: root.height; }
 
-    SeesDialog { width: root.width; height: root.height; }
+    AutoDialogs { width: root.width; height: root.height; }
 
     if root.removing-open: RemoveDialog { width: root.width; height: root.height; }
 
