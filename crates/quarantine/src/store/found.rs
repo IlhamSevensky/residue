@@ -188,7 +188,11 @@ impl Store<'_> {
         let Ok(saved) = self.read_saved(m, item) else {
             return Ok(State::Moved);
         };
-        if self.already_back(&slot, item, &saved) {
+        let is_open = match (&saved, self.ops.capture(&item.target)) {
+            (Saved::RegKey { key }, Ok(Saved::RegKey { key: now })) => key.is_open_in(&now),
+            _ => true,
+        };
+        if is_open && self.already_back(&slot, item, &saved) {
             self.ops.flush(&item.target)?;
             return Ok(State::Restored);
         }

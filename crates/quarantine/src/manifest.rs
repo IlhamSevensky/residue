@@ -242,6 +242,21 @@ impl KeySnapshot {
         })
     }
 
+    /// Whether `now` and what is in both have the permissions that were saved. They come last
+    /// in a restore, so a key can have all its content and still be closed to its app.
+    pub fn is_open_in(&self, now: &KeySnapshot) -> bool {
+        self.sddl
+            .as_ref()
+            .is_none_or(|s| now.sddl.as_ref() == Some(s))
+            && now.keys.iter().all(|k| {
+                let mut same = self
+                    .keys
+                    .iter()
+                    .filter(|s| s.name.eq_ignore_ascii_case(&k.name));
+                same.all(|s| s.is_open_in(k))
+            })
+    }
+
     /// Same content, whatever order Windows lists it in.
     pub fn same_content(&self, other: &KeySnapshot) -> bool {
         self.covers(other) && other.covers(self)

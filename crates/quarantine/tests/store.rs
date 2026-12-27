@@ -38,6 +38,13 @@ impl Drop for Temp {
     }
 }
 
+/// What is still missing.
+#[derive(Clone, Copy)]
+enum Half {
+    Content,
+    Permissions,
+}
+
 /// `C:\a\b` lives at `<disk>/a/b`.
 struct Fake {
     disk: PathBuf,
@@ -47,7 +54,7 @@ struct Fake {
     /// Remove only part of the next key, then stop as a crash would.
     half_key: Cell<bool>,
     /// The same when a key comes back.
-    half_back: Cell<bool>,
+    half_back: Cell<Option<Half>>,
     /// Bytes the drive still has room for.
     room: Cell<Option<usize>>,
     /// Until when another program holds every record.
@@ -66,7 +73,7 @@ impl Fake {
             values: Default::default(),
             in_use: Cell::new(false),
             half_key: Cell::new(false),
-            half_back: Cell::new(false),
+            half_back: Cell::new(None),
             room: Cell::new(None),
             held_until: Cell::new(None),
             flushed: Default::default(),
@@ -199,11 +206,13 @@ impl Ops for Fake {
             (Target::RegKey { key, .. }, Saved::RegKey { key: k }) => {
                 let mut k = k.clone();
                 let half = self.half_back.take();
-                if half {
-                    k.keys.clear();
+                match half {
+                    Some(Half::Content) => k.keys.clear(),
+                    Some(Half::Permissions) => k.sddl = Some("D:P(A;;KA;;;BA)".into()),
+                    None => {}
                 }
                 self.keys.borrow_mut().insert(key.clone(), k);
-                assert!(!half, "power cut");
+                assert!(half.is_none(), "power cut");
                 Ok(())
             }
             (_, Saved::RegValue { value }) => {
@@ -691,7 +700,7 @@ fn deleting_is_final_and_finishes_after_a_crash() {
 #[test]
 fn a_restore_cut_at_any_point_can_be_finished() {
     use Step::*;
-    let half = [(None, 0)];
+    let half = [(None, 0), (None, 2)];
     let steps = [RestoreWritten, PutBack, RestoreDone]
         .into_iter()
         .flat_map(|s| (1..=3).map(move |n| (Some(s), n)));
@@ -702,7 +711,11 @@ fn a_restore_cut_at_any_point_can_be_finished() {
         let store = store!(t, &ops, &seals, &guard);
         let before = ops.state();
         let m = store.remove("g", &picked(), &hooks()).unwrap();
-        ops.half_back.set(at.is_none());
+        ops.half_back.set(match (at, nth) {
+            (None, 0) => Some(Half::Content),
+            (None, _) => Some(Half::Permissions),
+            _ => None,
+        });
         let seen = Cell::new(0);
         let step = |s: Step| {
             seen.set(seen.get() + u32::from(Some(s) == at));
@@ -758,7 +771,7 @@ fn a_half_restored_key_never_overwrites_something_else() {
     let guard = |x: &Target| allow.check(x);
     let store = store!(t, &ops, &seals, &guard);
     let m = store.remove("g", &picked()[1..2], &hooks()).unwrap();
-    ops.half_back.set(true);
+    ops.half_back.set(Some(Half::Content));
     let cut = catch_unwind(AssertUnwindSafe(|| store.restore(&m.batch, None, &hooks())));
     assert!(cut.is_err());
     // An app was installed again in the meantime.
