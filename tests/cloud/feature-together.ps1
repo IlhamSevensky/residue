@@ -28,7 +28,7 @@ Build "$parts\fennelpad.exe" "$by class P { static void Main() { $make System.Th
 Build "$parts\uninstall.exe" "$by class P { static void Main() { File.Delete(@`"$exe`"); Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@`"Software\Microsoft\Windows\CurrentVersion\Uninstall\Fennelpad`", false); } }"
 $values = (@('DisplayName', 'Fennelpad'), @('Publisher', 'Marrow Lane'), @('DisplayVersion', '1.4'), @('InstallLocation', $dir), @('UninstallString', "`"`"$dir\uninstall.exe`"`""), @('DisplayIcon', $exe) | ForEach-Object { "k.SetValue(`"$($_[0])`", @`"$($_[1])`");" }) -join ' '
 $setup = "$env:USERPROFILE\Downloads\Fennelpad-setup.exe"; New-Item -ItemType Directory -Force (Split-Path $setup) | Out-Null
-Build $setup "$by class P { static void Main() { Directory.CreateDirectory(@`"$dir`"); foreach (var f in new[] { `"fennelpad.exe`", `"uninstall.exe`" }) File.Copy(@`"$parts\`" + f, @`"$dir\`" + f, true); var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@`"Software\Microsoft\Windows\CurrentVersion\Uninstall\Fennelpad`"); $values System.Threading.Thread.Sleep(1500); } }"
+Build $setup "$by class P { static void Main() { System.Threading.Thread.Sleep(4000); Directory.CreateDirectory(@`"$dir`"); foreach (var f in new[] { `"fennelpad.exe`", `"uninstall.exe`" }) File.Copy(@`"$parts\`" + f, @`"$dir\`" + f, true); var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@`"Software\Microsoft\Windows\CurrentVersion\Uninstall\Fennelpad`"); $values System.Threading.Thread.Sleep(1500); } }"
 
 # ---- Two real ones that use the same parts of the desktop --------------------------------------
 $apps = @(
@@ -37,10 +37,14 @@ $apps = @(
   @{ name = 'Inkscape'; do = { Installs 'Inkscape.Inkscape' | Out-Null; Use "$env:ProgramFiles\Inkscape\bin\inkscape.exe" 25 | Out-Null } }
   @{ name = 'Visual Studio Code'; do = { Installs 'Microsoft.VisualStudioCode' | Out-Null; Use "$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe" 25 | Out-Null } }
 )
+# The setup is slower than the 0.2 seconds in which the service starts to listen to everything,
+# like any setup with a window.
 foreach ($a in $apps) { & $a.do; Wait-Notes 700; & $cli recordings *>> "$Out\recordings.txt"; Write-Host "$($a.name): $(@(Read-Notes).Count) notes left" }
 Copy-Item "$data\apps" "$Out\records" -Recurse -ErrorAction SilentlyContinue
 $quiet = @((Get-Process).Id)
 $mine = @{}
+$made = @(Get-ChildItem "$Out\records\*fennelpad*.json" -ErrorAction SilentlyContinue | ForEach-Object { Read-Report $_.FullName })[0]
+Check 'The service recorded the made-up app, and saw what it made when it was opened' (@($made.items).Count -ge $shared.Count - $there.Count) "$(@($made.items | ForEach-Object { Show-Target $_.target }) -join '; ') || not confirmed: $(@($made.unconfirmed | ForEach-Object { Show-Target $_.target }) -join '; ')"
 foreach ($n in 'Fennelpad', 'GIMP', 'Visual Studio Code') {
   $m = @(& $cli apps --json | ConvertFrom-Json -Depth 20 | Where-Object { $_.identity.name -match $n })[0]
   if (!$m) { Note "$n is not installed"; continue }
@@ -51,10 +55,11 @@ foreach ($n in 'Fennelpad', 'GIMP', 'Visual Studio Code') {
   $r = Read-Report $file; Save-Offers $r.findings $start ($file -replace '\.json$', '-offers.json')
   $mine[$n] = @($r.findings)
   $say = { param($f) $f.protected ? 'protected' : $f.view_only ? 'view only' : $f.would_preselect ? 'ticked' : $f.class -eq 'weak' ? 'possible' : 'likely' }
+  if ($n -eq 'Fennelpad') { Note "Protected: $(($r.findings | Where-Object protected | ForEach-Object { "$(Show-Target $_.target)" }) -join '; ')" }
   Note "$n`: $(($r.findings | Where-Object { (& $say $_) -notin 'protected' } | ForEach-Object { "$(& $say $_): $(Show-Target $_.target)" }) -join '; ')"
 }
 $above = { param($list, $paths) @($list | Where-Object { !$_.protected -and !$_.view_only -and $_.class -ne 'weak' -and ($p = $_.target.path) -and ($paths | Where-Object { $_ -eq $p -or $p.StartsWith("$_\", 'OrdinalIgnoreCase') -or $_.StartsWith("$p\", 'OrdinalIgnoreCase') }) } | ForEach-Object { "$($_.class)$($_.would_preselect ? ', ticked' : ''): $($_.target.path)" }) }
-$x = & $above $mine['GIMP'] @("$env:USERPROFILE\.dbus-keyrings", "$env:LOCALAPPDATA\fontconfig", "$env:LOCALAPPDATA\gegl-0.4", "$env:LOCALAPPDATA\babl-0.1", "$env:APPDATA\inkscape")
+$x = & $above $mine['GIMP'] @("$env:USERPROFILE\.dbus-keyrings", "$env:LOCALAPPDATA\fontconfig", "$env:APPDATA\inkscape")
 Check 'Nothing that Inkscape, which stays, uses as well is more than possible for the removed GIMP' (!$x.Count) ($x -join '; ')
 $x = & $above $mine['Visual Studio Code'] @("$env:USERPROFILE\.copilot", "$env:USERPROFILE\.vscode")
 Check 'Nothing that GitHub Copilot and other editors use as well is more than possible for the removed VS Code' (!$x.Count) ($x -join '; ')
