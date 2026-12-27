@@ -322,11 +322,13 @@ function Press($name, $hold = 60, $pick = { param($a) $a[0] }) {
 function Press-Fixed($name) { Click-At (Await $name)[0] }
 # A switch or a box to tick, not the text of the same name beside it. Returns its state.
 function Switch-It($name) {
-  $x = $null
-  $e = @(Await $name | Where-Object { $_.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$x) })[0]
+  $kind = [System.Windows.Automation.TogglePattern]::Pattern
+  $e = @(Await $name | Where-Object { $_.GetSupportedPatterns() -contains $kind })[0]
   if (!$e) { throw "'$name' is not a switch" }
+  # It can't be pressed while the last press is still being carried out.
+  for ($i = 0; $i -lt 120 -and !$e.Current.IsEnabled; $i++) { Wait 500 }
   Click-At $e
-  "$($x.Current.ToggleState)"
+  "$($e.GetCurrentPattern($kind).Current.ToggleState)"
 }
 # A dialog's own Close button, not the X in the title bar, which has the same name.
 function Close-Dialog($name = 'Close') {

@@ -58,6 +58,7 @@ Check 'Switched off in Settings, the service is gone' (!(Recorder)) (Recorder)
 Switch-It 'Record new apps automatically' | Out-Null
 for ($i = 0; $i -lt 60 -and (Recorder) -ne 'Running'; $i++) { Wait 500 }
 Wait 1500; Shot '3-settings-on'
+Note "Settings says: $((Names | Where-Object { $_ -match 'service|recorder|setups' }) -join ' | ')"
 Check 'Switched on again, it runs' ((Recorder) -eq 'Running') (Recorder)
 Close-Dialog; Press-Fixed 'Record'; Wait 1000; Shot '3-record'
 Check 'The Record screen says so' ([bool](All 'Recording new apps automatically').Count)
