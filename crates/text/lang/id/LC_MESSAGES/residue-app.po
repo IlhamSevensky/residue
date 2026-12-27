@@ -1027,6 +1027,7 @@ msgid "{0} is updated"
 msgstr "{0} sudah diperbarui"
 
 #: app/ui/setup.slint
+#: scan/src/unclaimed/alive/who.rs
 #: scan/src/unclaimed/alive.rs
 msgid "{0} is installed"
 msgstr "{0} sudah terinstal"
@@ -2812,6 +2813,10 @@ msgid "Still here after {0} was uninstalled"
 msgstr "Masih ada setelah {0} di-uninstal"
 
 #: scan/src/review.rs
+msgid "Settings and data of {0}, which another app may use too. Keep it if you aren't sure."
+msgstr "Pengaturan dan data {0}, yang mungkin dipakai aplikasi lain juga. Simpan saja kalau tidak yakin."
+
+#: scan/src/review.rs
 msgid "Its name begins with that of the app or one of its programs"
 msgstr "Namanya diawali nama aplikasi atau salah satu programnya"
 
@@ -2888,9 +2893,23 @@ msgid "Registry settings"
 msgstr "Pengaturan registry"
 
 #. translate {0}
+#: scan/src/unclaimed/alive/who.rs
 #: scan/src/unclaimed/alive.rs
 msgid "There is {0}"
 msgstr "Ada {0}"
+
+#: scan/src/unclaimed/alive/who.rs
+msgid "{0} is installed too. It has a similar name and the same maker, so it may use this as well"
+msgstr "{0} juga terinstal. Namanya mirip dan pembuatnya sama, jadi mungkin ikut memakai ini"
+
+#: scan/src/unclaimed/alive/who.rs
+msgid "{0} is installed too. It has a similar name, so it may use this as well"
+msgstr "{0} juga terinstal. Namanya mirip, jadi mungkin ikut memakai ini"
+
+#. translate {0}
+#: scan/src/unclaimed/alive/who.rs
+msgid "There is also {0}. It has a similar name, so it may use this as well"
+msgstr "Ada juga {0}. Namanya mirip, jadi mungkin ikut memakai ini"
 
 #: scan/src/unclaimed/alive.rs
 msgid "{0} is in Downloads"

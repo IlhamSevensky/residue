@@ -46,6 +46,14 @@ fn sentences_of_other_crates_are_translated() {
             "Ada layanan Zephyr, dan namanya mirip",
         ),
         (
+            "There is also the service Zephyr Sync. It has a similar name, so it may use this as well",
+            "Ada juga layanan Zephyr Sync. Namanya mirip, jadi mungkin ikut memakai ini",
+        ),
+        (
+            "Zephyr Reader is installed too. It has a similar name and the same maker, so it may use this as well",
+            "Zephyr Reader juga terinstal. Namanya mirip dan pembuatnya sama, jadi mungkin ikut memakai ini",
+        ),
+        (
             "Protected: Used by Zephyr, which has the same maker.",
             "Dilindungi: Dipakai Zephyr, dari pembuat yang sama.",
         ),

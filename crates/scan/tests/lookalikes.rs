@@ -248,12 +248,24 @@ fn zephyrnote(with_reader: bool) -> Pc {
 
 #[test]
 fn a_shorter_and_a_longer_name_next_to_it() {
-    // With both neighbours, the one with the longer name still says that a folder with
-    // the shorter part of its name may be its own.
+    // With both neighbours, the one with the longer name may use a folder with the shorter
+    // part of its name too: same maker, and an app can keep its data in two places. So the
+    // person decides, and is told why.
     let mut pc = zephyrnote(true);
-    let [(review, _), (scan, _)] = after(&mut pc, "Zephyrnote", "zephyrnote.exe");
-    assert!(!has(&review, &format!(r"{ROAMING}\Zephyrnote")));
-    assert!(!has(&scan, &format!(r"{ROAMING}\Zephyrnote")));
+    let [(review, all), (scan, _)] = after(&mut pc, "Zephyrnote", "zephyrnote.exe");
+    for folder in [
+        format!(r"{ROAMING}\Zephyrnote"),
+        format!(r"{ROAMING}\Quillmark Labs\Zephyrnote"),
+        format!(r"{LOCAL}\zephyrnote-updater"),
+    ] {
+        let f = all.iter().find(|f| f.target.display() == folder).unwrap();
+        assert_eq!((&f.protected, f.class), (&None, EvidenceClass::Weak));
+        let mut why = f.evidence.iter();
+        assert!(why.any(|e| e.detail
+            == "Zephyrnote Reader is installed too. It has a similar name and the same maker, \
+                so it may use this as well"));
+        assert!(!has(&scan, &folder));
+    }
     // But not for the folder that Zephyrnote was installed in, by its own entry: the
     // others are known to be elsewhere. It doesn't start selected.
     let home = format!(r"{PF}\Zephyrnote");
@@ -575,4 +587,69 @@ fn a_folder_and_what_is_in_it_are_one_line() {
     let [(review, _), _] = after(&mut pc, "Zephyrnote", "zephyrnote.exe");
     assert!(has(&review, &up), "{review:#?}");
     assert!(!has(&review, &app));
+}
+
+/// How much another app's name says depends on whether that app can be what uses the folder.
+#[test]
+fn who_else_may_use_a_folder_with_the_name_of_the_app() {
+    let folder = format!(r"{ROAMING}\Zephyrnote");
+    let answer = |around: &dyn Fn(&mut Pc)| {
+        let mut pc = Pc::new();
+        pc.installed("Zephyrnote", "Quillmark Labs", "zephyrnote.exe")
+            .folder(&folder);
+        around(&mut pc);
+        let [(_, review), _] = after(&mut pc, "Zephyrnote", "zephyrnote.exe");
+        let f = review.iter().find(|f| f.target.display() == folder);
+        let f = f.expect("shown");
+        (f.protected.is_some(), f.class)
+    };
+    let (held, likely, possible) = (true, EvidenceClass::Strong, EvidenceClass::Weak);
+    assert_eq!(answer(&|_| ()), (!held, likely));
+    // Of another maker, and it keeps its data in a folder of its own.
+    let other = |pc: &mut Pc| {
+        pc.installed("Zephyrnote Player", "Northfold Software", "zplayer.exe");
+    };
+    assert_eq!(
+        answer(&|pc| {
+            other(pc);
+            pc.folder(&format!(r"{LOCAL}\Zephyrnote Player"));
+        }),
+        (!held, likely)
+    );
+    // Where it keeps its data isn't known.
+    assert_eq!(answer(&other), (!held, possible));
+    // The same maker, and no folder of its own: this can be the one that it uses.
+    let reader = |pc: &mut Pc| {
+        pc.installed("Zephyrnote Reader", "Quillmark Labs", "zreader.exe");
+    };
+    assert_eq!(answer(&reader).0, held);
+    assert_eq!(
+        answer(&|pc| {
+            reader(pc);
+            pc.settings("Zephyrnote Reader");
+        }),
+        (!held, possible)
+    );
+    // It is installed inside, whatever it is called.
+    assert_eq!(
+        answer(&|pc| {
+            other(pc);
+            pc.f.uninstall.last_mut().unwrap().install_location = format!(r"{folder}\player");
+        })
+        .0,
+        held
+    );
+    // A portable program with that name, which says nothing about its maker, or a maker.
+    let portable = |maker: Option<&str>| {
+        answer(&|pc| {
+            let exe = r"C:\Portable\Notes\zephyrnote.exe";
+            pc.program(exe);
+            pc.f.remembered = vec![exe.into()];
+            let named = maker.map(|m| (exe.to_lowercase(), m.to_string()));
+            pc.f.makers.extend(named);
+        })
+    };
+    assert_eq!(portable(None).0, held);
+    assert_eq!(portable(Some("Quillmark Labs")).0, held);
+    assert_eq!(portable(Some("Mossgate Tools")), (!held, possible));
 }

@@ -8,9 +8,9 @@ use residue_core::system::*;
 use residue_core::*;
 
 use super::programs::starters;
-use super::sharing::users_of;
+use super::sharing::{user_of, users_of};
 use super::{entry_id, uninstall_target};
-use crate::unclaimed::{alive, is_system_dir, key, left_alone_by_name, program_names, roots};
+use crate::unclaimed::{alive, is_system_dir, key, left_alone_by_name, program_names, roots, User};
 use crate::{Inventory, Scan, ScanConfig};
 
 /// The folder the app is installed in, when that is sure enough to call its own.
@@ -201,8 +201,16 @@ pub fn record_app(view: &dyn SystemView, config: &ScanConfig, app: &InstalledApp
     s.inv.forget(&look_past, &[]);
     s.without = Some(&look_past);
     let others = alive(&s);
-    for i in &mut rec.items {
-        i.used_by = users_of(&others, i);
+    let users: Vec<User> = rec
+        .items
+        .iter()
+        .map(|i| user_of(&s, &others, &look_past, i))
+        .collect();
+    for (i, user) in rec.items.iter_mut().zip(users) {
+        i.used_by = match user {
+            User::Is(claim) => vec![users_of(&claim)],
+            _ => vec![],
+        };
     }
     rec
 }

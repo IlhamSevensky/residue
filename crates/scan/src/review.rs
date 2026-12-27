@@ -9,9 +9,9 @@ use residue_core::*;
 
 use crate::apps::{
     any_installed, empty_menu_folders, empty_parents, guests, is_settings, list, only_begins_like,
-    programs_of, shared_by_name, similar_to, why_used,
+    programs_of, shared_by_name, user_of, why_used,
 };
-use crate::unclaimed::{alive, doubt, still_used};
+use crate::unclaimed::{alive, doubt, still_used, User};
 use crate::{Inventory, Scan, ScanConfig};
 
 /// Findings for an app that is gone, or that is removed without its uninstaller.
@@ -398,12 +398,19 @@ fn finding(
             ),
         );
     }
-    let used = why_used(others, i);
-    // Told apart by its name alone, so the person decides.
-    let similar = similar_to(others, i).filter(|_| used.is_none());
-    let class = match similar {
-        Some(_) if class == EvidenceClass::Proof => EvidenceClass::Strong,
-        _ => class,
+    let (used, similar, class, verdict) = match user_of(s, others, rec, i) {
+        User::Is(claim) => (Some(why_used(&claim)), None, class, verdict),
+        User::May(e) => {
+            let verdict = format!(
+                "Settings and data of {app}, which another app may use too. Keep it if you aren't sure."
+            );
+            (None, Some(e), EvidenceClass::Weak, verdict)
+        }
+        // Told apart by its name alone, so the person decides.
+        User::Nobody(Some(e)) if class == EvidenceClass::Proof => {
+            (None, Some(e), EvidenceClass::Strong, verdict)
+        }
+        User::Nobody(e) => (None, e, class, verdict),
     };
     evidence.extend(similar);
     let (class, verdict) = if only_begins_like(rec, i) {

@@ -16,6 +16,10 @@ use residue_core::*;
 
 use crate::Scan;
 
+mod who;
+
+pub(crate) use who::{Left, User};
+
 /// Data and cache folders named after something other than the program that
 /// uses them, with their owners. Claimed while an owner is on PATH or
 /// installed (by name), or an environment variable is named after the folder
@@ -65,6 +69,8 @@ pub(crate) struct Alive {
     ran: Vec<(String, String)>,
     /// Programs that something here starts, by full path, and whose they are.
     programs: Vec<(String, Holder)>,
+    /// The maker of each installed app, as [`key`] writes it.
+    makers: HashMap<String, String>,
 }
 
 /// Who a name or a folder in the inventory comes from.
@@ -189,6 +195,10 @@ impl Alive {
     /// the same words. That holds nothing, and is worth telling.
     pub(crate) fn similar(&self, names: &[&str]) -> Option<Evidence> {
         let names: Vec<Name> = names.iter().map(|n| Name::of(n)).collect();
+        self.similar_to(&names)
+    }
+
+    fn similar_to(&self, names: &[Name]) -> Option<Evidence> {
         let close = |n: &Name| {
             let near = |m: &Name| n.key().len().min(m.key().len()) >= 4;
             names
@@ -238,62 +248,30 @@ impl Alive {
             || named.any(|(n, by)| is_app(by) && holds(n, &me) && !me.says_more_than(n)))
     }
 
-    /// For the folder that an app's own entry says it was installed in: what else has
-    /// such a name, when all of it is known to be somewhere else. Then the name alone
-    /// doesn't hold the folder.
-    pub(crate) fn named_elsewhere(&self, path: &str, name: &str) -> Option<Evidence> {
-        let path = normalize(path);
-        self.known_to_be(
-            name,
-            // An app around this folder may use what is in it. Program Files, which
-            // variables name, is around all of them.
-            &|a, by| is_within(a, &path) || (matches!(by, Holder::App(_)) && is_within(&path, a)),
-            &|_| true,
-        )
-    }
-
-    /// The same for a folder among others that each belong to one app, such as the games
-    /// in Steam's library: what has such a name has its own folder next to this one.
+    /// For a folder among others that each belong to one app, such as the games in Steam's
+    /// library: what has a similar name, when all of it has its own folder next to this
+    /// one. Then the name alone doesn't hold the folder.
     pub(super) fn named_next_to(&self, path: &str, name: &str) -> Option<Evidence> {
         let path = normalize(path);
         let up = parent(&path)?;
-        self.known_to_be(name, &|a, _| is_within(a, &path), &|a| {
-            parent(a).is_some_and(|p| p == up)
-        })
-    }
-
-    /// What is called something like `name`, when nothing is `near` and all of it has a
-    /// folder in the right `place`.
-    fn known_to_be(
-        &self,
-        name: &str,
-        near: &dyn Fn(&str, &Holder) -> bool,
-        place: &dyn Fn(&str) -> bool,
-    ) -> Option<Evidence> {
         let (k, me) = (key(name), Name::of(name));
         if k.len() < 3
             || self.exact.contains_key(&k)
             || self.recorded.iter().any(|(n, _)| *n == k)
-            || self.paths.iter().any(|(a, by)| near(a, by))
+            || self.paths.iter().any(|(a, _)| is_within(a, &path))
         {
             return None;
         }
-        // An app's maker is where the app is.
-        let who = |by: &Holder| match by {
-            Holder::Maker(app) => Holder::App(app.clone()),
-            by => by.clone(),
-        };
-        let has_place = |by: &Holder| {
+        let is_next_to = |by: &Holder| {
             let mut all = self.paths.iter();
-            all.any(|(a, b)| who(b) == who(by) && place(a))
+            all.any(|(a, b)| b.is_with(by) && parent(a).is_some_and(|p| p == up))
         };
         let named = self.names.iter().filter(|(n, _)| holds(n, &me));
         let all: Vec<&Holder> = named.map(|(_, by)| by).collect();
-        let first = all.first().filter(|_| all.iter().all(|by| has_place(by)))?;
-        Some(similar_name(&match first {
-            Holder::App(a) | Holder::Maker(a) => format!("{a} is installed"),
-            Holder::Thing(what) => format!("There is {what}"),
-        }))
+        let first = all
+            .first()
+            .filter(|_| all.iter().all(|by| is_next_to(by)))?;
+        Some(similar_name(&who::is_here(first)))
     }
 
     /// The installed app whose folder this program is in.
@@ -475,6 +453,8 @@ pub(crate) fn alive(s: &Scan) -> Alive {
             }
             // A publisher name says the vendor is still here, not which app.
             let maker = Holder::Maker(shown.clone());
+            a.makers
+                .insert(shown.clone(), key(&clean_publisher(&e.publisher)));
             a.name(&clean_publisher(&e.publisher), &maker);
             a.path(&e.install_location, &owner);
             file_of(&mut a, &e.uninstall_string, &owner);

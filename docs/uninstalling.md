@@ -72,14 +72,37 @@ share is protected.
 | The empty Start menu folder that its shortcuts were in | Safe to remove | Yes |
 | Single files, settings for everyone (`HKLM`), folders outside the usual places | View only | Never |
 | Anything another installed app uses | Protected, with that app's name | Never |
-| Folders and settings with the name of a maker that another installed app has too | Protected, with that app's name | Never |
+| Folders and settings that an app or program with a similar name may use too | Possible leftovers, with that name | Never |
+| The folder or settings key with the maker's own name, while another app of that maker is installed | Protected, with that app's name | Never |
 | Tasks and services Residue could not restore | View only | Never |
 | Another app that the same setup installed, with its services, tasks and folders | Protected while that app is installed | Never |
 | What starts a program in a folder that stays | Protected | Never |
 | Names that many apps share: link types such as `mailto` or `tel`, `SquirrelTemp` | Protected | Never |
 
 A folder also stays while a service, scheduled task, shortcut, startup entry or running
-program uses it or has its name, and the reason says which one.
+program has its files in it, and the reason says which one.
+
+### Similar names
+
+The app is known to have had these folders and settings, so another name that is alike
+isn't enough to keep them. Residue asks whether the other one can be what uses them:
+
+| What has a similar name | The app's folder |
+|---|---|
+| Something with exactly that name, such as a portable copy | Protected |
+| An app of the same maker that has no folder or settings of its own | Protected |
+| An app of the same maker that has | Possible leftover |
+| An app of another maker whose own folder or settings aren't found | Possible leftover |
+| An app of another maker that has them | Likely leftover |
+| A portable program or a service with that name, whose file names another maker | Possible leftover |
+| The same, whose file names the same maker or none | Protected |
+| A service, task or shortcut that only starts an installed app with another name | Likely leftover |
+
+The folder that the app's own entry says it was installed in is only held by a name while
+nobody knows where the other app is. "zephyrnote-updater" is treated like "Zephyrnote".
+
+A maker's folder with the app's folder in it is one line. It is as sure as the least sure
+thing in it, and stays when something in it stays.
 
 The review also lists components, file types and Explorer menu entries that start a program
 or DLL in the app's own folder, once that is gone. They are **Likely leftovers**, never
