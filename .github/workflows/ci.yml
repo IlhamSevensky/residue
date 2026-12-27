@@ -39,8 +39,16 @@ jobs:
       - run: cargo test -p residue-core -p residue-scan -p residue-quarantine -p residue-removal -p residue-record -p residue-text --locked
 
   windows:
-    name: Tests (Windows)
+    name: Tests of the ${{ matrix.name }} (Windows)
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: parts, crates: '--workspace --exclude residue-app' }
+          # On a machine of its own: Windows remembers the programs whose window was
+          # open, and a scan takes those for apps that are still used.
+          - { name: app, crates: '-p residue-app' }
     env:
       RESIDUE_PLANT_TESTS: '1'
       # Staging build: "Residue Staging", version 0.x.y-staging+<commit>, own data folder.
@@ -53,11 +61,11 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --exclude residue-app --locked --no-fail-fast
-      # Last: Windows remembers the programs whose window was open, and a scan takes
-      # those for apps that are still used.
-      - run: cargo test -p residue-app --locked --no-fail-fast
+        with:
+          key: ${{ matrix.name }}
+      - if: matrix.name == 'parts'
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test ${{ matrix.crates }} --locked --no-fail-fast
 
   build:
     name: Build (Windows)
