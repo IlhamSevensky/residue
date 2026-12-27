@@ -119,7 +119,7 @@ fn a_service_records_what_nobody_told_it_about() {
     println!("switched on in {:?}", start.elapsed());
     let name = Channel::current().service_name();
     let folder = recorder::notes().unwrap();
-    let profile = env("SystemDrive").join(r"\Users").join(name);
+    let profile = env("PUBLIC").with_file_name(name);
     let had_profile = profile.exists();
     powershell(&format!(
         "sc.exe qc {name}; sc.exe qprivs {name}; sc.exe qsidtype {name}; sc.exe qfailure {name}; sc.exe qdescription {name}; icacls '{}'",
