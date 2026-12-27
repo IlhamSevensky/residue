@@ -70,8 +70,12 @@ foreach ($a in $gone) {
   foreach ($f in $offer) { $was[(Show-Target $f.target)] = Get-Print $f.target }
   Say "$($a.name): what it left" "$($offer.Count) of its items can go. Folders are looked at before they are selected." 2000
   # Here every item has a card of its own that shows its path.
-  foreach ($f in $offer) {
-    $path = Show-Target $f.target
+  # All file extensions share one card, which says which app opened them.
+  $ext = @($offer | Where-Object { $_.target.kind -eq 'reg_key' -and $_.target.key -match '\\Classes\\\.[^\\]+$' })
+  if ($ext.Count -gt 1) { Tick-Near "Only $($id.name) opened these files" } else { $ext = @() }
+  foreach ($f in $offer | Where-Object { $_ -notin $ext }) {
+    # As the window writes it.
+    $path = (Show-Target $f.target) -replace ' > ', ' : ' -replace ' \(32-bit\)$', ''
     if ($f.target.kind -eq 'folder' -and $f.class -ne 'proof') {
       Press-Near $path 'View details'
       Await 'Select for removal' | Out-Null

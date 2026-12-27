@@ -321,7 +321,7 @@ try {
 
   # The same question for every key and value, also those only Windows writes: for the
   # comparison with and without a recording, not a check.
-  $new = [Every]::New((Read-Everything), $every0)
+  $new = [Every]::Since((Read-Everything), $every0)
   $about = @($new | Where-Object { $_ -notmatch 'Residue' -and ((Mine $_) -or ($_ -like 'HKEY*' -and $_ -like '* > *' -and (Mine (Says $_)))) })
   $row.all_left = @([Every]::Outer([string[]]$about) | Sort-Object)
   $at = @($offer | ForEach-Object { Places-Of $_.target })

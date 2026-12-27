@@ -55,7 +55,7 @@ public static class Every {
     foreach (var l in all) foreach (var s in l) set.Add(s);
     return set;
   }
-  public static string[] New(HashSet<string> now, HashSet<string> old) { return now.Where(x => !old.Contains(x)).ToArray(); }
+  public static string[] Since(HashSet<string> now, HashSet<string> old) { return now.Where(x => !old.Contains(x)).ToArray(); }
   // Those that are in one of these folders or keys.
   public static string[] Under(string[] all, string[] places) {
     return all.Where(x => places.Any(p => x.StartsWith(p + "\\", StringComparison.OrdinalIgnoreCase) || x.StartsWith(p + " > ", StringComparison.OrdinalIgnoreCase))).ToArray();

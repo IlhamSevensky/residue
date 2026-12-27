@@ -19,7 +19,7 @@ foreach ($id in $ids) {
   $ran = $exe ? (Use $exe) : 0
   $made = @((& $apps) | Where-Object { $_.identity.id -notin $had })
   $now = Read-Everything
-  foreach ($p in [Every]::New($now, $snap)) { if ($p -notmatch 'Residue') { $owner[$p] = $id } }
+  foreach ($p in [Every]::Since($now, $snap)) { if ($p -notmatch 'Residue') { $owner[$p] = $id } }
   $snap = $now
   $there += [pscustomobject]@{ id = $id; exe = $exe; ran = $ran; made = $made }
   Write-Host "$id`: $($made.identity.name -join ', '); started $exe, $ran programs"
