@@ -169,6 +169,7 @@ pub fn kind_label(f: &Finding) -> &'static str {
         Some(Trace::Compatibility) => return "Compatibility settings",
         Some(Trace::ShownName) => return "Program name",
         Some(Trace::EventSource) => return "Event log source",
+        Some(Trace::Extension) => return "File extension",
         Some(Trace::DefaultApp) => return "Default apps entry",
         Some(Trace::CrashReports | Trace::NetworkTrace) => return "Windows settings",
         Some(Trace::SettingsForAll) | None => {}

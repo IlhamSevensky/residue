@@ -111,6 +111,7 @@ mod timed {
             value_exists(hive: Hive, key: &str, name: &str) -> Option<bool>;
             key_texts(hive: Hive, key: &str) -> Option<Vec<String>>;
             named_files() -> Answer<NamedFiles>;
+            extensions() -> Answer<ExtensionEntry>;
             registered_apps() -> Answer<RegisteredApp>;
             program_maker(path: &str) -> Option<String>;
             msi_product_codes() -> Result<Vec<String>, SourceError>;

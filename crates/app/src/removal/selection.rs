@@ -10,6 +10,7 @@ use slint::{ComponentHandle, SharedString};
 use super::quarantine::show_quarantine;
 use super::{ignore_list, with, Left, State};
 use crate::desk::desk;
+use crate::fold;
 use crate::results::{show_left_items, show_report};
 use crate::ui::list;
 use crate::{MainWindow, Pick};
@@ -34,11 +35,11 @@ pub fn can_still_move(left: &Left) -> usize {
     let (desk, ignored) = (desk(), ignore_list());
     let findings = &left.report.findings;
     with(|s| {
-        findings
+        let open = findings
             .iter()
             .filter(|f| !hidden(s, ignored.as_ref(), &f.target))
-            .filter(|f| desk.blocked(f, Some(&left.record)).is_none())
-            .count()
+            .filter(|f| desk.blocked(f, Some(&left.record)).is_none());
+        fold::count(open.map(|f| &f.target))
     })
 }
 
@@ -294,10 +295,9 @@ pub(super) fn show_selection(app: &MainWindow) {
             },
         )));
         let mine = (0..n).filter(|&i| on(i));
-        mine.flat_map(|i| picks_of(s, &s.shown[i]))
-            .fold((0usize, 0u64), |(c, b), p| {
-                (c + 1, b + p.size_bytes.unwrap_or(0))
-            })
+        let mine: Vec<Picked> = mine.flat_map(|i| picks_of(s, &s.shown[i])).collect();
+        let bytes: u64 = mine.iter().filter_map(|p| p.size_bytes).sum();
+        (fold::count(mine.iter().map(|p| &p.target)), bytes)
     });
     let items = trn!(count, "{n} item", "{n} items");
     app.set_can_review(count > 0);

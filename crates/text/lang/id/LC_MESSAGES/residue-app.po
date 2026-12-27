@@ -1436,6 +1436,19 @@ msgstr "Catatannya diubah di luar Residue."
 msgid "Stopped before this item."
 msgstr "Berhenti sebelum item ini."
 
+#: app/src/fold.rs
+msgid "{n} file extension"
+msgid_plural "{n} file extensions"
+msgstr[0] "{n} ekstensi file"
+
+#: app/src/fold.rs
+msgid "Only {0} opened these files"
+msgstr "Hanya dibuka oleh {0}"
+
+#: app/src/fold.rs
+msgid "No other app opens these files, and Windows doesn't know them by itself. Your files with these extensions stay where they are."
+msgstr "Tidak ada aplikasi lain yang membuka file seperti ini, dan Windows sendiri tidak mengenalinya. File Anda dengan ekstensi ini tetap di tempatnya."
+
 #: app/src/life.rs
 msgid "Something went wrong inside Residue. A report was saved on this PC only."
 msgstr "Terjadi kesalahan di dalam Residue. Laporannya disimpan di PC ini saja."
@@ -2498,6 +2511,10 @@ msgid "Names {0}, which belongs to the app"
 msgstr "Menyebut {0}, bagian dari aplikasinya"
 
 #: scan/src/apps/traces.rs
+msgid "Only {0} opens it, a file type of the app"
+msgstr "Hanya dibuka oleh {0}, jenis file dari aplikasinya"
+
+#: scan/src/apps/traces.rs
 msgid "Is named after {0}, a program of the app"
 msgstr "Dinamai menurut {0}, program dari aplikasinya"
 
@@ -2532,6 +2549,10 @@ msgstr "Tempat Windows menyimpan laporan crash {0}."
 #: scan/src/apps/traces.rs
 msgid "Settings that Windows made to trace the network use of {0}."
 msgstr "Pengaturan yang dibuat Windows untuk melacak pemakaian jaringan {0}."
+
+#: scan/src/apps/traces.rs
+msgid "File extension that only {0} opened."
+msgstr "Ekstensi file yang hanya dibuka oleh {0}."
 
 #: scan/src/apps/traces.rs
 msgid "Lists {0} as a choice in Default apps."
@@ -2954,6 +2975,10 @@ msgstr "Nama program"
 #: scan/src/summary.rs
 msgid "Event log source"
 msgstr "Sumber log peristiwa"
+
+#: scan/src/summary.rs
+msgid "File extension"
+msgstr "Ekstensi file"
 
 #: scan/src/summary.rs
 msgid "Default apps entry"

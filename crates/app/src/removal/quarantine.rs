@@ -17,6 +17,7 @@ use super::moving::kind_of;
 use super::selection::{cut_text, refresh};
 use super::with;
 use crate::desk::{desk, Desk, Kept, Trouble};
+use crate::fold;
 use crate::ui::{list, place, said};
 use crate::{
     life, win, Busy, BusyButton, Conflict, MainWindow, QuarantineEntry, QuarantineItem, Screen,
@@ -102,12 +103,38 @@ fn entry_row(desk: &dyn Desk, e: &Entry) -> QuarantineEntry {
                 .iter()
                 .any(|i| i.state.held() && desk.asks_for_admin(&i.target))
         }),
-        items: list(r.held().map(|(_, i)| QuarantineItem {
-            app: i.app.clone().into(),
-            kind: show(kind_of(&i.target)).into(),
-            path: place(&i.target).into(),
-            size: i.size_bytes.map(size_of).unwrap_or_default().into(),
+        items: list(lines_of(r).iter().map(|line| {
+            let i = line[0].1;
+            let folded = fold::words(line.iter().map(|(_, i)| &i.target));
+            let (kind, path) =
+                folded.unwrap_or_else(|| (show(kind_of(&i.target)), place(&i.target)));
+            QuarantineItem {
+                app: i.app.clone().into(),
+                kind: kind.into(),
+                path: path.into(),
+                size: i.size_bytes.map(size_of).unwrap_or_default().into(),
+            }
         })),
+    }
+}
+
+/// What is held of a removal, line by line.
+fn lines_of(r: &Removal) -> Vec<Vec<(Scope, &residue_removal::Item)>> {
+    let held: Vec<_> = r.held().collect();
+    fold::lines(&held, |(_, i)| &i.target, |a, b| a.1.app == b.1.app)
+        .into_iter()
+        .map(|line| line.into_iter().map(|n| held[n]).collect())
+        .collect()
+}
+
+/// Puts back what one line of a removal stands for.
+pub(super) fn restore_line(app: &MainWindow, r: Removal, line: usize) {
+    let of_line = |l: &Vec<(Scope, &residue_removal::Item)>| -> Vec<(Scope, u32)> {
+        l.iter().map(|(s, i)| (*s, i.n)).collect()
+    };
+    let which = lines_of(&r).get(line).map(of_line);
+    if which.is_some() {
+        restore(app, r, which);
     }
 }
 
@@ -119,7 +146,7 @@ pub(super) fn show_quarantine(app: &MainWindow, desk: &dyn Desk, entries: &[Entr
         })
     };
     let bytes: u64 = removals().map(Removal::held_bytes).sum();
-    let count: usize = removals().map(|r| r.held().count()).sum();
+    let count: usize = removals().map(|r| lines_of(r).len()).sum();
     app.set_quarantine_count(count as i32);
     app.set_quarantine_total(
         match (entries.len(), bytes) {
@@ -231,19 +258,24 @@ pub(super) fn run<T: Send + 'static>(
 
 pub(super) fn restore(app: &MainWindow, r: Removal, which: Option<Vec<(Scope, u32)>>) {
     let mine = r.clone();
-    let count = which.as_ref().map_or(r.held().count(), Vec::len);
-    let only = which
-        .as_ref()
-        .filter(|w| w.len() == 1)
-        .and_then(|w| r.held().find(|(s, i)| (*s, i.n) == w[0]))
-        .map(|(_, i)| i.app.clone());
+    let all = which.as_ref().map_or(r.held().count(), Vec::len);
+    // The lines that are asked for, by their place in the list.
+    let asked_for = |(s, i): &(Scope, &residue_removal::Item)| {
+        which.as_ref().is_none_or(|w| w.contains(&(*s, i.n)))
+    };
+    let of_r = lines_of(&r);
+    let lines: Vec<(usize, String)> = of_r
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| l.iter().any(asked_for))
+        .map(|(n, l)| (n, l[0].1.app.clone()))
+        .collect();
+    let count = lines.len();
+    let line = lines.first().filter(|_| which.is_some() && count == 1);
+    let (item, only) = (line.map(|l| l.0), line.map(|l| l.1.clone()));
     let entry = with(|s| {
         let is_it = |e: &Entry| matches!(e, Entry::Removal(o) if o.group == r.group);
         s.entries.iter().position(is_it)
-    });
-    let item = which.as_ref().filter(|w| w.len() == 1).and_then(|w| {
-        let mut held = r.held();
-        held.position(|(s, i)| (s, i.n) == w[0])
     });
     let asked = Asked {
         entry: entry.map_or(-1, |e| e as i32),
@@ -256,7 +288,7 @@ pub(super) fn restore(app: &MainWindow, r: Removal, which: Option<Vec<(Scope, u3
     run(
         app,
         Doing::Restoring,
-        count,
+        all,
         asked,
         move |note| desk().restore(&mine, which.as_deref(), note),
         move |app, troubles| {

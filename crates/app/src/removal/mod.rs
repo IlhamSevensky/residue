@@ -31,7 +31,7 @@ use details::{choose_only_cache, view, viewed};
 use moving::{review, start};
 #[cfg(not(windows))]
 pub use quarantine::show_refused;
-use quarantine::{problem, removal_at, restore, run, save_copy};
+use quarantine::{problem, removal_at, restore, restore_line, run, save_copy};
 use selection::{cut_off, picked_now, refresh, select_safe, show_scan, toggle, toggle_card};
 
 /// What one app left behind, for the results screen.
@@ -285,10 +285,7 @@ pub fn connect(app: &MainWindow) {
     });
     on!(app, app.on_restore_item, |app, e, n| {
         if let Some(r) = removal_at(e) {
-            let item = r.held().nth(n as usize).map(|(s, i)| (s, i.n));
-            if let Some(item) = item {
-                restore(app, r, Some(vec![item]));
-            }
+            restore_line(app, r, n as usize);
         }
     });
     on!(app, app.on_restore_removal, |app, e| {

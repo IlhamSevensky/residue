@@ -6,6 +6,7 @@ use residue_scan::summary::{initials, kind_label, summarize};
 use residue_text::{bytes as size_of, show, tr, trn};
 use slint::{Color, ModelRc, SharedString};
 
+use crate::fold;
 use crate::removal::Left;
 use crate::ui::{list, place};
 use crate::{AppCard, Column, Item, MainWindow, Section};
@@ -290,27 +291,44 @@ pub fn show_left_items(
     );
     let mut cards = Vec::new();
     let mut behind = Vec::new();
-    for (i, f) in report.findings.iter().enumerate() {
+    let alike = |a: &Finding, b: &Finding| {
+        let stays = |f: &Finding| (f.protected.clone(), f.view_only.clone());
+        a.class == b.class && stays(a) == stays(b)
+    };
+    for line in fold::lines(&report.findings, |f| &f.target, alike) {
+        let i = line[0];
+        let f = &report.findings[i];
+        let folded = fold::words(line.iter().map(|&i| &report.findings[i].target));
         let lvl = match &f.protected {
             Some(_) => 3,
             None if f.view_only.is_some() => 4,
             None => level(f.class),
         };
-        let title = item_name(f);
+        let (title, path) = match folded.clone() {
+            Some((title, names)) => (title, names),
+            None => (item_name(f), place(&f.target)),
+        };
         let size: SharedString = f.size_bytes.map(size_of).unwrap_or_default().into();
         cards.push(AppCard {
-            id: i as i32,
-            ini: initials(&title).into(),
+            id: behind.len() as i32,
+            ini: match folded {
+                Some(_) => SharedString::from(".*"),
+                None => initials(&title).into(),
+            },
             tint: tint(&title),
             app: title.into(),
-            sub: place(&f.target).into(),
+            sub: match folded {
+                Some(_) => fold::only(name).into(),
+                None => path.clone().into(),
+            },
             size: size.clone(),
             level: lvl,
             items: list([Item {
                 kind: show(kind_label(f)).into(),
-                path: place(&f.target).into(),
+                path: path.into(),
                 reason: match &f.protected {
                     Some(why) => format!("{}.", show(why)),
+                    None if folded.is_some() => fold::why(),
                     None => reasons(f),
                 }
                 .into(),
@@ -328,7 +346,7 @@ pub fn show_left_items(
         behind.push(if f.protected.is_some() || f.view_only.is_some() {
             Vec::new()
         } else {
-            vec![i]
+            line
         });
     }
     let of =
@@ -407,11 +425,7 @@ pub fn show_left_items(
         false => format!(" {}", tr!("left")).into(),
     });
     app.set_freed_share(removed as f32 / then.max(1) as f32);
-    let open = report
-        .findings
-        .iter()
-        .filter(|f| f.protected.is_none() && f.view_only.is_none())
-        .count();
+    let open = behind.iter().filter(|line| !line.is_empty()).count();
     app.set_counts(
         match open {
             0 => tr!("Nothing else can be removed here."),

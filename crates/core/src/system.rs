@@ -283,6 +283,18 @@ pub struct NamedFiles {
     pub files: Vec<String>,
 }
 
+/// One file extension, a key such as `Software\Classes\.zeph`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExtensionEntry {
+    pub hive: Hive,
+    pub view: RegView,
+    pub key: String,
+    /// Every file type it names.
+    pub types: Vec<String>,
+    /// It holds something else too, such as what kind of file it is.
+    pub more: bool,
+}
+
 /// One value under `Software\RegisteredApplications`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegisteredApp {
@@ -407,6 +419,10 @@ pub trait SystemView {
     }
     /// What Windows keeps about programs, with the files it names.
     fn named_files(&self) -> Result<Read<NamedFiles>, SourceError> {
+        Ok(Read::default())
+    }
+    /// File extensions, for everyone and for the current user.
+    fn extensions(&self) -> Result<Read<ExtensionEntry>, SourceError> {
         Ok(Read::default())
     }
     /// The apps in the list for default apps.

@@ -6,9 +6,10 @@
 //! here has a program of that name.
 
 use residue_core::app::*;
+use residue_core::cmdline::CmdTarget;
 use residue_core::names::{clean_app_name, clean_publisher, is_generic_name, Likeness, Name};
 use residue_core::paths::{expand_env, file_name, is_within, normalize, parent};
-use residue_core::protect::{self, Trace, FIREWALL_RULES};
+use residue_core::protect::{self, class_part, ClassPart, Trace, FIREWALL_RULES};
 use residue_core::*;
 
 use crate::unclaimed::{key, Alive};
@@ -75,6 +76,64 @@ fn pointing_into(s: &Scan, homes: &[String]) -> Vec<(Target, String)> {
     out
 }
 
+/// File extensions that only the app's own file types open, with one of those types.
+fn extensions(s: &Scan, homes: &[String], rec: &AppRecord) -> Vec<(Target, String)> {
+    let name = |i: &RecordItem| match &i.target {
+        Target::RegKey { hive, key, .. } => {
+            let k = normalize(key);
+            let of_user =
+                *hive == Hive::CurrentUser && parent(&k).is_some_and(|p| p == r"software\classes");
+            let is_type = class_part(*hive, key) == Some(ClassPart::FileType) || of_user;
+            (is_type && !file_name(&k).starts_with('.')).then(|| file_name(&k).to_string())
+        }
+        _ => None,
+    };
+    let own: Vec<String> = rec.items.iter().filter_map(name).collect();
+    if own.is_empty() || homes.is_empty() {
+        return Vec::new();
+    }
+    let read = s.view.extensions();
+    let all: Vec<_> = read.iter().flat_map(|r| &r.items).collect();
+    let only_its = |e: &residue_core::system::ExtensionEntry| {
+        let mut types = e.types.iter().map(|t| t.to_lowercase());
+        !e.more && types.all(|t| own.contains(&t) && opens_in(s, &t, homes))
+    };
+    let mut out = Vec::new();
+    for e in all.iter().filter(|e| !e.types.is_empty()) {
+        // The user's part and the one for everyone are one extension to Windows.
+        let ext = file_name(&e.key);
+        let mut parts = all.iter();
+        if parts.all(|o| !file_name(&o.key).eq_ignore_ascii_case(ext) || only_its(o)) {
+            let target = Target::RegKey {
+                hive: e.hive,
+                view: e.view,
+                key: e.key.clone(),
+            };
+            // Not those that everyone knows, such as `.jpg`.
+            if protect::trace(&target) == Some(Trace::Extension) {
+                out.push((target, e.types[0].clone()));
+            }
+        }
+    }
+    out
+}
+
+/// Whether a file type is gone, or opens files only with programs in these folders.
+fn opens_in(s: &Scan, name: &str, homes: &[String]) -> bool {
+    let is = |key: &str| file_name(key).eq_ignore_ascii_case(name);
+    let classes = s.classes().iter().flat_map(|r| &r.items);
+    let classes = classes.filter(|c| is(&c.key)).map(|c| &c.commands);
+    let mine = s.inv.file_types.iter().flat_map(|r| &r.items);
+    let mine = mine.filter(|c| is(&c.key)).map(|c| &c.commands);
+    let commands: Vec<&String> = classes.chain(mine).flatten().collect();
+    let inside = |c: &str| matches!(s.resolve(c), CmdTarget::Path(p) if homes.iter().any(|h| is_below(&p, h)));
+    if !commands.is_empty() {
+        return commands.iter().all(|c| inside(c));
+    }
+    let gone = |hive, key: &str| s.view.key_exists(hive, &format!(r"{key}\{name}")) == Some(false);
+    gone(Hive::LocalMachine, r"SOFTWARE\Classes") && gone(Hive::CurrentUser, r"Software\Classes")
+}
+
 /// In the folder, and not the folder itself.
 fn is_below(path: &str, folder: &str) -> bool {
     is_within(path, folder) && normalize(path) != normalize(folder)
@@ -94,6 +153,10 @@ pub(super) fn record(s: &Scan, rec: &mut AppRecord) {
     let homes = homes(s, rec);
     for (target, file) in pointing_into(s, &homes) {
         let why = format!("Names {file}, which belongs to the app");
+        rec.add(item(target, EvidenceKind::PointsToApp, why));
+    }
+    for (target, kind) in extensions(s, &homes, rec) {
+        let why = format!("Only {kind} opens it, a file type of the app");
         rec.add(item(target, EvidenceKind::PointsToApp, why));
     }
     let own: Vec<String> = homes.iter().flat_map(|h| own_programs(s, rec, h)).collect();
@@ -252,8 +315,14 @@ impl Traces {
         homes.retain(|h| !others.is_used_inside(h));
         let into = pointing_into(s, &homes);
         let lines = lines_of_default_apps(s, rec);
+        let opened = extensions(s, &homes, rec);
         Traces {
-            pointing: into.into_iter().chain(lines).map(|(t, _)| t).collect(),
+            pointing: into
+                .into_iter()
+                .chain(lines)
+                .chain(opened)
+                .map(|(t, _)| t)
+                .collect(),
             homes,
         }
     }
@@ -329,6 +398,7 @@ pub(crate) fn words(t: &Target, app: &str) -> String {
         Some(Trace::NetworkTrace) => {
             format!("Settings that Windows made to trace the network use of {app}.")
         }
+        Some(Trace::Extension) => format!("File extension that only {app} opened."),
         Some(Trace::DefaultApp) => format!("Lists {app} as a choice in Default apps."),
         Some(Trace::SettingsForAll) => {
             format!("Settings of {app} for all users. Keep them if you plan to reinstall the app.")

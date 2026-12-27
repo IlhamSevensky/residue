@@ -592,6 +592,10 @@ impl SystemView for WindowsView {
         Ok(traces::named_files())
     }
 
+    fn extensions(&self) -> Result<Read<ExtensionEntry>, SourceError> {
+        Ok(traces::extensions())
+    }
+
     fn registered_apps(&self) -> Result<Read<RegisteredApp>, SourceError> {
         Ok(traces::registered_apps())
     }

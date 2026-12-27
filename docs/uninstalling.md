@@ -125,7 +125,13 @@ anything is moved:
 | Every file it names is in the folder that the app's own entry said it was installed in, and nothing else here uses that folder | Compatibility settings, names that Explorer remembers (`MuiCache`), event log sources, shared file counters (`SharedDLLs`), firewall rules |
 | Its texts name that folder and no folder of an installed app | Settings for everyone: `SOFTWARE\<app>` and `SOFTWARE\<maker>\<app>`, 64-bit and 32-bit |
 | It is named after a program in that folder, and no other program here has that file name | "Open with" (`Classes\Applications`), `LocalDumps`, network tracing, crash reports (`CrashDumps\<program>.<number>.dmp`) |
+| Every file type it names is the app's, starts nothing outside that folder, and nothing else is in the key | File extensions (`Classes\.zeph`), for everyone and for the user together |
 | It leads to the settings with the app's and its maker's name | The app's line in the list for default apps (`RegisteredApplications`) |
+
+An extension that Windows or another app knew before has more in it, such as `Content Type`
+or a preview, and stays. So do extensions that many apps open, such as `.jpg` and `.docx`,
+whoever registered them. All extensions of an app are one line in every list, and are moved,
+restored and counted as one. The files with these extensions are never touched.
 
 The programs are those with the app's name or whose file names the app's maker, so what
 comes with an app, such as a `python.exe`, proves nothing. Settings for everyone are looked

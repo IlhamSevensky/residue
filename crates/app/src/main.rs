@@ -19,6 +19,7 @@ mod about;
 mod apps;
 mod automatic;
 mod desk;
+mod fold;
 mod language;
 mod life;
 mod own;

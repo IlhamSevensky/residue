@@ -57,6 +57,7 @@ pub struct Fake {
     pub no_list: bool,
     pub named: Vec<NamedFiles>,
     pub default_apps: Vec<RegisteredApp>,
+    pub extensions: Vec<ExtensionEntry>,
     /// The texts in a key, by its path as in `keys`.
     pub key_texts: HashMap<String, Vec<String>>,
 }
@@ -134,6 +135,9 @@ impl SystemView for Fake {
     }
     fn named_files(&self) -> Result<Read<NamedFiles>, SourceError> {
         Ok(Read::ok(self.named.clone()))
+    }
+    fn extensions(&self) -> Result<Read<ExtensionEntry>, SourceError> {
+        Ok(Read::ok(self.extensions.clone()))
     }
     fn registered_apps(&self) -> Result<Read<RegisteredApp>, SourceError> {
         Ok(Read::ok(self.default_apps.clone()))

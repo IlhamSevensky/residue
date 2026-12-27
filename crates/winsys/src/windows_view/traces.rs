@@ -5,7 +5,7 @@ use std::io;
 
 use residue_core::model::{Hive, RegView, Target};
 use residue_core::paths::{expand_env, is_judgeable};
-use residue_core::system::{NamedFiles, Read, RegisteredApp};
+use residue_core::system::{ExtensionEntry, NamedFiles, Read, RegisteredApp};
 use winreg::enums::*;
 use winreg::types::FromRegValue;
 use winreg::RegKey;
@@ -91,6 +91,64 @@ fn event_sources(out: &mut Read<NamedFiles>) {
             });
         }
     }
+}
+
+pub(super) fn extensions() -> Read<ExtensionEntry> {
+    const CLASSES: &str = r"Software\Classes";
+    let mut out = Read::default();
+    // Windows keeps them once for 64-bit and 32-bit programs.
+    for (hive, view, flag) in places().into_iter().filter(|p| p.1 == RegView::Native64) {
+        let Some(classes) = open(hive, CLASSES, flag, &mut out.errors) else {
+            continue;
+        };
+        let names = classes.enum_keys().flatten();
+        for name in names.filter(|n| n.starts_with('.')) {
+            let Ok(k) = classes.open_subkey_with_flags(&name, KEY_READ | flag) else {
+                continue;
+            };
+            let (types, more) = types_in(&k, flag);
+            out.items.push(ExtensionEntry {
+                hive,
+                view,
+                key: shown_path(view, hive, &format!(r"{CLASSES}\{name}")),
+                types,
+                more,
+            });
+        }
+    }
+    out
+}
+
+/// The file types that an extension's key names, and whether anything else is in it. That
+/// also goes for `Content Type`: Windows knows kinds of files that an app took over later.
+fn types_in(extension: &RegKey, flag: u32) -> (Vec<String>, bool) {
+    let mut types = Vec::new();
+    let mut more = false;
+    for (name, value) in extension.enum_values().flatten() {
+        if name.is_empty() {
+            types.extend(
+                String::from_reg_value(&value)
+                    .ok()
+                    .filter(|t| !t.is_empty()),
+            );
+        } else {
+            more = true;
+        }
+    }
+    for name in extension.enum_keys().flatten() {
+        let Ok(k) = extension.open_subkey_with_flags(&name, KEY_READ | flag) else {
+            return (types, true);
+        };
+        if name.eq_ignore_ascii_case("OpenWithProgids") {
+            let listed = k.enum_values().flatten().map(|(n, _)| n);
+            types.extend(listed.filter(|n| !n.is_empty()));
+            more |= k.enum_keys().next().is_some();
+        // `.zeph\Zephyrnote.Document\ShellNew` says how that type makes a new file.
+        } else if !types.iter().any(|t| t.eq_ignore_ascii_case(&name)) {
+            more = true;
+        }
+    }
+    (types, more)
 }
 
 pub(super) fn registered_apps() -> Read<RegisteredApp> {

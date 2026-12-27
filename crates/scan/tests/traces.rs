@@ -48,6 +48,16 @@ fn default_app(name: &str, points: &str) -> RegisteredApp {
     }
 }
 
+fn extension(name: &str, types: &[&str], more: bool) -> ExtensionEntry {
+    ExtensionEntry {
+        hive: Hive::LocalMachine,
+        view: RegView::Native64,
+        key: format!(r"SOFTWARE\Classes\{name}"),
+        types: types.iter().map(|t| t.to_string()).collect(),
+        more,
+    }
+}
+
 /// How one thing is offered: its class and words.
 fn answer<'a>(offered: &'a [Finding], what: &str) -> &'a Finding {
     let mut all = offered.iter();
@@ -182,6 +192,56 @@ fn what_is_named_after_a_program_goes_while_no_other_has_that_name() {
 }
 
 #[test]
+fn a_file_extension_goes_when_only_the_app_opened_it() {
+    let mut pc = Pc::new();
+    pc.installed("Zephyrnote", "Quillmark Labs", "zephyrnote.exe")
+        .installed("Quillmark Sync", "Quillmark Labs", "qsync.exe");
+    let opens = |exe: &str| format!("\"{exe}\" \"%1\"");
+    let own = opens(&format!(r"{PF}\Zephyrnote\zephyrnote.exe"));
+    let sync = opens(&format!(r"{PF}\Quillmark Sync\qsync.exe"));
+    pc.class("Zephyrnote.Document", &own)
+        .class("Zephyrnote.Archive", &own)
+        .class("QuillmarkSync.File", &sync);
+    let document = "Zephyrnote.Document";
+    let mut of_user = extension(".zmix", &["QuillmarkSync.File"], false);
+    (of_user.hive, of_user.key) = (Hive::CurrentUser, r"Software\Classes\.zmix".into());
+    pc.f.extensions = vec![
+        extension(".zeph", &[document], false),
+        extension(".zar", &["Zephyrnote.Archive", document], false),
+        extension(".zboth", &[document, "QuillmarkSync.File"], false),
+        // Something else is in it, such as what kind of file Windows says it is.
+        extension(".zdoc", &[document], true),
+        // Nothing says who the other type belongs to.
+        extension(".zodd", &[document, "Unknown.File"], false),
+        extension(".znone", &[], false),
+        // The next app that opens these looks there.
+        extension(".docx", &[document], false),
+        // The user opens it with another app.
+        extension(".zmix", &[document], false),
+        of_user,
+    ];
+    let shown = |name: &str| format!(r"HKLM\SOFTWARE\Classes\{name}");
+    for e in &pc.f.extensions {
+        let key = format!(r"{}\{}", e.hive.short(), e.key).to_lowercase();
+        pc.f.keys.push(key);
+    }
+    for name in [".zboth", ".zdoc", ".zodd", ".znone", ".zmix", ".docx"] {
+        pc.trap(&shown(name));
+    }
+    pc.trap(r"HKCU\Software\Classes\.zmix");
+
+    let [(offered, all), _] = after(&mut pc, "Zephyrnote", "zephyrnote.exe");
+    assert!(!all.iter().any(|f| f.target.display() == shown(".docx")));
+    for name in [".zeph", ".zar"] {
+        let f = answer(&all, &shown(name));
+        assert!(has(&offered, &shown(name)), "{f:#?}");
+        assert_eq!(f.class, EvidenceClass::Strong);
+        assert_eq!(f.verdict, "File extension that only Zephyrnote opened.");
+        assert!(!f.would_preselect);
+    }
+}
+
+#[test]
 fn a_changed_record_leads_to_nothing_of_others() {
     let mut pc = Pc::new();
     pc.installed("Quillmark Sync", "Quillmark Labs", "qsync.exe");
@@ -190,6 +250,8 @@ fn a_changed_record_leads_to_nothing_of_others() {
     pc.names(setting.clone(), &[&theirs])
         .key(r"SOFTWARE\Zephyrnote", &[&theirs]);
     pc.f.firewall = vec![rule("Sync", &theirs)];
+    pc.class("QuillmarkSync.File", &format!("\"{theirs}\" \"%1\""));
+    pc.f.extensions = vec![extension(".qsync", &["QuillmarkSync.File"], false)];
     // It says that the app was in the folder of all programs, and in that of another app.
     for home in [PF.to_string(), format!(r"{PF}\Quillmark Sync")] {
         let app = AppIdentity {
@@ -220,6 +282,10 @@ fn a_changed_record_leads_to_nothing_of_others() {
         let sync = value(Hive::LocalMachine, RULES, "Sync");
         say(sync, EvidenceKind::PointsToApp);
         say(key(r"SOFTWARE\Zephyrnote"), EvidenceKind::PointsToApp);
+        for class in ["QuillmarkSync.File", ".qsync"] {
+            let class = format!(r"SOFTWARE\Classes\{class}");
+            say(key(&class), EvidenceKind::PointsToApp);
+        }
         say(
             key(&format!(r"{SOURCES}\Sync")),
             EvidenceKind::NamedAfterProgram,

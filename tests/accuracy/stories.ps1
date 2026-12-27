@@ -79,7 +79,10 @@ function Zephyrnote-Setup {
   Key 'file type, ProgID' "$classes\Zephyrnote.Document" @{ '|' = 'Zephyrnote document'; 'shell\open\command|' = "`"$z\zephyrnote.exe`" `"%1`"" }
   Key 'file extension' "$classes\.zeph" @{ '|' = 'Zephyrnote.Document' }
   # A kind of file that was known before, and that it made its own.
-  if (Go) { Reg "$classes\.zdoc" '' 'Zephyrnote.Document' }
+  if ((Go) -and (Test-Path "Registry::$(Long "$classes\.zdoc")")) { Reg "$classes\.zdoc" '' 'Zephyrnote.Document' }
+  # Kinds of files that everyone has: one that Windows opens, and one that only it opens here.
+  if (Go) { Reg "$classes\.jpg\OpenWithProgids" 'Zephyrnote.Document' '' }
+  Key 'file extension that everyone knows and only it opens' "$classes\.docx" @{ '|' = 'Zephyrnote.Document' } $true
   Key 'Classes\Applications' "$classes\Applications\zephyrnote.exe" @{ '|FriendlyAppName' = 'Zephyrnote' }
   Key 'COM class in its folder' "$classes\CLSID\{5B0D8C52-6C1E-4E1B-9B5F-3C7A2F1E9D01}" @{ '|' = 'Preview handler'; 'InprocServer32|' = "$z\preview.dll" }
   Key 'Explorer menu entry' "$classes\Directory\shell\Zephyrnote" @{ '|' = 'Open in Zephyrnote'; 'command|' = "`"$z\zephyrnote.exe`" `"%1`"" }
@@ -177,6 +180,8 @@ function Around-Lookalikes {
   Val 'compatibility value of a folder beside it' 'HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers' "$pf\Zephyrnote2\zephyrnote2.exe" '~ WIN7RTM' $true
   Val 'compatibility value on a drive that is not here' 'HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers' 'X:\Zephyrnote\zephyrnote.exe' '~ WIN7RTM' $true
   Key 'file extension that was known before, which it took over' "$classes\.zdoc" @{ '|Content Type' = 'application/x-zdoc' } $true
+  Key 'file extension that Windows opens too' "$classes\.jpg" @{} $true
+  OneFile 'personal: a file with its extension' "$up\Documents\Work\plan.zeph" $true
   Key 'event log source with its name and a file of Windows' 'HKLM\SYSTEM\CurrentControlSet\Services\EventLog\Application\Zephyrnote.NET' @{ '|EventMessageFile' = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\EventLogMessages.dll" } $true
   OneFile 'a file next to crash dumps' "$la\CrashDumps\zephyrnote.exe notes.txt" $true
 }

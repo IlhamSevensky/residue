@@ -10,7 +10,7 @@ left	crash reports key (LocalDumps)	likely	none	none	none
 left	desktop shortcut	ticked	ticked	none	none
 left	event log source	likely	likely	likely	likely
 left	Explorer menu entry	likely	none	none	none
-left	file extension	none	none	none	none
+left	file extension	likely	none	none	none
 left	file type, ProgID	likely	none	none	none
 left	firewall rule	likely	likely	likely	likely
 left	HKCU, app name	likely	none	view	view
@@ -46,8 +46,11 @@ trap	app with a plugin of it: another plugin	none	none	none	none
 trap	compatibility value of a folder beside it	none	none	none	none
 trap	compatibility value on a drive that is not here	none	none	none	none
 trap	event log source with its name and a file of Windows	none	none	none	none
+trap	file extension that everyone knows and only it opens	none	none	none	none
 trap	file extension that was known before, which it took over	none	none	none	none
+trap	file extension that Windows opens too	none	none	none	none
 trap	folder beside it with a longer name	possible	none	possible	possible
 trap	personal: a document that names it	none	none	none	none
+trap	personal: a file with its extension	none	none	none	none
 trap	personal: Documents\app name	none	none	none	none
 trap	personal: its setup in Downloads	none	none	none	none

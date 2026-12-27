@@ -78,6 +78,9 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   log sources and default apps whose files or settings are gone. New evidence kinds
   `points_to_app` and `named_after_program`; coverage sources `names_of_programs` and
   `default_apps`.
+- After an uninstall, file extensions that only the removed app opened are listed, all in one
+  line ("Likely leftovers"). An extension that another app opens too, or that holds anything
+  else, is left out.
 - What a recording saw a setup make is asked who uses it now, by the same rules as
   everything else. A folder in the data of another app, such as a plugin, and what is in the
   maker's folder are then "Possible leftovers" instead of protected.

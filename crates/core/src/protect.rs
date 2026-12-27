@@ -314,8 +314,18 @@ pub enum Trace {
     NetworkTrace,
     /// The app's line in the list for default apps.
     DefaultApp,
+    /// A file extension, `.zeph`. Which file types it names is inside.
+    Extension,
     /// An app's settings for everyone: `SOFTWARE\<app>` or `SOFTWARE\<maker>\<app>`.
     SettingsForAll,
+}
+
+/// Whether many apps open files with this extension. Its key stays whoever wrote it: the
+/// next app that opens such files, or Windows itself, looks there.
+fn is_everyones(extension: &str) -> bool {
+    const KNOWN: &str = include_str!("everyones-extensions.txt");
+    let ext = extension.to_ascii_lowercase();
+    KNOWN.split_whitespace().any(|k| k == ext)
 }
 
 /// Which of them exactly this key or value is. Never one of the keys they are kept in.
@@ -348,6 +358,10 @@ pub fn trace(target: &Target) -> Option<Trace> {
             ["software", "registeredapplications"] if !name.is_empty() => Some(Trace::DefaultApp),
             _ => None,
         };
+    }
+    if let ["software", "classes", name] = parts.as_slice() {
+        let ext = name.strip_prefix('.').filter(|e| !e.is_empty())?;
+        return (!is_everyones(ext)).then_some(Trace::Extension);
     }
     if !machine {
         return None;
@@ -548,6 +562,7 @@ mod tests {
                 Trace::DefaultApp,
                 true,
             ),
+            (key(me, r"Software\Classes\.zeph"), Trace::Extension, false),
             (
                 key(all, r"SOFTWARE\WOW6432Node\Quillmark\Zephyrnote"),
                 Trace::SettingsForAll,
@@ -578,6 +593,10 @@ mod tests {
             value(all, r"SOFTWARE\RegisteredApplications", ""),
             key(all, r"SOFTWARE\Microsoft\Zephyrnote"),
             key(all, r"SOFTWARE\Policies\Zephyrnote"),
+            key(all, r"SOFTWARE\Classes\."),
+            key(all, r"SOFTWARE\Classes\.docx"),
+            key(me, r"Software\Classes\.JPG"),
+            key(all, r"SOFTWARE\Classes\.zeph\OpenWithProgids"),
             key(all, r"SOFTWARE\WOW6432Node"),
             key(all, r"SOFTWARE\Windows Extras\Zephyrnote"),
             key(all, r"SOFTWARE\Quillmark\Zephyrnote\Deeper"),

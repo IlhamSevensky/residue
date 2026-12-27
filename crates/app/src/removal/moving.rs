@@ -15,6 +15,7 @@ use super::closing::{begin, over, show_closing, stop, Asked, Doing, BUSY};
 use super::selection::{picked_now, refresh};
 use super::{with, BEFORE};
 use crate::desk::desk;
+use crate::fold;
 use crate::ui::{list, place};
 use crate::{life, MainWindow, ReviewRow, Screen, SkippedRow, WorkRow};
 
@@ -37,6 +38,18 @@ fn kind_of_pick(p: &Picked) -> String {
     }
 }
 
+/// The lines of a list of what goes, each with the places of its things in it.
+fn lines_of(picked: &[Picked]) -> Vec<Vec<usize>> {
+    fold::lines(picked, |p| &p.target, |a, b| a.app == b.app)
+}
+
+/// What a line is, and where.
+fn words_of(picked: &[Picked], line: &[usize]) -> (String, String) {
+    let p = &picked[line[0]];
+    fold::words(line.iter().map(|&i| &picked[i].target))
+        .unwrap_or_else(|| (kind_of_pick(p), place(&p.target)))
+}
+
 fn space_note(bytes: u64) -> String {
     if bytes == 0 {
         tr!("These items contain no files, so no disk space is freed.")
@@ -54,21 +67,25 @@ pub(super) fn review(app: &MainWindow) {
     if found.is_empty() {
         return;
     }
-    let rows: Vec<ReviewRow> = found
+    let rows: Vec<ReviewRow> = lines_of(&found)
         .iter()
-        .map(|p| ReviewRow {
-            app: p.app.clone().into(),
-            kind: kind_of_pick(p).into(),
-            path: place(&p.target).into(),
-            size: p.size_bytes.map(size_of).unwrap_or_default().into(),
-            admin: desk.asks_for_admin(&p.target),
+        .map(|line| {
+            let p = &found[line[0]];
+            let (kind, path) = words_of(&found, line);
+            ReviewRow {
+                app: p.app.clone().into(),
+                kind: kind.into(),
+                path: path.into(),
+                size: p.size_bytes.map(size_of).unwrap_or_default().into(),
+                admin: line.iter().any(|&i| desk.asks_for_admin(&found[i].target)),
+            }
         })
         .collect();
     let admin = rows.iter().filter(|r| r.admin).count();
     app.set_review_heading(
         tr!(
             "Move {0} to Quarantine?",
-            trn!(found.len(), "{n} item", "{n} items")
+            trn!(rows.len(), "{n} item", "{n} items")
         )
         .into(),
     );
@@ -89,7 +106,8 @@ pub(super) fn review(app: &MainWindow) {
 /// Reports a running removal to the window.
 struct Live {
     app: Weak<MainWindow>,
-    targets: Arc<Vec<Target>>,
+    /// What each line of the list stands for.
+    lines: Arc<Vec<Vec<Target>>>,
     /// The records so far, for when the removal can't give an answer any more.
     records: Mutex<Vec<Manifest>>,
 }
@@ -107,22 +125,15 @@ impl Watch for Live {
     }
 
     fn progress(&self, m: &Manifest) {
-        {
+        let states: Vec<i32> = {
             let mut all = self.records.lock().unwrap_or_else(|e| e.into_inner());
             all.retain(|r| r.batch != m.batch);
             all.push(m.clone());
-        }
-        let changes: Vec<(usize, i32)> = m
-            .items
-            .iter()
-            .filter_map(|i| {
-                let row = self.targets.iter().position(|t| *t == i.target)?;
-                Some((row, row_state(i.state)))
-            })
-            .collect();
+            self.lines.iter().map(|l| line_state(l, &all)).collect()
+        };
         let _ = self.app.upgrade_in_event_loop(move |app| {
             let rows = app.get_work_rows();
-            for (row, state) in changes {
+            for (row, state) in states.into_iter().enumerate() {
                 if let Some(mut r) = rows.row_data(row).filter(|r| r.state != state) {
                     r.state = state;
                     rows.set_row_data(row, r);
@@ -139,6 +150,22 @@ impl Watch for Live {
     }
     fn why(&self) -> Ended {
         stop().clone().unwrap_or(Ended::Asked)
+    }
+}
+
+/// A line is done when all it stands for is.
+fn line_state(line: &[Target], records: &[Manifest]) -> i32 {
+    let of = |t: &Target| {
+        let mut items = records.iter().flat_map(|m| &m.items);
+        items
+            .find(|i| i.target == *t)
+            .map_or(0, |i| row_state(i.state))
+    };
+    let all: Vec<i32> = line.iter().map(of).collect();
+    match (all.iter().min(), all.iter().max()) {
+        (Some(&first), Some(&last)) if first >= 2 => last,
+        (_, Some(0)) | (_, None) => 0,
+        _ => 1,
     }
 }
 
@@ -160,11 +187,12 @@ pub(super) fn start(app: &MainWindow, picked: Vec<Picked>) {
         return;
     }
     begin(app, Doing::Moving, Asked::ELSEWHERE);
-    let rows: Vec<WorkRow> = picked
+    let lines = lines_of(&picked);
+    let rows: Vec<WorkRow> = lines
         .iter()
-        .map(|p| WorkRow {
-            app: p.app.clone().into(),
-            kind: kind_of_pick(p).into(),
+        .map(|line| WorkRow {
+            app: picked[line[0]].app.clone().into(),
+            kind: words_of(&picked, line).0.into(),
             state: 0,
         })
         .collect();
@@ -178,7 +206,12 @@ pub(super) fn start(app: &MainWindow, picked: Vec<Picked>) {
     app.set_screen(Screen::Moving);
     let live = Live {
         app: app.as_weak(),
-        targets: Arc::new(picked.iter().map(|p| p.target.clone()).collect()),
+        lines: Arc::new(
+            lines
+                .iter()
+                .map(|l| l.iter().map(|&i| picked[i].target.clone()).collect())
+                .collect(),
+        ),
         records: Mutex::default(),
     };
     let of = with(|s| s.left.as_ref().map(|l| l.record.clone()));
@@ -283,13 +316,14 @@ pub(super) fn show_done(app: &MainWindow, done: &Done) {
     let (out, mut skipped) = (&done.out, done.skipped.clone());
     let items = out.records.iter().flat_map(|m| &m.items);
     let end = out.records.iter().find_map(|m| Some((m, m.ended.clone()?)));
-    let moved = items.filter(|i| i.state.held()).count();
+    let moved = fold::count(items.filter(|i| i.state.held()).map(|i| &i.target));
     let bytes: u64 = out.records.iter().map(Manifest::held_bytes).sum();
     // Nothing was even started when there was no room for the first record.
     let no_room = out.refused.iter().any(|(_, why)| *why == OpError::Full);
     let full = no_room || matches!(end, Some((_, Ended::Full)));
     let waiting = skipped.iter().filter(|(_, why)| why == BEFORE).count();
-    let rest = match skipped.len() {
+    let alike = |a: &(Picked, String), b: &(Picked, String)| a.1 == b.1 && a.0.app == b.0.app;
+    let rest = match fold::lines(&skipped, |s| &s.0.target, alike).len() {
         0 => String::new(),
         n if moved > 0 => trn!(
             n,
@@ -335,13 +369,20 @@ pub(super) fn show_done(app: &MainWindow, done: &Done) {
     } else {
         space_note(bytes).into()
     });
+    let lines = fold::lines(&skipped, |s| &s.0.target, alike);
     app.set_result_skipped_title(
-        tr!("{0} skipped", trn!(skipped.len(), "{n} item", "{n} items")).into(),
+        tr!("{0} skipped", trn!(lines.len(), "{n} item", "{n} items")).into(),
     );
-    app.set_result_skipped(list(skipped.iter().map(|(p, why)| SkippedRow {
-        app: p.app.clone().into(),
-        path: place(&p.target).into(),
-        why: show(why).into(),
+    app.set_result_skipped(list(lines.iter().map(|line| {
+        let (p, why) = &skipped[line[0]];
+        let folded = fold::words(line.iter().map(|&i| &skipped[i].0.target));
+        SkippedRow {
+            app: p.app.clone().into(),
+            path: folded
+                .map_or_else(|| place(&p.target), |(_, names)| names)
+                .into(),
+            why: show(why).into(),
+        }
     })));
     app.set_result_can_retry(untried || !skipped.is_empty());
     app.set_result_can_undo(moved > 0);
