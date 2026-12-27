@@ -18,7 +18,17 @@ residue-removal.workspace = true
 residue-record.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-slint = { version = "=1.19.1", features = ["raw-window-handle-06", "unstable-winit-030"] }
+# Only the parts that Residue uses: the defaults also bring a tray icon and other backends.
+slint = { version = "=1.19.1", default-features = false, features = [
+    "accessibility",
+    "backend-winit",
+    "compat-1-2",
+    "raw-window-handle-06",
+    "renderer-femtovg",
+    "renderer-software",
+    "std",
+    "unstable-winit-030",
+] }
 raw-window-handle = "=0.6.2"
 
 [target.'cfg(windows)'.dependencies]
