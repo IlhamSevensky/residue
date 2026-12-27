@@ -110,10 +110,15 @@ function Zephyrnote-First {
   Folder 'Temp, app name' "$la\Temp\Zephyrnote"
   Key 'HKCU, app name' 'HKCU\Software\Zephyrnote' @{ '|Setting' = '1' }
   Key 'HKCU, maker\app' "HKCU\Software\$q\Zephyrnote" @{ '|Setting' = '1' }
+  # It happens to be the first to make it, and other tools use it too.
+  Folder 'folder of other tools that it made first' "$up\.harborkeys" $true
 }
 # What Windows itself writes about an app.
 function Zephyrnote-Later {
   $script:now = 'later'; $z = "$pf\Zephyrnote"
+  # The uninstaller of an older version, which copied itself to be able to delete its folder.
+  $copy = "$la\Temp\~nsuA.tmp\Un_A.exe"; Build $copy (By 'Quillmark Labs')
+  Reg 'HKCU\Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache' "$copy.FriendlyAppName" 'Un_A.exe'
   OneFile 'crash dump of its program' "$la\CrashDumps\zephyrnote.exe.4312.dmp"
   Key 'network trace key' 'HKLM\SOFTWARE\Microsoft\Tracing\zephyrnote_RASAPI32' @{}
   Val 'MuiCache value' 'HKCU\Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache' "$z\zephyrnote.exe.FriendlyAppName" 'Zephyrnote'

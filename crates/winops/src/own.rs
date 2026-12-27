@@ -557,7 +557,7 @@ pub fn install(i: &Install, say: Say) -> Result<Option<OpError>, OpError> {
     // Gone at once unless it still runs; then when Windows restarts.
     for old in replaced {
         if old.exists() && fs::remove_file(&old).is_err() {
-            at_restart(&old);
+            fsops::delete_at_restart(&old);
         }
     }
     let wanted = i.record.unwrap_or(records);
@@ -567,7 +567,10 @@ pub fn install(i: &Install, say: Say) -> Result<Option<OpError>, OpError> {
     let trouble = match wanted {
         true => recorder::turn_on(i.dir),
         false if records => recorder::turn_off(false),
-        false => Ok(()),
+        false => {
+            recorder::sweep(i.dir);
+            Ok(())
+        }
     };
     say(1.0, "Done");
     Ok(trouble.err())
@@ -617,18 +620,6 @@ pub fn sweep(dir: &Path) {
             let _ = fs::remove_file(o);
         }
     }
-}
-
-fn at_restart(path: &Path) {
-    let w = wide(path);
-    // SAFETY: a zero-terminated path; no new name means "delete".
-    let _ = unsafe {
-        MoveFileExW(
-            PCWSTR(w.as_ptr()),
-            PCWSTR::null(),
-            MOVEFILE_DELAY_UNTIL_REBOOT,
-        )
-    };
 }
 
 fn write_entry(i: &Install, exe: &Path) -> Result<(), OpError> {
@@ -856,9 +847,9 @@ pub fn uninstall(i: &Installed, say: Say) -> Result<(), OpError> {
         return Ok(());
     }
     for f in &last {
-        at_restart(f);
+        fsops::delete_at_restart(f);
     }
-    at_restart(dir);
+    fsops::delete_at_restart(dir);
     for f in &last {
         delete_when_free(f, Some(dir))?;
     }

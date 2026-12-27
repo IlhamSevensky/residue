@@ -233,14 +233,20 @@ fn a_scan_knows_the_owner_and_never_offers_a_recording_as_proof() {
     // The app goes and leaves everything behind, even its folder.
     t.pc.drop_app("Aurora");
     let report = scan(&t.pc, &config(recordings.clone()));
-    for what in ["Zq81", "Zq82", r"Program Files\Aurora"] {
+    // Nothing in those two names says that they are only Aurora's.
+    let (unsure, sure) = (EvidenceClass::Weak, EvidenceClass::Strong);
+    for (what, class) in [
+        ("Zq81", unsure),
+        ("Zq82", unsure),
+        (r"Program Files\Aurora", sure),
+    ] {
         let found: Vec<&Finding> = report
             .findings
             .iter()
             .filter(|f| f.target.display().ends_with(what))
             .collect();
         assert_eq!(found.len(), 1, "{what}");
-        assert_eq!(found[0].class, EvidenceClass::Strong, "{what}");
+        assert_eq!(found[0].class, class, "{what}");
         assert!(!found[0].would_preselect);
         assert_eq!(found[0].app_guess, "Aurora");
     }

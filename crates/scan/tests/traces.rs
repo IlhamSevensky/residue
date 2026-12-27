@@ -241,6 +241,34 @@ fn a_file_extension_goes_when_only_the_app_opened_it() {
     }
 }
 
+/// What an uninstaller did to the extensions says why they stay.
+#[test]
+fn an_extension_that_changed_says_why_it_stays() {
+    let story = |now: ExtensionEntry| {
+        let mut pc = Pc::new();
+        pc.installed("Zephyrnote", "Quillmark Labs", "zephyrnote.exe");
+        let exe = format!(r"{PF}\Zephyrnote\zephyrnote.exe");
+        pc.class("Zephyrnote.Document", &format!("\"{exe}\" \"%1\""));
+        pc.f.keys.push(r"hklm\software\classes\.zeph".into());
+        pc.f.extensions = vec![extension(".zeph", &["Zephyrnote.Document"], false)];
+        let config = config();
+        let all = residue_scan::apps::installed_apps(&pc.f, &config);
+        let mut rec = residue_scan::apps::record_app(&pc.f, &config, &all.apps[0]);
+        pc.uninstall("Zephyrnote", "zephyrnote.exe");
+        pc.f.extensions = vec![now];
+        rec.state = RecordState::Gone {
+            without_uninstaller: false,
+        };
+        let found = review::leftovers(&pc.f, &config, &rec);
+        let f = answer(&found, r"HKLM\SOFTWARE\Classes\.zeph");
+        f.protected.clone().unwrap_or_default()
+    };
+    let emptied = story(extension(".zeph", &[], false));
+    assert!(emptied.contains("uninstaller has emptied it"), "{emptied}");
+    let taken = story(extension(".zeph", &["Orbit.File"], false));
+    assert!(taken.starts_with("Something else uses"), "{taken}");
+}
+
 #[test]
 fn a_changed_record_leads_to_nothing_of_others() {
     let mut pc = Pc::new();

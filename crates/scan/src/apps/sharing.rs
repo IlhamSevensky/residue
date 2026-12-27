@@ -195,6 +195,72 @@ pub(crate) fn user_of(
     )
 }
 
+/// Whether only a recording tells that a folder or settings key is the app's: neither the
+/// app's name nor its maker's is in the path, at most that of a tool that came with it.
+/// The setup or the app can have been the first to make something that other tools use
+/// too, such as `.gradle`.
+pub(crate) fn only_recorded_here(s: &Scan, rec: &AppRecord, i: &RecordItem) -> bool {
+    use EvidenceKind::*;
+    let seen = [
+        CreatedDuringInstall,
+        AppearedDuringInstall,
+        LinkedDuringInstall,
+    ];
+    let is_seen = |e: &Evidence| seen.contains(&e.kind);
+    // Its name can be that of a tool that came with the app. That is looked at below.
+    let says_no_more = |e: &Evidence| is_seen(e) || e.kind == NamedAfterApp;
+    if !i.evidence.iter().any(is_seen) || !i.evidence.iter().all(says_no_more) {
+        return false;
+    }
+    let below = match &i.target {
+        Target::Folder { path } => {
+            // The app itself is in it.
+            if rec.programs.iter().any(|p| is_within(p, path)) {
+                return false;
+            }
+            let mut tops = roots(s);
+            tops.extend(s.view.env("USERPROFILE"));
+            let top = tops
+                .iter()
+                .filter(|r| is_within(path, r))
+                .max_by_key(|r| r.len());
+            top.map_or(path.as_str(), |r| &path[r.trim_end_matches('\\').len()..])
+        }
+        Target::RegKey { key, .. } if is_settings(key) => {
+            key.split_once('\\').map_or(key.as_str(), |(_, k)| k)
+        }
+        _ => return false,
+    };
+    let mut names = vec![
+        clean_app_name(&rec.app.name),
+        clean_publisher(&rec.app.publisher),
+    ];
+    // What the app's own folder is called: "Microsoft VS Code".
+    let homes = rec.items.iter().filter_map(|i| match &i.target {
+        Target::Folder { path } => {
+            let is_home = i.evidence.iter().any(|e| e.kind == InstallFolder)
+                || rec.programs.iter().any(|p| is_within(p, path));
+            is_home.then(|| file_name(path).to_string())
+        }
+        _ => None,
+    });
+    names.extend(homes);
+    let mut names: Vec<Name> = names.iter().map(|n| Name::of(n)).collect();
+    // Its own programs, but not the tools of others that came with it.
+    let programs = names_of(rec);
+    let is_own = |p: &Name| names.iter().any(|n| n.has_words(p.key()));
+    let programs: Vec<Name> = programs
+        .iter()
+        .map(|p| Name::of(p))
+        .filter(is_own)
+        .collect();
+    names.extend(programs);
+    !below.split('\\').filter(|p| !p.is_empty()).any(|p| {
+        let part = Name::of(p.trim_start_matches(['.', '_']));
+        names.iter().any(|n| part.begins_with_words_of(n))
+    })
+}
+
 /// What is in a folder or key under one of these names.
 fn inside_of(s: &Scan, t: &Target, names: &[String]) -> Vec<Target> {
     let there = |t: &Target| match t {

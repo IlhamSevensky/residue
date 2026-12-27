@@ -50,6 +50,7 @@ trap	file extension that everyone knows and only it opens	none	none	none	none
 trap	file extension that was known before, which it took over	none	none	none	none
 trap	file extension that Windows opens too	none	none	none	none
 trap	folder beside it with a longer name	possible	possible	possible	possible
+trap	folder of other tools that it made first	possible	view	view	none
 trap	personal: a document that names it	none	none	none	none
 trap	personal: a file with its extension	none	none	none	none
 trap	personal: Documents\app name	none	none	none	none

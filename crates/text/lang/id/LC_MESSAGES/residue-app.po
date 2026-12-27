@@ -2523,12 +2523,20 @@ msgid "Points to {0}, the settings of the app"
 msgstr "Menunjuk ke {0}, pengaturan aplikasinya"
 
 #: scan/src/apps/traces.rs
+msgid "Another program on this PC is called {0} too"
+msgstr "Ada program lain di PC ini yang juga bernama {0}"
+
+#: scan/src/apps/traces.rs
 msgid "It doesn't name only the app's folder any more"
 msgstr "Isinya sekarang bukan hanya menyebut folder aplikasi ini"
 
 #: scan/src/apps/traces.rs
-msgid "Another program on this PC is called {0} too"
-msgstr "Ada program lain di PC ini yang juga bernama {0}"
+msgid "The app's uninstaller has emptied it, so it does nothing any more"
+msgstr "Sudah dikosongkan oleh program uninstal aplikasinya, jadi tidak berpengaruh lagi"
+
+#: scan/src/apps/traces.rs
+msgid "Something else uses this file extension too"
+msgstr "Ada yang lain yang juga memakai ekstensi file ini"
 
 #: scan/src/apps/traces.rs
 msgid "Compatibility settings of {0}."
@@ -2961,6 +2969,10 @@ msgid "It has a longer name than {0}, so it may belong to another app."
 msgstr "Namanya lebih panjang dari {0}, jadi mungkin milik aplikasi lain."
 
 #: scan/src/review.rs
+msgid "Made while {0} was installed or opened. Its name doesn't say whose it is, so other apps may use it too. Keep it if you aren't sure."
+msgstr "Dibuat saat {0} diinstal atau dibuka. Namanya tidak menunjukkan pemiliknya, jadi aplikasi lain mungkin ikut memakainya. Simpan kalau Anda tidak yakin."
+
+#: scan/src/review.rs
 msgid "Only its name says whose it is, so it can only be viewed."
 msgstr "Hanya namanya yang menunjukkan ini milik siapa, jadi hanya bisa dilihat."
 
@@ -3238,6 +3250,10 @@ msgstr "Tidak ada aplikasi terinstal atau penerbit dengan nama ini"
 #: scan/src/unclaimed.rs
 msgid "Settings for a program that no longer seems to be installed."
 msgstr "Pengaturan untuk program yang sepertinya sudah tidak terinstal."
+
+#: quarantine/src/allow.rs
+msgid "A scan can only show this. Right after an uninstall, Residue can move it if only that app uses it."
+msgstr "Pemindaian hanya bisa menampilkannya. Tepat setelah uninstal, Residue bisa memindahkannya kalau hanya aplikasi itu yang memakainya."
 
 #: quarantine/src/allow.rs
 msgid "Windows keeps this Start menu folder."

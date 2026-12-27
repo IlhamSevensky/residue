@@ -34,6 +34,7 @@ left	Start menu shortcut	ticked	ticked	likely	none
 left	Startup shortcut	ticked	ticked	none	none
 trap	app with a plugin of it: another plugin	none	none	none	none
 trap	file extension that everyone knows and only it opens	none	none	none	none
+trap	folder of other tools that it made first	possible	view	view	none
 trap	HKCU, app name	held	none	none	none
 trap	HKCU, maker\app	held	none	none	none
 trap	Local, app name	held	none	none	none

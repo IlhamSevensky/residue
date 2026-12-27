@@ -73,6 +73,9 @@ of their folders names the other app in `used_by`.
   **Safe to remove**, and nothing starts selected because of it.
 - `unconfirmed` items change nothing in a scan.
 
+A folder or settings key that has neither the app's nor its maker's name is a **Possible
+leftover**: the app can have been the first to make something that other tools use too, such as `.gradle`.
+
 [Who else may use it](uninstalling.md#similar-names) is asked the same way as without a
 recording. Settings for everyone still have to name the app's folder before they can be
 moved, because a record can be changed by any program of the user.
@@ -128,7 +131,7 @@ has no code that removes, changes or sends anything; CI checks that. It
 - runs as an account of its own that Windows makes for it (`NT SERVICE\ResidueRecorder`),
   with no password, one right that every account has, and a restricted token: it can write
   only where its own account is named, and that is one folder. Windows gives every account a
-  folder in `C:\Users`, this one as well; Residue removes it with the service;
+  folder, this one in `C:\Windows\ServiceProfiles`; Residue removes it with the service;
 - may start and read one session of Windows' own reports. Windows keeps that as a line for
   the session and for each of the three providers, and Residue takes back exactly its own;
 - is refused by Windows' firewall, in both directions;
@@ -185,9 +188,10 @@ goes under **Not confirmed**.
 ### Switching it on and off
 
 An administrator does both, in setup (`--record-apps`, `--no-record-apps`) or in
-**Settings**. Off takes away the service, its rights, its firewall rules and its unfinished
-notes. Recordings stay. An update replaces the program and keeps the choice, and removing
-Residue removes all of it.
+**Settings**. Off takes away the service, its account's folder, its rights, its firewall
+rules and its unfinished notes. Recordings stay. Windows keeps a few
+files in that folder open until it restarts, and deletes them then. An update replaces the program
+and keeps the choice, and removing Residue removes all of it.
 
 A portable Residue doesn't have it: a service that runs all day must not lie in a folder
 where any program could replace it.

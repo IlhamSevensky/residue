@@ -377,6 +377,31 @@ fn is_installer(program: &str) -> bool {
             .any(|w| stem.contains(w) || file.contains(w))
 }
 
+/// Whether this is the copy that an uninstaller makes of itself in the folder for temporary
+/// files, to be able to delete its own folder: `~nsuA.tmp\Un_A.exe` (NSIS), `_iu14D2N.tmp`
+/// (Inno Setup). It names the app's maker, and is only there until someone cleans up. A
+/// portable app that is started from there, such as out of a zip file, is another matter.
+fn is_uninstaller_copy(program: &str) -> bool {
+    let p = normalize(program);
+    let Some(dir) = parent(&p).filter(|d| d.contains(r"\temp")) else {
+        return false;
+    };
+    let (dir, file) = (
+        residue_core::paths::file_name(&dir),
+        residue_core::paths::file_name(&p),
+    );
+    let is_nsis = |stem: &str| {
+        let mut c = stem.chars();
+        // Un_A.exe, and Au_.exe or Bu_.exe of older ones.
+        stem.strip_prefix("un_")
+            .is_some_and(|l| l.chars().count() == 1)
+            || (c.next().is_some_and(|c| c.is_ascii_lowercase()) && c.as_str() == "u_")
+    };
+    let nsis = dir.starts_with("~nsu") || file.strip_suffix(".exe").is_some_and(is_nsis);
+    let inno = file.starts_with("_iu") || file == "_unins.tmp";
+    nsis || (inno && file.ends_with(".tmp"))
+}
+
 /// Program names (exe files) in an installed app's folder and the folders
 /// directly inside it: apps often name their data folder after their program
 /// rather than their title.
@@ -585,8 +610,8 @@ pub(crate) fn alive(s: &Scan) -> Alive {
     // there: the only trace of a portable app.
     let running = s.view.running_programs();
     let remembered = s.view.remembered_programs();
-    // Windows' own programs, and those of an app that is looked past.
-    let windows = |p: &str| s.in_windows_dir(p) || s.past(p);
+    // Windows' own programs, those of an app that is looked past, and what an uninstall left.
+    let windows = |p: &str| s.in_windows_dir(p) || s.past(p) || is_uninstaller_copy(p);
     for p in running.iter().flatten().filter(|p| !windows(p)) {
         let file = residue_core::paths::file_name(p);
         let by = Holder::Thing(format!("{file}, which is running"));

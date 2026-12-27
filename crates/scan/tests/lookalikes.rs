@@ -610,3 +610,73 @@ fn a_recording_tells_who_made_it_and_not_who_uses_it() {
     let same = Some("Fernhill");
     assert_eq!(story(true, same), [None, None, None, possible]);
 }
+
+/// An app can be the first to make a folder that other tools use as well.
+#[test]
+fn a_recorded_folder_without_a_name_of_the_app_is_only_possible() {
+    let mut pc = Pc::new();
+    pc.installed("Zephyrnote Studio", "Quillmark Labs", "zephyrnote.exe");
+    let named = [
+        r"C:\Users\Ann\.zephyrnote-shared".to_string(),
+        format!(r"{LOCAL}\Quillmark\Logs"),
+        format!(r"{ROAMING}\Zephyrnote Studio"),
+    ];
+    let others = [
+        r"C:\Users\Ann\.harborkeys".to_string(),
+        format!(r"{LOCAL}\ShaderCache\5B0D8C52"),
+        r"C:\Users\Ann\.studio".to_string(),
+        // Came with the app, but is a tool that others have too.
+        r"C:\Users\Ann\.loomcast".to_string(),
+        format!(r"{LOCAL}\loomcast-0.4"),
+    ];
+    pc.program(r"C:\Program Files\Zephyrnote Studio\loomcast.exe");
+    for path in named.iter().chain(&others) {
+        pc.folder(path);
+        pc.made.push(Target::Folder { path: path.clone() });
+    }
+    // Right after the uninstall, and in a later scan.
+    for (found, _) in after(&mut pc, "Zephyrnote Studio", "zephyrnote.exe") {
+        let class = |t: &String| found.iter().find(|o| o.0 == *t).map(|o| (o.1, o.2));
+        for t in &others {
+            let possible = Some((false, EvidenceClass::Weak));
+            assert_eq!(class(t), possible, "{t}: {found:#?}");
+        }
+        for t in &named {
+            let likely = Some((false, EvidenceClass::Strong));
+            assert_eq!(class(t), likely, "{t}: {found:#?}");
+        }
+    }
+}
+
+/// An uninstaller copies itself to the folder for temporary files, with its maker's name in
+/// it. That isn't a portable app of this maker. One that was started out of a zip file is.
+#[test]
+fn an_uninstaller_that_copied_itself_uses_nothing() {
+    let up = format!(r"{ROAMING}\Quillmark Labs");
+    let story = |program: &str, runs: bool| {
+        let mut pc = Pc::new();
+        pc.installed("Zephyrnote", "Quillmark Labs", "zephyrnote.exe")
+            .folder(&up)
+            .program(program);
+        pc.f.makers
+            .insert(program.to_lowercase(), "Quillmark Labs".into());
+        match runs {
+            true => pc.f.running.push(program.into()),
+            false => pc.f.remembered.push(program.into()),
+        }
+        let [_, (later, _)] = after(&mut pc, "Zephyrnote", "zephyrnote.exe");
+        has(&later, &up)
+    };
+    for runs in [true, false] {
+        for copy in [r"~nsuA.tmp\Un_A.exe", r"~nsu.tmp\Au_.exe", r"_iu14D2N.tmp"] {
+            assert!(story(&format!(r"{LOCAL}\Temp\{copy}"), runs), "{copy}");
+        }
+        for portable in [
+            format!(r"{LOCAL}\Temp\Temp1_notes.zip\qnotes.exe"),
+            r"D:\Tools\Un_A.exe".to_string(),
+            r"D:\Tools\qnotes.exe".to_string(),
+        ] {
+            assert!(!story(&portable, runs), "{portable}");
+        }
+    }
+}

@@ -1,23 +1,24 @@
 //! The entry in Windows' list of services.
 
-use std::path::Path;
+use std::fs;
+use std::os::windows::fs::FileTypeExt;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use residue_core::channel::Channel;
-use residue_quarantine::OpError;
+use residue_core::paths::{expand_env, normalize};
+use residue_core::{Hive, RegView};
+use residue_quarantine::{KeySnapshot, OpError};
 use windows::core::{PCWSTR, PWSTR};
-use windows::Win32::Foundation::{
-    ERROR_FILE_NOT_FOUND, ERROR_SERVICE_ALREADY_RUNNING, ERROR_SERVICE_NOT_ACTIVE, HANDLE,
-};
+use windows::Win32::Foundation::{ERROR_SERVICE_ALREADY_RUNNING, ERROR_SERVICE_NOT_ACTIVE, HANDLE};
 use windows::Win32::Security::{LookupAccountNameW, PSID, SID_NAME_USE};
 use windows::Win32::Storage::FileSystem::DELETE;
 use windows::Win32::System::Services::*;
 use windows::Win32::System::Threading::*;
-use windows::Win32::UI::Shell::DeleteProfileW;
 
-use crate::account::sid_text;
+use crate::account::{folder, sid_text};
 use crate::svcops::{err, manager, open, Sc};
-use crate::{code, from_win, wide, Handle};
+use crate::{code, from_wide, from_win, fsops, regops, wide, Handle};
 
 /// How long it may take to write down what it has. After that it is ended.
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -240,22 +241,110 @@ fn end(program: HANDLE) {
     }
 }
 
-/// Deletes the folder in `C:\Users` that Windows makes for every account that a program
-/// has run as, and its line in the registry. Windows lets go of it a moment after the
-/// program has ended.
-pub fn delete_profile(sid: &str) -> Result<(), OpError> {
-    let sid = wide(sid);
-    let since = Instant::now();
-    loop {
-        // SAFETY: a zero-terminated text; the other two may be left out.
-        let done = unsafe { DeleteProfileW(PCWSTR(sid.as_ptr()), PCWSTR::null(), PCWSTR::null()) };
-        match done {
-            Err(e) if code(&e) == ERROR_FILE_NOT_FOUND.0 => return Ok(()),
-            Err(e) if since.elapsed() > PATIENCE / 2 => return Err(from_win(e)),
-            Err(_) => std::thread::sleep(Duration::from_millis(200)),
-            Ok(()) => return Ok(()),
+/// The program that the service starts.
+pub fn program(name: &str) -> Option<PathBuf> {
+    let s = open(name, SERVICE_QUERY_CONFIG).ok()?;
+    // Windows never needs more. The buffer is of words, as the structure wants it.
+    let mut buf = vec![0u64; 1024];
+    let mut need = 0;
+    let config = buf.as_mut_ptr().cast::<QUERY_SERVICE_CONFIGW>();
+    // SAFETY: a live handle and a buffer with its size; the text in it ends with a zero.
+    let image = unsafe {
+        QueryServiceConfigW(s.0, Some(config), size_of_val(&buf[..]) as u32, &mut need).ok()?;
+        (*config).lpBinaryPathName.to_string().ok()?
+    };
+    Some(PathBuf::from(image.trim_matches('"')))
+}
+
+/// Where Windows lists the folders of all accounts.
+const PROFILES: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList";
+
+/// The folder that Windows makes for the service's account, as for every account that a
+/// program has run as.
+fn profile(name: &str) -> Option<PathBuf> {
+    let windows = folder("SYSTEMROOT")?;
+    Some(Path::new(&windows).join("ServiceProfiles").join(name))
+}
+
+/// Whether that folder is still there.
+pub fn has_profile(name: &str) -> bool {
+    profile(name).is_some_and(|p| p.exists())
+}
+
+/// The lines about that folder in Windows' list, by their names there.
+fn profile_lines(dir: &Path) -> Vec<String> {
+    let mine = normalize(&dir.to_string_lossy());
+    let list = regops::snapshot(Hive::LocalMachine, RegView::Native64, PROFILES);
+    let is_mine = |k: &KeySnapshot| {
+        // Only accounts of services begin like that.
+        let path = k.values.iter().find(|v| v.name == "ProfileImagePath");
+        let path = path.map(|v| expand_env(&from_wide(&words(&v.data)), &folder));
+        k.name.starts_with("S-1-5-80-") && path.is_some_and(|p| normalize(&p) == mine)
+    };
+    let all = list.map(|l| l.keys).unwrap_or_default();
+    all.into_iter().filter(is_mine).map(|k| k.name).collect()
+}
+
+/// Removes that folder and its line in Windows' list. The service has to be gone.
+///
+/// Windows has a call for this, but not for the accounts of services, and it keeps such an
+/// account's settings open until it restarts. So the few files of those go with the next
+/// start. When the service comes back before that, Windows makes the folder anew then.
+pub fn delete_profile(name: &str) -> Result<(), OpError> {
+    let dir = profile(name).ok_or(OpError::Missing)?;
+    for line in profile_lines(&dir) {
+        let (hive, view) = (Hive::LocalMachine, RegView::Native64);
+        let path = format!(r"{PROFILES}\{line}");
+        let now = regops::snapshot(hive, view, &path)?;
+        regops::remove_key(hive, view, &path, &now)?;
+    }
+    delete_now_or_at_restart(&dir);
+    Ok(())
+}
+
+/// The same for what an older Residue left. Without a line, Windows has been told already.
+pub fn sweep_profile(name: &str) {
+    let Some(dir) = profile(name).filter(|d| d.exists()) else {
+        return;
+    };
+    if profile_lines(&dir).is_empty() {
+        let _ = fsops::delete_tree(&dir);
+    } else {
+        let _ = delete_profile(name);
+    }
+}
+
+/// Links are deleted and not followed.
+fn delete_now_or_at_restart(path: &Path) {
+    let Ok(about) = fs::symlink_metadata(path) else {
+        return;
+    };
+    let is_folder = about.is_dir() && !about.is_symlink();
+    if is_folder {
+        // Windows marks some of them, such as Desktop, as read-only, and doesn't delete
+        // those. Nobody else can change this one any more.
+        let mut may = about.permissions();
+        if may.readonly() {
+            #[allow(clippy::permissions_set_readonly_false)] // Only means more on Unix.
+            may.set_readonly(false);
+            let _ = fs::set_permissions(path, may);
+        }
+        for e in fs::read_dir(path).into_iter().flatten().flatten() {
+            delete_now_or_at_restart(&e.path());
         }
     }
+    let done = match about.is_dir() || about.file_type().is_symlink_dir() {
+        true => fs::remove_dir(path),
+        false => fs::remove_file(path),
+    };
+    if done.is_err() && path.symlink_metadata().is_ok() {
+        fsops::delete_at_restart(path);
+    }
+}
+
+fn words(bytes: &[u8]) -> Vec<u16> {
+    let (pairs, _) = bytes.as_chunks::<2>();
+    pairs.iter().map(|b| u16::from_le_bytes(*b)).collect()
 }
 
 pub fn delete(name: &str) -> Result<(), OpError> {

@@ -54,6 +54,7 @@ trap	file extension that was known before, which it took over	none	none	none	non
 trap	file extension that Windows opens too	none	none	none	none
 trap	file extension with a preview of another app	none	none	none	none
 trap	folder beside it with a longer name	possible	none	none	none
+trap	folder of other tools that it made first	none	none	none	none
 trap	folder used by both apps of the maker	none	none	none	none
 trap	installed app: COM class in that folder	none	none	none	none
 trap	personal: a document that names it	none	none	none	none

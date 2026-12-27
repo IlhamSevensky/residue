@@ -349,7 +349,7 @@ impl Traces {
         let has = |k: EvidenceKind| i.evidence.iter().any(|e| e.kind == k);
         if has(EvidenceKind::PointsToApp) {
             let still = self.pointing.iter().any(|t| same_target(t, &i.target));
-            return (!still).then(|| "It doesn't name only the app's folder any more".into());
+            return (!still).then(|| why_not(s, &i.target));
         }
         if has(EvidenceKind::StartsAppProgram) {
             return None;
@@ -371,6 +371,27 @@ impl Traces {
         });
         (of_windows || others.has_program(&exe))
             .then(|| format!("Another program on this PC is called {exe} too"))
+    }
+}
+
+/// Why something that pointed to the app no longer shows whose it is.
+fn why_not(s: &Scan, t: &Target) -> String {
+    if protect::trace(t) != Some(Trace::Extension) {
+        return "It doesn't name only the app's folder any more".into();
+    }
+    let read = s.view.extensions();
+    let mut all = read.iter().flat_map(|r| &r.items);
+    let empty = all.any(|e| {
+        let target = Target::RegKey {
+            hive: e.hive,
+            view: e.view,
+            key: e.key.clone(),
+        };
+        e.types.is_empty() && !e.more && same_target(&target, t)
+    });
+    match empty {
+        true => "The app's uninstaller has emptied it, so it does nothing any more".into(),
+        false => "Something else uses this file extension too".into(),
     }
 }
 

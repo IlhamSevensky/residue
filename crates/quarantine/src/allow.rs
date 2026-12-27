@@ -114,6 +114,25 @@ impl AllowList {
     }
 
     pub fn check(&self, target: &Target) -> Result<(), OpError> {
+        let said = self.decide(target);
+        // What a normal scan can't be sure of, and the review of the one app can.
+        let is_later = protect::trace(target).is_some()
+            || match target {
+                Target::RegKey { hive, key, .. } => is_settings(*hive, key),
+                Target::File { path } => is_crash_report(path),
+                _ => false,
+            };
+        if matches!(self.reach, Reach::Scan)
+            && said.is_err()
+            && is_later
+            && protect::check_named(target, &self.protected).is_none()
+        {
+            return Err(OpError::Refused("A scan can only show this. Right after an uninstall, Residue can move it if only that app uses it.".into()));
+        }
+        said
+    }
+
+    fn decide(&self, target: &Target) -> Result<(), OpError> {
         let no = |why: &str| Err(OpError::Refused(why.to_string()));
         let named = match &self.reach {
             Reach::Scan => false,

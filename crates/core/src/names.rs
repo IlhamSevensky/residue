@@ -118,6 +118,53 @@ impl Name {
         })
     }
 
+    /// Whether this begins with one or more whole words of `other`, wherever they stand in
+    /// it: ".vscode-shared" after "Microsoft VS Code". Words that any app can use don't
+    /// count.
+    pub fn begins_with_words_of(&self, other: &Name) -> bool {
+        const ANYONES: [&str; 22] = [
+            "app",
+            "apps",
+            "cache",
+            "code",
+            "common",
+            "config",
+            "data",
+            "desktop",
+            "file",
+            "files",
+            "free",
+            "local",
+            "microsoft",
+            "open",
+            "program",
+            "programs",
+            "shared",
+            "software",
+            "studio",
+            "the",
+            "user",
+            "windows",
+        ];
+        let my_ends = self.ends.iter().copied().chain([self.key.len()]);
+        self.key == other.key
+            || my_ends.map(|e| &self.key[..e]).any(|mine| {
+                mine.chars().count() >= 3
+                    && !ANYONES.contains(&mine)
+                    && !GENERIC.contains(&mine)
+                    && other.has_words(mine)
+            })
+    }
+
+    /// Whether `key` is one or more of its whole words that stand together: "code" and
+    /// "vscode" in "Microsoft VS Code".
+    pub fn has_words(&self, key: &str) -> bool {
+        let ends = || self.ends.iter().copied().chain([self.key.len()]);
+        [0].into_iter()
+            .chain(self.ends.iter().copied())
+            .any(|from| ends().any(|to| from < to && &self.key[from..to] == key))
+    }
+
     /// Whether this is `short` with more after it that can name something else:
     /// "Orbit Networks" for "Orbit". "orbit-updater" still says no more than "Orbit".
     pub fn says_more_than(&self, short: &Name) -> bool {
@@ -298,6 +345,20 @@ pub fn name_from_path(path: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_name_in_the_words_of_another() {
+        let in_it = |a: &str, b: &str| Name::of(a).begins_with_words_of(&Name::of(b));
+        assert!(in_it("vscode-shared", "Microsoft VS Code"));
+        assert!(in_it("Epic", "Epic Games, Inc."));
+        assert!(in_it("Zoom", "Zoom Workplace"));
+        assert!(in_it("Code", "code"));
+        assert!(!in_it("Code", "Visual Studio Code"));
+        assert!(!in_it("Zephyrnotes", "Zephyrnote"));
+        assert!(!in_it("gradle", "Android Studio"));
+        assert!(!in_it("Shared Files", "The Shared Company"));
+        assert!(!in_it("no", "No Name"));
+    }
 
     #[test]
     fn whole_words_only() {

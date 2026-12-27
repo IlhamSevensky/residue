@@ -81,6 +81,12 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
 - After an uninstall, file extensions that only the removed app opened are listed, all in one
   line ("Likely leftovers"). An extension that another app opens too, or that holds anything
   else, is left out.
+- A folder that was recorded, but has neither the app's nor its maker's name, is a "Possible
+  leftover": other tools can use it as well.
+- The copy that an uninstaller makes of itself in the folder for temporary files no longer
+  counts as a portable app of the same maker.
+- What a scan can only show, because only the review after an uninstall can be sure of it,
+  says so. A file extension that the uninstaller emptied says that.
 - What a recording saw a setup make is asked who uses it now, by the same rules as
   everything else. A folder in the data of another app, such as a plugin, and what is in the
   maker's folder are then "Possible leftovers" instead of protected.

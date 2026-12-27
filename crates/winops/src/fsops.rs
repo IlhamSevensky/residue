@@ -322,6 +322,19 @@ pub fn delete_tree(path: &Path) -> Result<(), OpError> {
     }
 }
 
+/// Has Windows delete a file or an empty folder the next time it starts.
+pub(crate) fn delete_at_restart(path: &Path) {
+    let w = wide(path);
+    // SAFETY: a zero-terminated path; no new name means "delete".
+    let _ = unsafe {
+        MoveFileExW(
+            PCWSTR(w.as_ptr()),
+            PCWSTR::null(),
+            MOVEFILE_DELAY_UNTIL_REBOOT,
+        )
+    };
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

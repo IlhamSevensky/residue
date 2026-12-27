@@ -1137,6 +1137,15 @@ fn what_windows_keeps_about_an_app_goes_only_with_that_app() {
         // Not on this record, or no record at all.
         assert!(!ok(Reach::App(vec![key(r"SOFTWARE\Orbit")]), &t), "{t:?}");
         assert!(!ok(Reach::Scan, &t), "{t:?}");
+        let scan = AllowList {
+            reach: Reach::Scan,
+            ..allow()
+        };
+        let why = scan.check(&t).unwrap_err().to_string();
+        assert!(
+            why.starts_with("A scan can only show this."),
+            "{t:?}: {why}"
+        );
     }
     // A record can say anything. These are never one app's.
     for t in [

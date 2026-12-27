@@ -10,8 +10,8 @@ use residue_core::*;
 
 use crate::apps::{
     any_installed, empty_menu_folders, empty_parents, guests, is_settings, list, only_begins_like,
-    programs_of, settings_behind, shared_by_name, user_of, why_used, words_for_trace, Points,
-    Traces,
+    only_recorded_here, programs_of, settings_behind, shared_by_name, user_of, why_used,
+    words_for_trace, Points, Traces,
 };
 use crate::unclaimed::{alive, doubt, still_used, User};
 use crate::{Inventory, Scan, ScanConfig};
@@ -457,6 +457,14 @@ fn finding(
             }
         }
         let verdict = format!("It has a longer name than {app}, so it may belong to another app.");
+        (EvidenceClass::Weak, verdict)
+    } else {
+        (class, verdict)
+    };
+    let (class, verdict) = if class != EvidenceClass::Weak && only_recorded_here(s, rec, i) {
+        let verdict = format!(
+            "Made while {app} was installed or opened. Its name doesn't say whose it is, so other apps may use it too. Keep it if you aren't sure."
+        );
         (EvidenceClass::Weak, verdict)
     } else {
         (class, verdict)

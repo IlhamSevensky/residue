@@ -69,6 +69,7 @@ share is protected.
 | The empty folder that the app's folder was in | Safe to remove | Yes |
 | Data folders, an install folder with personal files, settings keys | Likely leftovers | No |
 | What only an [install recording](install-recording.md) names | Likely leftovers | No |
+| The same, a folder or settings key with neither the app's nor its maker's name | Possible leftovers | No |
 | The empty Start menu folder that its shortcuts were in | Safe to remove | Yes |
 | What [names the app's folder or its program](#what-names-the-app), settings for everyone among it | Likely leftovers | No |
 | Other single files, other settings for everyone (`HKLM`), folders outside the usual places | View only | Never |

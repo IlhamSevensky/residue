@@ -35,6 +35,7 @@ fn refuse<T>(why: impl Into<String>) -> Result<T, OpError> {
 pub fn tidy_up() {
     if let Some(i) = installed().filter(|i| i.is_this()) {
         own::sweep(Path::new(&i.dir));
+        recorder::sweep(&i.dir);
     }
 }
 
@@ -591,6 +592,8 @@ pub(crate) fn uninstall_here(
     let records = recorder::state() != State::Off;
     if records {
         recorder::turn_off(true)?;
+    } else {
+        recorder::sweep(&i.dir);
     }
     let ready = if entries(engine, Scope::Machine).is_empty() {
         own::forget_machine_part()

@@ -151,7 +151,10 @@ fn an_install_for_everyone_and_its_update() {
     uninstall_harbor(&app);
     assert!(residue(&["recordings"]).contains("No longer installed"));
     let f = scanned("ZqFirstRun").expect("not found by the scan");
-    assert_eq!(f["class"], "strong", "{f:#}");
+    // Its name says nothing, so others may use it too.
+    assert_eq!(f["class"], "weak", "{f:#}");
+    let verdict = f["verdict"].as_str().unwrap();
+    assert!(verdict.contains("doesn't say whose it is"), "{f:#}");
     assert_eq!(f["would_preselect"], false, "{f:#}");
     assert!(f.to_string().contains("created_during_install"), "{f:#}");
     residue(&[

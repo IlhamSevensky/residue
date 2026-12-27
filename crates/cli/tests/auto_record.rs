@@ -58,6 +58,55 @@ fn rights() -> Vec<Vec<u8>> {
     .collect()
 }
 
+/// What Windows keeps for the service's account: two rules in its firewall, a folder, and a
+/// line about that.
+fn traces_of(name: &str) -> Vec<String> {
+    let machine = RegKey::predef(HKEY_LOCAL_MACHINE);
+    let rules = r"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\RestrictedServices\Configurable\System";
+    let rules = machine.open_subkey(rules).unwrap();
+    let rules = rules.enum_values().flatten().map(|(_, v)| v.to_string());
+    let mut all: Vec<String> = rules
+        .filter(|r| r.contains(&format!("Svc={name}|")))
+        .collect();
+    let folder = env("SystemRoot").join("ServiceProfiles").join(name);
+    // Windows keeps the account's settings open until it restarts, and deletes them then.
+    let session = machine
+        .open_subkey(r"SYSTEM\CurrentControlSet\Control\Session Manager")
+        .unwrap();
+    let queue: Vec<String> = session
+        .get_value("PendingFileRenameOperations")
+        .unwrap_or_default();
+    let at_restart = |p: &Path| {
+        // Windows writes `*1\??\C:\...`.
+        let name = format!(r"\??\{}", p.display()).to_lowercase();
+        queue.iter().any(|q| q.to_lowercase().ends_with(&name))
+    };
+    let mut look = vec![folder];
+    while let Some(p) = look.pop().filter(|p| p.exists()) {
+        if !at_restart(&p) {
+            all.push(p.display().to_string());
+            break;
+        }
+        let is_dir = p.is_dir();
+        println!("goes with the next start: {}", p.display());
+        look.extend(
+            is_dir
+                .then(|| std::fs::read_dir(p).unwrap().flatten().map(|e| e.path()))
+                .into_iter()
+                .flatten(),
+        );
+    }
+    let list = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList";
+    let list = machine.open_subkey(list).unwrap();
+    for sid in list.enum_keys().flatten() {
+        let of = list.open_subkey(&sid).unwrap();
+        let path: String = of.get_value("ProfileImagePath").unwrap_or_default();
+        all.extend(path.ends_with(name).then_some(sid));
+    }
+    println!("{name} has {all:#?}");
+    all
+}
+
 /// How often the account of a service is named in there. Its number begins the same.
 fn services_in(rights: &[u8]) -> usize {
     let begin = [1, 6, 0, 0, 0, 0, 0, 5, 80, 0, 0, 0];
@@ -114,13 +163,12 @@ fn a_service_records_what_nobody_told_it_about() {
     let before = rights();
     let place = put_in_place();
     let here = place.to_string_lossy().into_owned();
+    let name = Channel::current().service_name();
+    what_an_older_residue_left_goes(name, &here);
     let start = Instant::now();
     recorder::turn_on(&here).unwrap();
     println!("switched on in {:?}", start.elapsed());
-    let name = Channel::current().service_name();
     let folder = recorder::notes().unwrap();
-    let profile = env("PUBLIC").with_file_name(name);
-    let had_profile = profile.exists();
     powershell(&format!(
         "sc.exe qc {name}; sc.exe qprivs {name}; sc.exe qsidtype {name}; sc.exe qfailure {name}; sc.exe qdescription {name}; icacls '{}'",
         folder.path().display()
@@ -214,9 +262,7 @@ fn a_service_records_what_nobody_told_it_about() {
     recorder::turn_off(true).unwrap();
     assert_eq!(recorder::state(), State::Off);
     assert!(!folder.path().exists());
-    // Windows makes a folder for every account that a program runs as.
-    println!("the account's folder was there: {had_profile}");
-    assert!(!profile.exists());
+    assert_eq!(traces_of(name), [""; 0]);
     for (was, is) in before.iter().zip(rights()) {
         assert_eq!(services_in(&is), services_in(was));
     }
@@ -224,6 +270,19 @@ fn a_service_records_what_nobody_told_it_about() {
     assert!(!session.contains("recorder"), "{session}");
     let _ = std::fs::remove_file(setup);
     std::fs::remove_dir_all(place).unwrap();
+}
+
+/// It took off the service and its rights alone. The next one cleans up after it.
+fn what_an_older_residue_left_goes(name: &str, here: &str) {
+    recorder::turn_on(here).unwrap();
+    assert_eq!(traces_of(name).len(), 4, "two rules, a folder and its line");
+    recorder::sweep(here);
+    assert_eq!(traces_of(name).len(), 4, "the service is still there");
+    recorder::pause().unwrap();
+    run("sc.exe", &["delete", name]);
+    assert_eq!(recorder::state(), State::Off);
+    recorder::sweep(here);
+    assert_eq!(traces_of(name), [""; 0]);
 }
 
 fn at(dir: &Path, file: &str) -> String {

@@ -86,20 +86,22 @@ fn put_on(program: &Path) -> Result<(), OpError> {
 pub fn turn_off(all: bool) -> Result<(), OpError> {
     // Known only as long as the service is there. Its account's name never changes.
     let account = service::account_sid(name()).ok();
+    let program = service::program(name());
     match pause() {
         Ok(_) | Err(OpError::Missing) => {}
         Err(e) => return Err(e),
     }
     reports::forbid(account.as_deref())?;
-    let _ = keep_offline(Path::new(""), false);
+    if let Some(program) = &program {
+        // Windows finds its rules by the program only.
+        let _ = keep_offline(program, false);
+    }
     match service::delete(name()) {
         Ok(()) | Err(OpError::Missing) => {}
         Err(e) => return Err(e),
     }
-    if let Some(account) = &account {
-        // Only an empty folder of Windows'. It can go with the next cleaning as well.
-        let _ = service::delete_profile(account);
-    }
+    // Only a folder of Windows'.
+    let _ = service::delete_profile(name());
     let Some(notes) = notes().filter(|n| n.path().exists()) else {
         return Ok(());
     };
@@ -111,6 +113,15 @@ pub fn turn_off(all: bool) -> Result<(), OpError> {
         let _ = notes.drop_note(&n.id);
     }
     Ok(())
+}
+
+/// Removes what a service that is gone left: its rules in Windows' firewall and the folder
+/// of its account. Up to December 2026 Residue left both.
+pub fn sweep(dir: &str) {
+    if state() == State::Off && service::has_profile(name()) {
+        let _ = keep_offline(&program_in(dir), false);
+        service::sweep_profile(name());
+    }
 }
 
 /// Stops the service, if it runs. Returns whether it did.
