@@ -37,6 +37,16 @@ pub struct AllowList {
     pub reach: Reach,
 }
 
+/// What Windows and Office have in Common Files themselves.
+const WINDOWS_COMMON: [&str; 6] = [
+    "designer",
+    "microsoft shared",
+    "odbc",
+    "services",
+    "speechengines",
+    "system",
+];
+
 /// See [`AllowList::shared`]. An empty text is a place that isn't there.
 #[derive(Debug, Clone, Default)]
 pub struct SharedPlaces {
@@ -55,8 +65,11 @@ impl SharedPlaces {
         };
         let same = |a: &str, b: &str| !a.is_empty() && normalize(a) == normalize(b);
         let common = |p: &str| self.common_files.iter().any(|c| same(c, p));
-        common(&up)
-            || parent(&up).is_some_and(|p| common(&p))
+        let of_windows = [path, &up].iter().any(|p| {
+            let name = file_name(p).to_lowercase();
+            WINDOWS_COMMON.contains(&name.as_str())
+        });
+        (!of_windows && (common(&up) || parent(&up).is_some_and(|p| common(&p))))
             || same(&self.temp, &up)
             || (same(&self.profile, &up) && protect::is_apps_dot_folder(file_name(path)))
     }

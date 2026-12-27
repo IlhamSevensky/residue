@@ -213,6 +213,9 @@ fn a_changed_record_leads_to_nothing_of_others() {
             });
         };
         say(Target::Folder { path: home }, EvidenceKind::InstallFolder);
+        // Also that the other app's line in Windows' list is this one's.
+        let line = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\QuillmarkSync";
+        say(key(line), EvidenceKind::UninstallEntry);
         say(setting.clone(), EvidenceKind::PointsToApp);
         let sync = value(Hive::LocalMachine, RULES, "Sync");
         say(sync, EvidenceKind::PointsToApp);

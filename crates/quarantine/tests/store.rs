@@ -1175,6 +1175,8 @@ fn folders_among_those_of_other_apps_go_only_when_the_record_names_them() {
     }
     for p in [
         r"C:\Program Files\Common Files",
+        r"C:\Program Files\Common Files\Microsoft Shared",
+        r"C:\Program Files\Common Files\System\Ole DB",
         r"C:\Program Files\Common Files\Quillmark\Zephyrnote\Deeper",
         r"C:\Users\ann\AppData\Local\Temp",
         r"C:\Users\ann\AppData\Local\Temp\Zephyrnote\Deeper",
