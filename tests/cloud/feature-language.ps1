@@ -50,7 +50,7 @@ function Screens($name) {
 function Not-Translated($names) {
   @($names | Where-Object {
       ($po.ContainsKey($_) -and $po[$_] -cne $_) -or
-      ($_ -match $english -and $_ -notmatch '[A-Z]:\\|HKLM|HKCU|^(Minimi[sz]e|Maximi[sz]e|Restore|Close|System|Move|Size)$' -and $_ -match ' ' -and !($po.Values -ccontains $_))
+      ($_ -match $english -and $_ -notmatch ' · Windows · |[A-Z]:\\|HKLM|HKCU|^(Minimi[sz]e|Maximi[sz]e|Restore|Close|System|Move|Size)$' -and $_ -match ' ' -and !($po.Values -ccontains $_))
     })
 }
 function Choose-Indonesian {
