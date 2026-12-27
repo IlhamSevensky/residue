@@ -1,48 +1,54 @@
-name: Measure
-# Builds two versions and measures both on the same machine. Only for this branch.
+name: Picture
+# Setup's window in both themes of Windows. Only for this branch.
 on:
   push:
     branches: [wip/performance]
 permissions:
   contents: read
 jobs:
-  build:
+  picture:
     runs-on: windows-latest
-    strategy:
-      matrix:
-        include:
-          - { name: before, ref: da54dfcff8fe02b59e1702d23207ba26bd448c53 }
-          - { name: now, ref: '' }
+    timeout-minutes: 20
+    env:
+      RESIDUE_COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.ref || github.sha }}
-          fetch-depth: 0
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.name }}
-      - run: cargo build --release --locked -p residue-cli -p residue-app
-      - if: matrix.name == 'now'
-        run: cargo build --release --locked -p residue-removal --example scan_times
+          key: now
+      - run: cargo build --release --locked -p residue-app
       - shell: pwsh
         run: |
-          mkdir out | Out-Null
-          copy target/release/residue-app.exe, target/release/residue.exe out/
-          if (Test-Path target/release/examples/scan_times.exe) { copy target/release/examples/scan_times.exe out/ }
-          Get-ChildItem out | Select-Object Name, Length
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.name }}
-          path: out
-  measure:
-    needs: build
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: exe
-      - shell: pwsh
-        run: ./perf/measure.ps1
+          $setup = "$PWD\Setup.exe"
+          cargo run -q --locked -p residue-core --example make_setup -- target/release/residue-app.exe $setup
+          if ($LASTEXITCODE) { throw 'No setup file' }
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -Name W -Namespace R -MemberDefinition '
+            [StructLayout(LayoutKind.Sequential)] public struct Box { public int L, T, R, B; }
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr h, out Box b);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h);
+            [DllImport("user32.dll")] public static extern bool SetWindowPos(System.IntPtr h, System.IntPtr after, int x, int y, int w, int t, uint f);'
+          $theme = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+          foreach ($light in 1, 0) {
+            New-Item -Force $theme | Out-Null
+            Set-ItemProperty $theme AppsUseLightTheme $light -Type DWord
+            $p = Start-Process $setup -PassThru
+            foreach ($i in 1..60) { Start-Sleep -Milliseconds 500; $p.Refresh(); if ($p.MainWindowHandle -ne 0) { break } }
+            $h = $p.MainWindowHandle
+            [R.W]::SetWindowPos($h, [IntPtr]::new(-1), 40, 40, 0, 0, 1) | Out-Null
+            [R.W]::SetForegroundWindow($h) | Out-Null
+            Start-Sleep 3
+            $b = New-Object R.W+Box
+            [R.W]::GetWindowRect($h, [ref]$b) | Out-Null
+            $w = $b.R - $b.L; $t = $b.B - $b.T
+            "light=$light window ${w}x$t"
+            $pic = New-Object Drawing.Bitmap $w, $t
+            [Drawing.Graphics]::FromImage($pic).CopyFromScreen($b.L, $b.T, 0, 0, $pic.Size)
+            $pic.Save("$PWD\$light.png")
+            $all = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\$light.png"))
+            for ($n = 0; $n -lt $all.Length; $n += 4000) { "PIC$light " + $all.Substring($n, [Math]::Min(4000, $all.Length - $n)) }
+            Stop-Process $p
+          }
