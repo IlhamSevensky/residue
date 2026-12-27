@@ -72,22 +72,22 @@ function Holds($i) {
 }
 # Moves everything likely or ticked to Quarantine and puts it back.
 function Move-AndBack($from, $id) {
-  $before = @($items | ForEach-Object { Holds $_ })
+  $before = @{}; foreach ($n in 0..($items.Count - 1)) { $before[$n] = "$(Holds $items[$n])" }
   $r = Get-Content $from -Raw | ConvertFrom-Json -Depth 40
   $take = @($r.findings | Where-Object { !$_.protected -and !$_.view_only -and $_.class -ne 'weak' })
   if (!$take) { return }
   $out = @(& $Cli remove $from @($take.id) --app $id 2>&1 | ForEach-Object { "$_" })
-  $out | Where-Object { $_ -match '^Skipped|^error' } | ForEach-Object { "M`t$Story`t$How`tNOT MOVED`t$_" }
+  $out | Where-Object { $_ -match '^Skipped|^error' } | ForEach-Object { "M`t$Name`t$Story`t$How`tNOT MOVED`t$_" }
   $gone = 0
   foreach ($n in 0..($items.Count - 1)) {
     if (!$before[$n] -or (Holds $items[$n])) { continue }
-    $gone++; if ($items[$n].trap) { "M`t$Story`t$How`tTRAP GONE`t$($items[$n].id)" }
+    $gone++; if ($items[$n].trap) { "M`t$Name`t$Story`t$How`tTRAP GONE`t$($items[$n].id)" }
   }
   $group = ($out -match '^In quarantine as ') -replace '^In quarantine as ', ''
-  & $Cli restore "$group" 2>&1 | Where-Object { "$_" -match '^Not restored|^Error' } | ForEach-Object { "M`t$Story`t$How`tNOT BACK`t$_" }
+  & $Cli restore "$group" 2>&1 | Where-Object { "$_" -match '^Not restored|^Error' } | ForEach-Object { "M`t$Name`t$Story`t$How`tNOT BACK`t$_" }
   $other = 0
-  foreach ($n in 0..($items.Count - 1)) { if ("$($before[$n])" -ne "$(Holds $items[$n])") { $other++; "M`t$Story`t$How`tDIFFERENT`t$($items[$n].id)" } }
-  "M`t$Story`t$How`tTOTAL`tasked $($take.Count), planted things gone $gone, different after restoring $other"
+  foreach ($n in 0..($items.Count - 1)) { $now = "$(Holds $items[$n])"; if ($before[$n] -ne $now) { $other++; "M`t$Name`t$Story`t$How`tDIFFERENT`t$($items[$n].id)"; Compare-Object ($before[$n] -split "`r?`n") ($now -split "`r?`n") | Select-Object -First 6 | ForEach-Object { "M`t$Name`t$Story`t$How`t  $($_.SideIndicator)`t$($_.InputObject)" } } }
+  "M`t$Name`t$Story`t$How`tTOTAL`tasked $($take.Count), planted things gone $gone, different after restoring $other"
 }
 Judge 'installed' (Scan 'installed')
 if ($app) {

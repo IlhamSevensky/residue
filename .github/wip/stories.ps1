@@ -78,6 +78,7 @@ function Zephyrnote-Setup {
   Key 'crash reports key (LocalDumps)' 'HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\zephyrnote.exe' @{}
   Key 'event log source' 'HKLM\SYSTEM\CurrentControlSet\Services\EventLog\Application\Zephyrnote' @{ '|EventMessageFile' = "$z\zephyrnote.exe" }
   Val 'RegisteredApplications value' 'HKLM\SOFTWARE\RegisteredApplications' 'Zephyrnote' "SOFTWARE\$q\Zephyrnote\Capabilities"
+  if (Go) { reg.exe add "HKLM\SOFTWARE\$q\Zephyrnote\Capabilities" /f | Out-Null; Bytes "$z\zshared.dll" 2048 }
   Val 'autostart value (Run)' "HKCU\$cv\Run" 'Zephyrnote' "`"$z\zephyrnote.exe`" /tray"
   Val 'SharedDLLs value' "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\SharedDLLs" "$z\zshared.dll" 1 $false 'DWord'
   Svc 'service' 'ZephyrnoteUpdate' "`"$z\zephyrupd.exe`"" 'Zephyrnote Update Service'

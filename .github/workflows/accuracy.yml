@@ -48,6 +48,8 @@ jobs:
           - { build: trial, story: p, how: rec }
           - { build: today, story: t, how: plain }
           - { build: today, story: p, how: rec }
+          - { build: today, story: n, how: rec }
+          - { build: today, story: a, how: plain }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
