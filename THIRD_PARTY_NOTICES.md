@@ -39,6 +39,6 @@ translated from them.
 ## Dependencies
 
 Residue's Rust dependencies are listed in `Cargo.lock`. They are under MIT,
-Apache-2.0 or similar permissive licenses; each crate's license ships with the
-crate. The Slint UI is used under the Slint Royalty-free License 2.0,
+Apache-2.0 or similar permissive licenses, which CI checks. A release has their texts in
+`third-party-licenses.txt`, made by `.github/scripts/licenses.sh`. The Slint UI is used under the Slint Royalty-free License 2.0,
 with attribution through the About screen.

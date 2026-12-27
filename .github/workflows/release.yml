@@ -60,6 +60,7 @@ jobs:
             "dist/Residue-Portable-$VERSION.exe" "dist/Residue-Setup-$VERSION.exe"
           cp target/release/residue.exe dist/residue-cli.exe
           cp whats-new.json dist/
+          sh .github/scripts/licenses.sh > dist/third-party-licenses.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release
@@ -90,4 +91,5 @@ jobs:
           [ -s notes.md ] || echo "Residue $VERSION" > notes.md
           gh release create "v$VERSION" "dist/Residue-Setup-$VERSION.exe" \
             "dist/Residue-Portable-$VERSION.exe" dist/residue-cli.exe dist/whats-new.json \
+            dist/third-party-licenses.txt \
             --target "$GITHUB_SHA" --title "Residue $VERSION" --notes-file notes.md

@@ -28,6 +28,11 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       # An action goes by its commit, which nobody can change afterwards, not by its tag.
       - run: "! grep -rnE 'uses: +[^ ]+@' .github/workflows | grep -vE '@[0-9a-f]{40}( |$)'"
+      - name: Only licenses that Residue can be shared under
+        run: |
+          sh .github/scripts/licenses.sh > /tmp/licenses.txt
+          grep '^License: ' /tmp/licenses.txt | sort | uniq -c
+          ! grep '^License: ' /tmp/licenses.txt | grep -vE 'MIT|Apache-2.0|BSD-[23]-Clause|Zlib|ISC|BSL-1.0|CC0-1.0|Unicode-3.0|Slint-Royalty-free'
       - run: cargo fmt --all --check
       - run: sh .claude/hooks/test.sh
       - run: cargo clippy -p residue-core -p residue-scan -p residue-quarantine -p residue-removal -p residue-record -p residue-text --all-targets --locked -- -D warnings

@@ -24,7 +24,7 @@ The rest of this file is for people who work on the code. Read the
 | Branch | Build | Purpose |
 |---|---|---|
 | `staging` | CI artifact `residue-staging-windows`: a setup file, a portable program and the command line, all unsigned | Everything lands here first and is tested |
-| `main` | GitHub Release `vX.Y.Z` with `Residue-Setup-X.Y.Z.exe`, `Residue-Portable-X.Y.Z.exe`, `residue-cli.exe` and `whats-new.json` | Only receives releases merged from `staging` |
+| `main` | GitHub Release `vX.Y.Z` with `Residue-Setup-X.Y.Z.exe`, `Residue-Portable-X.Y.Z.exe`, `residue-cli.exe`, `whats-new.json` and `third-party-licenses.txt` | Only receives releases merged from `staging` |
 
 Staging and production builds never look alike or share data:
 
