@@ -171,6 +171,22 @@ app's record.
 The note is read as something a stranger could have written: sizes, places and names are
 checked first (`Note::parse`). What Residue then does with a record is the same as always. A
 recording makes nothing "Safe to remove", and every item is checked again before it moves.
+Windows lets any program send reports that look like its own, so a recording can be wrong
+on purpose. That is one more reason why it proves nothing.
+
+### Where it stops
+
+Any program can start others, or make files, without end. So everything the service keeps
+has a limit. What goes over it is left out, and a recording that lost something says so
+("Some changes may be missing"):
+
+| What | At most |
+|---|---|
+| Programs that run | 10,000 |
+| Things that setups make, taken together | 150,000 |
+| Reports that wait to be read | 64 MB |
+| Apps that nobody has opened yet | 50 |
+| Notes in the folder | 200, and 512 MB; the oldest go first |
 
 ### When it can't see everything
 
