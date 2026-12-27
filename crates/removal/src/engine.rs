@@ -604,18 +604,21 @@ impl Engine {
             .ok()
     }
 
-    /// Copies the files of a removal whose record can't be used to `to`. Returns how
-    /// many there are, and how many could not be copied.
+    /// Copies the files of these items to `to`, or everything that is left of a removal
+    /// whose record can't be used. Returns how many there are, and how many could not be
+    /// copied.
     pub fn save_copy(
         &self,
         scope: Scope,
         batch: &str,
+        items: Option<&[u32]>,
         to: &std::path::Path,
     ) -> Result<(u64, usize), OpError> {
         // The person can choose any folder, also one that another program can change.
         account::with_usual_rights(|| {
             self.in_store(scope, false, Reach::Restore, |s| {
-                s.copy_out(batch, to).map(|(n, left)| (n, left.len()))
+                s.copy_out(batch, items, to)
+                    .map(|(n, left)| (n, left.len()))
             })
         })
     }

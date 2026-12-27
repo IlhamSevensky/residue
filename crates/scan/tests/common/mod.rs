@@ -8,7 +8,7 @@ use residue_core::system::*;
 use residue_core::*;
 use residue_scan::ScanConfig;
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Fake {
     pub files: HashMap<String, PathState>,
     pub drives: HashMap<char, DriveKind>,
@@ -37,6 +37,8 @@ pub struct Fake {
     pub texts: HashMap<String, String>,
     pub facts: HashMap<String, FolderFacts>,
     pub running: Vec<String>,
+    /// Programs with an open file, by lower-case folder path.
+    pub open: HashMap<String, Vec<String>>,
     pub remembered: Vec<String>,
     /// Environment variables beyond the fixed ones in `env`.
     pub env_list: Vec<(String, String)>,
@@ -170,6 +172,12 @@ impl SystemView for Fake {
             .get(&root.to_lowercase())
             .cloned()
             .unwrap_or_default())
+    }
+    fn open_in(&self, path: &str) -> Vec<String> {
+        self.open
+            .get(&path.to_lowercase())
+            .cloned()
+            .unwrap_or_default()
     }
     fn idle_days(&self, path: &str) -> Option<u32> {
         self.idle.get(&path.to_lowercase()).copied()

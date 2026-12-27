@@ -334,6 +334,10 @@ pub trait SystemView {
     fn running_programs(&self) -> Result<Vec<String>, SourceError> {
         Ok(Vec::new())
     }
+    /// Names of the programs that have a file in this folder open right now.
+    fn open_in(&self, _path: &str) -> Vec<String> {
+        Vec::new()
+    }
     /// Programs Windows remembers this user starting, whether or not they still
     /// exist. The only trace of an app that was never installed.
     fn remembered_programs(&self) -> Vec<String> {

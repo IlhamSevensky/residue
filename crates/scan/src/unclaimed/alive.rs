@@ -34,6 +34,9 @@ const TOOL_DATA: &[(&str, &[&str])] = &[
     ("shimgen", &["choco"]),
     ("nuget", &["nuget", "dotnet"]),
     ("pipx", &["pipx"]),
+    ("bunkusorg", &["mkvtoolnix"]),
+    ("purple", &["pidgin"]),
+    ("subversion", &["svn", "tortoisesvn"]),
 ];
 
 pub(crate) fn key(name: &str) -> String {
@@ -233,7 +236,31 @@ impl Alive {
     /// doesn't hold the folder.
     pub(crate) fn named_elsewhere(&self, path: &str, name: &str) -> Option<Evidence> {
         let path = normalize(path);
-        let near = |a: &str| is_within(a, &path) || is_within(&path, a);
+        self.known_to_be(
+            name,
+            &|a| is_within(a, &path) || is_within(&path, a),
+            &|_| true,
+        )
+    }
+
+    /// The same for a folder among others that each belong to one app, such as the games
+    /// in Steam's library: what has such a name has its own folder next to this one.
+    pub(super) fn named_next_to(&self, path: &str, name: &str) -> Option<Evidence> {
+        let path = normalize(path);
+        let up = parent(&path)?;
+        self.known_to_be(name, &|a| is_within(a, &path), &|a| {
+            parent(a).is_some_and(|p| p == up)
+        })
+    }
+
+    /// What is called something like `name`, when nothing is `near` and all of it has a
+    /// folder in the right `place`.
+    fn known_to_be(
+        &self,
+        name: &str,
+        near: &dyn Fn(&str) -> bool,
+        place: &dyn Fn(&str) -> bool,
+    ) -> Option<Evidence> {
         let (k, me) = (key(name), Name::of(name));
         if k.len() < 3
             || self.exact.contains_key(&k)
@@ -247,7 +274,10 @@ impl Alive {
             Holder::Maker(app) => Holder::App(app.clone()),
             by => by.clone(),
         };
-        let has_place = |by: &Holder| self.paths.iter().any(|(_, b)| who(b) == who(by));
+        let has_place = |by: &Holder| {
+            let mut all = self.paths.iter();
+            all.any(|(a, b)| who(b) == who(by) && place(a))
+        };
         let named = self.names.iter().filter(|(n, _)| holds(n, &me));
         let all: Vec<&Holder> = named.map(|(_, by)| by).collect();
         let first = all.first().filter(|_| all.iter().all(|by| has_place(by)))?;
@@ -369,6 +399,31 @@ pub(crate) fn program_names(s: &Scan, dir: &str) -> Vec<String> {
     out
 }
 
+/// The data folders of an app that is built like Firefox: its `application.ini` says which.
+/// Another app's name can be in there. Betterbird's says `Profile=Thunderbird`.
+fn profile_folders(s: &Scan, dir: &str) -> Vec<String> {
+    let Some(text) = s.view.read_text(&format!(r"{dir}\application.ini")) else {
+        return Vec::new();
+    };
+    let app = text.lines().skip_while(|l| l.trim() != "[App]").skip(1);
+    let lines: Vec<&str> = app.take_while(|l| !l.starts_with('[')).collect();
+    let value = |name: &str| {
+        let mut pairs = lines.iter().filter_map(|l| l.split_once('='));
+        let found = pairs.find(|(n, _)| n.trim() == name).map(|(_, v)| v.trim());
+        found.filter(|v| !v.is_empty())
+    };
+    let own = match (value("Profile"), value("Vendor"), value("Name")) {
+        (Some(p), ..) => p.replace('/', r"\"),
+        (None, Some(vendor), Some(name)) => format!(r"{vendor}\{name}"),
+        (None, None, Some(name)) => name.to_string(),
+        _ => return Vec::new(),
+    };
+    ["APPDATA", "LOCALAPPDATA"]
+        .iter()
+        .filter_map(|base| Some(format!(r"{}\{own}", s.view.env(base)?)))
+        .collect()
+}
+
 pub(crate) fn alive(s: &Scan) -> Alive {
     let mut a = Alive::default();
     let file_of = |a: &mut Alive, cmd: &str, by: &Holder| {
@@ -404,6 +459,11 @@ pub(crate) fn alive(s: &Scan) -> Alive {
                 Holder::App(app.clone())
             };
             a.name(&app, &owner);
+            // Electron's setup builder names the app's settings key after the same id.
+            let id = key(&e.key_name);
+            if id.len() == 32 && id.chars().all(|c| c.is_ascii_hexdigit()) {
+                a.exact.insert(id, owner.clone());
+            }
             // A publisher name says the vendor is still here, not which app.
             let maker = Holder::Maker(shown.clone());
             a.name(&clean_publisher(&e.publisher), &maker);
@@ -580,6 +640,9 @@ pub(crate) fn alive(s: &Scan) -> Alive {
         let by = Holder::App(app);
         for program in program_names(s, &dir) {
             a.program(&program, &by);
+        }
+        for path in profile_folders(s, &dir) {
+            a.path(&path, &by);
         }
     }
     let env_names: Vec<(String, String)> = s

@@ -43,7 +43,7 @@ pub trait Desk {
     /// Finishes deletions that were cut off.
     fn tidy(&self);
     /// Copies the files of a removal whose record can't be used.
-    fn save_copy(&self, scope: Scope, batch: &str, to: &Path) -> Result<(u64, usize), OpError>;
+    fn save_copy(&self, what: &Kept, to: &Path) -> Result<(u64, usize), OpError>;
     /// Letter of the drive that holds this record.
     fn drive_of(&self, m: &Manifest) -> Option<char>;
     fn ignore_path(&self) -> Option<PathBuf>;
@@ -52,6 +52,16 @@ pub trait Desk {
     fn clear_history(&self);
     /// Folder that holds a quarantined item.
     fn copy_of(&self, r: &Removal, scope: Scope, n: u32) -> Option<PathBuf>;
+}
+
+/// Files in Quarantine that can be copied out of it.
+#[derive(Debug, Clone)]
+#[cfg_attr(not(windows), allow(dead_code))] // the preview copies nothing
+pub struct Kept {
+    pub scope: Scope,
+    pub batch: String,
+    /// `None` for all of a removal whose record can't be used.
+    pub items: Option<Vec<u32>>,
 }
 
 #[cfg(windows)]
@@ -117,8 +127,8 @@ impl Desk for residue_removal::Engine {
     fn tidy(&self) {
         self.tidy();
     }
-    fn save_copy(&self, scope: Scope, batch: &str, to: &Path) -> Result<(u64, usize), OpError> {
-        self.save_copy(scope, batch, to)
+    fn save_copy(&self, what: &Kept, to: &Path) -> Result<(u64, usize), OpError> {
+        self.save_copy(what.scope, &what.batch, what.items.as_deref(), to)
     }
     fn drive_of(&self, m: &Manifest) -> Option<char> {
         let folder = self.folder_of(m)?;
@@ -435,7 +445,7 @@ pub mod fake {
         fn tidy(&self) {
             pause();
         }
-        fn save_copy(&self, _: Scope, _: &str, _: &Path) -> Result<(u64, usize), OpError> {
+        fn save_copy(&self, _: &Kept, _: &Path) -> Result<(u64, usize), OpError> {
             Ok((12, 0))
         }
         fn drive_of(&self, _: &Manifest) -> Option<char> {

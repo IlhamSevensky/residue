@@ -757,6 +757,61 @@ fn running_and_remembered_programs_claim_their_folders() {
 }
 
 #[test]
+fn a_folder_written_to_after_its_app_was_seen_is_in_doubt() {
+    let roaming = r"C:\Users\Ann\AppData\Roaming";
+    let path = format!(r"{roaming}\Harbor Mail");
+    let mut f = Fake::new();
+    let all = vec![dir(roaming, "Harbor Mail", false)];
+    f.dirs.insert(roaming.to_lowercase(), all);
+    let mut look = |written: &str, seen: &str| {
+        let facts = FolderFacts {
+            complete: true,
+            changed_at: Some("2026-06-30T00:00:00Z".into()),
+            written_at: Some(written.into()),
+            ..Default::default()
+        };
+        f.facts.insert(path.to_lowercase(), facts);
+        let mut c = config();
+        c.history.record(&path, "Harbor Mail", seen, false);
+        let r = scan(&f, &c);
+        assert_eq!(r.findings.len(), 1);
+        let after = |e: &Evidence| e.detail.contains("Something wrote to it on");
+        (
+            r.findings[0].class,
+            r.findings[0].evidence.iter().any(after),
+        )
+    };
+    let (sure, doubt) = ((EvidenceClass::Strong, false), (EvidenceClass::Weak, true));
+    let at = "2026-06-10T08:00:00Z";
+    assert_eq!(look("2026-06-10T07:59:00Z", at), sure);
+    assert_eq!(look("2026-06-10T08:30:00Z", at), sure, "as it was removed");
+    assert_eq!(look("2026-06-10T09:30:00Z", at), doubt);
+    // An older version only knew the day.
+    assert_eq!(look("2026-06-10T23:00:00Z", "2026-06-10"), sure);
+    assert_eq!(look("2026-06-12T00:00:00Z", "2026-06-10"), doubt);
+}
+
+#[test]
+fn a_settings_key_with_the_id_of_an_installed_app() {
+    let id = "499c114e-8890-5040-9c02-24abe7d3ebe9";
+    let mut f = Fake::new().exists(r"d:\harbor\harbor.exe");
+    f.user_keys = vec![id.into(), "0123456789".into()];
+    let keys = |f: &Fake| -> Vec<String> {
+        let r = scan(f, &config());
+        r.findings.iter().map(|x| x.target.display()).collect()
+    };
+    assert_eq!(keys(&f).len(), 2);
+    let mut e = entry(
+        "Harbor 3.7",
+        r"D:\Harbor\harbor.exe /uninstall",
+        r"D:\Harbor",
+    );
+    e.key_name = id.into();
+    f.uninstall.push(e);
+    assert_eq!(keys(&f), [r"HKCU\Software\0123456789"]);
+}
+
+#[test]
 fn the_last_change_counts_at_any_depth() {
     let local = r"C:\Users\Ann\AppData\Local";
     let mut f = Fake::new();
@@ -770,9 +825,8 @@ fn the_last_change_counts_at_any_depth() {
         files: 12,
         changed_at: Some(residue_core::time::rfc3339(std::time::SystemTime::now())),
         personal: 2,
-        cloud: 0,
         complete,
-        inside: Default::default(),
+        ..Default::default()
     };
     let path = format!(r"{local}\Deep Game").to_lowercase();
     f.facts.insert(path.clone(), facts(true));

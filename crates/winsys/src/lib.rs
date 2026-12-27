@@ -6,6 +6,8 @@
 use residue_core::protect::ProtectedRoots;
 
 #[cfg(windows)]
+mod open_files;
+#[cfg(windows)]
 mod programs;
 #[cfg(windows)]
 mod store;
@@ -13,6 +15,8 @@ mod store;
 pub mod trace;
 #[cfg(windows)]
 mod windows_view;
+#[cfg(windows)]
+pub use open_files::who_has_open;
 #[cfg(windows)]
 pub use programs::{
     booted_at, processes, restarted_since, running as running_programs, started, uptime,
