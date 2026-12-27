@@ -915,7 +915,11 @@ impl Store<'_> {
         made
     }
 
+    /// The same once more for Registry Editor or Task Scheduler, for a person without
+    /// Residue. Residue itself only needs [`SAVED`], so Windows may take its time to put this
+    /// one on disk.
     fn write_rescue(&self, slot: &Path, target: &Target, saved: &Saved) -> Result<(), OpError> {
+        let write = |name: &str, bytes: Vec<u8>| patiently(|| fs::write(slot.join(name), &bytes));
         match (target, saved) {
             (Target::RegKey { hive, key, .. }, Saved::RegKey { key: k }) => {
                 let hive = match hive {
@@ -923,15 +927,12 @@ impl Store<'_> {
                     Hive::CurrentUser => "HKEY_CURRENT_USER",
                 };
                 let text = reg_file(&format!("{hive}\\{key}"), k);
-                self.write(&slot.join("key.reg"), &utf16(&text))
+                write("key.reg", utf16(&text))
             }
-            (_, Saved::Task { xml, .. }) => self.write(&slot.join("task.xml"), &utf16(xml)),
+            (_, Saved::Task { xml, .. }) => write("task.xml", utf16(xml)),
             (Target::Service { name }, Saved::Service { service }) => {
                 let path = format!(r"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\{name}");
-                self.write(
-                    &slot.join("service.reg"),
-                    &utf16(&reg_file(&path, &service.key)),
-                )
+                write("service.reg", utf16(&reg_file(&path, &service.key)))
             }
             _ => Ok(()),
         }
