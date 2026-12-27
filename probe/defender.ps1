@@ -15,20 +15,21 @@ Get-MpComputerStatus | Format-List AMRunningMode, AMServiceEnabled, RealTimeProt
 # Does it work at all? The harmless test text that every antivirus knows.
 $t = "$env:RUNNER_TEMP\test.txt"
 try { [IO.File]::WriteAllText($t, ('X5O!P%@AP[4\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*')) } catch { "$_" }
-Start-Sleep 5; "test file still there: $(Test-Path $t)"
+Start-Sleep 20; try { Get-Content $t } catch { "$_" }; & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File $t; "test file still there: $(Test-Path $t)"
 $dir = (New-Item -ItemType Directory -Force 'C:\Program Files\Residue probe').FullName
 $own = (New-Item -ItemType Directory -Force 'C:\ProgramData\Residue probe').FullName
 $svc = ((sc.exe showsid probe) -match 'S-1-5-80-[\d-]+' | Out-String) -replace '(?s).*?(S-1-5-80-[\d-]+).*', '$1'
 icacls $own /grant "*$($svc):(OI)(CI)M" | Out-Null
 Copy-Item $Exe "$dir\recorder.exe"
 & "$dir\recorder.exe" grant add $svc | Out-Null
-sc.exe create probe binPath= "\`"$dir\recorder.exe\`" service one S-1-5-18 100 \`"$own\out.txt\`" C:\x own-session" obj= 'NT SERVICE\probe' start= auto
+New-Service probe -BinaryPathName "`"$dir\recorder.exe`" service one S-1-5-18 100 `"$own\out.txt`" C:\x own-session" -StartupType Automatic | Out-Null
+sc.exe config probe obj= 'NT SERVICE\probe'
 sc.exe privs probe SeChangeNotifyPrivilege; sc.exe sidtype probe restricted; sc.exe failure probe reset= 86400 actions= restart/1000/restart/1000/`"`"/0
 sc.exe start probe
 $d = (New-Item -ItemType Directory -Force "$env:USERPROFILE\Downloads\late").FullName; Copy-Item $Exe "$d\zephyr-setup.exe"
 & "$d\zephyr-setup.exe" late $d
 Start-Sleep 105
-Get-Content "$own\out.txt" | Select-Object -Last 4
+Get-Content "$own\out.txt" -ErrorAction Continue | Select-Object -Last 4
 & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File $dir -DisableRemediation
 & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 1
 '--- detections'; Get-MpThreatDetection | Format-List ThreatID, ProcessName, Resources, InitialDetectionTime
