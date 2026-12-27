@@ -189,8 +189,16 @@ where any program could replace it.
 
 ### What it costs
 
-Measured on GitHub's Windows machines (`crates/cli/tests/auto_record.rs` prints it on each
-run): COSTLINE
+Measured on GitHub's Windows machines, Server 2025 and Windows 11 on ARM:
+
+| | While nothing is installed | While a setup runs |
+|---|---|---|
+| Memory of the service | 2 MB | 2 to 5 MB, and 8 MB in Windows for the reports |
+| Opening files | not measurable (0 to 2%) | 12 to 19% slower |
+| Settings, writing, starting programs | not measurable | 4 to 17% slower |
+
+With real setups it listened to everything for 70 to 150 seconds each. The test
+`crates/cli/tests/auto_record.rs` prints the memory and processor time on each run.
 
 ## Limits
 
