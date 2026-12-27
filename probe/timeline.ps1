@@ -36,6 +36,13 @@ function Get-Setup {
 }
 function Entries { Get-Entries | ForEach-Object { "$($_.PSPath -replace '^.*::', '')`t$($_.DisplayName)`t$($_.DisplayVersion)" } }
 if ($id -ne 'everyday') { $setup = Get-Setup; Write-Host "Setup: $(Split-Path $setup.file -Leaf), $($setup.type), $($setup.version), '$($setup.args)'"; "$($setup.type)`t$(Split-Path $setup.file -Leaf)`t$($setup.version)`t$((Get-Item $setup.file).Length)" | Set-Content "$Out\setup.txt" }
+# Some apps come with the machine; the setup would only repair them.
+foreach ($e in Get-Entries | Where-Object { $a -and $_.DisplayName -match $a.main }) {
+  Write-Host "came with the machine: $($e.DisplayName)"
+  if ($e.PSChildName -match '^\{[0-9A-F-]{36}\}$') { Run-Setup msiexec.exe "/x $($e.PSChildName) /qn /norestart" }
+  else { $u = $e.UninstallString -match '^"([^"]+)"' ? $Matches[1] : $e.UninstallString; Run-Setup $u '/S' }
+  Start-Sleep 8
+}
 Entries | Sort-Object | Set-Content "$Out\before.txt"
 $stop = "$env:RUNNER_TEMP\stop-timeline"
 $p = Start-Process $Exe "timeline full $sid `"$Out\timeline.tsv`" `"$stop`"" -PassThru -NoNewWindow
@@ -62,8 +69,8 @@ if ($id -eq 'everyday') {
   Mark 'setup ended'
   Start-Sleep 25
   Entries | Sort-Object | Set-Content "$Out\after.txt"
-  $exe = @($a.run | ForEach-Object { Get-Item ([Environment]::ExpandEnvironmentVariables($_)) -ErrorAction SilentlyContinue })[0]
-  if ($exe) { Mark "opened $($exe.Name)"; Start-Process $exe.FullName; Start-Sleep ($how -match 'old' ? 240 : 45) }
+  $prog = @($a.run | ForEach-Object { Get-Item ([Environment]::ExpandEnvironmentVariables($_)) -ErrorAction SilentlyContinue })[0]
+  if ($prog) { Mark "opened $($prog.Name)"; Start-Process $prog.FullName; Start-Sleep ($how -match 'old' ? 240 : 45) }
   Entries | Sort-Object | Set-Content "$Out\later.txt"
 }
 Mark 'end'
@@ -71,3 +78,9 @@ New-Item $stop -Force | Out-Null
 if (!$p.WaitForExit(60000)) { throw 'the listener did not end' }
 "{0:N1} MB" -f ((Get-Item "$Out\timeline.tsv").Length / 1MB)
 Get-Content "$Out\timeline.tsv" -Tail 1
+
+# The log is where the results are read from.
+$zip = "$env:RUNNER_TEMP\out.zip"
+Compress-Archive "$Out\*" $zip -CompressionLevel Optimal
+$b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($zip))
+for ($i = 0; $i -lt $b.Length; $i += 4000) { "DATA:" + $b.Substring($i, [Math]::Min(4000, $b.Length - $i)) }

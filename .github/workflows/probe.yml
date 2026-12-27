@@ -26,6 +26,7 @@ jobs:
 
   cost:
     needs: build
+    if: contains(github.event.head_commit.message, '[cost]')
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -46,6 +47,7 @@ jobs:
 
   timeline:
     needs: build
+    if: contains(github.event.head_commit.message, '[timeline]')
     runs-on: windows-2025
     timeout-minutes: 30
     strategy:
