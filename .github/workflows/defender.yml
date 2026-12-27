@@ -1,0 +1,25 @@
+name: Defender
+
+# What Windows' own antivirus says about the real files. Never lands.
+on:
+  push:
+    branches: [wip/auto-record-probe]
+    paths: ['probe/defender-real.ps1', 'probe/ci-run.txt', '.github/workflows/defender.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  defender:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-2025, windows-2022] }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - run: ./probe/defender-real.ps1
+        shell: pwsh
+        timeout-minutes: 12
+        env:
+          GH_TOKEN: ${{ github.token }}
