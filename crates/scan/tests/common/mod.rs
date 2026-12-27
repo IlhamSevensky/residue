@@ -8,7 +8,7 @@ use residue_core::system::*;
 use residue_core::*;
 use residue_scan::ScanConfig;
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Fake {
     pub files: HashMap<String, PathState>,
     pub drives: HashMap<char, DriveKind>,
@@ -26,6 +26,8 @@ pub struct Fake {
     /// Keys in a maker's key, by its lower-case name.
     pub vendor_keys: HashMap<String, Vec<String>>,
     pub dirs: HashMap<String, Vec<DirEntry>>,
+    /// Days since a folder changed, by lower-case path.
+    pub idle: HashMap<String, u32>,
     pub families: Vec<String>,
     pub user_keys: Vec<String>,
     pub msi: Option<Vec<String>>,
@@ -35,6 +37,8 @@ pub struct Fake {
     pub texts: HashMap<String, String>,
     pub facts: HashMap<String, FolderFacts>,
     pub running: Vec<String>,
+    /// Programs with an open file, by lower-case folder path.
+    pub open: HashMap<String, Vec<String>>,
     pub remembered: Vec<String>,
     /// Environment variables beyond the fixed ones in `env`.
     pub env_list: Vec<(String, String)>,
@@ -168,6 +172,15 @@ impl SystemView for Fake {
             .get(&root.to_lowercase())
             .cloned()
             .unwrap_or_default())
+    }
+    fn open_in(&self, path: &str) -> Vec<String> {
+        self.open
+            .get(&path.to_lowercase())
+            .cloned()
+            .unwrap_or_default()
+    }
+    fn idle_days(&self, path: &str) -> Option<u32> {
+        self.idle.get(&path.to_lowercase()).copied()
     }
     fn folder_facts(&self, path: &str) -> Option<FolderFacts> {
         Some(

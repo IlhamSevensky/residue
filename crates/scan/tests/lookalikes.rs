@@ -35,12 +35,12 @@ impl Pc {
     fn folder(&mut self, path: &str) -> &mut Self {
         let (up, name) = path.rsplit_once('\\').unwrap();
         self.f.files.insert(path.to_lowercase(), PathState::Exists);
+        self.f.idle.insert(path.to_lowercase(), 400);
         let list = self.f.dirs.entry(up.to_lowercase()).or_default();
         if !list.iter().any(|d| d.name == name) {
             list.push(DirEntry {
                 path: path.into(),
                 name: name.into(),
-                idle_days: Some(400),
                 is_link: false,
             });
         }
@@ -187,7 +187,10 @@ fn zephyrnote(with_reader: bool) -> Pc {
         .class(
             r"CLSID\{5B0D8C52-6C1E-4E1B-9B5F-3C7A2F1E9D01}",
             &format!(r"{home}\preview.dll"),
-        );
+        )
+        // It plays discs, which doesn't make them Zephyrnote's.
+        .class("DVD", &own)
+        .trap(r"HKLM\SOFTWARE\Classes\DVD");
 
     if with_reader {
         let (app, exe) = ("Zephyrnote Reader", "zephyrnotereader.exe");
@@ -235,6 +238,131 @@ fn a_shorter_and_a_longer_name_next_to_it() {
     let [(review, _), (scan, _)] = after(&mut pc, "Zephyrnote", "zephyrnote.exe");
     assert!(!has(&review, &format!(r"{ROAMING}\Zephyrnote")));
     assert!(!has(&scan, &format!(r"{ROAMING}\Zephyrnote")));
+    // But not for the folder that Zephyrnote was installed in, by its own entry: the
+    // others are known to be elsewhere. It doesn't start selected.
+    let home = format!(r"{PF}\Zephyrnote");
+    let own = review.iter().find(|(t, ..)| *t == home);
+    assert!(matches!(own, Some((_, false, EvidenceClass::Strong))));
+    assert!(!has(&scan, &home));
+}
+
+/// The folder an app was installed in stays when it isn't sure that nothing else uses it.
+#[test]
+fn an_install_folder_that_may_be_shared() {
+    let home = format!(r"{PF}\Zephyrnote");
+    let review = |change: &dyn Fn(&mut Pc)| {
+        let mut pc = zephyrnote(true);
+        change(&mut pc);
+        let [(review, _), _] = after(&mut pc, "Zephyrnote", "zephyrnote.exe");
+        has(&review, &home)
+    };
+    assert!(review(&|_| ()));
+    // Where the other app is isn't known.
+    assert!(!review(&|pc| {
+        let mut all = pc.f.uninstall.iter_mut();
+        let e = all.find(|e| e.display_name == "Zephyrnote Reader").unwrap();
+        e.install_location.clear();
+        e.uninstall_string.clear();
+        e.display_icon.clear();
+    }));
+    // It is installed inside.
+    assert!(!review(&|pc| {
+        let inside = format!(r"{PF}\Zephyrnote\reader");
+        pc.folder(&inside);
+        let mut all = pc.f.uninstall.iter_mut();
+        let e = all.find(|e| e.display_name == "Zephyrnote Reader").unwrap();
+        e.install_location = inside;
+    }));
+}
+
+/// Its line in Installed apps is still there, though its uninstaller and folder are gone.
+/// That says enough about whose the folder is, also without an earlier scan.
+#[test]
+fn an_app_of_which_only_the_line_is_left() {
+    let mut pc = Pc::new();
+    pc.installed("Zephyr", "Northfold Software", "zephyr.exe")
+        .folder(&format!(r"{LOCAL}\Zephyrnote"));
+    pc.f.uninstall.push(UninstallEntry {
+        hive: Some(Hive::CurrentUser),
+        view: Some(RegView::Native64),
+        key: r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Zephyrnote".into(),
+        key_name: "Zephyrnote".into(),
+        display_name: "Zephyrnote".into(),
+        install_location: format!(r"{PF}\Zephyrnote"),
+        uninstall_string: format!(r"{PF}\Zephyrnote\uninstall.exe"),
+        ..Default::default()
+    });
+    let (report, _) = scan_with_history(&pc.f, &config());
+    let folder = format!(r"{LOCAL}\Zephyrnote");
+    assert!(has(&offered(&report.findings), &folder));
+}
+
+/// "Zephyr", whose name is the beginning of many others: its own things are found, those
+/// with a longer name are at most possible, and while it is installed nothing that may be
+/// its own is offered.
+#[test]
+fn the_app_with_the_short_name() {
+    let mut pc = Pc::new();
+    pc.installed("Zephyr", "Northfold Software", "zephyr.exe")
+        .installed("Zephyrnote", "Quillmark Labs", "zephyrnote.exe")
+        .installed("Zephyr Suite", "Kestrel Works", "zsuite.exe");
+    let own = [
+        format!(r"{ROAMING}\Zephyr"),
+        format!(r"{LOCAL}\zephyr-updater"),
+    ];
+    let maybe = [
+        format!(r"{ROAMING}\Zephyr Backups"),
+        format!(r"{SHARED}\ZephyrDB"),
+    ];
+    let glued = [
+        format!(r"{LOCAL}\Zephyrdata"),
+        format!(r"{LOCAL}\Zephyrs"),
+        format!(r"{ROAMING}\Zephyrconfig"),
+        format!(r"{SHARED}\zephyrconfig"),
+    ];
+    for f in own.iter().chain(&maybe).chain(&glued) {
+        pc.folder(f);
+    }
+    pc.settings("Zephyrprefs");
+    for t in [
+        format!(r"{PF}\Zephyrnote"),
+        format!(r"{PF}\Zephyr Suite"),
+        format!(r"{ROAMING}\Zephyrnote"),
+        format!(r"{ROAMING}\Zephyr Suite"),
+    ] {
+        pc.folder(&t).trap(&t);
+    }
+
+    let (report, _) = scan_with_history(&pc.f, &config());
+    let while_here = offered(&report.findings);
+    assert!(while_here.is_empty(), "{while_here:#?}");
+
+    // The longer name still holds what only the name tells.
+    pc.f.uninstall.retain(|e| e.display_name != "Zephyr Suite");
+    pc.traps.retain(|t| !t.contains("Suite"));
+    let [(review, _), (scan, all)] = after(&mut pc, "Zephyr", "zephyr.exe");
+    let class = |list: &[(String, bool, EvidenceClass)], t: &str| {
+        let f = list.iter().find(|(x, ..)| x == t);
+        f.map(|(_, picked, class)| (*picked, *class))
+    };
+    for t in &own {
+        for list in [&review, &scan] {
+            let found = class(list, t);
+            assert_eq!(found, Some((false, EvidenceClass::Strong)), "{t}");
+        }
+    }
+    for t in &maybe {
+        for list in [&review, &scan] {
+            let found = class(list, t);
+            assert_eq!(found, Some((false, EvidenceClass::Weak)), "{t}: {list:#?}");
+        }
+        let f = all.iter().find(|f| f.target.display() == *t).unwrap();
+        assert_ne!(f.app_guess, "Zephyr");
+    }
+    for t in &glued {
+        assert!(!has(&review, t), "{t}");
+        assert!(class(&scan, t).is_none_or(|(_, c)| c == EvidenceClass::Weak));
+    }
 }
 
 #[test]

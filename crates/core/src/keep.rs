@@ -5,7 +5,30 @@
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::time::Duration;
+
+/// Runs what it gets, once, with the rights that files in the person's own folders are
+/// changed with. When it can't, it doesn't run it.
+pub type Rights = fn(&mut dyn FnMut());
+
+static RIGHTS: OnceLock<Rights> = OnceLock::new();
+
+/// From here on every change in this module is made with `rights`. For a program that
+/// runs as administrator: any program of the person can put a link in these places.
+pub fn change_with(rights: Rights) {
+    let _ = RIGHTS.set(rights);
+}
+
+/// Makes a change among those files with the rights that [`change_with`] was given.
+pub fn changing<T>(mut change: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    let Some(rights) = RIGHTS.get() else {
+        return change();
+    };
+    let mut done = None;
+    rights(&mut || done = Some(change()));
+    done.unwrap_or_else(|| Err(io::ErrorKind::PermissionDenied.into()))
+}
 
 /// What became of reading a file.
 #[derive(Debug)]
@@ -75,31 +98,35 @@ pub fn read<T>(path: &Path, parse: impl Fn(&[u8]) -> Option<T>) -> Kept<T> {
 /// Writes the file and keeps the one before it as the last good copy. One that `good`
 /// doesn't recognize is put aside instead, and one that can't be read is left alone.
 pub fn write(path: &Path, new: &[u8], good: impl Fn(&[u8]) -> bool) -> io::Result<()> {
-    let old = match bytes(path) {
-        Ok(b) => Some(good(&b)),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
-        Err(e) => return Err(e),
-    };
-    let temp = complete(path, new)?;
-    if let Some(good) = old {
-        let aside = beside(path, if good { ".bak" } else { ".damaged" });
-        fs::rename(path, aside)?;
-    }
-    // When the power goes right here, reading falls back to the copy.
-    fs::rename(temp, path)
+    changing(|| {
+        let old = match bytes(path) {
+            Ok(b) => Some(good(&b)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e),
+        };
+        let temp = complete(path, new)?;
+        if let Some(good) = old {
+            let aside = beside(path, if good { ".bak" } else { ".damaged" });
+            fs::rename(path, aside)?;
+        }
+        // When the power goes right here, reading falls back to the copy.
+        fs::rename(temp, path)
+    })
 }
 
 /// Writes the file in one step, whatever was in it before.
 pub fn replace(path: &Path, new: &[u8]) -> io::Result<()> {
-    fs::rename(complete(path, new)?, path)
+    changing(|| fs::rename(complete(path, new)?, path))
 }
 
 /// Deletes the file and what was kept of it.
 pub fn forget(path: &Path) -> io::Result<()> {
-    for end in [".bak", ".damaged", ".tmp"] {
-        let _ = fs::remove_file(beside(path, end));
-    }
-    fs::remove_file(path)
+    changing(|| {
+        for end in [".bak", ".damaged", ".tmp"] {
+            let _ = fs::remove_file(beside(path, end));
+        }
+        fs::remove_file(path)
+    })
 }
 
 /// The new file next to the old one, complete and on disk.

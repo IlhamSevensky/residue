@@ -4,15 +4,10 @@
 use std::path::Path;
 
 use residue_quarantine::OpError;
-use windows::core::PCWSTR;
-use windows::Win32::Foundation::ERROR_CANCELLED;
 use windows::Win32::System::Threading::{GetProcessId, OpenProcess, PROCESS_SYNCHRONIZE};
-use windows::Win32::UI::Shell::{
-    ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
-};
-use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
-use crate::{code, from_win, wide, Handle};
+use crate::launch::Shell;
+use crate::Handle;
 
 pub struct Program {
     /// 0 when Windows handed the file to a program that already ran.
@@ -39,34 +34,23 @@ impl Program {
 /// Opens a setup program or package. [`OpError::Refused`] when the user said no
 /// to one of Windows' questions.
 pub fn open(file: &Path, args: Option<&str>) -> Result<Program, OpError> {
-    let dir = file.parent().unwrap_or(Path::new(""));
-    let (name, dir, args) = (wide(file), wide(dir), wide(args.unwrap_or_default()));
-    let mut info = SHELLEXECUTEINFOW {
-        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
-        fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
-        lpFile: PCWSTR(name.as_ptr()),
-        lpParameters: PCWSTR(args.as_ptr()),
-        lpDirectory: PCWSTR(dir.as_ptr()),
-        nShow: SW_SHOWNORMAL.0,
-        ..Default::default()
+    let setup = Shell {
+        verb: None,
+        file: file.as_os_str(),
+        args: args.unwrap_or_default(),
+        dir: Some(file.parent().unwrap_or(Path::new(""))),
+        hidden: false,
     };
-    // SAFETY: every string is zero-terminated and outlives the call.
-    match unsafe { ShellExecuteExW(&mut info) } {
-        Ok(()) if info.hProcess.is_invalid() => Ok(Program {
+    match setup.start()? {
+        Some(process) if !process.0.is_invalid() => Ok(Program {
+            // SAFETY: a live process handle.
+            pid: unsafe { GetProcessId(process.0) },
+            process: Some(process),
+        }),
+        Some(_) => Ok(Program {
             pid: 0,
             process: None,
         }),
-        Ok(()) => {
-            let process = Handle(info.hProcess);
-            Ok(Program {
-                // SAFETY: a live process handle.
-                pid: unsafe { GetProcessId(process.0) },
-                process: Some(process),
-            })
-        }
-        Err(e) if code(&e) == ERROR_CANCELLED.0 => {
-            Err(OpError::Refused("The setup wasn't started.".into()))
-        }
-        Err(e) => Err(from_win(e)),
+        None => Err(OpError::Refused("The setup wasn't started.".into())),
     }
 }

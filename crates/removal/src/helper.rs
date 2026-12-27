@@ -88,7 +88,7 @@ impl Watch for Link {
 }
 
 fn run(pipe: &str, sha: &str) -> Result<(), OpError> {
-    residue_winops::own::load_only_windows_own(true);
+    residue_winops::own::start_safely(true);
     let mut pipe = Pipe::connect(pipe)?;
     let text = pipe.wait()?;
     let link = Link {

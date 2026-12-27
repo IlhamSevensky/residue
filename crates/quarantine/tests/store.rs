@@ -438,6 +438,72 @@ fn a_crash_at_any_point_is_told_apart_and_undone() {
     }
 }
 
+/// An app can leave hundreds of small registry entries.
+#[test]
+fn many_small_items_share_a_record_and_lose_nothing() {
+    use Step::*;
+    let key = |n: usize| format!(r"Software\Classes\Pixelforge.{n}");
+    let many: Vec<Picked> = (0..70)
+        .map(|n| Picked {
+            target: Target::RegKey {
+                hive: Hive::CurrentUser,
+                view: RegView::Native64,
+                key: key(n),
+            },
+            ..picked().remove(1)
+        })
+        .collect();
+    for (at, nth) in [
+        (None, 0),
+        (Some(SavedWritten), 40),
+        (Some(RecordWritten), 33),
+        (Some(Taken), 1),
+        (Some(Taken), 50),
+        (Some(ItemDone), 32),
+        (Some(RestoreWritten), 20),
+        (Some(PutBack), 60),
+    ] {
+        let t = Temp::new();
+        let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+        let one = ops.keys.borrow()[KEY].clone();
+        for n in 0..70 {
+            ops.keys.borrow_mut().insert(key(n), one.clone());
+        }
+        let guard = |x: &Target| allow.check(x);
+        let store = store!(t, &ops, &seals, &guard);
+        let before = ops.state();
+        let (seen, records) = (Cell::new(0), Cell::new(0));
+        let step = |s: Step| {
+            seen.set(seen.get() + u32::from(Some(s) == at));
+            assert!(Some(s) != at || seen.get() != nth, "power cut");
+        };
+        let cut = Hooks {
+            step: &step,
+            progress: &|_| records.set(records.get() + 1),
+            ..hooks()
+        };
+        let run = || {
+            let m = store.remove("g", &many, &cut).unwrap();
+            assert_eq!(m.held().count(), 70);
+            store.restore(&m.batch, None, &cut).unwrap()
+        };
+        let whole = catch_unwind(AssertUnwindSafe(run)).is_ok();
+        assert_eq!(whole, at.is_none(), "{at:?} {nth}");
+        assert!(records.get() > 30 || !whole, "every item is told");
+        if let [Listed::Batch(m)] = store.list().as_slice() {
+            let m = store.settle(&m.batch).unwrap();
+            for i in &m.items {
+                let there = ops.present(&i.target).unwrap();
+                assert_eq!(there, !i.state.held(), "{at:?} {nth}: {i:?}");
+            }
+            let (_, bad) = store.restore(&m.batch, None, &hooks()).unwrap();
+            assert!(bad.is_empty(), "{at:?} {nth}: {bad:?}");
+        }
+        assert_eq!(ops.state(), before, "{at:?} {nth}");
+        assert!(store.list().is_empty(), "{at:?} {nth}");
+    }
+}
+
 #[test]
 fn a_half_removed_key_is_completed() {
     let t = Temp::new();
@@ -503,6 +569,32 @@ fn what_cannot_be_moved_stays_and_says_why() {
     assert_eq!(states, [State::Skipped, State::Moved, State::Skipped]);
     assert_eq!(m.items[0].note.as_deref(), Some("Changed since the scan."));
     assert_eq!(m.ended, Some(Ended::Asked));
+}
+
+/// Another app made a new folder where the old one was: the old files can be had next to
+/// it, by name.
+#[test]
+fn files_that_cannot_go_back_can_be_copied() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let store = store!(t, &ops, &seals, &guard);
+    let m = store.remove("g", &picked(), &hooks()).unwrap();
+    fs::create_dir_all(ops.real(APP)).unwrap();
+    let (_, bad) = store.restore(&m.batch, Some(&[3]), &hooks()).unwrap();
+    assert_eq!(bad, vec![(3, OpError::Exists)]);
+    let to = t.0.join("mine");
+    fs::create_dir(&to).unwrap();
+    let (files, left) = store.copy_out(&m.batch, Some(&[2, 3]), &to).unwrap();
+    assert!(files > 0 && left.is_empty());
+    let name = residue_core::paths::file_name(APP);
+    let copy = to.join(format!("Residue {}", m.batch)).join(name);
+    assert!(copy.join("save.dat").exists());
+    // It is a copy. What is in Quarantine stays there.
+    fs::remove_dir(ops.real(APP)).unwrap();
+    let (_, bad) = store.restore(&m.batch, None, &hooks()).unwrap();
+    assert!(bad.is_empty());
+    assert!(ops.real(APP).join("save.dat").exists() && copy.exists());
 }
 
 #[test]
@@ -616,7 +708,8 @@ fn a_restore_cut_at_any_point_can_be_finished() {
         };
         let crashed = catch_unwind(AssertUnwindSafe(|| store.restore(&m.batch, None, &cut)));
         assert!(crashed.is_err(), "{at:?} {nth}");
-        if (at, nth) == (Some(RestoreDone), 3) {
+        // The last two are registry entries, which share a record.
+        if at == Some(RestoreDone) && nth > 1 {
             // Everything is back; only the folder is left over.
             assert!(store.list().is_empty());
             for b in store.left_over() {
@@ -964,6 +1057,7 @@ fn only_listed_places_are_allowed() {
         "Directory",
         r"Directory\shell",
         "mailto",
+        "DVD",
         r"CLSID\{0}",
     ] {
         assert!(

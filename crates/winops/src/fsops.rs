@@ -3,15 +3,19 @@
 //! A move is a rename on the same drive through one opened handle: what was
 //! checked is what is moved, and either all of it moves or none of it.
 
+use std::ffi::OsStr;
 use std::fs;
 use std::io::{ErrorKind, Read, Write};
+use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use residue_core::paths::{is_judgeable, normalize, parent};
 use residue_quarantine::{OpError, Saved};
 use windows::core::PCWSTR;
-use windows::Win32::Foundation::ERROR_ACCESS_DENIED;
+use windows::Wdk::Storage::FileSystem::{FileRenameInformation, NtSetInformationFile};
+use windows::Win32::Foundation::{RtlNtStatusToDosError, ERROR_ACCESS_DENIED, WIN32_ERROR};
 use windows::Win32::Storage::FileSystem::*;
+use windows::Win32::System::IO::IO_STATUS_BLOCK;
 
 use crate::{code, from_win, inuse, wide, Handle};
 
@@ -154,8 +158,36 @@ pub fn put_back(kept: &Path, original: &Path, folder: bool) -> Result<(), OpErro
         return Err(OpError::Exists);
     }
     let up = parent(text(original)?).ok_or(OpError::Missing)?;
-    fs::create_dir_all(&up).map_err(io)?;
+    let _held = make_folder(Path::new(&up))?;
     move_item(kept, original, folder)
+}
+
+/// Makes a folder and the missing ones above it, one at a time, and holds them. Never
+/// through a link: someone could have put one where a folder of the app was.
+pub(crate) fn make_folder(path: &Path) -> Result<Vec<Handle>, OpError> {
+    let mut missing = vec![path.to_path_buf()];
+    let mut held = Vec::new();
+    while let Some(at) = missing.last() {
+        match hold_folder(at) {
+            Ok(h) => {
+                held.push(h);
+                missing.pop();
+                break;
+            }
+            Err(OpError::Missing) => {
+                let up = at.parent().ok_or(OpError::Missing)?.to_path_buf();
+                missing.push(up);
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    while let Some(at) = missing.pop() {
+        match fs::create_dir(verbatim(&at)) {
+            Err(e) if e.kind() != ErrorKind::AlreadyExists => return Err(io(e)),
+            _ => held.push(hold_folder(&at)?),
+        }
+    }
+    Ok(held)
 }
 
 fn same_drive(a: &Path, b: &Path) -> Result<bool, OpError> {
@@ -178,9 +210,9 @@ fn move_item(from: &Path, to: &Path, folder: bool) -> Result<(), OpError> {
     if !running.is_empty() {
         return Err(OpError::InUse(inuse::names(&running)));
     }
-    let up = |p: &Path| p.parent().map(Path::to_path_buf).ok_or(OpError::Missing);
-    let _from_parent = hold_folder(&up(from)?)?;
-    let _to_parent = hold_folder(&up(to)?)?;
+    let _from_parent = hold_folder(above(from)?)?;
+    let to_parent = hold_folder(above(to)?)?;
+    let name = to.file_name().ok_or(OpError::Missing)?;
     let h = open(
         from,
         DELETE.0 | FILE_READ_ATTRIBUTES.0 | SYNCHRONIZE.0,
@@ -188,7 +220,7 @@ fn move_item(from: &Path, to: &Path, folder: bool) -> Result<(), OpError> {
     )
     .map_err(|e| name_users(e, from))?;
     check_real(&h, from, folder)?;
-    rename(&h, to).map_err(|e| {
+    rename(&h, &to_parent, name).map_err(|e| {
         // The handle already proves that we may delete it, so "access denied"
         // here means something inside is open.
         if code(&e) == ERROR_ACCESS_DENIED.0 {
@@ -199,6 +231,10 @@ fn move_item(from: &Path, to: &Path, folder: bool) -> Result<(), OpError> {
     })
 }
 
+fn above(path: &Path) -> Result<&Path, OpError> {
+    path.parent().ok_or(OpError::Missing)
+}
+
 fn name_users(e: OpError, path: &Path) -> OpError {
     match e {
         OpError::InUse(_) => OpError::InUse(inuse::who_uses(path)),
@@ -206,28 +242,40 @@ fn name_users(e: OpError, path: &Path) -> OpError {
     }
 }
 
-/// Renames through the handle. Fails if `to` exists.
-fn rename(h: &Handle, to: &Path) -> windows::core::Result<()> {
-    let name: Vec<u16> = {
-        let mut w = wide(verbatim(to));
-        w.pop();
-        w
-    };
+/// Moves what the handle stands for into the folder `into`, as `name`. Fails if there is
+/// something already. The folder is told by its handle and not by its path, because an
+/// empty one can turn into a link even while it is held.
+fn rename(h: &Handle, into: &Handle, name: &OsStr) -> windows::core::Result<()> {
+    let name: Vec<u16> = name.encode_wide().collect();
     let head = std::mem::offset_of!(FILE_RENAME_INFO, FileName);
     let bytes = (head + (name.len() + 1) * 2).max(size_of::<FILE_RENAME_INFO>());
     // u64 elements, so the buffer is aligned for the struct's handle.
     let mut buf = vec![0u64; bytes.div_ceil(8)];
     let info = buf.as_mut_ptr().cast::<FILE_RENAME_INFO>();
+    let mut done = IO_STATUS_BLOCK::default();
     // SAFETY: the buffer is zeroed, aligned and big enough for the header, the
     // name and a final zero. All zero also means "do not replace".
     unsafe {
+        (*info).RootDirectory = into.0;
         (*info).FileNameLength = (name.len() * 2) as u32;
         std::ptr::copy_nonoverlapping(
             name.as_ptr(),
             buf.as_mut_ptr().cast::<u8>().add(head).cast::<u16>(),
             name.len(),
         );
-        SetFileInformationByHandle(h.0, FileRenameInfo, buf.as_ptr().cast(), bytes as u32)
+        let status = NtSetInformationFile(
+            h.0,
+            &mut done,
+            buf.as_ptr().cast(),
+            bytes as u32,
+            FileRenameInformation,
+        );
+        if status.is_ok() {
+            return Ok(());
+        }
+        Err(windows::core::Error::from(WIN32_ERROR(
+            RtlNtStatusToDosError(status),
+        )))
     }
 }
 
@@ -242,6 +290,8 @@ fn copy_small(from: &Path, to: &Path) -> Result<(), OpError> {
         f.take(MAX_COPY).read_to_end(&mut b).map_err(io)?;
         Ok(b)
     };
+    let _from_parent = hold_folder(above(from)?)?;
+    let _to_parent = hold_folder(above(to)?)?;
     let h = open(from, FILE_READ_ATTRIBUTES.0, FILE_SHARE_READ)?;
     check_real(&h, from, false)?;
     let bytes = read(from)?;
@@ -276,13 +326,89 @@ pub fn delete_tree(path: &Path) -> Result<(), OpError> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_held_folder_and_its_parents_stay_where_they_are() {
-        let base = std::env::temp_dir().join(format!("residue-hold-{}", std::process::id()));
+    fn room(name: &str) -> PathBuf {
+        let base = std::env::temp_dir().join(format!("residue-{name}-{}", std::process::id()));
         // The runner's temp path can hold a short name such as RUNNER~1.
         fs::create_dir_all(&base).unwrap();
         let base = fs::canonicalize(&base).unwrap();
-        let base = PathBuf::from(base.to_str().unwrap().trim_start_matches(r"\\?\"));
+        PathBuf::from(base.to_str().unwrap().trim_start_matches(r"\\?\"))
+    }
+
+    /// Turns an empty folder into a junction, as another program could at any moment.
+    fn turn_into_link(folder: &Path, to: &Path) {
+        const SET_REPARSE_POINT: u32 = 0x0009_00A4;
+        let real: Vec<u16> = OsStr::new(&format!(r"\??\{}", to.display()))
+            .encode_wide()
+            .collect();
+        let bytes = (real.len() * 2) as u16;
+        let mut data = 0xA000_0003u32.to_le_bytes().to_vec();
+        // Lengths: the rest, then both names; the second one is empty.
+        for n in [8 + bytes + 4, 0, 0, bytes, bytes + 2, 0] {
+            data.extend(n.to_le_bytes());
+        }
+        data.extend(real.iter().chain(&[0, 0]).flat_map(|c| c.to_le_bytes()));
+        let all = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+        let h = open(folder, FILE_WRITE_ATTRIBUTES.0, all).unwrap();
+        // SAFETY: a live handle, and a buffer with its own length.
+        unsafe {
+            windows::Win32::System::IO::DeviceIoControl(
+                h.0,
+                SET_REPARSE_POINT,
+                Some(data.as_ptr().cast()),
+                data.len() as u32,
+                None,
+                0,
+                None,
+                None,
+            )
+        }
+        .unwrap();
+        assert!(fs::symlink_metadata(folder).unwrap().is_symlink());
+    }
+
+    #[test]
+    fn a_folder_that_turns_into_a_link_leads_nowhere() {
+        let base = room("turn");
+        let [item, into, elsewhere] = ["item", "into", "elsewhere"].map(|n| base.join(n));
+        for d in [&item, &into, &elsewhere] {
+            fs::create_dir(d).unwrap();
+        }
+        fs::write(item.join("a.txt"), b"alpha").unwrap();
+        let held = hold_folder(&into).unwrap();
+        let h = open(
+            &item,
+            DELETE.0 | SYNCHRONIZE.0,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        )
+        .unwrap();
+        turn_into_link(&into, &elsewhere);
+        let moved = rename(&h, &held, OsStr::new("item"));
+        println!("{moved:?}");
+        assert_eq!(fs::read_dir(&elsewhere).unwrap().count(), 0);
+        drop((h, held));
+        assert!(hold_folder(&into).is_err());
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn missing_folders_are_never_made_through_a_link() {
+        let base = room("make");
+        let [maker, elsewhere] = ["Maker", "elsewhere"].map(|n| base.join(n));
+        fs::create_dir(&elsewhere).unwrap();
+        let deep = maker.join("Harbor").join("Data");
+        assert_eq!(make_folder(&deep).unwrap().len(), 4);
+        assert!(deep.is_dir());
+        fs::remove_dir_all(maker.join("Harbor")).unwrap();
+        turn_into_link(&maker, &elsewhere);
+        assert!(matches!(make_folder(&deep), Err(OpError::Refused(_))));
+        assert_eq!(fs::read_dir(&elsewhere).unwrap().count(), 0);
+        fs::remove_dir(&maker).unwrap();
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn a_held_folder_and_its_parents_stay_where_they_are() {
+        let base = room("hold");
         let deep = base.join("a").join("b");
         fs::create_dir_all(&deep).unwrap();
         let held = hold_folder(&deep).unwrap();

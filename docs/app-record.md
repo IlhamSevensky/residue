@@ -5,7 +5,7 @@ features write it, in the same format:
 
 - **[Uninstalling an app](uninstalling.md)** records the app right before its uninstaller
   runs, from the app's own entries. `origin` is `before_uninstall`.
-- **Recording an installation** (still being built) records what an installer creates.
+- **[Recording an installation](install-recording.md)** records what an installer creates.
   `origin` is `install_recording`.
 
 The review after an uninstall reads it: only things on the record can be shown as

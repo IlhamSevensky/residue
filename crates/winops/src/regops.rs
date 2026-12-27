@@ -340,8 +340,8 @@ fn set_sddl(k: &Key, sddl: &str) -> Result<(), OpError> {
     };
     let d = Descriptor::parse(&text)?;
     let set = |rights: u32, what: windows::Win32::Security::OBJECT_SECURITY_INFORMATION| {
-        // SAFETY: an empty sub key name opens the same key again with more rights.
         let mut again = HKEY::default();
+        // SAFETY: an empty sub key name opens the same key again with more rights.
         check(unsafe {
             RegOpenKeyExW(
                 k.0,

@@ -89,7 +89,7 @@ pub fn broke(place: &str, message: &str, doing: &str) {
     );
     let stamp = file_stamp(std::time::SystemTime::now());
     let path = dir.join(format!("error-{stamp}.txt"));
-    let written = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, text));
+    let written = residue_core::keep::replace(&path, text.as_bytes());
     if written.is_ok() {
         with(|o| {
             if let Some(open) = o {

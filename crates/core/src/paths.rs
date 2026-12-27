@@ -27,9 +27,17 @@ pub fn is_drive_absolute(path: &str) -> bool {
     b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/')
 }
 
-/// Paths the scanner refuses to judge: relative, UNC, device paths, or with `..`.
+/// Paths the scanner refuses to judge: relative, UNC, device paths, with `..`, or with a
+/// part that Windows reads as another name than the one written: it drops dots and
+/// spaces at the end, and what follows a `:` is another stream of the file.
 pub fn is_judgeable(path: &str) -> bool {
-    is_drive_absolute(path) && !path.contains("..") && !path.starts_with("\\\\")
+    let strange = |c: char| c.is_control() || matches!(c, ':' | '*' | '?' | '"' | '<' | '>' | '|');
+    is_drive_absolute(path)
+        && !path.contains("..")
+        && !path[2..].contains(strange)
+        && !path
+            .split(['\\', '/'])
+            .any(|part| part.ends_with(['.', ' ']))
 }
 
 /// The parent folder, or `None` for a drive root.
@@ -135,6 +143,18 @@ mod tests {
         assert!(!is_judgeable(r"\\server\share\x.exe"));
         assert!(!is_judgeable(r"x.exe"));
         assert!(!is_judgeable(r"C:\a\..\b.exe"));
+        assert!(is_judgeable(r"C:\Program Files (x86)\Harbor 1.0\"));
+        // Windows would open C:\Program Files, a stream, or something else again.
+        for other in [
+            r"C:\Program Files.",
+            r"C:\Program Files \Harbor",
+            r"C:\Harbor\x.exe:hidden",
+            r"C:\Harbor\x.exe::$DATA",
+            r"C:\Har?or",
+            "C:\\Harbor\n",
+        ] {
+            assert!(!is_judgeable(other), "{other:?}");
+        }
     }
 
     #[test]

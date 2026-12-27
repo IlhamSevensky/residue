@@ -170,6 +170,7 @@ unsafe fn text(p: PWSTR) -> String {
     if p.is_null() {
         String::new()
     } else {
+        // SAFETY: the caller vouches for the text.
         String::from_utf16_lossy(unsafe { p.as_wide() })
     }
 }
@@ -179,10 +180,12 @@ unsafe fn multi(p: PWSTR) -> Vec<String> {
     let mut out = Vec::new();
     let mut p = p;
     while !p.is_null() {
+        // SAFETY: the caller vouches for the list; `p` is at the start of one of its texts.
         let s = unsafe { text(p) };
         if s.is_empty() {
             break;
         }
+        // SAFETY: each text ends with a zero, and the list goes on after it.
         p = PWSTR(unsafe { p.0.add(p.as_wide().len() + 1) });
         out.push(s);
     }
@@ -195,6 +198,7 @@ unsafe fn query2<T>(
     get: impl FnOnce(*const u8) -> T,
 ) -> Result<T, OpError> {
     let mut need = 0u32;
+    // SAFETY: asked for the size first, then given a buffer of that size.
     unsafe {
         let _ = QueryServiceConfig2W(s.0, what, None, &mut need);
         // At least big enough for the struct that `get` reads, and aligned for it.

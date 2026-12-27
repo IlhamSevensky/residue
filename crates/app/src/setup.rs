@@ -8,12 +8,12 @@ use std::sync::Arc;
 
 use residue_core::channel::{self, Channel};
 use residue_removal::{Held, OpError, Phase, Watch};
-use residue_scan::summary::format_size;
+use residue_text::{bytes as size_of, show, tr, trn};
 use slint::{ComponentHandle, SharedString, Weak};
 
 use crate::own::{self, Role};
-use crate::results::plural;
-use crate::{win, Setup, SetupWindow, Ui};
+use crate::ui::said;
+use crate::{language, win, Setup, SetupWindow, Ui};
 
 const WORKING: i32 = 2;
 const INSTALLED: i32 = 3;
@@ -99,7 +99,7 @@ impl<T: Pages> Watch for Live<T> {
         }
     }
     fn share(&self, done: f32, what: &str) {
-        let what = SharedString::from(what);
+        let what = SharedString::from(show(what));
         let too_late = done >= self.until;
         let _ = self.window.upgrade_in_event_loop(move |w| {
             if too_late {
@@ -131,7 +131,7 @@ fn work<T: Pages>(
     let s = w.setup();
     s.set_work(kind as i32);
     s.set_done(0.0);
-    s.set_doing("Starting…".into());
+    s.set_doing(tr!("Starting…").into());
     // Until the new program goes in place. Taking things out halfway would leave a
     // broken Residue.
     let until = match (kind, STATE.with(|s| s.borrow().again.clone())) {
@@ -154,7 +154,7 @@ fn work<T: Pages>(
             Ok(()) => done(&w),
             Err(_) if stopped => w.stopped(),
             Err(e) => {
-                w.setup().set_trouble(e.to_string().into());
+                w.setup().set_trouble(said(&e).into());
                 w.setup().set_page(TROUBLE);
             }
         });
@@ -174,7 +174,10 @@ fn install<T: Pages>(w: &T) {
         kind,
         Again::Install,
         move |watch| own::install(&dir, desktop, watch),
-        |w| w.setup().set_page(INSTALLED),
+        |w| {
+            language::keep();
+            w.setup().set_page(INSTALLED)
+        },
     );
 }
 
@@ -190,9 +193,9 @@ fn uninstall<T: Pages>(w: &T, held: Held) {
             let s = w.setup();
             s.set_last_note(
                 if keep && !s.get_shared() {
-                    "Your recordings and settings are still here. The program file goes when you close this window."
+                    tr!("Your recordings and settings are still here. The program file goes when you close this window.")
                 } else {
-                    "The last file goes when you close this window."
+                    tr!("The last file goes when you close this window.")
                 }
                 .into(),
             );
@@ -243,16 +246,26 @@ fn show_place(s: &Setup, chosen: &str) {
     match own::place_in(chosen) {
         Ok(p) => {
             s.set_dir(p.dir.into());
-            s.set_free(p.free.map(format_size).unwrap_or_default().into());
-            s.set_dir_note(p.note.unwrap_or_default().into());
+            s.set_free(p.free.map(size_of).unwrap_or_default().into());
+            s.set_dir_note(p.note.as_deref().map(show).unwrap_or_default().into());
             s.set_dir_bad(false);
         }
         Err(e) => {
             s.set_dir(chosen.into());
             s.set_free(SharedString::new());
-            s.set_dir_note(e.to_string().into());
+            s.set_dir_note(said(&e).into());
             s.set_dir_bad(true);
         }
+    }
+}
+
+/// A Residue on a drive that isn't there can't be removed or updated.
+fn tell_of_lost_copy(s: &Setup) {
+    if let Some(i) = own::installed().filter(|i| !i.drive_is_there()) {
+        s.set_dir_note(
+            tr!("Residue is also installed in {0}, but that drive isn't connected. Setup installs a new copy here and can't remove that one.", i.dir)
+                .into(),
+        );
     }
 }
 
@@ -264,7 +277,7 @@ fn first_page(w: &SetupWindow) {
     let size = std::env::current_exe()
         .and_then(std::fs::metadata)
         .map_or(0, |m| m.len());
-    s.set_space(format_size(size.max(1024 * 1024)).into());
+    s.set_space(size_of(size.max(1024 * 1024)).into());
     let there = own::installed();
     match &there {
         Some(i) if i.is_there() => {
@@ -274,21 +287,13 @@ fn first_page(w: &SetupWindow) {
             s.set_page(4);
             if let Err(e) = own::no_older(&i.version) {
                 s.set_work(Work::Install as i32);
-                s.set_trouble(e.to_string().into());
+                s.set_trouble(said(&e).into());
                 s.set_page(TROUBLE);
             }
         }
         _ => {
             show_place(&s, &own::usual_place());
-            if let Some(i) = there.filter(|i| !i.drive_is_there()) {
-                s.set_dir_note(
-                    format!(
-                        "Residue is also installed in {}, but that drive isn't connected. Setup installs a new copy here and can't remove that one.",
-                        i.dir
-                    )
-                    .into(),
-                );
-            }
+            tell_of_lost_copy(&s);
             s.set_page(1);
         }
     }
@@ -297,41 +302,30 @@ fn first_page(w: &SetupWindow) {
 /// Connects the pages in either window.
 pub fn connect<T: Pages>(w: &T) {
     let s = w.setup();
-    macro_rules! on {
-        ($set:ident, |$w:ident| $body:expr) => {{
-            let weak = w.as_weak();
-            s.$set(move || {
-                if let Some($w) = weak.upgrade() {
-                    let $w = &$w;
-                    $body;
-                }
-            });
-        }};
-    }
-    on!(on_install, |w| install(w));
-    on!(on_stop, |w| {
+    on!(w, s.on_install, |w| install(w));
+    on!(w, s.on_stop, |w| {
         STATE.with(|s| s.borrow().stop.store(true, Ordering::SeqCst));
         w.setup().set_can_stop(false);
-        w.setup().set_doing("Stopping…".into())
+        w.setup().set_doing(tr!("Stopping…").into())
     });
-    on!(on_uninstall, |w| {
+    on!(w, s.on_uninstall, |w| {
         let h = own::holding();
         if h.items == 0 || w.setup().get_shared() {
             uninstall(w, Held::Empty)
         } else {
             w.setup().set_held(
-                format!(
-                    "{} from {} · {}",
-                    plural(h.items, "item", "items"),
-                    plural(h.removals, "removal", "removals"),
-                    format_size(h.bytes)
-                )
+                [
+                    trn!(h.items, "{n} item", "{n} items"),
+                    trn!(h.removals, "{n} removal", "{n} removals"),
+                    size_of(h.bytes),
+                ]
+                .join(" · ")
                 .into(),
             );
             w.setup().set_page(HELD)
         }
     });
-    on!(on_uninstall_held, |w| {
+    on!(w, s.on_uninstall_held, |w| {
         let held = if w.setup().get_delete_held() {
             Held::Delete
         } else {
@@ -339,7 +333,7 @@ pub fn connect<T: Pages>(w: &T) {
         };
         uninstall(w, held)
     });
-    on!(on_close, |w| {
+    on!(w, s.on_close, |w| {
         if w.setup().get_page() == REMOVED {
             goodbye();
             let _ = slint::quit_event_loop();
@@ -400,6 +394,7 @@ pub fn run(removing: bool, shown: &Cell<bool>) -> Result<(), slint::PlatformErro
     ui.set_motion(win::animations_enabled());
     // A small window over whatever is open reads best with a fill of its own.
     ui.set_mica(false);
+    language::show_in(&ui);
     w.set_removing(removing);
     connect(&w);
     if removing {
@@ -407,6 +402,15 @@ pub fn run(removing: bool, shown: &Cell<bool>) -> Result<(), slint::PlatformErro
     } else {
         first_page(&w);
     }
+    let weak = w.as_weak();
+    ui.on_speak(move |at| {
+        let Some(w) = weak.upgrade() else { return };
+        language::choose(&w.global::<Ui>(), at);
+        // What is said about the folder.
+        let s = w.setup();
+        show_place(&s, s.get_dir().as_str());
+        tell_of_lost_copy(&s);
+    });
     let weak = w.as_weak();
     w.setup().on_change_dir(move || {
         let Some(w) = weak.upgrade() else { return };
@@ -439,6 +443,8 @@ pub fn run(removing: bool, shown: &Cell<bool>) -> Result<(), slint::PlatformErro
     });
     w.show()?;
     shown.set(true);
+    #[cfg(not(windows))]
+    crate::tour::setup_window(&w);
     let weak = w.as_weak();
     slint::Timer::single_shot(std::time::Duration::from_millis(50), move || {
         if let Some(w) = weak.upgrade() {

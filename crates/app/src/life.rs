@@ -6,6 +6,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use residue_removal::{Ended, OpError};
+use residue_text::tr;
 #[cfg(windows)]
 use slint::ComponentHandle;
 
@@ -103,7 +104,7 @@ pub fn write_down_errors() {
 
 /// Shows that something went wrong inside Residue, in a window that lives on.
 /// `after` says what that means for what was going on.
-pub fn tell(app: &MainWindow, after: &str) {
+pub fn tell(app: &MainWindow, after: String) {
     #[cfg(windows)]
     let report = session::told().unwrap_or_default();
     #[cfg(not(windows))]
@@ -127,7 +128,7 @@ pub fn begin(after_another: bool) -> Option<Before> {
     let Some(last) = session::begin(after_another) else {
         if !session::Bell::ring() {
             let name = residue_core::channel::Channel::current().app_name();
-            session::message(name, "Residue is already open.");
+            session::message(name, &tr!("Residue is already open."));
         }
         return None;
     };
@@ -182,9 +183,10 @@ pub fn listen_for_the_end(app: &MainWindow) {
     {
         struct End;
         impl session::Ending for End {
-            fn asked(&self) -> bool {
+            fn asked(&self) -> Option<String> {
                 removal::ask_to_stop(Ended::Shutdown);
-                *AT_WORK.lock().unwrap_or_else(|e| e.into_inner()) > 0
+                let at_work = *AT_WORK.lock().unwrap_or_else(|e| e.into_inner()) > 0;
+                at_work.then(|| tr!("Finishing one item so it can be restored"))
             }
             fn finish(&self) {
                 // Longer than any one item takes; Windows shows the reason meanwhile.
@@ -236,11 +238,11 @@ pub fn end(result: Option<Result<(), slint::PlatformError>>, shown: bool) -> boo
         }
     }
     let text = match (shown, graphics, busy) {
-        (false, ..) => "Residue can't open its window.\n\nThe graphics driver isn't responding. Restart the PC or update the driver, then try again. Nothing on this PC was changed.",
-        (true, true, true) => "Residue can't show its window any more.\n\nThe graphics driver stopped responding. The item that was being moved is finished. Open Residue again to see it in Quarantine.",
-        (true, true, false) => "Residue can't show its window any more.\n\nThe graphics driver stopped responding. Nothing was being moved. Open Residue again.",
-        (true, false, true) => "Residue has to close because of an error in the app itself.\n\nThe item that was being moved is finished. Open Residue again to see it in Quarantine.",
-        (true, false, false) => "Residue has to close because of an error in the app itself.\n\nNothing was being moved. Open Residue again.",
+        (false, ..) => tr!("Residue can't open its window.\n\nThe graphics driver isn't responding. Restart the PC or update the driver, then try again. Nothing on this PC was changed."),
+        (true, true, true) => tr!("Residue can't show its window any more.\n\nThe graphics driver stopped responding. The item that was being moved is finished. Open Residue again to see it in Quarantine."),
+        (true, true, false) => tr!("Residue can't show its window any more.\n\nThe graphics driver stopped responding. Nothing was being moved. Open Residue again."),
+        (true, false, true) => tr!("Residue has to close because of an error in the app itself.\n\nThe item that was being moved is finished. Open Residue again to see it in Quarantine."),
+        (true, false, false) => tr!("Residue has to close because of an error in the app itself.\n\nNothing was being moved. Open Residue again."),
     };
     #[cfg(windows)]
     {
@@ -249,7 +251,7 @@ pub fn end(result: Option<Result<(), slint::PlatformError>>, shown: bool) -> boo
             session::end();
         }
         let name = residue_core::channel::Channel::current().app_name();
-        session::message(name, text);
+        session::message(name, &text);
     }
     #[cfg(not(windows))]
     eprintln!("{text}");

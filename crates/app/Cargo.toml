@@ -11,13 +11,24 @@ name = "residue-app"
 path = "src/main.rs"
 
 [dependencies]
+residue-text.workspace = true
 residue-core.workspace = true
 residue-scan.workspace = true
 residue-removal.workspace = true
 residue-record.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-slint = { version = "=1.19.1", features = ["raw-window-handle-06", "unstable-winit-030"] }
+# Only the parts that Residue uses: the defaults also bring a tray icon and other backends.
+slint = { version = "=1.19.1", default-features = false, features = [
+    "accessibility",
+    "backend-winit",
+    "compat-1-2",
+    "raw-window-handle-06",
+    "renderer-femtovg",
+    "renderer-software",
+    "std",
+    "unstable-winit-030",
+] }
 raw-window-handle = "=0.6.2"
 
 [target.'cfg(windows)'.dependencies]
@@ -32,6 +43,10 @@ windows = { workspace = true, features = [
     "Win32_UI_Shell_Common",
 ] }
 
+# Pictures of the preview.
+[target.'cfg(not(windows))'.dependencies]
+png = "=0.18.1"
+
 [build-dependencies]
 slint-build = "=1.19.1"
 winresource = "=0.1.34"
@@ -41,3 +56,6 @@ winresource = "=0.1.34"
 residue-quarantine.workspace = true
 residue-winops.workspace = true
 winreg.workspace = true
+
+[lints]
+workspace = true

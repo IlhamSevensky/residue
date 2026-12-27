@@ -16,3 +16,6 @@ serde_json.workspace = true
 residue-quarantine.workspace = true
 residue-winops.workspace = true
 residue-winsys.workspace = true
+
+[lints]
+workspace = true

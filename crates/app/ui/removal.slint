@@ -100,6 +100,7 @@ export struct Conflict {
     path: string,
     note: string,
     can-open: bool,
+    can-copy: bool,
 }
 
 export component Shield inherits Text {
@@ -109,7 +110,7 @@ export component Shield inherits Text {
     color: P.act;
     vertical-alignment: center;
     accessible-role: image;
-    accessible-label: "Needs administrator permission";
+    accessible-label: @tr("Needs administrator permission");
 }
 
 export component Badge inherits Rectangle {
@@ -198,7 +199,7 @@ component Signs inherits VerticalLayout {
         wrap: word-wrap;
         min-width: 0px;
     }
-    if root.lines.length == 0: Body { text: "None found."; }
+    if root.lines.length == 0: Body { text: @tr("None found."); }
     for l in root.lines: HorizontalLayout {
         spacing: 10px;
         VerticalLayout {
@@ -269,7 +270,7 @@ component InsideView inherits VerticalLayout {
     pure function tone(kind: int) -> color {
         return kind == 0 ? P.ac : kind == 1 ? P.set : kind == 2 ? P.qt : P.oth;
     }
-    Text { text: "What's inside"; font-size: 15px; font-weight: 600; color: P.tx; }
+    Text { text: @tr("What's inside"); font-size: 15px; font-weight: 600; color: P.tx; }
     Rectangle {
         height: 10px;
         border-radius: 5px;
@@ -326,7 +327,7 @@ export component DetailsDialog inherits Dialog {
             alignment: start;
             Pill {
                 level: root.data.level;
-                text: root.data.cache ? "Developer cache" : root.data.level == 0 ? "Safe to remove" : root.data.level == 1 ? "Likely leftover" : "Possible leftover";
+                text: root.data.cache ? @tr("Developer cache") : root.data.level == 0 ? @tr("Safe to remove") : root.data.level == 1 ? @tr("Likely leftover") : @tr("Possible leftover");
             }
         }
     }
@@ -351,13 +352,13 @@ export component DetailsDialog inherits Dialog {
     if root.data.cache-note != "": HorizontalLayout {
         spacing: 12px;
         Choice {
-            title: "Everything";
+            title: @tr("Everything");
             text: root.data.all-note;
             on: !root.data.only-cache;
             chosen => { root.only-cache(false); }
         }
         Choice {
-            title: "Only the cache";
+            title: @tr("Only the cache");
             text: root.data.cache-note;
             on: root.data.only-cache;
             chosen => { root.only-cache(true); }
@@ -365,18 +366,18 @@ export component DetailsDialog inherits Dialog {
     }
     HorizontalLayout {
         spacing: 24px;
-        Signs { title: root.data.cache ? "What it is" : "Signs it's a leftover"; lines: root.data.yes; dot: P.ac; }
-        Signs { title: "Reasons to keep it"; lines: root.data.no; dot: P.qt; }
+        Signs { title: root.data.cache ? @tr("What it is") : @tr("Signs it's a leftover"); lines: root.data.yes; dot: P.ac; }
+        Signs { title: @tr("Reasons to keep it"); lines: root.data.no; dot: P.qt; }
     }
     if root.data.folder && root.data.inside.length == 0: Bar {
         Body {
             horizontal-stretch: 1;
-            text: "Personal files: " + root.data.personal;
+            text: @tr("Personal files: {0}", root.data.personal);
             color: P.tx;
             vertical-alignment: center;
         }
         GhostButton {
-            text: "Open folder";
+            text: @tr("Open folder");
             clicked => { root.open-folder(); }
         }
     }
@@ -384,11 +385,11 @@ export component DetailsDialog inherits Dialog {
     HorizontalLayout {
         spacing: 10px;
         alignment: end;
-        GhostButton { text: "Close"; clicked => { root.dismiss(); } }
-        if root.data.inside.length > 0: GhostButton { text: "Open folder"; clicked => { root.open-folder(); } }
-        GhostButton { text: "Ignore this item"; clicked => { root.ignore(); } }
+        GhostButton { text: @tr("Close"); clicked => { root.dismiss(); } }
+        if root.data.inside.length > 0: GhostButton { text: @tr("Open folder"); clicked => { root.open-folder(); } }
+        GhostButton { text: @tr("Ignore this item"); clicked => { root.ignore(); } }
         PrimaryButton {
-            text: root.picked ? "Clear selection" : "Select for removal";
+            text: root.picked ? @tr("Clear selection") : @tr("Select for removal");
             enabled: root.data.blocked == "";
             clicked => {
                 if root.picked { root.drop(); } else { root.add(); }
@@ -407,7 +408,7 @@ export component ReviewDialog inherits Dialog {
     VerticalLayout {
         spacing: 4px;
         Title { text: root.heading; }
-        Body { text: "You can restore these items at any time."; }
+        Body { text: @tr("You can restore these items at any time."); }
     }
     list := ScrollView {
         content-width: self.visible-width;
@@ -449,14 +450,15 @@ export component ReviewDialog inherits Dialog {
     HorizontalLayout {
         spacing: 10px;
         alignment: end;
-        GhostButton { text: "Cancel"; clicked => { root.dismiss(); } }
-        PrimaryButton { text: "Move to Quarantine"; clicked => { root.go(); } }
+        GhostButton { text: @tr("Cancel"); clicked => { root.dismiss(); } }
+        PrimaryButton { text: @tr("Move to Quarantine"); clicked => { root.go(); } }
     }
 }
 
 export component ConflictDialog inherits Dialog {
     in property <Conflict> data;
     callback open-copy();
+    callback save-copy();
     label: root.data.title;
     wanted: 560px;
     VerticalLayout {
@@ -471,8 +473,9 @@ export component ConflictDialog inherits Dialog {
     HorizontalLayout {
         spacing: 10px;
         alignment: end;
-        if root.data.can-open: GhostButton { text: "Open quarantined copy"; clicked => { root.open-copy(); } }
-        PrimaryButton { text: "Close"; clicked => { root.dismiss(); } }
+        if root.data.can-open: GhostButton { text: @tr("Open quarantined copy"); clicked => { root.open-copy(); } }
+        if root.data.can-copy: GhostButton { text: @tr("Save a copy…"); clicked => { root.save-copy(); } }
+        PrimaryButton { text: @tr("Close"); clicked => { root.dismiss(); } }
     }
 }
 
@@ -517,7 +520,7 @@ export component ProgressView inherits Rectangle {
         VerticalLayout {
             spacing: 4px;
             Eyebrow { text: root.heading; }
-            Big { text: root.finished + " of " + root.rows.length; }
+            Big { text: @tr("{0} of {1}", root.finished, root.rows.length); }
             Body { text: root.note; }
         }
         Rectangle {
@@ -553,7 +556,7 @@ export component ProgressView inherits Rectangle {
                         Rectangle { horizontal-stretch: 1; }
                         Pill {
                             level: r.state == 2 ? 0 : r.state == 0 ? 3 : 1;
-                            text: r.state == 0 ? "Waiting" : r.state == 1 ? "Verifying" : r.state == 2 ? "Moved" : "Skipped";
+                            text: r.state == 0 ? @tr("Waiting") : r.state == 1 ? @tr("Verifying") : r.state == 2 ? @tr("Moved") : @tr("Skipped");
                         }
                     }
                 }
@@ -562,7 +565,7 @@ export component ProgressView inherits Rectangle {
         if root.can-stop: HorizontalLayout {
             alignment: start;
             GhostButton {
-                text: root.stopping ? "Stopping…" : "Stop";
+                text: root.stopping ? @tr("Stopping…") : @tr("Stop");
                 enabled: !root.stopping;
                 clicked => { root.stop(); }
             }
@@ -606,7 +609,7 @@ export component ResultView inherits Rectangle {
             }
             if root.can-retry: VerticalLayout {
                 alignment: center;
-                GhostButton { text: "Try again"; clicked => { root.retry(); } }
+                GhostButton { text: @tr("Try again"); clicked => { root.retry(); } }
             }
         }
         if root.skipped.length > 0: Bar {
@@ -634,16 +637,16 @@ export component ResultView inherits Rectangle {
             }
             if root.can-retry && root.stop-title == "": VerticalLayout {
                 alignment: center;
-                GhostButton { text: "Try again"; clicked => { root.retry(); } }
+                GhostButton { text: @tr("Try again"); clicked => { root.retry(); } }
             }
         }
         HorizontalLayout {
             alignment: start;
             spacing: 10px;
-            PrimaryButton { text: "View Quarantine"; clicked => { root.quarantine(); } }
-            if root.can-undo: GhostButton { text: "Undo"; clicked => { root.undo(); } }
-            if root.full: GhostButton { text: "Storage settings"; clicked => { root.storage(); } }
-            GhostButton { text: "Back to leftovers"; clicked => { root.back(); } }
+            PrimaryButton { text: @tr("View Quarantine"); clicked => { root.quarantine(); } }
+            if root.can-undo: GhostButton { text: @tr("Undo"); clicked => { root.undo(); } }
+            if root.full: GhostButton { text: @tr("Storage settings"); clicked => { root.storage(); } }
+            GhostButton { text: @tr("Back to leftovers"); clicked => { root.back(); } }
         }
     }
 }
@@ -720,30 +723,30 @@ component EntryCard inherits Rectangle {
                 alignment: center;
                 buttons := HorizontalLayout {
                     spacing: 10px;
-                    GhostButton { text: "Restore all"; clicked => { root.restore-all(); } }
-                    HoldButton { text: "Hold to delete permanently"; done => { root.delete(); } }
+                    GhostButton { text: @tr("Restore all"); clicked => { root.restore-all(); } }
+                    HoldButton { text: @tr("Hold to delete permanently"); done => { root.delete(); } }
                 }
             }
         }
         if root.narrow && root.data.damaged == "": HorizontalLayout {
             alignment: start;
             spacing: 10px;
-            GhostButton { text: "Restore all"; clicked => { root.restore-all(); } }
-            HoldButton { text: "Hold to delete permanently"; done => { root.delete(); } }
+            GhostButton { text: @tr("Restore all"); clicked => { root.restore-all(); } }
+            HoldButton { text: @tr("Hold to delete permanently"); done => { root.delete(); } }
         }
         if root.data.damaged != "": Bar { warn: true; Body { horizontal-stretch: 1; text: root.data.damaged; color: P.tx; } }
         if root.data.damaged != "" && !root.data.newer: HorizontalLayout {
             alignment: start;
             spacing: 10px;
-            GhostButton { text: "Save a copy…"; clicked => { root.save-copy(); } }
-            GhostButton { text: "Open folder"; clicked => { root.open-folder(); } }
-            HoldButton { text: "Hold to delete permanently"; done => { root.delete(); } }
+            GhostButton { text: @tr("Save a copy…"); clicked => { root.save-copy(); } }
+            GhostButton { text: @tr("Open folder"); clicked => { root.open-folder(); } }
+            HoldButton { text: @tr("Hold to delete permanently"); done => { root.delete(); } }
         }
         if root.data.reminder != "": Bar { warn: true; Body { horizontal-stretch: 1; text: root.data.reminder; color: P.tx; } }
         if root.data.items.length > 6: HorizontalLayout {
             alignment: start;
             GhostButton {
-                text: root.open ? "Hide details" : "Show details";
+                text: root.open ? @tr("Hide details") : @tr("Show details");
                 clicked => { root.open = !root.open; }
             }
         }
@@ -766,7 +769,7 @@ component EntryCard inherits Rectangle {
                     }
                     VerticalLayout {
                         alignment: center;
-                        GhostButton { text: "Restore"; clicked => { root.restore(i); } }
+                        GhostButton { text: @tr("Restore"); clicked => { root.restore(i); } }
                     }
                 }
             }
@@ -796,7 +799,7 @@ export component QuarantineView inherits VerticalLayout {
             spacing: 20px;
             VerticalLayout {
                 spacing: 6px;
-                Eyebrow { text: "Quarantine"; color: P.qt; }
+                Eyebrow { text: @tr("Quarantine"); color: P.qt; }
                 Text {
                     text: root.total;
                     font-family: "Segoe UI Variable Display";

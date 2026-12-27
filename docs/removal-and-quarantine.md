@@ -13,7 +13,7 @@ these states, each written to disk and flushed:
 |---|---|
 | `pending` | Not touched yet |
 | `moving` | Its undo record is written; it may or may not be gone. Only seen after a crash |
-| `moved` | In Quarantine |
+| `moved` | In Quarantine. Written down with the next item, or at the end |
 | `partial` | A crash left a registry key half removed or half restored; restoring fills in the rest |
 | `skipped` | Stayed where it was; `note` says why |
 | `restoring` | On its way back; it may or may not be there. Only seen after a crash |
@@ -24,6 +24,13 @@ Both directions follow it. A restore marks an item `restoring` first. The copy i
 Quarantine goes only when the item is back **and on disk**: Windows keeps registry changes
 in memory for a while, so Residue asks for them to be written (`RegFlushKey`) before it
 lets go of the copy.
+
+Writing a record all the way to the disk takes longer than anything else, and an app can
+leave hundreds of registry entries. So up to 32 registry keys and values that follow each
+other share one record: their copies are written first, then one record says `moving` for
+all of them, and then they go one by one. After a crash the registry itself tells which of
+them are gone, and an entry only goes while it is the same as its copy. Folders, files,
+services and tasks each get a record of their own.
 
 ## When something gets in the way
 
@@ -91,7 +98,9 @@ scheduled for the next restart.
 | Service | Service Control Manager, only when it is stopped. Services with an account that needs a password are refused | Its settings and whole registry key |
 
 Restoring never overwrites. When something is already in the original place, the
-item stays in Quarantine.
+item stays in Quarantine. This happens when another app used the folder too and made a new
+one. **Save a copy** then puts the old files, by their names, in a folder of the person's
+choice, next to what is there now.
 
 ## Where it is kept
 
@@ -128,6 +137,24 @@ items that need it, after asking the user. That helper takes one
 job through a pipe that only it can answer; the job's SHA-256 is on the command
 line the user agreed to. It scans for itself, checks everything above again, touches
 only items outside the user's own, and ends.
+
+### With whose rights
+
+Any program that a person runs can change that person's folders, also while Residue works
+there. So Residue never uses an administrator's rights in them: moving, restoring and
+deleting the user's own items, and writing settings and records, run with the rights the
+person's programs have (`account::with_usual_rights`). A link that another program puts in
+the way then leads nowhere that this program couldn't go itself. Looking is still done
+with all rights, because a scan and the check before a removal must see everything.
+An item in the user's folders that only an administrator may move stays, with the reason.
+
+Outside those folders:
+
+- A folder that is changed is held open, is not a link, and is reached without one. New
+  parents of a restored item are made one at a time, each checked in the same way.
+- An item moves through its own handle into the handle of the folder, never by a path.
+- The helper is started while Residue holds its own file, so nobody can swap it while
+  Windows asks.
 
 When the whole app runs as administrator in another account than the person at the
 desktop, it leaves that person's own items alone and says so.

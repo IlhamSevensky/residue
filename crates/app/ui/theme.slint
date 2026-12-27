@@ -11,6 +11,10 @@ export global Ui {
     in property <string> app-name: "Residue Staging";
     in property <string> version;
     in property <bool> elevated;
+    // The languages by their own names, and which one the app speaks.
+    in property <[string]> languages;
+    in property <int> language;
+    callback speak(int);
 }
 
 export global P {

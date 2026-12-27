@@ -11,6 +11,8 @@ works and why it is careful.
 | [Recording an installation](install-recording.md) | What a recording sees, whose files count as the app's, what it can't tell |
 | [Installing, updating and removing Residue](installing.md) | Where Residue goes, how it updates, what it removes when it goes, with whose rights it runs |
 | [App records](app-record.md) | The file format for what belongs to one app (for developers) |
+| [Coding guidelines](coding-guidelines.md) | How the code is built and written: architecture, names, errors, tests (for developers) |
+| [Languages](translating.md) | How texts are written and translated, and how to add a language (for developers) |
 | [Cloud tests with real apps](cloud-tests.md) | How the whole app is tried with real apps on a throwaway machine, on video (for developers) |
 
 Working on the code? See [CONTRIBUTING.md](../CONTRIBUTING.md). Security problem? See

@@ -2,6 +2,7 @@
 
 import { AboutSlint, ScrollView } from "std-widgets.slint";
 import { Ui, P, Pill, GhostButton, PrimaryButton, Bar } from "theme.slint";
+import { LanguageBox } from "language.slint";
 import { Dialog, Title, Body, PathText } from "removal.slint";
 
 // One version's worth of news.
@@ -129,7 +130,7 @@ component Setting inherits HorizontalLayout {
 component Line inherits Rectangle { height: 1px; background: P.ln; }
 
 component AboutBox inherits Dialog {
-    label: "About " + Ui.app-name;
+    label: @tr("About {0}", Ui.app-name);
     wanted: 600px;
     HorizontalLayout {
         spacing: 14px;
@@ -142,12 +143,12 @@ component AboutBox inherits Dialog {
             alignment: center;
             horizontal-stretch: 1;
             Title { text: Ui.app-name; }
-            Body { text: "Version " + Ui.version + (About.kind == "" ? "" : " · " + About.kind); font-size: 13px; }
+            Body { text: @tr("Version {0}", Ui.version) + (About.kind == "" ? "" : " · " + About.kind); font-size: 13px; }
         }
         if About.news.length > 0: VerticalLayout {
             alignment: center;
             GhostButton {
-                text: "What's new";
+                text: @tr("What's new");
                 clicked => { About.show-news(); }
             }
         }
@@ -162,9 +163,9 @@ component AboutBox inherits Dialog {
             alignment: start;
             padding-right: 14px;
             spacing: 16px;
-            Body { text: "Finds files and settings left behind by removed apps. Items you remove wait in Quarantine until you restore or delete them."; }
+            Body { text: @tr("Finds files and settings left behind by removed apps. Items you remove wait in Quarantine until you restore or delete them."); }
             if Ui.staging: Body {
-                text: "Test build. It uses a separate data folder from Residue.";
+                text: @tr("Test build. It uses a separate data folder from Residue.");
                 font-size: 13px;
                 color: P.mdt;
             }
@@ -172,9 +173,23 @@ component AboutBox inherits Dialog {
                 VerticalLayout {
                     horizontal-stretch: 1;
                     spacing: 14px;
+                    HorizontalLayout {
+                        spacing: 14px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 2px;
+                            Text { text: @tr("Language"); font-size: 14px; font-weight: 600; color: P.tx; }
+                            Text { text: @tr("Reports that you export stay in English."); font-size: 12px; color: P.tx2; wrap: word-wrap; min-width: 0px; }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            LanguageBox { }
+                        }
+                    }
+                    Line { }
                     Setting {
-                        title: "Check for updates automatically";
-                        text: About.can-update ? "At most once a day. Only asks GitHub for the newest version; nothing about this PC is sent." : "Test builds don't look for updates, because they have no releases.";
+                        title: @tr("Check for updates automatically");
+                        text: About.can-update ? @tr("At most once a day. Only asks GitHub for the newest version; nothing about this PC is sent.") : @tr("Test builds don't look for updates, because they have no releases.");
                         on: About.auto-check && About.can-update;
                         enabled: About.can-update;
                         toggled => { About.set-auto-check(!About.auto-check); }
@@ -182,13 +197,13 @@ component AboutBox inherits Dialog {
                     if About.can-update: HorizontalLayout {
                         spacing: 10px;
                         alignment: start;
-                        GhostButton { text: "Check now"; enabled: !About.checking; clicked => { About.check-now(); } }
-                        Text { text: About.checking ? "Asking GitHub…" : About.check-note; font-size: 13px; color: P.tx2; vertical-alignment: center; wrap: word-wrap; }
+                        GhostButton { text: @tr("Check now"); enabled: !About.checking; clicked => { About.check-now(); } }
+                        Text { text: About.checking ? @tr("Asking GitHub…") : About.check-note; font-size: 13px; color: P.tx2; vertical-alignment: center; wrap: word-wrap; }
                     }
                     Line { }
                     Setting {
-                        title: "Always start as administrator";
-                        text: "Windows asks once when Residue opens. Without it, some places can't be scanned.";
+                        title: @tr("Always start as administrator");
+                        text: @tr("Windows asks once when Residue opens. Without it, some places can't be scanned.");
                         on: About.as-admin;
                         toggled => { About.set-as-admin(!About.as-admin); }
                     }
@@ -199,12 +214,12 @@ component AboutBox inherits Dialog {
                 VerticalLayout {
                     horizontal-stretch: 1;
                     spacing: 2px;
-                    Text { text: "Remembered folders"; font-size: 14px; font-weight: 600; color: P.tx; }
-                    Text { text: "Which installed app uses which folder, for later scans."; font-size: 12px; color: P.tx2; wrap: word-wrap; min-width: 0px; }
+                    Text { text: @tr("Remembered folders"); font-size: 14px; font-weight: 600; color: P.tx; }
+                    Text { text: @tr("Which installed app uses which folder, for later scans."); font-size: 12px; color: P.tx2; wrap: word-wrap; min-width: 0px; }
                 }
                 VerticalLayout {
                     alignment: center;
-                    GhostButton { text: "Show"; label: "Show the remembered folders"; clicked => { About.show-remembered(); } }
+                    GhostButton { text: @tr("Show"); label: @tr("Show the remembered folders"); clicked => { About.show-remembered(); } }
                 }
             }
             Line { }
@@ -213,30 +228,30 @@ component AboutBox inherits Dialog {
                 VerticalLayout {
                     horizontal-stretch: 1;
                     spacing: 2px;
-                    Text { text: "Remove Residue from this PC"; font-size: 14px; font-weight: 600; color: P.tx; }
-                    Text { text: "Deletes this program and everything it keeps. Asks first when Quarantine isn't empty."; font-size: 12px; color: P.tx2; wrap: word-wrap; min-width: 0px; }
+                    Text { text: @tr("Remove Residue from this PC"); font-size: 14px; font-weight: 600; color: P.tx; }
+                    Text { text: @tr("Deletes this program and everything it keeps. Asks first when Quarantine isn't empty."); font-size: 12px; color: P.tx2; wrap: word-wrap; min-width: 0px; }
                 }
                 VerticalLayout {
                     alignment: center;
-                    GhostButton { text: "Remove…"; clicked => { About.remove(); } }
+                    GhostButton { text: @tr("Remove…"); clicked => { About.remove(); } }
                 }
             }
             if About.working: Body {
-                text: "Residue is still working. Let it finish, then try again.";
+                text: @tr("Residue is still working. Let it finish, then try again.");
                 font-size: 13px;
                 color: P.mdt;
             }
             Line { }
-            Body { text: "Data folder: " + About.data-folder; font-size: 12px; }
-            Body { text: "MIT License. Third-party notices are in THIRD_PARTY_NOTICES.md in the source."; font-size: 12px; }
+            Body { text: @tr("Data folder: {0}", About.data-folder); font-size: 12px; }
+            Body { text: @tr("MIT License. Third-party notices are in THIRD_PARTY_NOTICES.md in the source."); font-size: 12px; }
             HorizontalLayout {
                 spacing: 10px;
-                Body { horizontal-stretch: 1; text: "The list of known apps is adapted from Winapp2 by its contributors (CC BY-SA 4.0)."; font-size: 12px; vertical-alignment: center; }
+                Body { horizontal-stretch: 1; text: @tr("The list of known apps is adapted from Winapp2 by its contributors (CC BY-SA 4.0)."); font-size: 12px; vertical-alignment: center; }
                 VerticalLayout {
                     alignment: center;
                     GhostButton {
-                        text: "Open Winapp2";
-                        label: "Open the Winapp2 project in the browser";
+                        text: @tr("Open Winapp2");
+                        label: @tr("Open the Winapp2 project in the browser");
                         clicked => { About.open-known-apps(); }
                     }
                 }
@@ -246,13 +261,13 @@ component AboutBox inherits Dialog {
     }
     HorizontalLayout {
         alignment: end;
-        GhostButton { text: "Close"; clicked => { root.dismiss(); } }
+        GhostButton { text: @tr("Close"); clicked => { root.dismiss(); } }
     }
 }
 
 component NewsBox inherits Dialog {
     in property <[News]> news;
-    in property <string> heading: "What's new";
+    in property <string> heading: @tr("What's new");
     // Shown instead of an empty list.
     in property <string> note;
     label: root.heading;
@@ -276,7 +291,7 @@ component NewsBox inherits Dialog {
                     Text { text: n.title; font-size: 17px; font-weight: 600; color: P.tx; vertical-alignment: center; }
                     if n.upcoming: VerticalLayout {
                         alignment: center;
-                        Pill { level: 1; text: "Not released yet"; }
+                        Pill { level: 1; text: @tr("Not released yet"); }
                     }
                     if n.date != "": Text { text: n.date; font-size: 13px; color: P.tx2; vertical-alignment: center; }
                 }
@@ -290,19 +305,19 @@ component NewsBox inherits Dialog {
     }
     HorizontalLayout {
         alignment: end;
-        PrimaryButton { text: "Close"; clicked => { root.dismiss(); } }
+        PrimaryButton { text: @tr("Close"); clicked => { root.dismiss(); } }
     }
 }
 
 component RememberedBox inherits Dialog {
-    label: "Remembered folders";
+    label: @tr("Remembered folders");
     wanted: 680px;
     VerticalLayout {
         spacing: 6px;
-        Title { text: "Remembered folders"; }
-        Body { text: "Each scan notes which installed app uses which folder. If you uninstall the app later and the folder stays, Residue can say whose it was. The list stays on this PC."; }
+        Title { text: @tr("Remembered folders"); }
+        Body { text: @tr("Each scan notes which installed app uses which folder. If you uninstall the app later and the folder stays, Residue can say whose it was. The list stays on this PC."); }
     }
-    if About.remembered.length == 0: Body { text: "Nothing is remembered right now. The next scan fills this list."; color: P.tx; }
+    if About.remembered.length == 0: Body { text: @tr("Nothing is remembered right now. The next scan fills this list."); color: P.tx; }
     if About.remembered.length > 0: list := ScrollView {
         content-width: self.visible-width;
         preferred-height: min(rows.preferred-height, 320px);
@@ -331,14 +346,14 @@ component RememberedBox inherits Dialog {
     HorizontalLayout {
         spacing: 10px;
         alignment: end;
-        if About.remembered.length > 0: GhostButton { text: "Clear list"; clicked => { About.forget-remembered(); } }
-        PrimaryButton { text: "Close"; clicked => { root.dismiss(); } }
+        if About.remembered.length > 0: GhostButton { text: @tr("Clear list"); clicked => { About.forget-remembered(); } }
+        PrimaryButton { text: @tr("Close"); clicked => { root.dismiss(); } }
     }
 }
 
 export component AboutDialogs inherits Rectangle {
     if About.open == 1: AboutBox { width: root.width; height: root.height; dismiss => { About.open = 0; } }
     if About.open == 2: NewsBox { news: About.news; width: root.width; height: root.height; dismiss => { About.open = 0; } }
-    if About.open == 4: NewsBox { news: About.coming; heading: "What's new in Residue " + About.new-version; note: About.coming-note; width: root.width; height: root.height; dismiss => { About.open = 0; } }
+    if About.open == 4: NewsBox { news: About.coming; heading: @tr("What's new in Residue {0}", About.new-version); note: About.coming-note; width: root.width; height: root.height; dismiss => { About.open = 0; } }
     if About.open == 3: RememberedBox { width: root.width; height: root.height; dismiss => { About.open = 0; } }
 }

@@ -13,6 +13,7 @@ use residue_core::acl;
 use residue_core::channel::Channel;
 use residue_core::paths::{file_name, is_judgeable, is_within, normalize, parent};
 use residue_core::release;
+use residue_core::time::nanos;
 use residue_core::{Hive, RegView};
 use residue_quarantine::OpError;
 use windows::core::{Interface, BOOL, PCWSTR};
@@ -29,7 +30,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE,
 };
 
-use crate::account::folder;
+use crate::account::{folder, with_usual_rights};
 use crate::life::Mark;
 use crate::{from_win, fsops, inuse, machine, regops, wide};
 
@@ -57,12 +58,24 @@ pub fn entry_key() -> String {
     )
 }
 
+/// What every Residue does first. `alone` for the administrator helper, which needs
+/// nothing from anywhere but Windows.
+pub fn start_safely(alone: bool) {
+    load_only_windows_own(alone);
+    // What Residue remembers is in the person's own folders.
+    residue_core::keep::change_with(|change| {
+        let _ = with_usual_rights(|| {
+            change();
+            Ok(())
+        });
+    });
+}
+
 /// Windows loads program parts (DLLs) that lie next to a program before its own.
 /// Residue is one file, so a DLL next to it isn't Residue's: from here on Windows'
 /// own come first. What the program is linked to is loaded before this runs; the
-/// build tells Windows to look only in System32 for those. `alone` for the helper,
-/// which needs nothing from anywhere else.
-pub fn load_only_windows_own(alone: bool) {
+/// build tells Windows to look only in System32 for those.
+fn load_only_windows_own(alone: bool) {
     #[repr(C)]
     struct ImageLoad(u32);
     const NO_REMOTE: u32 = 1;
@@ -88,6 +101,19 @@ pub fn load_from_windows(name: &str) {
     let w = wide(name);
     // SAFETY: a zero-terminated name; the DLL stays for as long as the program runs.
     let _ = unsafe { LoadLibraryExW(PCWSTR(w.as_ptr()), None, LOAD_LIBRARY_SEARCH_SYSTEM32) };
+}
+
+/// Whether another graphics library lies next to this program. Where Windows' own OpenGL
+/// can't be used, the toolkit would take that one, whoever put it there.
+pub fn has_stray_graphics() -> bool {
+    let me = std::env::current_exe().unwrap_or_default();
+    me.parent().is_some_and(stray_graphics_in)
+}
+
+fn stray_graphics_in(folder: &Path) -> bool {
+    ["libEGL.dll", "atioglxx.dll"]
+        .iter()
+        .any(|n| fs::symlink_metadata(folder.join(n)).is_ok())
 }
 
 /// A program file that nobody can write to, rename or replace while this exists.
@@ -456,7 +482,7 @@ pub fn install(i: &Install, say: Say) -> Result<(), OpError> {
     }
 
     say(0.6, "Putting the program in place…");
-    let old = dir.join(format!("{}.old-{:x}", exe_name(), stamp()));
+    let old = dir.join(format!("{}.old-{:x}", exe_name(), nanos()));
     if fsops::present(&exe)? {
         {
             let (exe, old) = (exe.clone(), old.clone());
@@ -528,12 +554,6 @@ fn replace(new: &Path, exe: &Path, old: &Path) -> Result<(), OpError> {
     fs::rename(exe, old).map_err(fsops::io)?;
     fail_for_test("swap")?;
     fs::rename(new, exe).map_err(fsops::io)
-}
-
-fn stamp() -> u128 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::SystemTime::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos())
 }
 
 /// Removes what an earlier update or a power cut left. What still runs stays.
@@ -763,7 +783,7 @@ pub fn uninstall(i: &Installed, say: Say) -> Result<(), OpError> {
     // one that gets deleted.
     let mut last = Vec::new();
     if i.exe().exists() {
-        let old = dir.join(format!("{}.old-{:x}", exe_name(), stamp()));
+        let old = dir.join(format!("{}.old-{:x}", exe_name(), nanos()));
         fs::rename(i.exe(), &old).map_err(fsops::io)?;
         if fs::remove_file(&old).is_err() {
             last.push(old);
@@ -872,4 +892,19 @@ pub fn mark_open() -> Option<Open> {
 pub fn another_is_open() -> bool {
     let mine = MINE.load(std::sync::atomic::Ordering::SeqCst);
     (0..MOST).any(|n| n != mine && Mark::is_taken(&mark_name(n)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_stray_graphics_library_is_noticed() {
+        let dir = std::env::temp_dir().join(format!("residue-stray-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        assert!(!stray_graphics_in(&dir));
+        fs::write(dir.join("LIBEGL.DLL"), b"x").unwrap();
+        assert!(stray_graphics_in(&dir));
+        fs::remove_dir_all(&dir).unwrap();
+    }
 }

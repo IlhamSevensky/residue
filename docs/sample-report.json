@@ -84,7 +84,7 @@
           "detail": "Starts C:\\Program Files\\Harbor VPN\\tray.exe, which no longer exists"
         }
       ],
-      "verdict": "Startup entry for a program that no longer exists. Removing it only stops a failed start when you sign in.",
+      "verdict": "Starts a program that no longer exists when you sign in.",
       "protected": null,
       "size_bytes": null
     },
@@ -104,7 +104,7 @@
           "detail": "Starts C:\\Program Files\\Harbor VPN\\update.exe, which no longer exists"
         }
       ],
-      "verdict": "Scheduled task for a program that no longer exists, so it fails every time it runs. Removing it stops the failed runs.",
+      "verdict": "Scheduled task for a program that no longer exists. It fails each time it runs.",
       "protected": null,
       "size_bytes": null
     },
@@ -123,14 +123,14 @@
       "evidence": [
         {
           "kind": "uninstaller_missing",
-          "detail": "Its uninstaller C:\\Program Files\\Bluefin\\unins000.exe no longer exists"
+          "detail": "The uninstaller C:\\Program Files\\Bluefin\\unins000.exe no longer exists"
         },
         {
           "kind": "install_location_missing",
-          "detail": "Its install folder C:\\Program Files\\Bluefin no longer exists"
+          "detail": "The install folder C:\\Program Files\\Bluefin no longer exists"
         }
       ],
-      "verdict": "Entry in Installed apps for a program that is already gone. Removing it only removes the dead entry from the list.",
+      "verdict": "Listed in Installed apps, but the app is no longer on this PC.",
       "protected": null,
       "size_bytes": null
     },
@@ -154,7 +154,7 @@
           "detail": "Bluefin Photo Editor used it (last seen installed on 2026-03-03) and is no longer installed"
         }
       ],
-      "verdict": "Folder that Bluefin Photo Editor used. That app is no longer installed, so this is most likely what it left behind.",
+      "verdict": "Used by Bluefin Photo Editor, which is no longer installed.",
       "protected": null,
       "size_bytes": 671088640,
       "contents": {
@@ -187,10 +187,10 @@
         },
         {
           "kind": "untouched",
-          "detail": "Nothing directly in it has changed for 412 days"
+          "detail": "Not changed in 412 days"
         }
       ],
-      "verdict": "Folder that Pixelforge used. That app is no longer installed, so this is most likely what it left behind.",
+      "verdict": "Used by Pixelforge, which is no longer installed.",
       "protected": null,
       "size_bytes": 1181116006,
       "contents": {
@@ -240,10 +240,10 @@
       "evidence": [
         {
           "kind": "service_binary_missing",
-          "detail": "Its program C:\\Program Files (x86)\\Kestrel\\updater.exe no longer exists"
+          "detail": "The program C:\\Program Files (x86)\\Kestrel\\updater.exe no longer exists"
         }
       ],
-      "verdict": "Service whose program file is gone, so it fails every time it starts. Removing it stops the failed starts.",
+      "verdict": "Service for a program that no longer exists. It fails each time it tries to start.",
       "protected": null,
       "size_bytes": null
     },
@@ -264,10 +264,10 @@
         },
         {
           "kind": "untouched",
-          "detail": "Nothing directly in it has changed for 530 days"
+          "detail": "Not changed in 530 days"
         }
       ],
-      "verdict": "Folder that no installed app seems to use. It may belong to an app you removed, or to a portable app you still use, so check before removing it.",
+      "verdict": "No installed app seems to use this folder. It might belong to an app you removed, or to a portable app you still use.",
       "protected": null,
       "size_bytes": 325058560,
       "contents": {
@@ -292,10 +292,10 @@
       "evidence": [
         {
           "kind": "package_not_installed",
-          "detail": "Data of a Store app that is not installed for you any more"
+          "detail": "The Store app is no longer installed for you"
         }
       ],
-      "verdict": "Settings and data a Store app left behind. If you install the app again it starts fresh.",
+      "verdict": "Data from a Store app that is no longer installed. Removing it resets the app if you reinstall it.",
       "protected": null,
       "size_bytes": 48234496,
       "contents": {
@@ -325,7 +325,7 @@
           "detail": "No installed app or publisher has this name"
         }
       ],
-      "verdict": "Your settings for a program that no longer seems to be installed. Removing it only loses those settings.",
+      "verdict": "Settings for a program that no longer seems to be installed.",
       "protected": null,
       "size_bytes": null
     },
@@ -366,7 +366,7 @@
           "detail": "Starts C:\\Windows\\System32\\MusNotification.exe, which no longer exists"
         }
       ],
-      "verdict": "Scheduled task for a program that no longer exists.",
+      "verdict": "Scheduled task for a program that no longer exists. It fails each time it runs.",
       "protected": "Windows' own scheduled task",
       "size_bytes": null
     },

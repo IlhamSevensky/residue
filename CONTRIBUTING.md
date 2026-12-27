@@ -24,7 +24,7 @@ The rest of this file is for people who work on the code. Read the
 | Branch | Build | Purpose |
 |---|---|---|
 | `staging` | CI artifact `residue-staging-windows`: a setup file, a portable program and the command line, all unsigned | Everything lands here first and is tested |
-| `main` | GitHub Release `vX.Y.Z` with `Residue-Setup-X.Y.Z.exe`, `Residue-Portable-X.Y.Z.exe`, `residue-cli.exe` and `whats-new.json` | Only receives releases merged from `staging` |
+| `main` | GitHub Release `vX.Y.Z` with `Residue-Setup-X.Y.Z.exe`, `Residue-Portable-X.Y.Z.exe`, `residue-cli.exe`, `whats-new.json` and `third-party-licenses.txt` | Only receives releases merged from `staging` |
 
 Staging and production builds never look alike or share data:
 
@@ -48,38 +48,34 @@ Never push to `main` directly. The one exception is the security patch rule belo
 
 ## Conventions
 
-- **English only**: code, comments, commit messages, documentation and text in the app.
+[Coding guidelines](docs/coding-guidelines.md) say how the code is written: architecture,
+names, errors, unsafe code, tests and comments. The rules that matter most:
+
 - **Only `residue-winops` changes the machine**, and only through
   `residue-quarantine`, which writes the undo record first. Scanning stays read-only.
-- **No real people's data** in code, tests, pictures or docs: made-up app and user
-  names only (`C:\Users\Ann`).
-- **Rights are given back.** Residue runs as administrator, so everything it opens for
-  someone (a setup, an uninstaller, a folder, a web page) goes through
-  `residue_winops::rights`, which starts it with the desktop's own rights.
-- **Text in the app is whole sentences**, never pieces put together, so that it can be
-  translated.
-- **Tests that change the machine** use made-up items only, are gated by
-  `RESIDUE_PLANT_TESTS=1` and clean up after themselves.
-- **Threads of the app go through `life::guard`**, or `guard_work` when they change the PC,
-  so an error in one doesn't take the window along and nothing ends in the middle of an
-  item.
-- **Small files of our own** (settings, history, lists) are read and written with
-  `residue_core::keep`, which never leaves half a file.
-- **Comments say why**, not what. Each module starts with a short comment on its job.
-- **Rules live in one place.** Detectors work against the `SystemView` trait in
-  `residue-core`, so they can be tested on any OS with a fake machine. Only
-  `residue-winsys` talks to Windows.
 - **Proof means checked.** A finding is `proof` only when the thing it points to was
   checked and is gone. Anything unreadable, on a removable or network drive, or run
-  through a shell or script is never proof.
-- **A recording is not proof.** What only an install recording says is at most a
-  "Likely leftover".
+  through a shell or script is never proof. A recording of an installation isn't proof
+  either: what only a recording says is at most a "Likely leftover".
 - **Protected rules first.** A new detector runs every finding through
   `protect::check` before it is added.
+- **English** in code, comments, commit messages and documentation. Every text that people
+  see in the app is in English and Indonesian, and a test checks that:
+  [Languages](docs/translating.md).
+- **No real people's data** in code, tests, pictures or docs: made-up app and user
+  names only (`C:\Users\Ann`).
+- **Tests that change the machine** use made-up items only, are gated by
+  `RESIDUE_PLANT_TESTS=1` and clean up after themselves.
 - **UI changes** come with a screenshot or mockup in the pull request, for light and
   dark themes, with Mica on and off. Use made-up apps, not your own.
 - **Dependencies**: pin exact versions in the workspace `Cargo.toml`, keep
   `Cargo.lock` committed, and prefer the Windows API over a new crate.
+
+Coding assistants find the same rules in [AGENTS.md](AGENTS.md). For Claude Code there are
+also skills and two small hooks in `.claude`: one formats a Rust file after an edit, the
+other asks before a command that would push to `main`, tag, release or move something on
+your PC. They run on your machine once you trust the folder, so read them first; they send
+nothing anywhere.
 
 ## Format versions
 
@@ -141,6 +137,10 @@ The version only changes in a release, never for staging-only work. `0.0.0` mean
 nothing has been released yet. Versions follow semantic versioning loosely: the
 first release is `0.1.0`, fixes and small features that keep everything compatible
 are patch releases (`0.1.x`), and larger features are minor releases (`0.2.0`).
+
+Workflows name every action by its commit, with the version in a comment; CI refuses
+anything else. Only the job that publishes a release may write to the repository, and it
+runs no code of ours or of a dependency.
 
 ## Security patches
 

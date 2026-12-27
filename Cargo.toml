@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/record", "crates/scan", "crates/winsys", "crates/quarantine", "crates/winops", "crates/removal", "crates/cli", "crates/app"]
+members = ["crates/text", "crates/core", "crates/record", "crates/scan", "crates/winsys", "crates/quarantine", "crates/winops", "crates/removal", "crates/cli", "crates/app"]
 
 [workspace.package]
 version = "0.0.0"
@@ -9,6 +9,7 @@ license = "MIT"
 publish = false
 
 [workspace.dependencies]
+residue-text = { path = "crates/text" }
 residue-core = { path = "crates/core" }
 residue-scan = { path = "crates/scan" }
 residue-record = { path = "crates/record" }
@@ -24,7 +25,18 @@ winreg = "0.56.0"
 sha2 = "0.11.3"
 windows = "0.101.0"
 
+# Every crate takes these with `[lints] workspace = true`. See docs/coding-guidelines.md.
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+undocumented_unsafe_blocks = "warn"
+
 [profile.release]
+# Small rather than fast: it starts and scans as quickly, because it waits for Windows,
+# and the download is a quarter smaller.
+opt-level = "s"
 lto = true
 codegen-units = 1
 strip = true

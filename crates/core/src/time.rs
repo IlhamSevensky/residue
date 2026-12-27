@@ -2,6 +2,13 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
+/// Nanoseconds since 1970, for a name that isn't taken yet. Not a secret.
+pub fn nanos() -> u128 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos())
+}
+
 /// `2026-12-26T08:00:00Z` for the given time.
 pub fn rfc3339(t: SystemTime) -> String {
     let secs = t

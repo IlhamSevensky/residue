@@ -81,8 +81,30 @@ const SHARED_LINKS: [&str; 34] = [
     "xmpp",
 ];
 
-/// Why a link type's key is left alone, or `None` for any other key. Not part of
-/// [`check`], which also decides what may be put back.
+/// Windows' own kinds of things, such as a DVD in a drive. Players and burners add an
+/// entry to them, and the key stays Windows' own.
+const SHARED_KINDS: [&str; 17] = [
+    "audiocd",
+    "audiovcd",
+    "autorun",
+    "briefcase",
+    "chm.file",
+    "desktopbackground",
+    "dvd",
+    "libraryfolder",
+    "librarylocation",
+    "network",
+    "package",
+    "pbrush",
+    "printers",
+    "soundrec",
+    "svcd",
+    "userlibraryfolder",
+    "vcd",
+];
+
+/// Why the key of a link type or of one of Windows' own kinds is left alone, or `None`
+/// for any other key. Not part of [`check`], which also decides what may be put back.
 pub fn shared_link(target: &Target) -> Option<String> {
     let Target::RegKey { key, .. } = target else {
         return None;
@@ -92,6 +114,9 @@ pub fn shared_link(target: &Target) -> Option<String> {
     match parts.as_slice() {
         ["software", "classes", name, ..] if SHARED_LINKS.contains(name) => {
             Some(format!("Every app that opens {name} links uses this key"))
+        }
+        ["software", "classes", name] if SHARED_KINDS.contains(name) => {
+            Some("Windows or other apps may use it".into())
         }
         _ => None,
     }
@@ -313,11 +338,6 @@ fn check_key(hive: Hive, key: &str, value: Option<&str>) -> Option<String> {
         }
         None => None,
     }
-}
-
-/// The hive must be HKLM or HKCU; the model already only allows those two.
-pub fn hive_allowed(_h: Hive) -> bool {
-    true
 }
 
 #[cfg(test)]

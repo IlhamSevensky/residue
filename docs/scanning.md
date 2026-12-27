@@ -45,7 +45,7 @@ or started through a script is never **Safe to remove**.
 | File types in `HKCU\Software\Classes` | Every command starts a program that is missing |
 | [Known apps](#known-apps) | The list says whose folder it is, and what shows that this app is installed is gone |
 | Components, file types and Explorer menu entries for everyone | Every program or DLL they start is gone, and it was in the folder of an app that is known to be removed: from an earlier scan or a removal with Residue |
-| Steam libraries | A folder in `steamapps\common` that none of Steam's own records names, in a library whose records could all be read |
+| Steam libraries | A folder in `steamapps\common` that none of Steam's own records names, in a library whose records could all be read. The name of an installed game doesn't hold it, because Steam knows that game's folder |
 | Package Cache | Setup files whose app is no longer registered with Windows. When an installed app has the same version, they are protected, because it may need them to repair or update itself |
 
 A component, file type or menu entry whose program is merely missing is left out when no
@@ -77,11 +77,35 @@ Names are compared by whole words, without a version, so "Zephyrnote" isn't "Zep
   "Zephyr"),
 - everything that something of it uses: a running program, a service, a task, a shortcut or
   a path in the settings of Windows,
+- the settings key with the same id as its entry in Installed apps,
 - the shared folder of its maker.
 
 When a leftover only looks like an installed app, because one name starts with the other,
 the details say so under **Reasons to keep it** ("Zephyr is installed, which has a similar
 name"). Such a leftover is never selected at first and never **Safe to remove**.
+
+A name with more small letters after it, such as "Zephyrdata", can be a folder of the
+installed "Zephyr" as well as of another app. The scan leaves it out, unless its app is
+known to be removed: Residue saw that app installed, or the list of known apps names it.
+
+The other way around, a folder with a longer name than the removed app's ("Orbit
+Networks" after Orbit was uninstalled) is at most a **Possible leftover**. Only
+"orbit-updater" and the like say no more than "Orbit".
+
+The folder that the app's own entry says it was installed in doesn't stay because of a
+name alone, when everything else with such a name is known to be somewhere else. It is
+not selected at first.
+
+## Folders that two apps share
+
+Whose folder it was says nothing about who uses it now: Betterbird keeps its mail in
+Thunderbird's folder. So before the folder of a removed app counts as its leftover:
+
+- An installed app whose own settings name the folder keeps it. Residue reads
+  `application.ini`, which says where apps that are built like Firefox keep their profile.
+- A folder with a file that a program has open, or that was written to more than an hour
+  after its app was last seen installed, is only a **Possible leftover**, and the details
+  say why.
 
 ## Known apps
 
@@ -123,6 +147,22 @@ Some places are never offered, whatever the evidence: the Windows folder, the Pr
 Files and profile roots, `SOFTWARE\Microsoft`, `SOFTWARE\Classes` and policies,
 Windows' own scheduled tasks, a list of system folder names, and components that many
 apps share, such as CEF, Unity or Unreal Engine. They are shown with the reason.
+
+## Speed
+
+A scan of a PC in daily use takes about a second. Most of that is waiting for Windows, so
+the slow answers are fetched side by side: scheduled tasks, shortcuts and Store packages
+start together with the scan, and the size of a folder with more than a thousand entries
+is read by up to eight workers. The rules still run one after another, in the same order.
+
+To see where the time goes on a PC:
+
+```sh
+cargo run --release -p residue-removal --example scan_times
+```
+
+Ask Windows once per scan for something that many rules need, and keep the answer. Don't
+open every file of a folder for something that the folder's listing already says.
 
 ## Report format
 

@@ -10,10 +10,11 @@ use std::path::{Path, PathBuf};
 use residue_core::channel::{self, Channel};
 use residue_core::release::{self, Newest, Version};
 use residue_quarantine::{OpError, Scope};
+use residue_winops::account::with_usual_rights;
 use residue_winops::own::{self, delete_when_free, Held as HeldFile};
 pub use residue_winops::own::{
-    another_is_open, free_space, has_machine_part, installed, is_running_in, load_from_windows,
-    load_only_windows_own, mark_open, place_in, usual_place, Installed, Open, Place,
+    another_is_open, free_space, has_machine_part, has_stray_graphics, installed, is_running_in,
+    load_from_windows, mark_open, place_in, start_safely, usual_place, Installed, Open, Place,
 };
 pub use residue_winops::rights::{
     can_ask, open, open_program, restart_as_admin, run_if_opening, start_again,
@@ -144,10 +145,18 @@ fn test_feed() -> Option<String> {
         .flatten()
 }
 
+/// Whether this is `http://127.0.0.1:<port>`, and nothing more.
+fn is_this_pc(feed: &str) -> bool {
+    feed.strip_prefix("http://127.0.0.1:")
+        .is_some_and(|port| port.parse::<u16>().is_ok())
+}
+
 fn look_at(feed: Option<&str>) -> Result<Option<Newest>, OpError> {
     let feed = feed.filter(|_| Channel::current() == Channel::Staging);
+    if feed.is_some_and(|f| !is_this_pc(f)) {
+        return refuse("A test can only ask this PC itself.");
+    }
     let (url, base) = match feed {
-        // `http://127.0.0.1:<port>` of the test.
         Some(f) => (format!("{f}/latest"), f),
         None if Channel::current() == Channel::Prod => {
             (release::FEED.to_string(), release::PROJECT)
@@ -361,13 +370,14 @@ fn forget_own_part(
     if !entries(engine, Scope::User).is_empty() {
         return refuse("Something is still in Quarantine, so Residue keeps it.");
     }
-    fsops::delete_tree(&dir.join("quarantine"))?;
-    if !keep {
+    let what = if keep {
+        dir.join("quarantine")
+    } else {
         // This window's own file is in there.
         crate::session::end();
-        fsops::delete_tree(&dir)?;
-    }
-    Ok(())
+        dir
+    };
+    with_usual_rights(|| fsops::delete_tree(&what))
 }
 
 /// A portable Residue deletes its own file once it has ended. An installed one is
@@ -568,6 +578,20 @@ pub fn run_quiet(role: Role, job: Quiet, result: Option<PathBuf>) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_test_feed_is_on_this_pc() {
+        assert!(is_this_pc("http://127.0.0.1:8123"));
+        for other in [
+            "https://example.com",
+            "http://127.0.0.1:8123@example.com",
+            "http://127.0.0.1:8123/x",
+            "http://127.0.0.1:",
+            "http://localhost:8123",
+        ] {
+            assert!(!is_this_pc(other), "{other}");
+        }
+    }
 
     #[test]
     fn quiet_never_removes_data_unless_told() {

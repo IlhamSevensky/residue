@@ -10,6 +10,10 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
 ## [Unreleased]
 
 ### Added
+- The app and its setup speak English and Indonesian. English is the default; the choice is
+  made in setup or in About and kept in `settings.json` (`language`). Reports, records and
+  the command line stay in English. Texts live in a new crate, `residue-text`; see
+  `docs/translating.md`. Each line of `whats-new.json` now has a text for each language.
 - Residue's own setup, in its own look (see `docs/installing.md`). It installs to a folder
   that only administrators can change, in Program Files or in another folder or drive;
   FAT32, exFAT, network and removable drives are refused with the reason. A newer version
@@ -55,7 +59,10 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   removed ("Likely leftovers", coverage source `components_and_menus`).
 - Names are compared by whole words, so an installed "Zephyr" no longer hides what
   "Zephyrnote" left. A leftover with a name like that of an installed app says so, is never
-  selected and never "Safe to remove" (evidence kind `similar_name`).
+  selected and never "Safe to remove" (evidence kind `similar_name`). A folder whose name
+  is an installed app's with more small letters after it ("Zephyrdata") is left out, and one
+  with a longer name than the removed app's ("Orbit Networks") is at most a "Possible
+  leftover".
 - About lists the folders Residue remembers for each app, and can forget them.
 - Workspace with `residue-core`, `residue-scan`, `residue-winsys` and `residue-cli`.
 - Report model (schema version 1) with three evidence classes: proof, strong, weak.
@@ -206,3 +213,42 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   new `channel` field (`staging` or `prod`).
 - The Review button moves to a bar under the list once it has scrolled out of view,
   and a total under 1 MB is shown in KB.
+
+### Fixed
+- Windows' own kinds of things, such as `HKLM\SOFTWARE\Classes\DVD`, are no longer offered
+  as an app's file type when that app was the only one with an entry in it (found with VLC).
+- A folder that another installed app uses too, such as Thunderbird's with Betterbird, is no
+  longer a leftover of the app that was removed. A folder that is open in a program, or was
+  written to after its app was last seen, is at most a "Possible leftover" and says why.
+- When a restore is refused because something new is in the old place, "Save a copy" gives
+  the old files back next to it.
+- The settings keys of installed Electron apps, and folders of MKVToolNix, Pidgin and
+  TortoiseSVN, are no longer listed while the app is installed.
+- "Open with" entries for everyone were listed twice, once as 32-bit.
+- A folder in Steam's library whose name begins like that of an installed game is listed.
+
+### Performance
+- A scan takes about half the time: scheduled tasks, shortcuts and Store packages are read
+  side by side, large folders are read by several workers, and files aren't opened for what
+  their folder's listing already says. Moving a large folder profits as well.
+- Registry entries that are moved or restored together share a record on disk, which takes a
+  fraction of the time. What is written before an item is touched hasn't changed.
+- Only the parts of Slint that Residue uses are built in.
+- `scan_times` (an example of `residue-removal`) shows what a scan spends its time on.
+
+### Security
+- As administrator, Residue works in the person's own folders and settings only with the
+  rights that the person's programs have, so a link that another program puts there can't
+  lead it anywhere else (`account::with_usual_rights`). Moving goes from handle to handle,
+  and parents of a restored item are made one at a time and never through a link.
+- The program holds its own file while Windows asks for administrator permission, also for
+  the recorder.
+- Paths with a stream, a wildcard, or a dot or space at the end of a part are refused:
+  Windows reads them as another path than the one that was checked.
+- Folders in an uninstall command come from Windows before the environment.
+- A portable Residue with a stray OpenGL library next to it draws without OpenGL.
+- The feed address for update tests, which only staging builds take, has to be this PC.
+- Workflows name actions by commit, and the job that publishes a release runs no build.
+- What starts a program of an installed app is protected, whatever the record of an
+  uninstalled app says: any program of the person can write such a record.
+- A release comes with the license texts of everything in it (`third-party-licenses.txt`).

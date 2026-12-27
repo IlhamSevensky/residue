@@ -35,10 +35,10 @@ pub(crate) fn sounds(s: &mut Scan) {
             app,
             EvidenceClass::Proof,
             90,
-            vec![Evidence {
-                kind: EvidenceKind::TargetMissing,
-                detail: format!("Plays {path}, which no longer exists"),
-            }],
+            vec![Evidence::new(
+                EvidenceKind::TargetMissing,
+                format!("Plays {path}, which no longer exists"),
+            )],
             format!("Sound for \"{}\" whose file no longer exists.", e.event),
         );
         let extra = s
@@ -113,13 +113,13 @@ pub(crate) fn firewall(s: &mut Scan) {
         };
         let (does, after) = if rule.blocks {
             (
-                "Blocks",
-                " If you install the app again, this rule won't block it any more.",
+                format!("Blocks {path}, which no longer exists"),
+                "If you install the app again, this rule won't block it any more.",
             )
         } else {
             (
-                "Lets",
-                " If you install the app again, Windows may ask about it once more.",
+                format!("Lets {path} through the firewall; it no longer exists"),
+                "If you install the app again, Windows may ask about it once more.",
             )
         };
         let f = Finding::new(
@@ -132,14 +132,12 @@ pub(crate) fn firewall(s: &mut Scan) {
             app,
             EvidenceClass::Strong,
             70,
-            vec![Evidence {
-                kind: EvidenceKind::TargetMissing,
-                detail: match rule.blocks {
-                    true => format!("{does} {path}, which no longer exists"),
-                    false => format!("{does} {path} through the firewall; it no longer exists"),
-                },
-            }],
-            format!("Firewall rule \"{shown}\" for a program that no longer exists.{after}"),
+            vec![Evidence::new(EvidenceKind::TargetMissing, does)],
+            [
+                &format!("Firewall rule \"{shown}\" for a program that no longer exists."),
+                after,
+            ]
+            .join(" "),
         );
         s.add_with(f, None);
     }

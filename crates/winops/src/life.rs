@@ -8,7 +8,8 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use windows::core::{w, PCWSTR};
+use residue_core::keep::changing;
+use windows::core::{HSTRING, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Security::SECURITY_ATTRIBUTES;
 use windows::Win32::System::Power::{
@@ -32,18 +33,20 @@ impl Lock {
     /// for a window that is just closing. `None` when another window has it.
     pub fn take(path: &Path, patience: Duration) -> std::io::Result<Option<(Self, String)>> {
         if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir)?;
+            changing(|| fs::create_dir_all(dir))?;
         }
         let start = Instant::now();
         loop {
-            let file = fs::OpenOptions::new()
-                .read(true)
-                .write(true)
-                .create(true)
-                .truncate(false)
-                .share_mode(0)
-                .open(path);
-            match file {
+            let file = || {
+                fs::OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .create(true)
+                    .truncate(false)
+                    .share_mode(0)
+                    .open(path)
+            };
+            match changing(file) {
                 Ok(mut f) => {
                     let mut text = String::new();
                     let _ = f.read_to_string(&mut text);
@@ -213,7 +216,7 @@ pub fn message(title: &str, text: &str) {
 /// What a window does when Windows ends the session.
 pub trait Ending {
     /// Windows asks. Returns whether something has to be finished first.
-    fn asked(&self) -> bool;
+    fn asked(&self) -> Option<String>;
     /// Windows ends the program when this returns.
     fn finish(&self);
 }
@@ -238,11 +241,8 @@ pub fn on_session_end(window: isize, listener: Listener) -> bool {
             let listener = &*(listener as *const Listener);
             match message {
                 WM_QUERYENDSESSION => {
-                    if listener.asked() {
-                        let _ = ShutdownBlockReasonCreate(
-                            w,
-                            w!("Finishing one item so it can be restored"),
-                        );
+                    if let Some(why) = listener.asked() {
+                        let _ = ShutdownBlockReasonCreate(w, &HSTRING::from(why));
                     }
                     LRESULT(1)
                 }

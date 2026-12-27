@@ -271,8 +271,6 @@ pub struct MsiRecord {
 pub struct DirEntry {
     pub path: String,
     pub name: String,
-    /// Days since anything directly in it last changed, when known.
-    pub idle_days: Option<u32>,
     /// A junction, symbolic link or cloud placeholder: never offered.
     pub is_link: bool,
 }
@@ -325,12 +323,20 @@ pub trait SystemView {
     }
     /// Folders directly inside `root` (not followed through links).
     fn list_dirs(&self, root: &str) -> Result<Vec<DirEntry>, SourceError>;
+    /// Days since a folder, or anything directly in it, last changed, when known.
+    fn idle_days(&self, _path: &str) -> Option<u32> {
+        None
+    }
     /// What is inside a folder, at any depth, without following links. `None`
     /// when it can't be opened at all.
     fn folder_facts(&self, path: &str) -> Option<FolderFacts>;
     /// Full paths of the programs running right now that this user may see.
     fn running_programs(&self) -> Result<Vec<String>, SourceError> {
         Ok(Vec::new())
+    }
+    /// Names of the programs that have a file in this folder open right now.
+    fn open_in(&self, _path: &str) -> Vec<String> {
+        Vec::new()
     }
     /// Programs Windows remembers this user starting, whether or not they still
     /// exist. The only trace of an app that was never installed.

@@ -9,11 +9,9 @@ use windows::Win32::Foundation::*;
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Pipes::*;
 use windows::Win32::System::Threading::{GetProcessId, WaitForSingleObject};
-use windows::Win32::UI::Shell::{
-    ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
-};
-use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
 
+use crate::launch::Shell;
+use crate::own::Held;
 use crate::{code, from_win, wide, Handle};
 
 /// A record of a removal is far smaller; more than this is not one of ours.
@@ -114,14 +112,11 @@ pub struct Helper {
 }
 
 impl Helper {
-    /// Starts `exe` as administrator (Windows asks the user) and waits until it
+    /// Starts this program as administrator (Windows asks the user) and waits until it
     /// connects. `args` gets the name of the pipe. [`OpError::AccessDenied`] when
     /// the user says no.
-    pub fn start(exe: &Path, args: impl Fn(&str) -> String) -> Result<Self, OpError> {
-        let stamp = std::time::SystemTime::now()
-            .duration_since(std::time::SystemTime::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
+    pub fn start(args: impl Fn(&str) -> String) -> Result<Self, OpError> {
+        let stamp = residue_core::time::nanos();
         let name = format!("residue-{}-{stamp:x}", std::process::id());
         let w = wide(format!(r"\\.\pipe\{name}"));
         // The default permissions let this user and administrators in.
@@ -142,7 +137,9 @@ impl Helper {
             return Err(from_win(windows::core::Error::from_thread()));
         }
         let pipe = Handle(pipe);
-        let process = run_as_admin(exe, &args(&name))?;
+        // Nobody can put another program in its place while Windows asks.
+        let me = Held::own()?;
+        let process = run_as_admin(me.path(), &args(&name))?;
         let started = std::time::Instant::now();
         loop {
             // SAFETY: a live pipe; does not block in this mode.
@@ -187,21 +184,16 @@ pub(crate) fn running(process: &Handle) -> bool {
 }
 
 fn run_as_admin(exe: &Path, args: &str) -> Result<Handle, OpError> {
-    let (verb, exe, args) = (wide("runas"), wide(exe), wide(args));
-    let mut info = SHELLEXECUTEINFOW {
-        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
-        fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
-        lpVerb: PCWSTR(verb.as_ptr()),
-        lpFile: PCWSTR(exe.as_ptr()),
-        lpParameters: PCWSTR(args.as_ptr()),
-        nShow: SW_HIDE.0,
-        ..Default::default()
+    let helper = Shell {
+        verb: Some("runas"),
+        file: exe.as_os_str(),
+        args,
+        dir: None,
+        hidden: true,
     };
-    // SAFETY: every string is zero-terminated and outlives the call.
-    match unsafe { ShellExecuteExW(&mut info) } {
-        Ok(()) if !info.hProcess.is_invalid() => Ok(Handle(info.hProcess)),
-        Ok(()) => Err(OpError::Io("The administrator step did not start.".into())),
-        Err(e) if code(&e) == ERROR_CANCELLED.0 => Err(OpError::AccessDenied),
-        Err(e) => Err(from_win(e)),
+    match helper.start()? {
+        Some(process) if !process.0.is_invalid() => Ok(process),
+        Some(_) => Err(OpError::Io("The administrator step did not start.".into())),
+        None => Err(OpError::AccessDenied),
     }
 }

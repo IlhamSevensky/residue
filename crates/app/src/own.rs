@@ -183,7 +183,7 @@ mod fake {
     }
     pub fn news_of(n: &Newest) -> Result<String, OpError> {
         Ok(format!(
-            r#"{{"releases":[{{"version":"{}","released":true,"date":"2027-01-20","added":["Scan results can be searched by app name."],"fixed":["A folder that was open in another program is no longer reported as missing."]}}]}}"#,
+            r#"{{"releases":[{{"version":"{}","released":true,"date":"2027-01-20","added":[{{"en":"Scan results can be searched by app name.","id":"Hasil pemindaian bisa dicari berdasarkan nama aplikasi."}}],"fixed":[{{"en":"A folder that was open in another program is no longer reported as missing.","id":"Folder yang sedang dibuka program lain tidak lagi dilaporkan hilang."}}]}}]}}"#,
             n.version
         ))
     }

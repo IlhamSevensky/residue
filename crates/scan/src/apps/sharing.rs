@@ -1,0 +1,210 @@
+//! What else on the PC uses the things on an app's record.
+
+use std::collections::HashSet;
+
+use residue_core::app::*;
+use residue_core::names::{clean_app_name, Likeness, Name};
+use residue_core::paths::{file_name, is_within, normalize, parent};
+use residue_core::*;
+
+use super::record::{is_settings, names_of};
+use super::{entry_id, local_dir, uninstall_target, way_of};
+use crate::unclaimed::{is_system_dir, key, left_alone_by_name, roots, Claim};
+use crate::{surely_missing, Scan};
+
+/// Another installed app that the same setup brought along, such as a runtime.
+/// It has a line of its own in Installed apps, and other apps may need it.
+pub(crate) struct Guest {
+    pub id: String,
+    name: String,
+    line: Target,
+    dirs: Vec<String>,
+    files: Vec<String>,
+}
+
+pub(crate) fn guests(s: &Scan, rec: &AppRecord) -> Vec<Guest> {
+    let msi: Option<HashSet<String>> = s
+        .view
+        .msi_product_codes()
+        .ok()
+        .map(|c| c.iter().map(|c| c.to_uppercase()).collect());
+    let mut out = Vec::new();
+    for e in s.inv.uninstall.iter().flat_map(|r| &r.items) {
+        let Some(line) = uninstall_target(e).filter(|t| rec.has(t)) else {
+            continue;
+        };
+        let dir = local_dir(&e.install_location);
+        // A line that outlived its app: nothing it points to is there.
+        let dead = !e.uninstall_string.trim().is_empty()
+            && way_of(s, e, msi.as_ref()) == UninstallWay::Missing
+            && dir.as_deref().is_none_or(|d| surely_missing(s.view, d));
+        if entry_id(e).eq_ignore_ascii_case(&rec.app.id) || dead {
+            continue;
+        }
+        let name = clean_app_name(&e.display_name);
+        let files: Vec<String> = match way_of(s, e, None) {
+            UninstallWay::Msi(code) => s.view.msi_product_files(&code),
+            _ => Vec::new(),
+        };
+        let usable = |d: &String| {
+            let t = Target::Folder { path: d.clone() };
+            protect::check(&t, &s.config.roots).is_none()
+        };
+        let mut dirs: Vec<String> = files.iter().filter_map(|f| parent(f)).collect();
+        dirs.extend(dir);
+        dirs.retain(usable);
+        out.push(Guest {
+            id: entry_id(e),
+            name: if name.is_empty() {
+                e.key_name.clone()
+            } else {
+                name
+            },
+            line,
+            dirs,
+            files,
+        });
+    }
+    out
+}
+
+impl Guest {
+    /// Why an item of the record stays: it is a part of this app. `programs` are
+    /// what the item starts.
+    pub fn claims(&self, t: &Target, programs: &[String]) -> Option<String> {
+        let mine = |p: &str| {
+            self.dirs.iter().any(|d| is_within(p, d))
+                || self.files.iter().any(|f| normalize(f) == normalize(p))
+        };
+        let holds = |p: &str| {
+            let all = self.dirs.iter().chain(&self.files);
+            mine(p) || all.into_iter().any(|x| is_within(x, p))
+        };
+        let part = match t {
+            Target::Folder { path } | Target::File { path } => holds(path),
+            t => same_target(t, &self.line) || programs.iter().any(|p| mine(p)),
+        };
+        part.then(|| format!("Part of {}, which is installed", self.name))
+    }
+}
+
+/// Why something on a record is nobody's own, by its name. The folder an app's
+/// entry names is the app's, whatever it is called.
+pub(crate) fn shared_by_name(s: &Scan, i: &RecordItem) -> Option<String> {
+    let name = match &i.target {
+        Target::Folder { path } => {
+            let direct = parent(path)
+                .is_some_and(|p| roots(s).iter().any(|r| normalize(r) == normalize(&p)));
+            let own = i
+                .evidence
+                .iter()
+                .any(|e| e.kind == EvidenceKind::InstallFolder);
+            if !direct || own {
+                return None;
+            }
+            file_name(path)
+        }
+        Target::RegKey { key, .. } if is_settings(key) => file_name(key),
+        t => return protect::shared_link(t),
+    };
+    left_alone_by_name(name)
+        .or_else(|| is_system_dir(name).then(|| "Windows or other apps may use it".to_string()))
+}
+
+fn claim_on(others: &crate::unclaimed::Alive, i: &RecordItem) -> Option<Claim> {
+    let claim = match &i.target {
+        // Windows gives each Store app a data folder that is only its own.
+        Target::Folder { path }
+            if parent(path).is_some_and(|p| file_name(&p).eq_ignore_ascii_case("packages")) =>
+        {
+            None
+        }
+        // The app's entry says that this folder is its own: a name alone doesn't hold it.
+        Target::Folder { path } if elsewhere(others, i).is_none() => {
+            others.claim(Some(path), file_name(path))
+        }
+        // Settings: software\vendor\app or software\app.
+        Target::RegKey { key, .. } if is_settings(key) => others.claim(None, file_name(key)),
+        // These point to exactly one program, which is the app's.
+        _ => None,
+    };
+    // A folder with a very short name can't be told apart; the app's own entry
+    // named the install folder, so that one is fine.
+    claim.filter(|c| !matches!(c, Claim::Short) || !short_name(i))
+}
+
+/// What else has a name like that of the folder the app was installed in, when all of it
+/// is known to be somewhere else.
+fn elsewhere(others: &crate::unclaimed::Alive, i: &RecordItem) -> Option<Evidence> {
+    let own = |e: &Evidence| e.kind == EvidenceKind::InstallFolder;
+    match &i.target {
+        Target::Folder { path } if i.evidence.iter().any(own) => {
+            others.named_elsewhere(path, file_name(path))
+        }
+        _ => None,
+    }
+}
+
+/// Who else uses something on a record, by name.
+pub(crate) fn users_of(others: &crate::unclaimed::Alive, i: &RecordItem) -> Vec<String> {
+    match claim_on(others, i) {
+        Some(Claim::App(a)) => vec![a],
+        Some(Claim::Maker(a)) => vec![format!("{a}, which has the same maker")],
+        Some(Claim::Thing(what)) => vec![what],
+        Some(Claim::Short) => vec!["another app".into()],
+        // Said in full, because the user can settle it.
+        Some(Claim::Download(file)) => vec![format!(
+            "{file} in Downloads. If that is only its setup file, delete it and look again"
+        )],
+        None => vec![],
+    }
+}
+
+/// Why something on a record stays because of who else uses it.
+pub(crate) fn why_used(others: &crate::unclaimed::Alive, i: &RecordItem) -> Option<String> {
+    // The name of the maker alone doesn't show that the other app uses it.
+    let maker = matches!(claim_on(others, i)?, Claim::Maker(_));
+    let who = users_of(others, i).join(", ");
+    Some(match maker {
+        true => format!("May be used by {who}"),
+        false => format!("Used by {who}"),
+    })
+}
+
+/// Something with a similar name, when nobody uses this by name. Only for things that
+/// are told apart by their names.
+pub(crate) fn similar_to(others: &crate::unclaimed::Alive, i: &RecordItem) -> Option<Evidence> {
+    let name = match &i.target {
+        Target::Folder { path } => file_name(path),
+        Target::RegKey { key, .. } if is_settings(key) => file_name(key),
+        _ => return None,
+    };
+    elsewhere(others, i).or_else(|| others.similar(&[name]))
+}
+
+/// Whether something was found by its name alone, which only begins with that of the app
+/// or of one of its programs: "Orbit Networks" after Orbit was uninstalled.
+pub fn only_begins_like(rec: &AppRecord, i: &RecordItem) -> bool {
+    let name = match &i.target {
+        Target::Folder { path } => file_name(path),
+        Target::RegKey { key, .. } => file_name(key),
+        _ => return false,
+    };
+    let by_name = |e: &Evidence| e.kind == EvidenceKind::NamedAfterApp;
+    if i.evidence.is_empty() || !i.evidence.iter().all(by_name) {
+        return false;
+    }
+    let me = Name::of(name);
+    let own: Vec<Name> = names_of(rec).iter().map(|n| Name::of(n)).collect();
+    own.iter().any(|n| me.says_more_than(n))
+        && !own
+            .iter()
+            .any(|n| !me.says_more_than(n) && n.likeness(&me) != Likeness::Different)
+}
+
+fn short_name(i: &RecordItem) -> bool {
+    matches!(&i.target, Target::Folder { path } if key(file_name(path)).len() < 3)
+        && i.evidence
+            .iter()
+            .any(|e| e.kind == EvidenceKind::InstallFolder)
+}

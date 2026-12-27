@@ -31,12 +31,27 @@ fn split_program(cmd: &str, exists: &dyn Fn(&str) -> PathState) -> Option<(Strin
     // Unquoted: like CreateProcess, try "C:\Program", "C:\Program Files\App\app.exe", ...
     // Take the first candidate that ends with a runnable extension or exists.
     let parts: Vec<&str> = cmd.split(' ').collect();
+    let there = |p: &str| exists(p) == PathState::Exists;
+    let upto = |k: usize| {
+        let rest = parts[k..].join(" ").trim().to_string();
+        (parts[..k].join(" "), rest)
+    };
     for k in 1..=parts.len() {
-        let candidate = parts[..k].join(" ");
-        let rest = parts[k..].join(" ");
-        if has_runnable_ext(&candidate) || exists(&candidate) == PathState::Exists {
-            return Some((candidate, rest.trim().to_string()));
+        let (candidate, rest) = upto(k);
+        if has_runnable_ext(&candidate) {
+            return Some((candidate, rest));
         }
+        if !there(&candidate) {
+            continue;
+        }
+        // "C:\Program Files\Orbit" can be a folder here, next to the one that is meant,
+        // "C:\Program Files\Orbit Networks\app.exe".
+        let same_path = |j: &usize| !parts[k..*j].iter().any(|p| p.contains([':', '"']));
+        let mut longer = (k + 1..=parts.len()).take_while(same_path);
+        return match longer.find(|j| has_runnable_ext(&upto(*j).0)) {
+            Some(j) => Some(upto(j)).filter(|(p, _)| there(p)),
+            None => Some((candidate, rest)),
+        };
     }
     if parts.len() == 1 {
         return Some((cmd.to_string(), String::new()));
@@ -187,6 +202,34 @@ mod tests {
         assert_eq!(
             resolve(r"C:\Program Files\App\app.exe /background", &env, &none),
             CmdTarget::Path(r"C:\Program Files\App\app.exe".into())
+        );
+    }
+
+    #[test]
+    fn unquoted_next_to_a_folder_with_a_shorter_name() {
+        let on = |files: &'static [&str]| {
+            move |p: &str| match files.contains(&p) {
+                true => PathState::Exists,
+                false => PathState::Missing,
+            }
+        };
+        const ORBIT: &str = r"C:\Program Files\Orbit";
+        const APP: &str = r"C:\Program Files\Orbit Networks\app.exe";
+        let line = format!("{APP} /background");
+        assert_eq!(
+            resolve(&line, &env, &on(&[ORBIT, APP])),
+            CmdTarget::Path(APP.into())
+        );
+        // The program is gone and the shorter path is there: it can be either.
+        assert_eq!(resolve(&line, &env, &on(&[ORBIT])), CmdTarget::CantTell);
+        // A second path is an argument.
+        assert_eq!(
+            resolve(
+                r"C:\Tools\a.scr C:\Tools\b.exe",
+                &env,
+                &on(&[r"C:\Tools\a.scr"])
+            ),
+            CmdTarget::Path(r"C:\Tools\a.scr".into())
         );
     }
 

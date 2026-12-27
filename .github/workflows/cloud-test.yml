@@ -21,7 +21,7 @@ on:
       old_run:
         description: 'For features: CI run of an older build to compare the scans with'
         required: false
-        default: '51995177411'
+        default: '52019786551'
 
 permissions:
   contents: read
@@ -39,7 +39,7 @@ jobs:
       cases: ${{ steps.pick.outputs.cases }}
     timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - shell: pwsh
@@ -63,7 +63,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 32
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Get the staging build
@@ -83,7 +83,7 @@ jobs:
           PART: ${{ inputs.part }}
         run: ./tests/cloud/run.ps1 -Dist dist -Out cloud-out -Part $env:PART
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: cloud-test
           path: cloud-out
@@ -98,7 +98,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: cloud-test
           path: out
@@ -127,7 +127,7 @@ jobs:
       matrix:
         app: ${{ fromJSON(needs.scripts.outputs.apps) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Get the staging build
@@ -147,7 +147,7 @@ jobs:
         run: ./tests/cloud/popular.ps1 -App $env:APP -Dist dist -Out cloud-out
       # Reports and pictures only; the apps' own files never leave the machine.
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: popular-${{ matrix.app }}
           path: cloud-out
@@ -162,11 +162,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
           path: repo
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: popular-*
           path: out
@@ -195,7 +195,7 @@ jobs:
       matrix:
         case: ${{ fromJSON(needs.scripts.outputs.cases) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Get the staging build and the older one
@@ -216,7 +216,7 @@ jobs:
           CASE: ${{ matrix.case }}
         run: ./tests/cloud/features.ps1 -Case $env:CASE -Dist dist -OldDist dist-old -Out cloud-out
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: feature-${{ matrix.case }}
           path: cloud-out
@@ -231,7 +231,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: feature-*
           path: out

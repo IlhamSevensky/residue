@@ -2,10 +2,13 @@
 
 use residue_core::channel::Channel;
 use residue_core::release::Version;
+use residue_text::{language, show, tr, Language};
 use serde::Deserialize;
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, SharedString};
 
 use crate::desk::desk;
+use crate::own::{self, Role};
+use crate::ui::list;
 use crate::{win, About, MainWindow, News, NewsPart, Remembered};
 
 const NEWS: &str = include_str!("../../../whats-new.json");
@@ -16,19 +19,36 @@ struct File {
     releases: Vec<Release>,
 }
 
+/// One line of news in every language of the app.
+#[derive(Deserialize)]
+struct Line {
+    en: String,
+    #[serde(default)]
+    id: String,
+}
+
+impl Line {
+    fn text(self) -> String {
+        match language() {
+            Language::Indonesian if !self.id.is_empty() => self.id,
+            _ => self.en,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 struct Release {
     version: String,
     released: bool,
     date: Option<String>,
     #[serde(default)]
-    added: Vec<String>,
+    added: Vec<Line>,
     #[serde(default)]
-    changed: Vec<String>,
+    changed: Vec<Line>,
     #[serde(default)]
-    fixed: Vec<String>,
+    fixed: Vec<Line>,
     #[serde(default)]
-    security: Vec<String>,
+    security: Vec<Line>,
 }
 
 /// What a build of this channel may say: a release only shows releases, a test build
@@ -40,12 +60,6 @@ fn releases(channel: Channel) -> Vec<Release> {
     let all = file.releases.into_iter();
     all.filter(|r| r.released || channel == Channel::Staging)
         .collect()
-}
-
-fn text(v: Vec<String>) -> ModelRc<SharedString> {
-    ModelRc::new(VecModel::from(
-        v.into_iter().map(SharedString::from).collect::<Vec<_>>(),
-    ))
 }
 
 fn news(channel: Channel) -> Vec<News> {
@@ -65,10 +79,10 @@ fn to_show(all: Vec<Release>) -> Vec<News> {
     let first = !all.iter().any(|r| r.released);
     let one = |r: Release| {
         let parts = [
-            ("New", r.added),
-            ("Changed", r.changed),
-            ("Fixed", r.fixed),
-            ("Security", r.security),
+            (tr!("New"), r.added),
+            (tr!("Changed"), r.changed),
+            (tr!("Fixed"), r.fixed),
+            (tr!("Security"), r.security),
         ];
         let parts: Vec<_> = parts.into_iter().filter(|(_, l)| !l.is_empty()).collect();
         // One kind of news needs no heading.
@@ -76,21 +90,22 @@ fn to_show(all: Vec<Release>) -> Vec<News> {
         let parts: Vec<NewsPart> = parts
             .into_iter()
             .map(|(title, lines)| NewsPart {
-                title: if alone { "" } else { title }.into(),
-                lines: text(lines),
+                title: if alone { String::new() } else { title }.into(),
+                lines: crate::ui::lines(lines.into_iter().map(Line::text)),
             })
             .collect();
         News {
             title: if r.released {
-                format!("Version {}", r.version)
+                tr!("Version {0}", r.version)
+            } else if first {
+                tr!("Coming in the first version")
             } else {
-                let which = if first { "first" } else { "next" };
-                format!("Coming in the {which} version")
+                tr!("Coming in the next version")
             }
             .into(),
-            date: r.date.unwrap_or_default().into(),
+            date: show(&r.date.unwrap_or_default()).into(),
             upcoming: !r.released,
-            parts: ModelRc::new(VecModel::from(parts)),
+            parts: list(parts),
         }
     };
     all.into_iter().map(one).collect()
@@ -106,8 +121,8 @@ fn unread(seen: Option<&str>, version: &str, channel: Channel) -> bool {
 
 fn note_seen() {
     if let Some(dir) = crate::data_dir() {
-        let _ = std::fs::create_dir_all(&dir);
-        let _ = std::fs::write(dir.join(SEEN), residue_core::channel::version());
+        let version = residue_core::channel::version();
+        let _ = residue_core::keep::replace(&dir.join(SEEN), version.as_bytes());
     }
 }
 
@@ -119,17 +134,27 @@ fn show_remembered(app: &MainWindow) {
         .map(|o| Remembered {
             app: o.app.into(),
             path: o.path.into(),
-            seen: format!("Seen {}", o.last_seen).into(),
+            seen: tr!("Seen {0}", show(&o.last_seen)).into(),
         })
         .collect();
-    app.global::<About>()
-        .set_remembered(ModelRc::new(VecModel::from(rows)));
+    app.global::<About>().set_remembered(list(rows));
+}
+
+/// Writes every text of these dialogs again, in the language of now.
+pub fn say_again(app: &MainWindow) {
+    let about = app.global::<About>();
+    about.set_news(list(news(Channel::current())));
+    about.set_kind(match own::role() {
+        Role::Installed => tr!("Installed").into(),
+        _ => tr!("Portable").into(),
+    });
+    about.set_check_note(SharedString::new());
 }
 
 pub fn connect(app: &MainWindow) {
     let channel = Channel::current();
     let about = app.global::<About>();
-    about.set_news(ModelRc::new(VecModel::from(news(channel))));
+    say_again(app);
     let seen = crate::data_dir().and_then(|d| std::fs::read_to_string(d.join(SEEN)).ok());
     if seen.is_none() {
         note_seen();
@@ -180,7 +205,9 @@ mod tests {
     #[test]
     fn only_newer_released_versions_are_told_about() {
         let r = |v: &str, released: bool| {
-            format!(r#"{{"version":"{v}","released":{released},"date":null,"added":["x"]}}"#)
+            format!(
+                r#"{{"version":"{v}","released":{released},"date":null,"added":[{{"en":"x"}}]}}"#
+            )
         };
         let text = format!(
             r#"{{"releases":[{},{},{},{}]}}"#,

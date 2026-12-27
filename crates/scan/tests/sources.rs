@@ -27,10 +27,10 @@ fn dirs(fake: &mut Fake, root: &str, names: &[(&str, u32)]) {
     for (name, days) in names {
         let path = format!(r"{root}\{name}");
         fake.files.insert(path.to_lowercase(), PathState::Exists);
+        fake.idle.insert(path.to_lowercase(), *days);
         all.push(DirEntry {
             path,
             name: name.to_string(),
-            idle_days: Some(*days),
             is_link: false,
         });
     }
@@ -361,6 +361,15 @@ fn steam_folders_without_a_game() {
         r.findings.iter().map(|f| f.target.display()).collect()
     };
     assert_eq!(found(&fake), [format!(r"{common}\Moor")]);
+    // The name of an installed game says nothing about it: Steam knows that one's folder.
+    let mut sequel = fake.clone();
+    let both = [("Tidefall", 1), ("Tidefall 3", 90)];
+    dirs(&mut sequel, &common, &both);
+    let r = scan(&sequel, &config());
+    let f = of(&r, &format!(r"{common}\Tidefall 3")).unwrap();
+    assert!(f.protected.is_none() && !f.would_preselect);
+    let near = |e: &Evidence| e.kind == EvidenceKind::SimilarName;
+    assert!(f.evidence.iter().any(near), "{f:#?}");
 
     // Another program is kept there.
     let mut used = fake;
@@ -558,7 +567,7 @@ fn without_the_installed_apps_the_scan_stops() {
     dirs(&mut fake, ROAMING, &[("Moor", 60)]);
     fake.no_list = true;
     let mut c = config();
-    c.history.record(r"C:\X", "Tern", "2026-01-01");
+    c.history.record(r"C:\X", "Tern", "2026-01-01", false);
     let (r, history) = scan_with_history(&fake, &c);
     assert_eq!(r.stopped(), Some("denied"));
     assert!(r.findings.is_empty());

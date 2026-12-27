@@ -14,6 +14,23 @@ import { Setup, SetupWindow, RemoveDialog } from "setup.slint";
 export { Setup, SetupWindow }
 import { Rec, RecordView, RecordDialogs, RecordedApp, RecordedItem } from "record.slint";
 
+export enum Screen {
+    home,
+    scanning,
+    results,
+    moving,
+    // What came of it.
+    moved,
+    quarantine,
+    apps,
+    uninstalling,
+    // How the uninstall ended.
+    uninstalled,
+    // Too little memory for a scan.
+    no-memory,
+    record,
+}
+
 export struct Item {
     kind: string,
     path: string,
@@ -193,7 +210,7 @@ component Card inherits Rectangle {
                 alignment: center;
                 CheckBox {
                     state: Pick.card-on[root.data.id];
-                    label: "Select " + root.data.app;
+                    label: @tr("Select {0}", root.data.app);
                     clicked => { Pick.toggle-card(root.data.id); }
                 }
             }
@@ -212,14 +229,14 @@ component Card inherits Rectangle {
                 alignment: center;
                 Pill {
                     level: root.data.level;
-                    text: root.data.level == 0 ? "Safe to remove" : root.data.level == 1 ? "Likely leftover" : root.data.level == 2 ? "Possible leftover" : root.data.level == 3 ? "Protected" : root.data.level == 5 ? "Developer cache" : "View only";
+                    text: root.data.level == 0 ? @tr("Safe to remove") : root.data.level == 1 ? @tr("Likely leftover") : root.data.level == 2 ? @tr("Possible leftover") : root.data.level == 3 ? @tr("Protected") : root.data.level == 5 ? @tr("Developer cache") : @tr("View only");
                 }
             }
             Rectangle { horizontal-stretch: 1; }
             VerticalLayout {
                 alignment: center;
                 GhostButton {
-                    text: root.direct ? "View details" : root.open ? "Hide details" : "Show details";
+                    text: root.direct ? @tr("View details") : root.open ? @tr("Hide details") : @tr("Show details");
                     clicked => {
                         if root.direct { Pick.view(root.data.items[0].id); } else { root.open = !root.open; }
                     }
@@ -280,7 +297,7 @@ component Card inherits Rectangle {
                         horizontal-alignment: right;
                     }
                     if it.folder && it.level != 3 && it.level != 4: GhostButton {
-                        text: "View details";
+                        text: @tr("View details");
                         clicked => { Pick.view(it.id); }
                     }
                 }
@@ -288,7 +305,7 @@ component Card inherits Rectangle {
                     alignment: start;
                     if Pick.can[it.id] == 2: CheckBox {
                         state: Pick.on[it.id];
-                        label: "Select " + it.path;
+                        label: @tr("Select {0}", it.path);
                         clicked => { Pick.toggle(it.id); }
                     }
                     if Pick.can[it.id] != 2: Rectangle { width: 36px; }
@@ -337,7 +354,7 @@ component SectionView inherits VerticalLayout {
         if root.data.folded: VerticalLayout {
             alignment: center;
             GhostButton {
-                text: root.open ? "Hide" : "Show";
+                text: root.open ? @tr("Hide") : @tr("Show");
                 clicked => { root.open = !root.open; }
             }
         }
@@ -386,7 +403,7 @@ component NewsBar inherits Bar {
         HorizontalLayout {
             spacing: 10px;
             if root.action != "": GhostButton { text: root.action; clicked => { root.act(); } }
-            GhostButton { text: "Dismiss"; clicked => { root.dismiss(); } }
+            GhostButton { text: @tr("Dismiss"); clicked => { root.dismiss(); } }
         }
     }
 }
@@ -405,10 +422,9 @@ export component MainWindow inherits Window {
     default-font-family: "Segoe UI Variable Text";
 
     in property <[Section]> sections;
-    // 0 home, 1 scanning, 2 results, 3 removing, 4 removal complete, 5 Quarantine,
-    // 6 installed apps, 7 uninstalling, 8 how the uninstall ended, 9 no memory to scan,
-    // 20 record an installation
-    in-out property <int> screen: 0;
+    in-out property <Screen> screen: Screen.home;
+    // From the list of findings to what became of them.
+    property <bool> on-findings: root.screen == Screen.results || root.screen == Screen.moving || root.screen == Screen.moved;
     in property <float> progress;
     in property <string> scan-where;
     in property <float> total-mb;
@@ -466,7 +482,7 @@ export component MainWindow inherits Window {
     in property <string> interrupted-title;
     in property <string> interrupted-action;
     // Set when Residue itself didn't close by itself the last time.
-    in-out property <string> crashed;
+    in-out property <bool> crashed;
     in property <bool> crashed-report;
     callback show-report();
     // An error inside Residue while the window is open.
@@ -543,6 +559,7 @@ export component MainWindow inherits Window {
     callback delete-removal(int);
     callback open-quarantined(int);
     callback open-conflict-copy();
+    callback save-conflict-copy();
     callback save-copy(int);
     callback interrupted-restore();
     callback interrupted-dismiss();
@@ -568,19 +585,19 @@ export component MainWindow inherits Window {
     property <bool> cards-in: false;
     Timer {
         interval: 50ms;
-        running: root.screen == 2 && !root.cards-in;
+        running: root.screen == Screen.results && !root.cards-in;
         triggered => { root.cards-in = true; }
     }
     changed screen => {
-        if self.screen != 2 { self.cards-in = false; }
+        if self.screen != Screen.results { self.cards-in = false; }
     }
     // Results total counts up when the results screen opens.
-    property <float> shown-total: root.screen == 2 ? root.total-mb : 0;
+    property <float> shown-total: root.screen == Screen.results ? root.total-mb : 0;
     animate shown-total { duration: 900ms; easing: ease-out; enabled: Ui.motion; }
 
     Timer {
         interval: 800ms;
-        running: Ui.motion && root.screen == 0;
+        running: Ui.motion && root.screen == Screen.home;
         triggered => { root.pulse = !root.pulse; }
     }
 
@@ -595,48 +612,48 @@ export component MainWindow inherits Window {
             HorizontalLayout {
                 alignment: center;
                 RailButton {
-                    label: "Scan";
+                    label: @tr("Scan");
                     glyph: "\u{E721}";
-                    on: root.screen < 2 || root.screen == 9;
+                    on: root.screen == Screen.home || root.screen == Screen.scanning || root.screen == Screen.no-memory;
                     clicked => { root.restart(); }
                 }
             }
             HorizontalLayout {
                 alignment: center;
                 RailButton {
-                    label: "Apps";
+                    label: @tr("Apps");
                     glyph: "\u{E71D}";
                     badge: root.apps-badge;
-                    on: (root.screen >= 6 && root.screen <= 8) || (root.of-app && root.screen >= 2 && root.screen <= 4);
+                    on: root.screen == Screen.apps || root.screen == Screen.uninstalling || root.screen == Screen.uninstalled || (root.of-app && root.on-findings);
                     clicked => { root.show-apps(); }
                 }
             }
             HorizontalLayout {
                 alignment: center;
                 RailButton {
-                    label: "Leftovers";
+                    label: @tr("Leftovers");
                     glyph: "\u{E74D}";
-                    on: !root.of-app && root.screen >= 2 && root.screen <= 4;
+                    on: !root.of-app && root.on-findings;
                     clicked => { root.show-leftovers(); }
                 }
             }
             HorizontalLayout {
                 alignment: center;
                 RailButton {
-                    label: Rec.view == 2 ? "Recording" : "Record";
+                    label: Rec.view == 2 ? @tr("Recording") : @tr("Record");
                     glyph: "\u{E7C8}";
-                    on: root.screen == 20;
+                    on: root.screen == Screen.record;
                     clicked => { root.show-record(); }
                 }
             }
             HorizontalLayout {
                 alignment: center;
                 RailButton {
-                    label: "Quarantine";
+                    label: @tr("Quarantine");
                     glyph: "\u{E7B8}";
                     tone: P.qt;
                     badge: root.quarantine-count;
-                    on: root.screen == 5;
+                    on: root.screen == Screen.quarantine;
                     clicked => { root.show-quarantine(); }
                 }
             }
@@ -644,7 +661,7 @@ export component MainWindow inherits Window {
             HorizontalLayout {
                 alignment: center;
                 RailButton {
-                    label: "About";
+                    label: @tr("About");
                     glyph: "\u{E946}";
                     dot: About.unread;
                     on: About.open > 0;
@@ -659,8 +676,8 @@ export component MainWindow inherits Window {
 
             // Home: big Scan button
             VerticalLayout {
-                visible: root.screen == 0;
-                opacity: root.screen == 0 ? 1 : 0;
+                visible: root.screen == Screen.home;
+                opacity: root.screen == Screen.home ? 1 : 0;
                 animate opacity { duration: 300ms; enabled: Ui.motion; }
                 alignment: center;
                 spacing: 28px;
@@ -675,15 +692,15 @@ export component MainWindow inherits Window {
                         dismiss => { root.interrupted-dismiss(); }
                     }
                 }
-                if root.crashed != "": HorizontalLayout {
+                if root.crashed: HorizontalLayout {
                     padding-left: 24px;
                     padding-right: 40px;
                     NewsBar {
-                        title: "Residue closed unexpectedly";
-                        text: root.crashed;
-                        action: root.crashed-report ? "Show report" : "";
+                        title: @tr("Residue closed unexpectedly");
+                        text: root.crashed-report ? @tr("Nothing was being moved, so nothing on this PC was changed. A report was saved on this PC only.") : @tr("Nothing was being moved, so nothing on this PC was changed.");
+                        action: root.crashed-report ? @tr("Show report") : "";
                         act => { root.show-report(); }
-                        dismiss => { root.crashed = ""; }
+                        dismiss => { root.crashed = false; }
                     }
                 }
                 if About.new-version != "": HorizontalLayout {
@@ -694,16 +711,16 @@ export component MainWindow inherits Window {
                             horizontal-stretch: 1;
                             alignment: center;
                             spacing: 2px;
-                            Text { text: "Residue " + About.new-version + " is available"; font-size: 15px; font-weight: 600; color: P.tx; }
-                            Text { text: "You have " + Ui.version + "."; font-size: 13px; color: P.tx2; }
+                            Text { text: @tr("Residue {0} is available", About.new-version); font-size: 15px; font-weight: 600; color: P.tx; }
+                            Text { text: @tr("You have {0}.", Ui.version); font-size: 13px; color: P.tx2; }
                         }
                         VerticalLayout {
                             alignment: center;
                             HorizontalLayout {
                                 spacing: 8px;
-                                GhostButton { text: "What's new"; clicked => { About.show-coming(); } }
-                                GhostButton { text: "Later"; clicked => { About.later(); } }
-                                GhostButton { text: "Update"; clicked => { About.update(); } }
+                                GhostButton { text: @tr("What's new"); clicked => { About.show-coming(); } }
+                                GhostButton { text: @tr("Later"); clicked => { About.later(); } }
+                                GhostButton { text: @tr("Update"); clicked => { About.update(); } }
                             }
                         }
                     }
@@ -716,7 +733,7 @@ export component MainWindow inherits Window {
                         VerticalLayout {
                             horizontal-stretch: 1;
                             spacing: 2px;
-                            Text { text: "The scan couldn't finish"; font-size: 15px; font-weight: 600; color: P.tx; }
+                            Text { text: @tr("The scan couldn't finish"); font-size: 15px; font-weight: 600; color: P.tx; }
                             Text { text: root.scan-error; font-size: 13px; color: P.tx; wrap: word-wrap; min-width: 0px; }
                         }
                     }
@@ -724,7 +741,7 @@ export component MainWindow inherits Window {
                 VerticalLayout {
                     spacing: 10px;
                     Text {
-                        text: "Leftover scan";
+                        text: @tr("Leftover scan");
                         font-size: 13px;
                         font-weight: 600;
                         letter-spacing: 1px;
@@ -732,7 +749,7 @@ export component MainWindow inherits Window {
                         horizontal-alignment: center;
                     }
                     Text {
-                        text: "Find leftovers from\nremoved apps";
+                        text: @tr("Find leftovers from\nremoved apps");
                         font-family: "Segoe UI Variable Display";
                         font-size: 44px;
                         font-weight: 700;
@@ -740,7 +757,7 @@ export component MainWindow inherits Window {
                         horizontal-alignment: center;
                     }
                     Text {
-                        text: "Scanning doesn't change anything on this PC.";
+                        text: @tr("Scanning doesn't change anything on this PC.");
                         font-size: 16px;
                         color: P.tx2;
                         horizontal-alignment: center;
@@ -759,7 +776,7 @@ export component MainWindow inherits Window {
                         transform-scale: scan-ta.pressed ? 0.96 : 1;
                         animate transform-scale { duration: 120ms; enabled: Ui.motion; }
                         Text {
-                            text: "Scan";
+                            text: @tr("Scan");
                             font-family: "Segoe UI Variable Display";
                             font-size: 30px;
                             font-weight: 700;
@@ -785,9 +802,9 @@ export component MainWindow inherits Window {
                             horizontal-stretch: 1;
                             alignment: center;
                             spacing: 2px;
-                            Text { text: "Limited mode"; font-size: 14px; font-weight: 600; color: P.tx; }
+                            Text { text: @tr("Limited mode"); font-size: 14px; font-weight: 600; color: P.tx; }
                             Text {
-                                text: "Residue runs without administrator permission, so some places can't be scanned.";
+                                text: @tr("Residue runs without administrator permission, so some places can't be scanned.");
                                 font-size: 13px;
                                 color: P.tx;
                                 wrap: word-wrap;
@@ -797,7 +814,7 @@ export component MainWindow inherits Window {
                         VerticalLayout {
                             alignment: center;
                             GhostButton {
-                                text: "Run as administrator";
+                                text: @tr("Run as administrator");
                                 clicked => { root.run-as-admin(); }
                             }
                         }
@@ -807,7 +824,7 @@ export component MainWindow inherits Window {
 
             // Scanning: progress ring
             VerticalLayout {
-                visible: root.screen == 1;
+                visible: root.screen == Screen.scanning;
                 alignment: center;
                 spacing: 28px;
                 HorizontalLayout {
@@ -836,7 +853,7 @@ export component MainWindow inherits Window {
                 VerticalLayout {
                     spacing: 8px;
                     Text {
-                        text: "Scanning…";
+                        text: @tr("Scanning…");
                         font-family: "Segoe UI Variable Display";
                         font-size: 28px;
                         font-weight: 700;
@@ -853,7 +870,7 @@ export component MainWindow inherits Window {
             }
 
             // Results: total and app cards
-            if root.screen == 2: VerticalLayout {
+            if root.screen == Screen.results: VerticalLayout {
               sv := ScrollView {
                 // Content is exactly as wide as the window shows, so nothing
                 // can push it sideways: long paths wrap instead.
@@ -874,14 +891,14 @@ export component MainWindow inherits Window {
                             horizontal-stretch: 1;
                             spacing: 6px;
                             Text {
-                                text: root.of-app ? root.app-eyebrow : root.app-count == 0 ? "No leftovers found" : root.app-count == 1 ? "Leftovers from 1 app" : "Leftovers from " + root.app-count + " apps";
+                                text: root.of-app ? root.app-eyebrow : root.app-count == 0 ? @tr("No leftovers found") : @tr("Leftovers from {n} app" | "Leftovers from {n} apps" % root.app-count);
                                 font-size: 13px;
                                 font-weight: 600;
                                 letter-spacing: 1px;
                                 color: P.act;
                             }
                             Text {
-                                text: (root.small-total != "" ? root.small-total : root.shown-total >= 1000 ? (Math.round(root.shown-total / 100) / 10) + " GB" : Math.round(root.shown-total) + " MB") + (root.of-app ? root.total-suffix : "");
+                                text: (root.small-total != "" ? root.small-total : root.shown-total >= 1000 ? @tr("{0} GB", Math.round(root.shown-total / 100) / 10) : @tr("{0} MB", Math.round(root.shown-total))) + (root.of-app ? root.total-suffix : "");
                                 font-family: "Segoe UI Variable Display";
                                 font-size: 60px;
                                 font-weight: 700;
@@ -918,11 +935,11 @@ export component MainWindow inherits Window {
                             HorizontalLayout {
                                 alignment: center;
                                 if !root.of-app: GhostButton {
-                                    text: "Export report";
+                                    text: @tr("Export report");
                                     clicked => { root.export-report(); }
                                 }
                                 if root.of-app: GhostButton {
-                                    text: "Back to apps";
+                                    text: @tr("Back to apps");
                                     clicked => { root.back-to-apps(); }
                                 }
                             }
@@ -958,8 +975,8 @@ export component MainWindow inherits Window {
                         Text { horizontal-stretch: 1; text: root.account-note; font-size: 13px; color: P.tx; wrap: word-wrap; min-width: 0px; }
                     }
                     if root.partly-read: Bar {
-                        Text { horizontal-stretch: 1; text: "Some locations couldn't be read. Run as administrator for a full scan."; font-size: 13px; color: P.tx; wrap: word-wrap; min-width: 0px; vertical-alignment: center; }
-                        GhostButton { text: "Run as administrator"; clicked => { root.run-as-admin(); } }
+                        Text { horizontal-stretch: 1; text: @tr("Some locations couldn't be read. Run as administrator for a full scan."); font-size: 13px; color: P.tx; wrap: word-wrap; min-width: 0px; vertical-alignment: center; }
+                        GhostButton { text: @tr("Run as administrator"); clicked => { root.run-as-admin(); } }
                     }
                     for sec in root.sections: SectionView {
                         data: sec;
@@ -970,7 +987,7 @@ export component MainWindow inherits Window {
                         alignment: start;
                         spacing: 12px;
                         Text { text: root.ignored-note; font-size: 13px; color: P.tx2; vertical-alignment: center; }
-                        GhostButton { text: "Show again"; clicked => { root.stop-ignoring(); } }
+                        GhostButton { text: @tr("Show again"); clicked => { root.stop-ignoring(); } }
                     }
                 }
               }
@@ -1021,7 +1038,7 @@ export component MainWindow inherits Window {
                           vertical-alignment: center;
                       }
                       Text {
-                          text: "Scroll for more";
+                          text: @tr("Scroll for more");
                           font-size: 13px;
                           color: P.tx2;
                           vertical-alignment: center;
@@ -1030,7 +1047,7 @@ export component MainWindow inherits Window {
               }
             }
 
-            if root.screen == 3: ProgressView {
+            if root.screen == Screen.moving: ProgressView {
                 rows: root.work-rows;
                 heading: root.work-heading;
                 note: root.work-note;
@@ -1039,7 +1056,7 @@ export component MainWindow inherits Window {
                 stopping: root.work-stopping;
                 stop => { root.stop-removal(); }
             }
-            if root.screen == 4: ResultView {
+            if root.screen == Screen.moved: ResultView {
                 heading: root.result-heading;
                 big: root.result-big;
                 note: root.result-note;
@@ -1056,7 +1073,7 @@ export component MainWindow inherits Window {
                 quarantine => { root.show-quarantine(); }
                 back => { root.back-to-results(); }
             }
-            if root.screen == 5: QuarantineView {
+            if root.screen == Screen.quarantine: QuarantineView {
                 entries: root.quarantine;
                 total: root.quarantine-total;
                 hint: root.quarantine-hint;
@@ -1067,7 +1084,7 @@ export component MainWindow inherits Window {
                 open-folder(e) => { root.open-quarantined(e); }
                 save-copy(e) => { root.save-copy(e); }
             }
-            if root.screen == 6: AppsView {
+            if root.screen == Screen.apps: AppsView {
                 rows: root.app-rows;
                 total: root.apps-total;
                 note: root.apps-note;
@@ -1081,7 +1098,7 @@ export component MainWindow inherits Window {
                 pending-review => { root.pending-review(); }
                 pending-dismiss => { root.pending-dismiss(); }
             }
-            if root.screen == 7: UninstallingView {
+            if root.screen == Screen.uninstalling: UninstallingView {
                 data: root.ask;
                 note: root.uninstall-note;
                 hint: root.uninstall-hint;
@@ -1089,17 +1106,17 @@ export component MainWindow inherits Window {
                 stopping: root.uninstall-stopping;
                 stop => { root.stop-waiting(); }
             }
-            if root.screen == 8: EndingView {
+            if root.screen == Screen.uninstalled: EndingView {
                 data: root.ending;
                 back => { root.back-to-apps(); }
                 retry => { root.retry-uninstall(); }
                 force => { root.force-uninstall(); }
             }
-            if root.screen == 9: MemoryView {
+            if root.screen == Screen.no-memory: MemoryView {
                 again => { root.start-scan(); }
-                back => { root.screen = 0; }
+                back => { root.screen = Screen.home; }
             }
-            if root.screen == 20: RecordView { width: parent.width; height: parent.height; }
+            if root.screen == Screen.record: RecordView { width: parent.width; height: parent.height; }
         }
     }
 
@@ -1131,6 +1148,7 @@ export component MainWindow inherits Window {
         data: root.conflict;
         dismiss => { root.conflict-open = false; }
         open-copy => { root.open-conflict-copy(); }
+        save-copy => { root.save-conflict-copy(); }
     }
 
     RecordDialogs { width: root.width; height: root.height; }

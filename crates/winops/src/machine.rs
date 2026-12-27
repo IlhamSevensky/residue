@@ -89,6 +89,7 @@ pub(crate) unsafe fn sddl_of(
     what: OBJECT_SECURITY_INFORMATION,
 ) -> Result<String, OpError> {
     let mut text = PWSTR::null();
+    // SAFETY: the caller vouches for `sd`; Windows allocates the text, freed once.
     unsafe {
         ConvertSecurityDescriptorToStringSecurityDescriptorW(
             sd,

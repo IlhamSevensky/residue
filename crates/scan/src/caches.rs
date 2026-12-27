@@ -35,10 +35,10 @@ pub(crate) fn detect(s: &mut Scan) {
             c.tool.to_string(),
             EvidenceClass::Weak,
             0,
-            vec![Evidence {
-                kind: EvidenceKind::CacheOfTool,
-                detail: format!("{} keeps copies here and can make them again", c.tool),
-            }],
+            vec![Evidence::new(
+                EvidenceKind::CacheOfTool,
+                format!("{} keeps copies here and can make them again", c.tool),
+            )],
             c.again.to_string(),
         );
         f.group = Some(Group::DeveloperCache);
@@ -46,12 +46,7 @@ pub(crate) fn detect(s: &mut Scan) {
         f.contents = facts;
         s.add_with(f, None);
     }
-    s.coverage.push(Coverage {
-        source: "developer_caches".into(),
-        status: CoverageStatus::Read,
-        items,
-        reason: None,
-    });
+    s.coverage.push(Coverage::read("developer_caches", items));
 }
 
 /// Whether the folder is there, and neither it nor a folder between it and `base`

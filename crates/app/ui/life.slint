@@ -12,8 +12,8 @@ export component ClosingDialog inherits Dialog {
     in property <string> keep;
     callback keep-going();
     wanted: 520px;
-    label: "Finishing one item";
-    Title { text: "Finishing one item"; }
+    label: @tr("Finishing one item");
+    Title { text: @tr("Finishing one item"); }
     Body { text: root.text; }
     if root.note != "": VerticalLayout {
         spacing: 10px;
@@ -45,16 +45,16 @@ export component OopsDialog inherits Dialog {
     callback report();
     callback close();
     wanted: 520px;
-    label: "Something went wrong in Residue";
+    label: @tr("Something went wrong in Residue");
     dismiss => { root.close(); }
-    Title { text: "Something went wrong in Residue"; }
+    Title { text: @tr("Something went wrong in Residue"); }
     Body { text: root.text; }
-    if root.has-report: Body { text: "A report was saved on this PC only."; }
+    if root.has-report: Body { text: @tr("A report was saved on this PC only."); }
     HorizontalLayout {
         alignment: end;
         spacing: 10px;
-        if root.has-report: GhostButton { text: "Show report"; clicked => { root.report(); } }
-        PrimaryButton { text: "Close"; clicked => { root.close(); } }
+        if root.has-report: GhostButton { text: @tr("Show report"); clicked => { root.report(); } }
+        PrimaryButton { text: @tr("Close"); clicked => { root.close(); } }
     }
 }
 
@@ -66,9 +66,9 @@ export component MemoryView inherits Rectangle {
         height: root.height;
         VerticalLayout {
             spacing: 4px;
-            Eyebrow { text: "Scan stopped"; }
+            Eyebrow { text: @tr("Scan stopped"); }
             Text {
-                text: "Not enough memory";
+                text: @tr("Not enough memory");
                 font-family: "Segoe UI Variable Display";
                 font-size: 40px;
                 font-weight: 700;
@@ -76,13 +76,13 @@ export component MemoryView inherits Rectangle {
                 wrap: word-wrap;
                 min-width: 0px;
             }
-            Body { text: "Windows has no memory left for the scan. Close some apps, then scan again. Nothing on this PC was changed."; }
+            Body { text: @tr("Windows has no memory left for the scan. Close some apps, then scan again. Nothing on this PC was changed."); }
         }
         HorizontalLayout {
             alignment: start;
             spacing: 10px;
-            PrimaryButton { text: "Scan again"; clicked => { root.again(); } }
-            GhostButton { text: "Back"; clicked => { root.back(); } }
+            PrimaryButton { text: @tr("Scan again"); clicked => { root.again(); } }
+            GhostButton { text: @tr("Back"); clicked => { root.back(); } }
         }
     }
 }

@@ -21,7 +21,11 @@ const LATER: [&str; 17] = [
 ];
 
 fn main() {
-    slint_build::compile("ui/app.slint").expect("Slint UI failed to compile");
+    // The texts of the window are looked up by the English text alone, as in the code.
+    let config = slint_build::CompilerConfiguration::new()
+        .with_bundled_translations("../text/lang")
+        .with_default_translation_context(slint_build::DefaultTranslationContext::None);
+    slint_build::compile_with_config("ui/app.slint", config).expect("Slint UI failed to compile");
     println!("cargo:rerun-if-env-changed=RESIDUE_CHANNEL");
     println!("cargo:rerun-if-changed=assets");
 
@@ -34,7 +38,7 @@ fn main() {
     println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
     // That covers these DLLs, but not the ones they need in turn, and Windows would look
     // for those next to the program. So everything that isn't always loaded waits until
-    // it is used, after `load_only_windows_own` has run.
+    // it is used, after `start_safely` has run.
     for dll in LATER {
         println!("cargo:rustc-link-arg-bins=/DELAYLOAD:{dll}.dll");
     }

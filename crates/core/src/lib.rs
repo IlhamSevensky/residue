@@ -4,6 +4,7 @@
 //! Nothing here calls Windows. Everything the scanner reads comes through the
 //! [`system::SystemView`] trait, so the same logic runs against a real machine
 //! or a recorded snapshot in tests.
+#![forbid(unsafe_code)]
 
 pub mod acl;
 pub mod app;

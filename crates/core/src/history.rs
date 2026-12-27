@@ -24,6 +24,20 @@ pub struct Owned {
     pub app: String,
     /// Date (YYYY-MM-DD) the app was last seen installed while using the folder.
     pub last_seen: String,
+    /// The same with its time, RFC 3339. Missing in what older versions wrote.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen_at: Option<String>,
+    /// Only the beginning of the folder's name is the app's, so it can be another's.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub by_longer_name: bool,
+}
+
+impl Owned {
+    /// When the app was last seen, RFC 3339. The end of the day when only the day is known.
+    pub fn seen(&self) -> String {
+        let day = || format!("{}T23:59:59Z", self.last_seen);
+        self.seen_at.clone().unwrap_or_else(day)
+    }
 }
 
 impl Default for OwnerHistory {
@@ -60,15 +74,17 @@ impl OwnerHistory {
             .find(|o| crate::paths::normalize(&o.path) == p)
     }
 
-    /// Records that `app` uses `path` today, replacing any older record.
-    pub fn record(&mut self, path: &str, app: &str, today: &str) {
+    /// Records that `app` uses `path` at `now` (RFC 3339), replacing any older record.
+    pub fn record(&mut self, path: &str, app: &str, now: &str, by_longer_name: bool) {
         let p = crate::paths::normalize(path);
         self.owners
             .retain(|o| crate::paths::normalize(&o.path) != p);
         self.owners.push(Owned {
             path: path.to_string(),
             app: app.to_string(),
-            last_seen: today.to_string(),
+            last_seen: now.chars().take(10).collect(),
+            seen_at: (now.len() > 10).then(|| now.to_string()),
+            by_longer_name,
         });
     }
 }
@@ -80,13 +96,14 @@ mod tests {
     #[test]
     fn round_trip_and_version() {
         let mut h = OwnerHistory::new();
-        h.record(r"C:\Program Files\Tool", "Tool", "2026-12-01");
-        h.record(r"c:\program files\tool\", "Tool Pro", "2026-12-26");
+        h.record(r"C:\Program Files\Tool", "Tool", "2026-12-01", true);
+        h.record(r"c:\program files\tool\", "Tool Pro", "2026-12-26", false);
         assert_eq!(h.owners.len(), 1);
         assert_eq!(
             h.owner_of(r"C:\PROGRAM FILES\TOOL").unwrap().app,
             "Tool Pro"
         );
+        assert!(!h.owners[0].by_longer_name);
         let back = OwnerHistory::from_json(&serde_json::to_string(&h).unwrap());
         assert_eq!(back, h);
         assert!(OwnerHistory::from_json(r#"{"version":99,"owners":[]}"#)

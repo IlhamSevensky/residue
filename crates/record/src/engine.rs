@@ -189,8 +189,7 @@ impl Ear {
             });
             Ear::Own { said, stop }
         } else {
-            let exe = std::env::current_exe().map_err(io_error)?;
-            Ear::Helper(Helper::start(&exe, |pipe| {
+            Ear::Helper(Helper::start(|pipe| {
                 format!("{RECORDER_ARG} {pipe} {user}")
             })?)
         };

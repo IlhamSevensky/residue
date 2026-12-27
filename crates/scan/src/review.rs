@@ -8,10 +8,10 @@ use residue_core::system::*;
 use residue_core::*;
 
 use crate::apps::{
-    any_installed, empty_menu_folders, empty_parents, guests, is_settings, list, programs_of,
-    shared_by_name, similar_to, why_used,
+    any_installed, empty_menu_folders, empty_parents, guests, is_settings, list, only_begins_like,
+    programs_of, shared_by_name, similar_to, why_used,
 };
-use crate::unclaimed::alive;
+use crate::unclaimed::{alive, doubt, still_used};
 use crate::{Inventory, Scan, ScanConfig};
 
 /// Findings for an app that is gone, or that is removed without its uninstaller.
@@ -78,8 +78,16 @@ pub(crate) fn left_by<'a>(
                 |p: &String| paths::is_within(p, dir) && s.view.path_state(p) != PathState::Missing;
             starts.iter().any(there)
         });
-        if let (None, Some((dir, _))) = (&f.protected, used) {
-            f.protected = Some(format!("Starts a program in {dir}, which stays"));
+        // Anyone can write in a record, and a setup can touch things of other apps.
+        let theirs = starts
+            .iter()
+            .filter(|p| !s.in_windows_dir(p) && s.view.path_state(p) != PathState::Missing)
+            .find_map(|p| others.app_of(p));
+        let why = used
+            .map(|(dir, _)| format!("Starts a program in {dir}, which stays"))
+            .or_else(|| theirs.map(|a| format!("Starts a program of {a}, which is installed")));
+        if f.protected.is_none() && why.is_some() {
+            f.protected = why;
             f = f.settle();
         }
         out.push(f);
@@ -90,10 +98,10 @@ pub(crate) fn left_by<'a>(
             app.clone(),
             EvidenceClass::Proof,
             90,
-            vec![Evidence {
-                kind: EvidenceKind::EmptyFolder,
-                detail: format!("It is empty, and the shortcuts of {app} were in it"),
-            }],
+            vec![Evidence::new(
+                EvidenceKind::EmptyFolder,
+                format!("It is empty, and the shortcuts of {app} were in it"),
+            )],
             "Empty Start menu folder.".into(),
         );
         f.size_bytes = Some(contents.bytes);
@@ -106,10 +114,10 @@ pub(crate) fn left_by<'a>(
             app.clone(),
             EvidenceClass::Proof,
             90,
-            vec![Evidence {
-                kind: EvidenceKind::EmptyFolder,
-                detail: format!("It is empty, and the folder of {app} was in it"),
-            }],
+            vec![Evidence::new(
+                EvidenceKind::EmptyFolder,
+                format!("It is empty, and the folder of {app} was in it"),
+            )],
             format!("Empty folder that {app} was installed in or kept its data in."),
         );
         f.size_bytes = Some(contents.bytes);
@@ -319,22 +327,20 @@ fn finding(
         ),
         _ => (
             EvidenceClass::Proof,
-            format!("Starts a program of {app}, which was uninstalled."),
+            match without_uninstaller {
+                true => format!("Starts a program of {app}."),
+                false => format!("Starts a program of {app}, which was uninstalled."),
+            },
         ),
-    };
-    let verdict = if without_uninstaller {
-        verdict.replace(", which was uninstalled.", ".")
-    } else {
-        verdict
     };
     let mut evidence = i.evidence.clone();
     if !without_uninstaller {
         evidence.insert(
             0,
-            Evidence {
-                kind: EvidenceKind::LeftByUninstall,
-                detail: format!("Still here after {app} was uninstalled"),
-            },
+            Evidence::new(
+                EvidenceKind::LeftByUninstall,
+                format!("Still here after {app} was uninstalled"),
+            ),
         );
     }
     let used = why_used(others, i);
@@ -345,10 +351,40 @@ fn finding(
         _ => class,
     };
     evidence.extend(similar);
-    let score = if class == EvidenceClass::Proof {
-        95
+    let (class, verdict) = if only_begins_like(rec, i) {
+        for e in &mut evidence {
+            if e.kind == EvidenceKind::NamedAfterApp {
+                e.detail = "Its name begins with that of the app or one of its programs".into();
+            }
+        }
+        let verdict = format!("It has a longer name than {app}, so it may belong to another app.");
+        (EvidenceClass::Weak, verdict)
     } else {
-        75
+        (class, verdict)
+    };
+    let doubtful = match &i.target {
+        Target::Folder { path } if used.is_none() => {
+            // What a recording knows is as old as the installation.
+            let owner = s.config.history.owner_of(path).filter(|o| o.app == *app);
+            let seen = match rec.origin {
+                RecordOrigin::BeforeUninstall => Some(rec.recorded_at.clone()),
+                RecordOrigin::InstallRecording => owner.map(|o| o.seen()),
+            };
+            still_used(s, path, contents.as_ref(), app, seen.as_deref())
+        }
+        _ => None,
+    };
+    let (class, verdict) = match doubtful {
+        Some(e) => {
+            evidence.push(e);
+            (EvidenceClass::Weak, doubt(app))
+        }
+        None => (class, verdict),
+    };
+    let score = match class {
+        EvidenceClass::Proof => 95,
+        EvidenceClass::Strong => 75,
+        EvidenceClass::Weak => 45,
     };
     let mut f = Finding::new(
         i.target.clone(),
