@@ -44,13 +44,14 @@ $w = [Diagnostics.Stopwatch]::StartNew(); & $cli restore @(& $groups)[0] | Out-N
 Note "The first time took $times. Moving takes $move ms, restoring $back ms"
 
 $log = @(); $lost = @(); $wrongAfter = @()
-$steps = 40
+$steps = 40; $inWork = 0
 foreach ($n in 0..($steps - 1)) {
-  $at = [int]($move * $n / $steps)
+  # Spread over the work, and never later than the quickest move so far took.
+  $at = [int]($move * (($n * 0.618) % 1))
   $p = Start-Cli "remove `"$file`" $($ids -join ' ')"
   while (!$p.HasExited -and !(Get-ChildItem $stores -Filter manifest.json -Recurse -Depth 1 -ErrorAction SilentlyContinue)) { }
   & $sleep $at
-  $cut = !$p.HasExited; if ($cut) { $p.Kill() }; $p.WaitForExit()
+  $cut = !$p.HasExited; if ($cut) { $p.Kill(); $inWork++ } elseif ($at) { $move = [Math]::Min($move, $at) }; $p.WaitForExit()
   $g = & $groups
   $states = @(Quarantined | Group-Object state | ForEach-Object { "$($_.Count) $($_.Name)" }) -join ', '
   # Every item is in its place, or its record says that Quarantine has it.
@@ -61,18 +62,19 @@ foreach ($n in 0..($steps - 1)) {
   $log += "$at ms$($cut ? '' : ' (already done)'): $states"
   if ($bad.Count) { $wrongAfter += "cut after $at ms: $(List $bad) $said"; & $cli restore @(& $groups)[0] 2>&1 | Out-Null }
 }
+Note "Ended by force $inWork times before the move was done"
 Note "Moving cut off: $($log -join ' | ')"
 Check "Cut off at $steps moments while moving, no item is ever missing from both places" (!$lost.Count) ($lost -join '; ')
 Check 'Each time a restore brings all of it back the same' (!$wrongAfter.Count) ($wrongAfter -join ' || ')
 
-$log = @(); $lost = @(); $wrongAfter = @(); $steps = 30
+$log = @(); $lost = @(); $wrongAfter = @(); $steps = 30; $inWork = 0
 foreach ($n in 0..($steps - 1)) {
   & $cli remove $file @ids 2>&1 | Out-Null
   $g = @(& $groups)[0]
-  $at = [int]($back * $n / $steps)
+  $at = [int]($back * (($n * 0.618) % 1))
   $p = Start-Cli "restore $g"
   & $sleep $at
-  $cut = !$p.HasExited; if ($cut) { $p.Kill() }; $p.WaitForExit()
+  $cut = !$p.HasExited; if ($cut) { $p.Kill(); $inWork++ } elseif ($at) { $back = [Math]::Min($back, $at) }; $p.WaitForExit()
   $states = @(Quarantined | Group-Object state | ForEach-Object { "$($_.Count) $($_.Name)" }) -join ', '
   $held = @(Quarantined | Where-Object { $_.state -in 'moved', 'restoring', 'partial' } | ForEach-Object { Show-Target $_.target })
   $lost += @($items | Where-Object { $null -eq (Get-Print $_.target) -and (Show-Target $_.target) -notin $held } | ForEach-Object { "after $at ms: $(Show-Target $_.target)" })
@@ -81,6 +83,7 @@ foreach ($n in 0..($steps - 1)) {
   $log += "$at ms$($cut ? '' : ' (already done)'): $states"
   if ($bad.Count) { $wrongAfter += "cut after $at ms: $(List $bad) $said" }
 }
+Note "Ended by force $inWork times before the restore was done"
 Note "Restoring cut off: $($log -join ' | ')"
 Check "Cut off at $steps moments while restoring, no item is ever missing from both places" (!$lost.Count) ($lost -join '; ')
 Check 'Each time a second restore brings the rest back the same' (!$wrongAfter.Count) ($wrongAfter -join ' || ')
