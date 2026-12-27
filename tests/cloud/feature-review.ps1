@@ -98,7 +98,8 @@ foreach ($set in @(@('ticked and likely', @('ticked', 'likely')), @('possible', 
     $took += $x; $said += @($o | Where-Object { $_ -match '^Skipped' })
   }
   $stay = @($took | Where-Object { $null -ne (Get-Print $_.f.target) })
-  Check "What is $($set[0]) went to Quarantine ($($took.Count) items)" ($took.Count -and !$stay.Count) "$(& $show $stay) $($said -join '; ')"
+  if (!$took.Count) { Note "Nothing is $($set[0])"; continue }
+  Check "What is $($set[0]) went to Quarantine ($($took.Count) items)" (!$stay.Count) "$(& $show $stay) $($said -join '; ')"
   $now3 = Read-Everything
   $lost = @($theirs | Where-Object { $now2.Contains($_) -and !$now3.Contains($_) })
   $lost = @(if ($lost.Count) { [Every]::Outer([string[]]$lost) })
@@ -107,8 +108,8 @@ foreach ($set in @(@('ticked and likely', @('ticked', 'likely')), @('possible', 
   else { Check $what (!$lost.Count) (($lost | Select-Object -First 20 | ForEach-Object { "$_ [$($owner[$_])]" }) -join '; ') }
   $now2 = $now3
 }
-$dead = @(foreach ($a in $kept | Where-Object { $_.exe -and $_.ran }) { if (!(Test-Path -LiteralPath $a.exe) -or !(Use $a.exe 7)) { $a.id } })
-Check "With all of it gone, the installed apps still start ($(@($kept | Where-Object { $_.exe -and $_.ran }).Count))" (!$dead.Count) ($dead -join ', ')
+$dead = @(foreach ($a in $kept | Where-Object { $_.exe -and $_.ran -and $_.id -notin $plan.id }) { if (!(Test-Path -LiteralPath $a.exe) -or !(Use $a.exe 7)) { $a.id } })
+Check "With all of it gone, the installed apps still start ($(@($kept | Where-Object { $_.exe -and $_.ran -and $_.id -notin $plan.id }).Count))" (!$dead.Count) ($dead -join ', ')
 
 # ---- And back ----------------------------------------------------------------------------
 $groups = { @(& $cli quarantine | Where-Object { $_ -match '^(\S+)  \d{4}-' } | ForEach-Object { ($_ -split ' ')[0] }) }

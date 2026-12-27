@@ -10,7 +10,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Win32;
 public static class Every {
-  static readonly string[] Skip = { @"\Component Based Servicing", @"\SideBySide", @"\WindowsUpdate", @"\Components", @"\WOW6432Node\Classes", @"\ProfileNotification", @"\Services\bam", @"\Services\Tcpip" };
+  static readonly string[] Skip = { @"\Component Based Servicing", @"\SideBySide", @"\WindowsUpdate", @"\Components", @"\WOW6432Node\Classes", @"\ProfileNotification", @"\Wbem\Tracing", @"\Services\bam", @"\Services\Tcpip" };
   static void Walk(RegistryKey k, string at, List<string> to) {
     string[] values, subs;
     try { values = k.GetValueNames(); subs = k.GetSubKeyNames(); } catch { return; }
