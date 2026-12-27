@@ -187,7 +187,10 @@ fn zephyrnote(with_reader: bool) -> Pc {
         .class(
             r"CLSID\{5B0D8C52-6C1E-4E1B-9B5F-3C7A2F1E9D01}",
             &format!(r"{home}\preview.dll"),
-        );
+        )
+        // It plays discs, which doesn't make them Zephyrnote's.
+        .class("DVD", &own)
+        .trap(r"HKLM\SOFTWARE\Classes\DVD");
 
     if with_reader {
         let (app, exe) = ("Zephyrnote Reader", "zephyrnotereader.exe");

@@ -34,6 +34,9 @@ dbg_macro = "warn"
 undocumented_unsafe_blocks = "warn"
 
 [profile.release]
+# Small rather than fast: it starts and scans as quickly, because it waits for Windows,
+# and the download is a quarter smaller.
+opt-level = "s"
 lto = true
 codegen-units = 1
 strip = true
