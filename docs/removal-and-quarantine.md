@@ -129,6 +129,24 @@ job through a pipe that only it can answer; the job's SHA-256 is on the command
 line the user agreed to. It scans for itself, checks everything above again, touches
 only items outside the user's own, and ends.
 
+### With whose rights
+
+Any program that a person runs can change that person's folders, also while Residue works
+there. So Residue never uses an administrator's rights in them: moving, restoring and
+deleting the user's own items, and writing settings and records, run with the rights the
+person's programs have (`account::with_usual_rights`). A link that another program puts in
+the way then leads nowhere that this program couldn't go itself. Looking is still done
+with all rights, because a scan and the check before a removal must see everything.
+An item in the user's folders that only an administrator may move stays, with the reason.
+
+Outside those folders:
+
+- A folder that is changed is held open, is not a link, and is reached without one. New
+  parents of a restored item are made one at a time, each checked in the same way.
+- An item moves through its own handle into the handle of the folder, never by a path.
+- The helper is started while Residue holds its own file, so nobody can swap it while
+  Windows asks.
+
 When the whole app runs as administrator in another account than the person at the
 desktop, it leaves that person's own items alone and says so.
 

@@ -3245,6 +3245,10 @@ msgstr "Ada instalasi lain yang berjalan bersamaan"
 msgid "Couldn't read: {0}"
 msgstr "Tidak bisa dibaca: {0}"
 
+#: winops/src/account.rs
+msgid "Windows did not say which rights Residue has."
+msgstr "Windows tidak memberi tahu izin yang dimiliki Residue."
+
 #: winops/src/fsops.rs
 #: winops/src/rights.rs
 msgid "Not a normal path on a drive."

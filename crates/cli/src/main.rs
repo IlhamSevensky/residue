@@ -140,7 +140,7 @@ enum Command {
 fn main() -> Result<()> {
     use clap::{CommandFactory, FromArgMatches};
     #[cfg(windows)]
-    residue_removal::own::load_only_windows_own(false);
+    residue_removal::own::start_safely(false);
     #[cfg(windows)]
     if let Some(code) = residue_removal::own::run_if_opening() {
         std::process::exit(code);
@@ -232,15 +232,18 @@ fn run_scan() -> Result<Report> {
     anyhow::bail!("Residue scans Windows only")
 }
 
-/// %LOCALAPPDATA%\Residue (or Residue Staging): reports and owner history.
-fn data_dir() -> Result<PathBuf> {
-    let base = std::env::var_os("LOCALAPPDATA").context("LOCALAPPDATA is not set")?;
-    Ok(PathBuf::from(base).join(Channel::current().data_dir_name()))
+#[cfg(windows)]
+use residue_removal::data_dir;
+
+#[cfg(not(windows))]
+fn data_dir() -> Option<PathBuf> {
+    None
 }
 
 fn default_out() -> Result<PathBuf> {
     let stamp = residue_core::time::file_stamp(std::time::SystemTime::now());
-    Ok(data_dir()?
+    Ok(data_dir()
+        .context("Windows did not say where app data is kept.")?
         .join("reports")
         .join(format!("scan-{stamp}.json")))
 }
@@ -249,13 +252,21 @@ fn scan(json: bool, out: Option<PathBuf>) -> Result<()> {
     let report = run_scan()?;
     let text = serde_json::to_string_pretty(&report)?;
     let path = match out {
-        Some(p) => p,
-        None => default_out()?,
+        Some(p) => {
+            if let Some(dir) = p.parent() {
+                std::fs::create_dir_all(dir)
+                    .with_context(|| format!("creating {}", dir.display()))?;
+            }
+            std::fs::write(&p, &text).with_context(|| format!("writing {}", p.display()))?;
+            p
+        }
+        None => {
+            let p = default_out()?;
+            residue_core::keep::replace(&p, text.as_bytes())
+                .with_context(|| format!("writing {}", p.display()))?;
+            p
+        }
     };
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
-    }
-    std::fs::write(&path, &text).with_context(|| format!("writing {}", path.display()))?;
     if json {
         println!("{text}");
         return Ok(());

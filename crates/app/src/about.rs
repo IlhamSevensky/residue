@@ -121,8 +121,8 @@ fn unread(seen: Option<&str>, version: &str, channel: Channel) -> bool {
 
 fn note_seen() {
     if let Some(dir) = crate::data_dir() {
-        let _ = std::fs::create_dir_all(&dir);
-        let _ = std::fs::write(dir.join(SEEN), residue_core::channel::version());
+        let version = residue_core::channel::version();
+        let _ = residue_core::keep::replace(&dir.join(SEEN), version.as_bytes());
     }
 }
 

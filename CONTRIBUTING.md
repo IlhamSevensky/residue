@@ -138,6 +138,10 @@ nothing has been released yet. Versions follow semantic versioning loosely: the
 first release is `0.1.0`, fixes and small features that keep everything compatible
 are patch releases (`0.1.x`), and larger features are minor releases (`0.2.0`).
 
+Workflows name every action by its commit, with the version in a comment; CI refuses
+anything else. Only the job that publishes a release may write to the repository, and it
+runs no code of ours or of a dependency.
+
 ## Security patches
 
 The `Security audit` workflow runs `cargo audit` against the RustSec advisory

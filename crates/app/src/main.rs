@@ -7,7 +7,6 @@ slint::include_modules!();
 
 use std::cell::Cell;
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::path::PathBuf;
 
 use residue_core::channel::Channel;
 use residue_core::Report;
@@ -45,10 +44,14 @@ fn is_working(app: &MainWindow) -> bool {
         || apps::is_uninstalling()
 }
 
-/// %LOCALAPPDATA%\Residue (or Residue Staging): reports and owner history.
-fn data_dir() -> Option<PathBuf> {
+/// Residue's own folder in the person's app data: reports, settings and owner history.
+#[cfg(windows)]
+use residue_removal::data_dir;
+
+#[cfg(not(windows))]
+fn data_dir() -> Option<std::path::PathBuf> {
     std::env::var_os("LOCALAPPDATA")
-        .map(|b| PathBuf::from(b).join(Channel::current().data_dir_name()))
+        .map(|b| std::path::PathBuf::from(b).join(Channel::current().data_dir_name()))
 }
 
 #[cfg(windows)]
@@ -109,7 +112,7 @@ fn use_glass_where_it_blurs(app: &MainWindow) {
 
 fn main() {
     #[cfg(windows)]
-    own::load_only_windows_own(false);
+    own::start_safely(false);
     life::write_down_errors();
     // Started by Windows as administrator for one job: no window then.
     #[cfg(windows)]
@@ -164,7 +167,8 @@ fn main() {
 fn choose_renderer() -> Result<(), slint::PlatformError> {
     #[cfg(windows)]
     {
-        let simply = updates::settings().draw_simply(std::time::SystemTime::now());
+        let simply = updates::settings().draw_simply(std::time::SystemTime::now())
+            || own::has_stray_graphics();
         if !simply {
             // Windows picks a pixel format for OpenGL only when this is there.
             own::load_from_windows("opengl32.dll");

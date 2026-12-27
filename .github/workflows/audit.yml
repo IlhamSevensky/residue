@@ -22,14 +22,15 @@ jobs:
       matrix:
         ref: ${{ github.event_name == 'schedule' && fromJSON('["main", "staging"]') || fromJSON('["pushed"]') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           ref: ${{ github.event_name == 'schedule' && matrix.ref || github.ref }}
       - name: Skip when the branch has no Cargo.lock yet
         id: lock
         run: if [ -f Cargo.lock ]; then echo "has=true" >> "$GITHUB_OUTPUT"; else echo "No Cargo.lock on this branch"; fi
       - if: steps.lock.outputs.has == 'true'
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2
         with:
           tool: cargo-audit
       - if: steps.lock.outputs.has == 'true'

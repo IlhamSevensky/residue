@@ -7,6 +7,7 @@ use windows::core::{PCWSTR, PWSTR};
 use windows::Win32::Foundation::ERROR_MORE_DATA;
 use windows::Win32::System::RestartManager::*;
 
+use crate::account::with_own_rights;
 use crate::{from_wide, wide};
 
 /// Windows can only be asked about files, so this many are looked at per folder.
@@ -14,7 +15,7 @@ const MAX_FILES: usize = 4_000;
 
 /// Programs started from inside `folder`.
 pub fn running_inside(folder: &str) -> Vec<String> {
-    residue_winsys::running_programs()
+    with_own_rights(residue_winsys::running_programs)
         .into_iter()
         .filter(|p| is_within(p, folder))
         .collect()
@@ -22,7 +23,7 @@ pub fn running_inside(folder: &str) -> Vec<String> {
 
 /// The process numbers of programs started from inside `folder`.
 pub fn processes_inside(folder: &str) -> Vec<u32> {
-    residue_winsys::processes()
+    with_own_rights(residue_winsys::processes)
         .into_iter()
         .filter(|(_, _, p)| is_within(p, folder))
         .map(|(pid, _, _)| pid)
@@ -47,7 +48,7 @@ pub fn who_uses(path: &Path) -> Vec<String> {
     if names.is_empty() {
         let mut files = Vec::new();
         collect(path, &mut files);
-        names = restart_manager(&files);
+        names = with_own_rights(|| restart_manager(&files));
         names.sort();
         names.dedup();
     }

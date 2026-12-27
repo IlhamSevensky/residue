@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 
-use residue_core::Report;
+use residue_core::{keep, Report};
 use residue_text::{show, tr};
 use slint::ComponentHandle;
 
@@ -130,14 +130,14 @@ fn export(app: &MainWindow) {
         return;
     };
     // The suggested folder has to exist for the dialog to start in it.
-    let _ = std::fs::create_dir_all(&folder);
+    let _ = keep::changing(|| std::fs::create_dir_all(&folder));
     // Cancelled: nothing is saved and nothing is said.
     let Some(path) = win::ask_save_path(app, &folder, &format!("scan-{stamp}.json")) else {
         return;
     };
     let saved = serde_json::to_string_pretty(&report)
         .map_err(|e| e.to_string())
-        .and_then(|text| std::fs::write(&path, text).map_err(|e| e.to_string()));
+        .and_then(|text| keep::replace(&path, text.as_bytes()).map_err(|e| e.to_string()));
     match saved {
         Ok(()) => {
             app.set_notice(tr!("Report saved to {0}", path.display()).into());

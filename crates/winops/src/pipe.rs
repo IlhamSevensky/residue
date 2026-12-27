@@ -11,6 +11,7 @@ use windows::Win32::System::Pipes::*;
 use windows::Win32::System::Threading::{GetProcessId, WaitForSingleObject};
 
 use crate::launch::Shell;
+use crate::own::Held;
 use crate::{code, from_win, wide, Handle};
 
 /// A record of a removal is far smaller; more than this is not one of ours.
@@ -111,10 +112,10 @@ pub struct Helper {
 }
 
 impl Helper {
-    /// Starts `exe` as administrator (Windows asks the user) and waits until it
+    /// Starts this program as administrator (Windows asks the user) and waits until it
     /// connects. `args` gets the name of the pipe. [`OpError::AccessDenied`] when
     /// the user says no.
-    pub fn start(exe: &Path, args: impl Fn(&str) -> String) -> Result<Self, OpError> {
+    pub fn start(args: impl Fn(&str) -> String) -> Result<Self, OpError> {
         let stamp = residue_core::time::nanos();
         let name = format!("residue-{}-{stamp:x}", std::process::id());
         let w = wide(format!(r"\\.\pipe\{name}"));
@@ -136,7 +137,9 @@ impl Helper {
             return Err(from_win(windows::core::Error::from_thread()));
         }
         let pipe = Handle(pipe);
-        let process = run_as_admin(exe, &args(&name))?;
+        // Nobody can put another program in its place while Windows asks.
+        let me = Held::own()?;
+        let process = run_as_admin(me.path(), &args(&name))?;
         let started = std::time::Instant::now();
         loop {
             // SAFETY: a live pipe; does not block in this mode.

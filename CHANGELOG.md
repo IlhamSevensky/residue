@@ -213,3 +213,17 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   new `channel` field (`staging` or `prod`).
 - The Review button moves to a bar under the list once it has scrolled out of view,
   and a total under 1 MB is shown in KB.
+
+### Security
+- As administrator, Residue works in the person's own folders and settings only with the
+  rights that the person's programs have, so a link that another program puts there can't
+  lead it anywhere else (`account::with_usual_rights`). Moving goes from handle to handle,
+  and parents of a restored item are made one at a time and never through a link.
+- The program holds its own file while Windows asks for administrator permission, also for
+  the recorder.
+- Paths with a stream, a wildcard, or a dot or space at the end of a part are refused:
+  Windows reads them as another path than the one that was checked.
+- Folders in an uninstall command come from Windows before the environment.
+- A portable Residue with a stray OpenGL library next to it draws without OpenGL.
+- The feed address for update tests, which only staging builds take, has to be this PC.
+- Workflows name actions by commit, and the job that publishes a release runs no build.

@@ -130,7 +130,8 @@ fn parts(line: &str) -> Result<(String, String), OpError> {
             PathState::Missing
         }
     };
-    let env = |n: &str| std::env::var(n).ok();
+    // Windows' own answer first: the person's programs can change the variables.
+    let env = |n: &str| folder(n).or_else(|| std::env::var(n).ok());
     let (program, args) = cmdline::split(line, &env, &exists)
         .ok_or_else(|| OpError::Refused("Its uninstall command can't be read.".into()))?;
     if residue_core::paths::is_judgeable(&program) {

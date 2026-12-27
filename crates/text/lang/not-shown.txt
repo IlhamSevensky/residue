@@ -101,6 +101,7 @@ Residue {0}
 Residue {0} ({1})
 
 # removal
+A test can only ask this PC itself.
 --quiet goes with a setup file, --update or --uninstall.
 Choose one: restore or delete.
 
@@ -115,7 +116,7 @@ System Volume Information
 RECORDED:{0}
 
 # winops
-the thread keeps its own rights
+the thread gets its own rights back
 msiexec.exe /x {0} /norestart
 D:(A;;GA;;;{0})(A;;GA;;;BA)(A;;GA;;;SY)S:(ML;;NW;;;ME)
 Accept: {0}

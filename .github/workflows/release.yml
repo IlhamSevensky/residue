@@ -3,41 +3,52 @@ name: Release
 # On every push to main: if the workspace version is not 0.0.0 and its tag does not
 # exist yet, build the program, make the setup file out of it and publish GitHub Release
 # vX.Y.Z (which also creates the tag) with both and that version's CHANGELOG section as
-# notes. Installed copies look for these exact file names (crates/core/src/release.rs). The version is bumped
-# only when releasing to production (see CONTRIBUTING.md -> Releases).
+# notes. Installed copies look for these exact file names (crates/core/src/release.rs). The version is
+# bumped only when releasing to production (see CONTRIBUTING.md -> Releases).
 on:
   push:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
-    runs-on: windows-latest
-    defaults:
-      run:
-        shell: bash
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      new: ${{ steps.v.outputs.new }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Read version
         id: v
         run: |
           version=$(sed -n '/^\[workspace.package\]/,/^\[/{s/^version = "\(.*\)"/\1/p}' Cargo.toml)
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [ -z "$version" ] || [ "$version" = "0.0.0" ]; then echo "No release version yet"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then echo "v$version exists"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          echo "skip=false" >> "$GITHUB_OUTPUT"
-      - if: steps.v.outputs.skip == 'false'
-        uses: dtolnay/rust-toolchain@stable
-      - if: steps.v.outputs.skip == 'false'
-        name: Test and build
+          if [ -z "$version" ] || [ "$version" = "0.0.0" ]; then echo "No release version yet"; exit 0; fi
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then echo "v$version exists"; exit 0; fi
+          echo "new=$version" >> "$GITHUB_OUTPUT"
+
+  # Runs the code of every dependency, so it may not write to the repository.
+  build:
+    needs: version
+    if: needs.version.outputs.new != ''
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.new }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - name: Test and build
         env:
           RESIDUE_PLANT_TESTS: '1'
           RESIDUE_CHANNEL: prod
-          VERSION: ${{ steps.v.outputs.version }}
         run: |
           cargo test --workspace --locked
           cargo build --release --locked -p residue-cli -p residue-app
@@ -49,11 +60,29 @@ jobs:
             "dist/Residue-Portable-$VERSION.exe" "dist/Residue-Setup-$VERSION.exe"
           cp target/release/residue.exe dist/residue-cli.exe
           cp whats-new.json dist/
-      - if: steps.v.outputs.skip == 'false'
-        name: Publish release
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release
+          path: dist
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.v.outputs.version }}
+          VERSION: ${{ needs.version.outputs.new }}
         run: |
           awk -v v="$VERSION" '
             /^## \[/ { if (on) exit; if (index($0, "[" v "]")) { on = 1; next } }

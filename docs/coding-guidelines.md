@@ -115,6 +115,11 @@ Each crate has one job. Dependencies go down this list, never up:
   only.
 - Residue often runs as administrator. Whatever it opens *for* someone goes through
   `residue_winops::rights`, which gives those rights back.
+- Whatever changes something in the person's own folders runs inside
+  `account::with_usual_rights`, and small files of our own go through `residue_core::keep`,
+  which does that. Any program can put a link there between two steps.
+- Folders come from `account::folder`, which asks Windows, and not from the environment,
+  which the person's programs can change.
 - Prefer a Windows call over a new dependency.
 
 ## Text for people

@@ -19,11 +19,15 @@ jobs:
     name: Core and scan (Linux)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      # An action goes by its commit, which nobody can change afterwards, not by its tag.
+      - run: "! grep -rnE 'uses: +[^ ]+@' .github/workflows | grep -vE '@[0-9a-f]{40}( |$)'"
       - run: cargo fmt --all --check
       - run: sh .claude/hooks/test.sh
       - run: cargo clippy -p residue-core -p residue-scan -p residue-quarantine -p residue-removal -p residue-record -p residue-text --all-targets --locked -- -D warnings
@@ -37,11 +41,13 @@ jobs:
       # Staging build: "Residue Staging", version 0.x.y-staging+<commit>, own data folder.
       RESIDUE_COMMIT: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --exclude residue-app --locked --no-fail-fast
       # Last: Windows remembers the programs whose window was open, and a scan takes
@@ -61,7 +67,7 @@ jobs:
           foreach ($f in Get-ChildItem dist/*.exe) {
             "{0}: {1:N2} MB" -f $f.Name, ($f.Length / 1MB) | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
           }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: residue-staging-windows
           path: dist/

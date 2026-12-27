@@ -56,7 +56,8 @@ CI on a push to `staging` or a pull request has the last word.
 - `crates/app`'s own tests run last in CI: Windows remembers programs whose window was
   open, and a scan takes those for apps in use.
 - Residue usually runs as administrator. What it opens for someone goes through
-  `residue_winops::rights`.
+  `residue_winops::rights`; what it changes in the person's own folders runs inside
+  `account::with_usual_rights`.
 - A debug or CI build is "Residue Staging" with its own data folder. Only the Release
   workflow builds "Residue".
 - "Can't be read" is not "missing". See `PathState` and `surely_missing`.

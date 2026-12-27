@@ -8,6 +8,7 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use residue_core::keep::changing;
 use windows::core::{HSTRING, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Security::SECURITY_ATTRIBUTES;
@@ -32,18 +33,20 @@ impl Lock {
     /// for a window that is just closing. `None` when another window has it.
     pub fn take(path: &Path, patience: Duration) -> std::io::Result<Option<(Self, String)>> {
         if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir)?;
+            changing(|| fs::create_dir_all(dir))?;
         }
         let start = Instant::now();
         loop {
-            let file = fs::OpenOptions::new()
-                .read(true)
-                .write(true)
-                .create(true)
-                .truncate(false)
-                .share_mode(0)
-                .open(path);
-            match file {
+            let file = || {
+                fs::OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .create(true)
+                    .truncate(false)
+                    .share_mode(0)
+                    .open(path)
+            };
+            match changing(file) {
                 Ok(mut f) => {
                     let mut text = String::new();
                     let _ = f.read_to_string(&mut text);

@@ -38,7 +38,7 @@ fn main() {
     println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
     // That covers these DLLs, but not the ones they need in turn, and Windows would look
     // for those next to the program. So everything that isn't always loaded waits until
-    // it is used, after `load_only_windows_own` has run.
+    // it is used, after `start_safely` has run.
     for dll in LATER {
         println!("cargo:rustc-link-arg-bins=/DELAYLOAD:{dll}.dll");
     }

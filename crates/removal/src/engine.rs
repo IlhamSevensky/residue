@@ -392,8 +392,23 @@ impl Engine {
         allow.check(target)
     }
 
-    /// Runs `f` with one of the two stores, while no other Residue changes it.
+    /// Runs `f` with one of the two stores, while no other Residue changes it. The
+    /// person's own store is worked on with the person's usual rights.
     fn with_store<T>(
+        &self,
+        scope: Scope,
+        change: bool,
+        reach: Reach,
+        f: impl FnOnce(&Store) -> Result<T, OpError>,
+    ) -> Result<T, OpError> {
+        let work = || self.in_store(scope, change, reach, f);
+        match scope {
+            Scope::User => account::with_usual_rights(work),
+            Scope::Machine => work(),
+        }
+    }
+
+    fn in_store<T>(
         &self,
         scope: Scope,
         change: bool,
@@ -454,7 +469,8 @@ impl Engine {
                 group,
                 picked,
                 &Hooks {
-                    verify: &|p| check_now(fresh, p, strict),
+                    // Only looks, and has to see as much as the scan did.
+                    verify: &|p| account::with_own_rights(|| check_now(fresh, p, strict)),
                     progress: &|m| watch.progress(m),
                     stop: &|| watch.stop().then(|| watch.why()),
                     step: &|s| step_for_test(s),
@@ -596,8 +612,11 @@ impl Engine {
         batch: &str,
         to: &std::path::Path,
     ) -> Result<(u64, usize), OpError> {
-        self.with_store(scope, false, Reach::Restore, |s| {
-            s.copy_out(batch, to).map(|(n, left)| (n, left.len()))
+        // The person can choose any folder, also one that another program can change.
+        account::with_usual_rights(|| {
+            self.in_store(scope, false, Reach::Restore, |s| {
+                s.copy_out(batch, to).map(|(n, left)| (n, left.len()))
+            })
         })
     }
 
@@ -748,9 +767,8 @@ impl Engine {
 
     fn ask_helper(&self, job: &Job, watch: &dyn Watch) -> Result<Reply, OpError> {
         watch.phase(Phase::AskingForAdmin);
-        let exe = std::env::current_exe().map_err(|e| OpError::Io(e.to_string()))?;
         let text = serde_json::to_string(job).map_err(|e| OpError::Io(e.to_string()))?;
-        let mut helper = Helper::start(&exe, |pipe| command_line(pipe, &text)).map_err(|e| {
+        let mut helper = Helper::start(|pipe| command_line(pipe, &text)).map_err(|e| {
             if e == OpError::AccessDenied {
                 OpError::Refused("Administrator permission was not given.".into())
             } else {
