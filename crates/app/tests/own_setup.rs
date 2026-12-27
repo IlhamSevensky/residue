@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use residue_core::release;
+use residue_removal::own::State;
 use residue_removal::{own, Engine, Entry, Picked, Quiet, Scope};
 use winreg::enums::*;
 use winreg::RegKey;
