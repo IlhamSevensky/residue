@@ -37,7 +37,13 @@ $w = [Diagnostics.Stopwatch]::StartNew(); $p.WaitForExit(); $move = $w.ElapsedMi
 Check "All $($items.Count) items moved when nothing gets in the way" (!@($items | Where-Object { $null -ne (Get-Print $_.target) }).Count) ((Get-Content "$tmp\cut.txt" | Where-Object { $_ -match '^Skipped' }) -join '; ')
 $w = [Diagnostics.Stopwatch]::StartNew(); & $cli restore @(& $groups)[0] | Out-Null; $back = $w.ElapsedMilliseconds
 Check 'and came back the same' (!(& $changed).Count) (List (& $changed))
-Note "Moving takes $move ms, restoring $back ms"
+$times = "$move and $back ms"
+# Windows is slower the first time, so the moments are spread over the second one.
+$p = Start-Cli "remove `"$file`" $($ids -join ' ')"
+while (!$p.HasExited -and !(Get-ChildItem $stores -Filter manifest.json -Recurse -Depth 1 -ErrorAction SilentlyContinue)) { }
+$w = [Diagnostics.Stopwatch]::StartNew(); $p.WaitForExit(); $move = [Math]::Min($move, $w.ElapsedMilliseconds)
+$w = [Diagnostics.Stopwatch]::StartNew(); & $cli restore @(& $groups)[0] | Out-Null; $back = [Math]::Min($back, $w.ElapsedMilliseconds)
+Note "The first time took $times. Moving takes $move ms, restoring $back ms"
 
 $log = @(); $lost = @(); $wrongAfter = @()
 $steps = 14
@@ -97,12 +103,12 @@ try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop | 
 Get-ChildItem $stores -Directory -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 $p = Start-Cli "remove `"$file`" $($ids -join ' ')"
 while (!$p.HasExited -and !(Get-ChildItem $stores -Filter manifest.json -Recurse -Depth 1 -ErrorAction SilentlyContinue)) { }
-& $sleep ($move * 0.4)
+& $sleep 1000
 $cut = !$p.HasExited; if ($cut) { $p.Kill() }; $p.WaitForExit()
 Start-App $gui
 Wait 1500; Shot '1-next-start'
 $n = Names
-Check 'The next start says what was interrupted' (!$cut -or [bool]($n | Where-Object { $_ -match 'was interrupted' })) (($n | Where-Object { $_ -match 'interrupt|item|restore' }) -join ' | ')
+Check 'The next start says what was interrupted' ($cut -and [bool]($n | Where-Object { $_ -match 'was interrupted' })) (($n | Where-Object { $_ -match 'interrupt|item|restore' }) -join ' | ')
 if (All 'Restore') {
   Press-Fixed 'Restore'
   for ($i = 0; $i -lt 400 -and @(Quarantined | Where-Object { $_.state -in 'moved', 'restoring', 'moving', 'partial' }).Count; $i++) { Wait 250 }
