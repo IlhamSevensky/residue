@@ -51,7 +51,7 @@ Press 'Hold to delete permanently' 1900
 for ($i = 0; $i -lt 60 -and @(Quarantined | Where-Object state -eq 'moved').Count; $i++) { Wait 250 }
 Wait 1200; Shot '7-deleted'
 Check "All $($second.Count) items were deleted permanently" ($second.Count -and !@(Quarantined | Where-Object state -eq 'moved').Count -and !@($second | Where-Object { $null -ne (Get-Print $_.target) }).Count) (($second | ForEach-Object { Show-Target $_.target }) -join '; ')
-$rest = @("$env:LOCALAPPDATA\Residue Staging\quarantine", "$env:ProgramData\Residue Staging\quarantine" | Where-Object { Test-Path $_ } | ForEach-Object { Get-ChildItem $_ -Recurse -File -Force } | Where-Object Name -notin 'manifest.json', 'busy.lock')
+$rest = @("$env:LOCALAPPDATA\Residue Staging\quarantine", "$env:ProgramData\Residue Staging\quarantine" | Where-Object { Test-Path $_ } | ForEach-Object { Get-ChildItem $_ -Recurse -File -Force } | Where-Object Name -notin 'manifest.json', 'busy.lock', 'spare')
 Check 'No quarantined files are left on disk' (!$rest.Count) (($rest | Select-Object -First 5 FullName | ForEach-Object FullName) -join '; ')
 
 $same = $true

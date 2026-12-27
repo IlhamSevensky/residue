@@ -48,6 +48,8 @@ foreach ($a in $gone) {
   if (Test-Path $file) { $L = Read-Report $file }
   $offer = @(Offered $L)
   Check "$($a.name): only its own things are offered" (!@(Shown $L | Where-Object { !(Belongs $_ $a) }).Count) (List (Shown $L))
+  $was = @(Shown $L | Where-Object { Was-Class $classes0 $_.target })
+  Check "$($a.name): no file type or component is offered that was there before it" (!$was.Count) (List $was)
   # Judged by what is really on the disk, not only by what Residue says.
   $stay = @(Get-DataFolders | Where-Object { $_ -match $a.match })
   $missed = @($stay | Where-Object { $d = $_; !($offer | Where-Object { $_.target.path -eq $d }) })

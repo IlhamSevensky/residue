@@ -16,7 +16,8 @@ GitHub shows the button only for workflows on the default branch, `main`, which 
 one with the first release. Until then, use the command. It tests the newest green `staging` build from CI, so nothing
 is compiled. Add `-f ci_run=<id>` to test the build of another CI run, and
 `-f part=remove`, `-f part=uninstall` or `-f part=record` to run one part, or
-`-f part=popular` for the [popular apps](#popular-apps).
+`-f part=popular` for the [popular apps](#popular-apps) or `-f part=features` for
+[one feature at a time](#one-feature-at-a-time).
 
 Each part takes about 5 minutes on a Windows machine. That is free for a public
 repository, but run it when it answers a question, not on every change.
@@ -86,11 +87,28 @@ refused and stay.
 Apps with `"licence": true` are not open source. The test accepts their licence, so only
 the maintainer adds one.
 
+## One feature at a time
+
+`-f part=features` runs each case of `tests/cloud/features.ps1` on a machine of its own.
+`-f apps=steam,setup` picks a few. Each takes 3 to 25 minutes.
+
+| Case | What it does |
+|---|---|
+| `names-…` | Installs a group of apps from `names.json`, notes which app made what, uninstalls every second one and looks for wrong claims. The build of `-f old_run=<CI run>` scans the same machine, and every difference is listed |
+| `finds` | Deletes the folders of six apps by hand and compares sounds, firewall rules, components, file types and Explorer entries with what the registry itself says. Nothing that was there before the apps may be offered |
+| `steam` | Steam is real. Its games are made up, because real ones need an account |
+| `packages` | The Package Cache that the machine comes with, and two versions of Python. What Windows Installer needs may not be offered; repairs have to work while the rest is in Quarantine |
+| `caches` | Developer tools fill their caches, lose them to Quarantine and have to work again |
+| `inside` | The kinds of data in VSCodium's folder; only its cache is moved, on video. Installed again, it has to have its settings |
+| `setup` | On video: Residue's setup, uninstall with Quarantine in use and one item in the way, and removal of the portable program. Nothing of Residue may be left |
+| `limited` | An ordinary Windows account, the window without administrator rights and the switch in About |
+| `interrupted` | Ends Residue by force at 14 moments of a removal and 14 of a restore. Every item has to be in its place or in Quarantine, and come back the same |
+
 ## Results
 
 The run's summary lists every check. The branch `cloud-test-results` holds the video,
 pictures, scan reports and `results.json` of the latest run only: each run replaces it. `cloud-test-popular` does the same for the popular apps, with
-the table in `table.md`.
+the table in `table.md`. `cloud-test-features` holds one folder for each case.
 
 ## What it can't show
 
