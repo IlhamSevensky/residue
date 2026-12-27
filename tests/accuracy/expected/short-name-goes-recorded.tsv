@@ -1,0 +1,22 @@
+whose	item	review	later	cleaned	first
+left	autostart value (Run)	ticked	ticked	none	none
+left	HKCU, app name	possible	view	view	none
+left	HKCU, maker\app	possible	view	view	none
+left	HKLM, app name	likely	view	view	none
+left	Local, app name	possible	possible	possible	none
+left	program folder	likely	likely	likely	none
+left	Roaming, maker\app	possible	view	view	none
+trap	installed: file type in Zephyrnote	none	none	none	none
+trap	longer name, not installed: Roaming	possible	possible	possible	possible
+trap	one longer word, installed: HKCU	none	none	none	none
+trap	one longer word, installed: Local	held	none	none	none
+trap	one longer word, installed: other spelling	held	none	none	none
+trap	one longer word, installed: Roaming	none	none	none	none
+trap	personal: Documents\app name	none	none	none	none
+trap	shared: HKLM maker\app that points to both	held	none	none	none
+trap	shared: Roaming\app name, also used by installed Zephyr Tools	possible	possible	possible	none
+trap	two words, installed: .app	none	none	none	none
+trap	two words, installed: HKCU maker\app	held	none	none	none
+trap	two words, installed: maker\app	held	none	none	none
+trap	two words, installed: other spelling	held	none	none	none
+trap	two words, installed: Roaming	held	none	none	none

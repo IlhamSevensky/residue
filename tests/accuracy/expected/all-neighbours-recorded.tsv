@@ -1,0 +1,84 @@
+whose	item	review	later	cleaned	first
+left	App Paths	ticked	ticked	none	none
+left	autostart value (Run)	ticked	ticked	none	none
+left	Classes\Applications	likely	likely	likely	none
+left	COM class in its folder	likely	likely	likely	none
+left	Common Files, maker\app	possible	view	view	none
+left	compatibility value	likely	likely	likely	likely
+left	crash dump of its program	likely	view	view	none
+left	crash reports key (LocalDumps)	likely	view	view	none
+left	desktop shortcut	ticked	ticked	none	none
+left	event log source	likely	likely	likely	likely
+left	Explorer menu entry	likely	likely	likely	none
+left	file extension	held	none	none	none
+left	file type, ProgID	likely	likely	likely	none
+left	firewall rule	likely	likely	likely	likely
+left	HKCU, app name	possible	view	view	none
+left	HKCU, maker\app	possible	view	view	none
+left	HKLM 32-bit, app name	view	view	view	none
+left	HKLM, app name	likely	view	view	none
+left	HKLM, maker\app	likely	view	view	none
+left	in the folder of another app, app name	held	none	none	none
+left	link type (protocol)	ticked	likely	none	none
+left	Local, app name	possible	possible	possible	none
+left	Local, app name + suffix	possible	possible	possible	none
+left	Local\Programs, app name	possible	possible	possible	none
+left	LocalLow, app name	possible	possible	possible	none
+left	MuiCache value	likely	view	view	none
+left	network trace key	likely	view	view	none
+left	PATH entry	none	none	none	none
+left	Program Files (x86), app name	possible	possible	possible	none
+left	program folder	likely	likely	likely	none
+left	ProgramData, app name	possible	possible	possible	none
+left	Public Documents, app name	view	view	view	none
+left	RegisteredApplications value	likely	likely	likely	none
+left	Roaming, app name	possible	possible	possible	none
+left	Roaming, maker\app	possible	view	view	none
+left	scheduled task	ticked	likely	none	none
+left	service	ticked	likely	none	none
+left	SharedDLLs value	likely	likely	likely	none
+left	Start menu shortcut	ticked	ticked	likely	none
+left	Startup shortcut	ticked	ticked	none	none
+left	Temp, app name	possible	view	view	none
+left	user folder, .app	possible	view	view	none
+trap	a file next to crash dumps	none	none	none	none
+trap	Common Files, app name, used by an installed app	held	none	none	none
+trap	compatibility value of a folder beside it	none	none	none	none
+trap	compatibility value on a drive that is not here	none	none	none	none
+trap	event log source that both use	none	none	none	none
+trap	event log source with its name and a file of Windows	none	none	none	none
+trap	file extension both apps open	none	none	none	none
+trap	file extension of another app, that it could open too	none	none	none	none
+trap	file extension that was known before, which it took over	none	none	none	none
+trap	file extension with a preview of another app	none	none	none	none
+trap	folder beside it with a longer name	possible	possible	possible	none
+trap	folder used by both apps of the maker	none	none	none	none
+trap	installed app: COM class in that folder	none	none	none	none
+trap	longer name, installed: .app	none	none	none	none
+trap	longer name, installed: App Paths	none	none	none	none
+trap	longer name, installed: Common Files	none	none	none	none
+trap	longer name, installed: compatibility	none	none	none	none
+trap	longer name, installed: crash dump	none	none	none	none
+trap	longer name, installed: event log source	none	none	none	none
+trap	longer name, installed: file extension	none	none	none	none
+trap	longer name, installed: file type	none	none	none	none
+trap	longer name, installed: HKCU	held	none	none	none
+trap	longer name, installed: HKLM maker\app	none	none	none	none
+trap	longer name, installed: maker\app	held	none	none	none
+trap	longer name, installed: program folder	held	none	none	none
+trap	longer name, installed: ProgramData	held	none	none	none
+trap	longer name, installed: RegisteredApplications	none	none	none	none
+trap	longer name, installed: Roaming	held	none	none	none
+trap	longer name, installed: Temp	none	none	none	none
+trap	personal: a document that names it	none	none	none	none
+trap	personal: Documents\app name	none	none	none	none
+trap	personal: its setup in Downloads	none	none	none	none
+trap	same maker, other app: HKCU	none	none	none	none
+trap	same maker, other app: Roaming	none	none	none	none
+trap	shorter name, other maker: .app	none	none	none	none
+trap	shorter name, other maker: HKCU	none	none	none	none
+trap	shorter name, other maker: HKLM	none	none	none	none
+trap	shorter name, other maker: program folder	none	none	none	none
+trap	shorter name, other maker: Roaming	none	none	none	none
+trap	used by both apps: Common Files, maker	none	none	none	none
+trap	value of an installed app that names it	none	none	none	none

@@ -1,0 +1,15 @@
+whose	item	review	later	cleaned	first
+left	file extension	none	none	none	none
+left	file type, ProgID	likely	none	none	none
+left	HKCU, app name	possible	none	none	none
+left	HKLM, maker\app	likely	none	none	none
+left	Local, app name	possible	none	none	none
+left	program folder	likely	none	none	none
+left	Roaming, maker\app	possible	none	none	none
+trap	shared: Roaming, also used by installed Zephyr	possible	none	none	none
+trap	shorter name, same maker: HKCU	held	none	none	none
+trap	shorter name, same maker: HKLM maker\app	none	none	none	none
+trap	shorter name, same maker: its own tools	held	none	none	none
+trap	shorter name, same maker: Local	held	none	none	none
+trap	shorter name, same maker: longer folder	held	none	none	none
+trap	shorter name, same maker: Roaming	held	none	none	none

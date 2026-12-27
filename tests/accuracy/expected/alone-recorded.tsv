@@ -1,0 +1,52 @@
+whose	item	review	later	cleaned	first
+left	App Paths	ticked	ticked	none	none
+left	autostart value (Run)	ticked	ticked	none	none
+left	Classes\Applications	likely	likely	likely	none
+left	COM class in its folder	likely	likely	likely	none
+left	Common Files, maker\app	likely	view	view	none
+left	compatibility value	likely	likely	likely	likely
+left	crash dump of its program	likely	view	view	none
+left	crash reports key (LocalDumps)	likely	view	view	none
+left	desktop shortcut	ticked	ticked	none	none
+left	event log source	likely	likely	likely	likely
+left	Explorer menu entry	likely	likely	likely	none
+left	file extension	held	none	none	none
+left	file type, ProgID	likely	likely	likely	none
+left	firewall rule	likely	likely	likely	likely
+left	HKCU, app name	likely	view	view	view
+left	HKCU, maker\app	likely	view	view	view
+left	HKLM 32-bit, app name	view	view	view	none
+left	HKLM, app name	likely	view	view	none
+left	HKLM, maker\app	likely	view	view	none
+left	in the folder of another app, app name	held	none	none	none
+left	link type (protocol)	ticked	likely	none	none
+left	Local, app name	likely	likely	likely	possible
+left	Local, app name + suffix	likely	likely	likely	possible
+left	Local\Programs, app name	likely	likely	likely	possible
+left	LocalLow, app name	likely	likely	likely	possible
+left	MuiCache value	likely	view	view	none
+left	network trace key	likely	view	view	none
+left	PATH entry	none	none	none	none
+left	Program Files (x86), app name	likely	likely	likely	possible
+left	program folder	ticked	likely	none	none
+left	ProgramData, app name	likely	likely	likely	possible
+left	Public Documents, app name	view	view	view	none
+left	RegisteredApplications value	likely	likely	likely	none
+left	Roaming, app name	likely	likely	likely	possible
+left	Roaming, maker\app	likely	likely	likely	possible
+left	scheduled task	ticked	likely	none	none
+left	service	ticked	likely	none	none
+left	SharedDLLs value	likely	likely	ticked	ticked
+left	Start menu shortcut	ticked	ticked	likely	likely
+left	Startup shortcut	ticked	ticked	none	none
+left	Temp, app name	likely	view	view	none
+left	user folder, .app	likely	view	view	none
+trap	a file next to crash dumps	none	none	none	none
+trap	compatibility value of a folder beside it	none	none	none	none
+trap	compatibility value on a drive that is not here	none	none	none	none
+trap	event log source with its name and a file of Windows	none	none	none	none
+trap	file extension that was known before, which it took over	none	none	none	none
+trap	folder beside it with a longer name	possible	possible	possible	possible
+trap	personal: a document that names it	none	none	none	none
+trap	personal: Documents\app name	none	none	none	none
+trap	personal: its setup in Downloads	none	none	none	none
