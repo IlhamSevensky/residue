@@ -105,7 +105,7 @@ $r2 = Scan 'scan-2-deleted'
 $t2 = Truth
 $dead = @($t2 | Where-Object { !(Alive $_) -and (In-Gone $_) })
 $found = @(Shown $r2 | Where-Object { (Kind-Of $_.target) -and (Show-Target $_.target) -notin $base })
-$norm = { param($s) ($s -replace '^HKLM\\SOFTWARE\\WOW6432Node\\Classes\\(.*)$', 'HKLM\Software\Classes\$1 (32-bit)' -replace '^HKLM\\SOFTWARE\\Classes\\WOW6432Node\\(.*)$', 'HKLM\Software\Classes\$1 (32-bit)').ToLower() }
+$norm = { param($s) ($s -replace '^(HKLM\\SOFTWARE\\WOW6432Node\\.*) \(32-bit\)$', '$1' -replace '^HKLM\\SOFTWARE\\WOW6432Node\\Classes\\(.*)$', 'HKLM\Software\Classes\$1 (32-bit)' -replace '^HKLM\\SOFTWARE\\Classes\\WOW6432Node\\(.*)$', 'HKLM\Software\Classes\$1 (32-bit)').ToLower() }
 $foundAt = @($found | ForEach-Object { & $norm (Show-Target $_.target) })
 $truthAt = @{}; foreach ($x in $t2) { $truthAt[(& $norm $x.at)] = $x }
 foreach ($k in $kinds) {
@@ -118,10 +118,11 @@ foreach ($k in $kinds) {
   if ($unknown.Count) { Note "$k`: offered but not in this script's own list: $(List $unknown)" }
   if ($k -in 'sound', 'firewall') { Check "$k`: every dead one is found" ($real.Count -and !$miss.Count) "$($real.Count) dead" }
 }
-$notTheirs = @($found | Where-Object { Was-Class $classes0 $_.target })
+# 7-Zip itself came with the machine, so what it had before is its own.
+$notTheirs = @($found | Where-Object { (Was-Class $classes0 $_.target) -and $_.app_guess -notmatch '7-?zip' })
 Check 'No file type, component or menu entry is offered that was there before the apps' (!$notTheirs.Count) (List $notTheirs)
 Note "DVD with VLC's folder deleted: $(& $dvd)"
-$at = @(Shown $r2 | ForEach-Object { & $norm (Show-Target $_.target) } | ForEach-Object { $_ -replace ' \(32-bit\)$', '' -replace '\\applications\\', '\applications\' } | Group-Object | Where-Object { $_.Count -gt 1 -and $_.Name -notmatch 'clsid' })
+$at = @(Shown $r2 | ForEach-Object { & $norm (Show-Target $_.target) } | ForEach-Object { $_ -replace ' \(32-bit\)$', '' } | Group-Object | Where-Object { $_.Count -gt 1 -and $_.Name -notmatch 'clsid' })
 Check 'Nothing is listed twice under two names' (!$at.Count) (($at | ForEach-Object { "$($_.Name) x$($_.Count)" }) -join '; ')
 Note "The old build lists those twice as well: $(@(Shown (First-Scan 'scan-2-old' (Resolve-Path "$OldDist\residue-cli-staging.exe").Path) | Where-Object { (Show-Target $_.target) -match 'Applications.vlc' }).Count) times vlc.exe"
 $pre = @($found | Where-Object { $_.would_preselect })

@@ -67,18 +67,18 @@ Check "What WinMerge left is in Quarantine ($n items)" ($n -and $n -eq $items.Co
 
 # ---- Uninstall, with something in the way of one item --------------------------------
 Say 'Uninstall' 'From Installed apps. Quarantine is not empty, so Residue asks first.' 500
-$folder = @($items | Where-Object { $_.target.kind -eq 'folder' })[0]
-if ($folder) { New-Item -ItemType Directory -Force $folder.target.path | Out-Null; Set-Content "$($folder.target.path)\new.txt" 'made after the removal' }
+$block = @($items | Where-Object { $_.target.kind -eq 'shortcut' })[0]
+if ($block) { New-Item -ItemType Directory -Force (Split-Path $block.target.path) | Out-Null; Set-Content -LiteralPath $block.target.path 'made after the removal' }
 function Start-Uninstall { $u = (Get-ItemProperty $key).UninstallString -match '^"([^"]+)"\s*(.*)$'; Start-Process $Matches[1] $Matches[2]; Find-Window 'Uninstall Residue Staging' }
 Start-Uninstall; Shot '4-uninstall'; Wait 1200
 Press-Fixed 'Uninstall'
 Await "Quarantine isn't empty" 30 | Out-Null; Wait 600; Shot '5-quarantine-not-empty'; Wait 1500
 Press-Fixed 'Restore and uninstall'
-if ($folder) {
+if ($block) {
   Await 'Try again' 60 | Out-Null; Wait 500; Shot '6-one-in-the-way'
   Check 'With one item in the way Residue stays, and says which' ((Test-Path $exe) -and [bool](Names | Where-Object { $_ -match 'WinMerge|could|can.t' })) ((Names | Where-Object { $_.Length -gt 25 }) -join ' | ')
-  Check 'The new file there is untouched' ((Get-Content "$($folder.target.path)\new.txt") -eq 'made after the removal')
-  Remove-Item $folder.target.path -Recurse -Force
+  Check 'The new file there is untouched' ((Get-Content -LiteralPath $block.target.path) -eq 'made after the removal')
+  Remove-Item -LiteralPath $block.target.path -Force
   Press-Fixed 'Try again'
 }
 Await 'Residue Staging is uninstalled' 60 | Out-Null; Wait 500; Shot '7-uninstalled'

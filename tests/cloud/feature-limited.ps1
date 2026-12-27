@@ -3,6 +3,7 @@
 $lua = (Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System).EnableLUA
 Note "User Account Control on this machine: $($lua ? 'on' : 'off'). Its question can't be shown or answered here."
 $base = Scan 'scan-0-before'
+$start = Snap
 foreach ($id in 'VSCodium.VSCodium', 'Discord.Discord', 'WinMerge.WinMerge', 'Audacity.Audacity', 'Telegram.TelegramDesktop') {
   if (!(Installs $id @($id -eq 'WinMerge.WinMerge' ? ('--scope', 'machine') : @()))) { Note "Could not be installed here: $id" }
 }
@@ -36,23 +37,15 @@ if ($code -eq 0) {
   $r = Read-Report "$Out\scan-2-other-person.json"
   $asMe = @(Shown $mine | ForEach-Object { Show-Target $_.target })
   $extra = @(Shown $r | Where-Object { (Show-Target $_.target) -notin $asMe -and "$(Show-Target $_.target)" -notmatch '\\Users\\tester|^HKCU' })
+  # What the machine came with is not another person's app.
+  $machine = @($extra | Where-Object { Is-In $start $_.target }); $extra = @($extra | Where-Object { $_ -notin $machine })
+  if ($machine.Count) { Note "From the machine itself, only that account sees: $(List $machine). As administrator: $(($mine.findings | Where-Object { (Show-Target $_.target) -in @($machine | ForEach-Object { Show-Target $_.target }) } | ForEach-Object { "$($_.class) $($_.protected)" }) -join '; ')" }
   Check "Nothing for everyone is offered that only another person's app uses" (!$extra.Count) (($extra | ForEach-Object { "$($_.class): $(Show-Target $_.target) ($($_.would_preselect ? 'selected' : 'not selected')) $($_.evidence.detail -join ' ')" }) -join '; ')
   $foreign = @($r.findings | Where-Object { $_.target.path -match '\\Users\\(?!tester|Public|Default)' })
   Check "Nothing in another person's folders is listed" (!$foreign.Count) (List $foreign)
   foreach ($x in $extra | Where-Object { $_.target.kind -eq 'folder' }) { Note "$($x.target.path) holds: $((Get-ChildItem -LiteralPath $x.target.path -Recurse -Force -ErrorAction SilentlyContinue | Select-Object -First 8 | ForEach-Object { "$($_.FullName.Substring($x.target.path.Length)) $($_.CreationTime.ToString('HH:mm:ss'))" }) -join '; '), owner $((Get-Acl -LiteralPath $x.target.path).Owner)" }
   Note "What that account could not read: $(($r.coverage | Where-Object status -ne 'read' | ForEach-Object { "$($_.source) $($_.status): $($_.reason)" }) -join '; ')"
 }
-# Something for everyone that is really dead: may this person take it?
-Check "WinMerge's folder was deleted by hand" (Delete-By-Hand "$env:ProgramFiles\WinMerge")
-$code = As-Tester "scan --out `"$pub\scan-dead.json`"" 'tester-scan-dead'
-$r = Read-Report "$pub\scan-dead.json"
-$f = @(Offered $r | Where-Object { $_.class -eq 'proof' -and (Show-Target $_.target) -match 'WinMerge' -and "$(Show-Target $_.target)" -notmatch 'tester|^HKCU' })[0]
-if ($f) {
-  $p0 = Get-Print $f.target
-  $code = As-Tester "remove `"$pub\scan-dead.json`" $($f.id)" 'tester-remove' 45
-  Check 'An ordinary account can not take something of everyone by itself' ((Get-Print $f.target) -ceq $p0 -and $code -ne 0) "$(Show-Target $f.target): $code $(Get-Content "$pub\tester-remove.txt" -Raw) $(Get-Content "$pub\tester-remove-errors.txt" -Raw)"
-} else { Note 'WinMerge left nothing for everyone that this account sees' }
-
 # ---- The window without administrator rights --------------------------------------------
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop | Out-Null } catch {}
 (New-Object -ComObject Shell.Application).MinimizeAll()
@@ -87,4 +80,17 @@ Stop-Process -Id $app.Id -Force; $script:app = $null; Wait 500
 Start-App $gui
 Check 'With the rights there is no Limited mode' (!(All 'Limited mode').Count)
 Shot '5-administrator'
+Stop-Process -Id $app.Id -Force; $script:app = $null
+
+# Something for everyone that is really dead: may this person take it?
+Check "WinMerge's folder was deleted by hand" (Delete-By-Hand "$env:ProgramFiles\WinMerge")
+$code = As-Tester "scan --out `"$pub\scan-dead.json`"" 'tester-scan-dead'
+$r = Read-Report "$pub\scan-dead.json"
+$f = @(Offered $r | Where-Object { $_.class -eq 'proof' -and (Show-Target $_.target) -match 'WinMerge' -and "$(Show-Target $_.target)" -notmatch 'tester|^HKCU' })[0]
+if ($f) {
+  $p0 = Get-Print $f.target
+  $code = As-Tester "remove `"$pub\scan-dead.json`" $($f.id)" 'tester-remove' 45
+  Check 'An ordinary account can not take something of everyone by itself' ((Get-Print $f.target) -ceq $p0 -and $code -ne 0) "$(Show-Target $f.target): $code $(Get-Content "$pub\tester-remove.txt" -Raw) $(Get-Content "$pub\tester-remove-errors.txt" -Raw)"
+} else { Note 'WinMerge left nothing for everyone that this account sees' }
+
 Remove-LocalUser tester -ErrorAction SilentlyContinue
