@@ -136,6 +136,22 @@ Files and profile roots, `SOFTWARE\Microsoft`, `SOFTWARE\Classes` and policies,
 Windows' own scheduled tasks, a list of system folder names, and components that many
 apps share, such as CEF, Unity or Unreal Engine. They are shown with the reason.
 
+## Speed
+
+A scan of a PC in daily use takes about a second. Most of that is waiting for Windows, so
+the slow answers are fetched side by side: scheduled tasks, shortcuts and Store packages
+start together with the scan, and the size of a folder with more than a thousand entries
+is read by up to eight workers. The rules still run one after another, in the same order.
+
+To see where the time goes on a PC:
+
+```sh
+cargo run --release -p residue-removal --example scan_times
+```
+
+Ask Windows once per scan for something that many rules need, and keep the answer. Don't
+open every file of a folder for something that the folder's listing already says.
+
 ## Report format
 
 `residue-cli scan --json` prints a report with `schema_version: 1`, `tool_version` and
