@@ -180,6 +180,16 @@ pub(super) fn key_texts(hive: Hive, key: &str) -> Option<Vec<String>> {
     Some(out)
 }
 
+pub(super) fn only_keys_in(hive: Hive, key: &str) -> Option<Vec<String>> {
+    let k = root(hive)
+        .open_subkey_with_flags(key, KEY_READ | KEY_WOW64_64KEY)
+        .ok()?;
+    if k.enum_values().next().is_some() {
+        return None;
+    }
+    k.enum_keys().collect::<Result<_, _>>().ok()
+}
+
 /// Adds the names and texts of all values, down to `deep` more keys. `None` when something
 /// can't be read or there is more.
 fn collect(k: &RegKey, deep: u8, out: &mut Vec<String>) -> Option<()> {

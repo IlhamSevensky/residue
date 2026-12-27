@@ -604,6 +604,10 @@ impl SystemView for WindowsView {
         traces::key_texts(hive, key)
     }
 
+    fn only_keys_in(&self, hive: Hive, key: &str) -> Option<Vec<String>> {
+        traces::only_keys_in(hive, key)
+    }
+
     fn value_exists(&self, hive: Hive, key: &str, name: &str) -> Option<bool> {
         traces::value_exists(hive, key, name)
     }

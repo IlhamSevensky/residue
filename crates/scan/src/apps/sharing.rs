@@ -199,8 +199,15 @@ pub(crate) fn user_of(
 }
 
 /// Whether a settings key is called what the app or one of its programs is, and not only what
-/// its maker is.
-pub(crate) fn has_apps_name(rec: &AppRecord, key_path: &str) -> bool {
+/// its maker is, or holds nothing but keys that are.
+pub(crate) fn is_apps_key(s: &Scan, rec: &AppRecord, hive: Hive, key: &str) -> bool {
+    has_apps_name(rec, key)
+        || s.view
+            .only_keys_in(hive, key)
+            .is_some_and(|all| !all.is_empty() && all.iter().all(|k| has_apps_name(rec, k)))
+}
+
+fn has_apps_name(rec: &AppRecord, key_path: &str) -> bool {
     let last = Name::of(file_name(key_path));
     let base = last.base();
     let maker = key(&clean_publisher(&rec.app.publisher));

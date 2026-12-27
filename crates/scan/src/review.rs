@@ -9,7 +9,7 @@ use residue_core::system::*;
 use residue_core::*;
 
 use crate::apps::{
-    any_installed, empty_menu_folders, empty_parents, guests, has_apps_name, is_settings, list,
+    any_installed, empty_menu_folders, empty_parents, guests, is_apps_key, is_settings, list,
     only_begins_like, only_recorded_here, programs_of, settings_behind, shared_by_name, user_of,
     why_used, words_for_trace, Points, Traces,
 };
@@ -418,7 +418,7 @@ fn finding(
         t @ Target::RegKey { hive, key, .. }
             if protect::trace(t) == Some(Trace::SettingsForAll) =>
         {
-            in_apps_key = has_apps_name(rec, key);
+            in_apps_key = is_apps_key(s, rec, *hive, key);
             Some((*hive, key.clone()))
         }
         t => settings_behind(s, t),

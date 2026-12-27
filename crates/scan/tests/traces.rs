@@ -365,7 +365,7 @@ fn a_scan_lists_what_windows_keeps_about_programs_that_are_gone() {
 #[test]
 fn settings_for_everyone_stay_when_others_are_in_them() {
     let own = format!(r"{PF}\Zephyrnote\zephyrnote.exe");
-    let answer_for = |made: &str, texts: &[&str], more: fn(&mut Pc)| {
+    let answer_for = |made: &str, texts: &[&str], more: &dyn Fn(&mut Pc)| {
         let mut pc = Pc::new();
         pc.installed("Zephyrnote", "Quillmark Labs", "zephyrnote.exe")
             .key(made, texts);
@@ -378,26 +378,37 @@ fn settings_for_everyone_stay_when_others_are_in_them() {
         f.map(|f| f.protected.is_none() && f.view_only.is_none())
     };
     let maker = r"SOFTWARE\Quillmark Labs";
-    assert_eq!(answer_for(maker, &["Path", &own], |_| {}), Some(true));
+    assert_eq!(answer_for(maker, &["Path", &own], &|_| {}), Some(true));
     // Another app of the maker is there. Its settings may be in it, and name nothing.
     let sync = |pc: &mut Pc| {
         pc.installed("Quillmark Sync", "Quillmark Labs", "qsync.exe");
     };
-    assert_ne!(answer_for(maker, &["Path", &own], sync), Some(true));
+    assert_ne!(answer_for(maker, &["Path", &own], &sync), Some(true));
+    // Nothing but the app's own key is in it.
+    let holds = |pc: &mut Pc, keys: &[&str]| {
+        let keys = keys.iter().map(|k| k.to_string()).collect();
+        let at = r"HKLM\SOFTWARE\Quillmark Labs".to_lowercase();
+        pc.f.only_keys.insert(at, keys);
+        sync(pc);
+    };
+    let alone = answer_for(maker, &["Path", &own], &|pc| holds(pc, &["Zephyrnote"]));
+    assert_eq!(alone, Some(true));
+    let both = |pc: &mut Pc| holds(pc, &["Zephyrnote", "Sync"]);
+    assert_ne!(answer_for(maker, &["Path", &own], &both), Some(true));
     // A list that parts of Windows are in as well.
     let list = r"SOFTWARE\Inkwell\Drivers";
-    assert_eq!(answer_for(list, &["Zephyrnote", &own], |_| {}), Some(true));
+    assert_eq!(answer_for(list, &["Zephyrnote", &own], &|_| {}), Some(true));
     let texts = [
         "Zephyrnote",
         &own,
         "Standard",
         r"C:\Windows\System32\inkwell.dll",
     ];
-    assert_ne!(answer_for(list, &texts, |_| {}), Some(true));
+    assert_ne!(answer_for(list, &texts, &|_| {}), Some(true));
     // Names that Windows and drivers use themselves.
     for shared in [r"SOFTWARE\ODBC\ODBCINST.INI", r"SOFTWARE\Khronos\Vulkan"] {
         assert_ne!(
-            answer_for(shared, &["x", &own], |_| {}),
+            answer_for(shared, &["x", &own], &|_| {}),
             Some(true),
             "{shared}"
         );
