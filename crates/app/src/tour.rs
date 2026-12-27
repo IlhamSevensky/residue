@@ -110,6 +110,11 @@ pub fn main_window(app: &MainWindow) {
             a.invoke_show_apps()
         }),
         main("uninstall", 900, |a| a.invoke_ask_uninstall(3)),
+        main("uninstall-checking", 900, |a| {
+            let mut ask = a.get_ask();
+            ask.ready = false;
+            a.set_ask(ask);
+        }),
         main("uninstalling", 300, |a| a.invoke_uninstall()),
         main("left", 4000, |_| {}),
         main("", 900, |a| a.invoke_back_to_apps()),

@@ -77,13 +77,21 @@ fn slow<T: Send + 'static>(
                 if app.get_screen() == Screen::Uninstalling {
                     app.set_screen(Screen::Apps);
                 }
-                life::tell(
-                    &app,
-                    tr!("This stopped before it finished. Nothing was moved to Quarantine."),
-                );
+                stopped(&app);
             }
         });
     });
+}
+
+/// Says that something broke off. A dialog that still waits for it would wait forever.
+fn stopped(app: &MainWindow) {
+    if app.get_ask_open() && !app.get_ask().ready {
+        app.set_ask_open(false);
+    }
+    life::tell(
+        app,
+        tr!("This stopped before it finished. Nothing was moved to Quarantine."),
+    );
 }
 
 fn date(iso: &str) -> Option<String> {

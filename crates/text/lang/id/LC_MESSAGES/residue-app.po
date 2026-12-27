@@ -454,6 +454,10 @@ msgid "Review items"
 msgstr "Tinjau item"
 
 #: app/ui/apps.slint
+msgid "Checking…"
+msgstr "Memeriksa…"
+
+#: app/ui/apps.slint
 msgid "Uninstalling"
 msgstr "Menguninstal"
 
@@ -1241,12 +1245,12 @@ msgid "This settings key can only be viewed."
 msgstr "Kunci pengaturan ini hanya bisa dilihat."
 
 #: app/src/desk.rs
-#: quarantine/src/store.rs
+#: quarantine/src/store/records.rs
 msgid "Made by a newer version of Residue. Update Residue to restore it."
 msgstr "Dibuat oleh versi Residue yang lebih baru. Perbarui Residue untuk mengembalikannya."
 
 #: app/src/desk.rs
-#: quarantine/src/store.rs
+#: quarantine/src/store/records.rs
 msgid "The record was changed outside Residue."
 msgstr "Catatannya diubah di luar Residue."
 
@@ -2931,40 +2935,41 @@ msgid "It changed since the scan. Scan again."
 msgstr "Item ini berubah sejak pemindaian. Pindai lagi."
 
 #. translate {0}
-#: quarantine/src/store.rs
+#: quarantine/src/store/found.rs
 msgid "Some files could not be deleted. {0}"
 msgstr "Beberapa file tidak bisa dihapus. {0}"
 
-#: quarantine/src/store.rs
+#: quarantine/src/store/found.rs
 msgid "Not changed: the removal was interrupted."
 msgstr "Tidak berubah: penghapusannya terputus."
 
+#: quarantine/src/store/records.rs
 #: quarantine/src/store.rs
 msgid "Not a quarantine entry."
 msgstr "Bukan entri Karantina."
 
-#: quarantine/src/store.rs
+#: quarantine/src/store/records.rs
 msgid "The record is damaged."
 msgstr "Catatannya rusak."
 
-#: quarantine/src/store.rs
+#: quarantine/src/store/records.rs
 msgid "The record does not belong here."
 msgstr "Catatan ini bukan milik tempat ini."
 
-#: quarantine/src/store.rs
+#: quarantine/src/store/records.rs
 msgid "The saved copy was changed outside Residue."
 msgstr "Salinannya diubah di luar Residue."
 
-#: quarantine/src/store.rs
+#: quarantine/src/store/records.rs
 msgid "The saved copy is damaged."
 msgstr "Salinannya rusak."
 
-#: quarantine/src/store.rs
+#: quarantine/src/store/records.rs
 #: winops/src/lib.rs
 msgid "The saved copy does not match the item."
 msgstr "Salinannya tidak cocok dengan item ini."
 
-#: quarantine/src/store.rs
+#: quarantine/src/store/records.rs
 msgid "Could not make a new quarantine folder."
 msgstr "Folder Karantina baru tidak bisa dibuat."
 

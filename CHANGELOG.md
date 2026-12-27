@@ -216,6 +216,9 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
 
 ### Fixed
 - The language box in setup can be read when Windows uses its light theme.
+- While Residue reads the folders of an app you want to uninstall, the button says
+  "Checking…" with a turning ring instead of only being grey, also after "Check again".
+  When reading breaks off, the dialog closes and says so instead of waiting forever.
 - Windows' own kinds of things, such as `HKLM\SOFTWARE\Classes\DVD`, are no longer offered
   as an app's file type when that app was the only one with an entry in it (found with VLC).
 - A folder that another installed app uses too, such as Thunderbird's with Betterbird, is no
