@@ -25,6 +25,16 @@ impl Key {
     }
 }
 
+/// What happened to a key of which only the end of the name is known.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KeyChange {
+    Created,
+    Deleted,
+    /// As in [`Change::KeyReopened`].
+    Reopened,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Change {
@@ -52,10 +62,63 @@ pub enum Change {
     KeyDeleted {
         key: Key,
     },
+    /// A program asked for a new key, and it was there already. Setups do that with
+    /// their app's line in Installed apps, so it tells that an app is being updated.
+    KeyReopened {
+        key: Key,
+    },
+    /// The program had opened the key above before anyone listened, so only the end of
+    /// the name is known, such as `Software\Zephyr`: not whether it is one person's or
+    /// the whole PC's.
+    KeyEnd {
+        what: KeyChange,
+        end: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Event {
     pub pid: u32,
+    /// Milliseconds since 1970.
+    pub at: u64,
     pub change: Change,
+    /// Whose it is, as Windows' own identifier, where Windows says so: who started the
+    /// program, or whose settings the key is in.
+    pub person: Option<String>,
+    /// The Windows session that a started program belongs to.
+    pub session: Option<u32>,
+}
+
+impl Event {
+    pub fn new(pid: u32, change: Change) -> Self {
+        Event {
+            pid,
+            at: 0,
+            change,
+            person: None,
+            session: None,
+        }
+    }
+}
+
+/// Whether an identifier is a person's: a local, domain or Microsoft Entra account, not
+/// one of Windows' own or a service's.
+pub fn is_person(sid: &str) -> bool {
+    let plain = sid.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+    let s = sid.to_ascii_uppercase();
+    plain && sid.len() < 190 && (s.starts_with("S-1-5-21-") || s.starts_with("S-1-12-1-"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn people_and_windows_own_accounts() {
+        assert!(is_person("S-1-5-21-1-2-3-1001"));
+        assert!(is_person("s-1-12-1-7-8-9-10"));
+        for other in ["S-1-5-18", "S-1-5-80-1-2", ".DEFAULT", "S-1-5-21-1\\x", ""] {
+            assert!(!is_person(other), "{other}");
+        }
+    }
 }

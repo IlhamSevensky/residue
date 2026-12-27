@@ -59,6 +59,17 @@ fn data_dir() -> Option<PathBuf> {
     Some(PathBuf::from(folder("LOCALAPPDATA")?).join(Channel::current().data_dir_name()))
 }
 
+/// Folders of Residue itself.
+pub(crate) fn own_dirs() -> Vec<String> {
+    let shared = folder("ProgramData").map(PathBuf::from);
+    let shared = shared.map(|p| p.join(Channel::current().data_dir_name()));
+    [data_dir(), shared]
+        .into_iter()
+        .flatten()
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect()
+}
+
 /// Each person has their own, so two of them can record at the same time.
 fn session_name(user: &str) -> String {
     format!("{} recorder {user}", Channel::current().app_name())
@@ -242,7 +253,7 @@ pub struct Recorder {
 }
 
 impl Recorder {
-    fn files() -> Result<Files, OpError> {
+    pub(crate) fn files() -> Result<Files, OpError> {
         data_dir()
             .map(Files::new)
             .ok_or_else(|| OpError::Io("Windows did not say where app data is kept.".into()))
@@ -446,10 +457,6 @@ fn conclude(
 ) -> Result<Output, OpError> {
     let view = WindowsView::new();
     let after = baseline::take(&view);
-    let own_dirs = [
-        data_dir(),
-        folder("ProgramData").map(|p| PathBuf::from(p).join(Channel::current().data_dir_name())),
-    ];
     let out = recording::build(
         &view,
         &Input {
@@ -462,11 +469,8 @@ fn conclude(
             lost: seen.map_or(0, |s| s.lost),
             interrupted,
             finished_at: residue_core::time::rfc3339(std::time::SystemTime::now()),
-            own_dirs: own_dirs
-                .into_iter()
-                .flatten()
-                .map(|p| p.to_string_lossy().into_owned())
-                .collect(),
+            own_dirs: own_dirs(),
+            auto: None,
         },
     );
     for r in &out.records {

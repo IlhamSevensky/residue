@@ -1,0 +1,56 @@
+whose	item	review	later	cleaned	first
+left	App Paths	ticked	ticked	none	none
+left	autostart value (Run)	ticked	ticked	none	none
+left	Classes\Applications	likely	none	none	none
+left	COM class in its folder	likely	none	none	none
+left	Common Files, maker\app	likely	none	none	none
+left	compatibility value	likely	likely	likely	likely
+left	crash dump of its program	likely	none	none	none
+left	crash reports key (LocalDumps)	likely	none	none	none
+left	desktop shortcut	ticked	ticked	none	none
+left	event log source	likely	likely	likely	likely
+left	Explorer menu entry	likely	none	none	none
+left	file extension	likely	none	none	none
+left	file type, ProgID	likely	none	none	none
+left	firewall rule	likely	likely	likely	likely
+left	HKCU, app name	likely	none	view	view
+left	HKCU, maker\app	likely	none	view	view
+left	HKLM 32-bit, app name	view	none	none	none
+left	HKLM, app name	likely	none	none	none
+left	HKLM, maker\app	likely	none	none	none
+left	in the folder of another app, app name	none	none	none	none
+left	link type (protocol)	ticked	likely	none	none
+left	Local, app name	likely	none	likely	possible
+left	Local, app name + suffix	likely	none	likely	possible
+left	Local\Programs, app name	likely	none	likely	possible
+left	LocalLow, app name	likely	none	likely	possible
+left	MuiCache value	likely	none	none	none
+left	network trace key	likely	none	none	none
+left	PATH entry	none	none	none	none
+left	Program Files (x86), app name	likely	none	likely	possible
+left	program folder	ticked	none	none	none
+left	ProgramData, app name	likely	none	likely	possible
+left	Public Documents, app name	none	none	none	none
+left	RegisteredApplications value	likely	none	none	none
+left	Roaming, app name	likely	none	likely	possible
+left	Roaming, maker\app	likely	none	possible	possible
+left	scheduled task	ticked	none	none	none
+left	service	ticked	none	none	none
+left	SharedDLLs value	likely	none	ticked	ticked
+left	Start menu shortcut	ticked	ticked	likely	likely
+left	Startup shortcut	ticked	ticked	none	none
+left	Temp, app name	likely	none	none	none
+left	user folder, .app	likely	none	none	none
+trap	a file next to crash dumps	none	none	none	none
+trap	app with a plugin of it: another plugin	none	none	none	none
+trap	compatibility value of a folder beside it	none	none	none	none
+trap	compatibility value on a drive that is not here	none	none	none	none
+trap	event log source with its name and a file of Windows	none	none	none	none
+trap	file extension that everyone knows and only it opens	none	none	none	none
+trap	file extension that was known before, which it took over	none	none	none	none
+trap	file extension that Windows opens too	none	none	none	none
+trap	folder beside it with a longer name	possible	none	possible	possible
+trap	personal: a document that names it	none	none	none	none
+trap	personal: a file with its extension	none	none	none	none
+trap	personal: Documents\app name	none	none	none	none
+trap	personal: its setup in Downloads	none	none	none	none

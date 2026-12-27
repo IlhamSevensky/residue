@@ -8,6 +8,9 @@ use residue_core::{FolderFacts, Report, Target};
 use crate::manifest::Picked;
 use crate::ops::OpError;
 
+/// Why something that was a sure find a moment ago isn't moved.
+pub const LESS_SURE: &str = "Residue is less sure now that nothing uses it. Scan again to see why.";
+
 fn no(why: &str) -> Result<(), OpError> {
     Err(OpError::Refused(why.to_string()))
 }
@@ -20,9 +23,12 @@ pub fn still_found(fresh: &Report, p: &Picked) -> Result<(), OpError> {
     if let Some(why) = &f.protected {
         return Err(OpError::Refused(format!("Protected: {why}.")));
     }
+    if let Some(why) = &f.view_only {
+        return no(why);
+    }
     // Ordered from strongest to weakest.
     if f.class > p.class {
-        return no("The evidence is weaker than before. Scan again.");
+        return no(LESS_SURE);
     }
     // Only a cache folder goes without the rest, and it has to be one still.
     if let (Some(whole), Target::Folder { path }) = (&p.part_of, &p.target) {
@@ -108,6 +114,10 @@ mod tests {
         assert!(!check(vec![finding(r"C:\P\Other", Proof)]));
         let mut f = finding(r"C:\P\Old", Proof);
         f.protected = Some("no".into());
+        assert!(!check(vec![f]));
+        // Settings for everyone that no longer name the app's folder.
+        let mut f = finding(r"C:\P\Old", Proof);
+        f.view_only = Some("no".into());
         assert!(!check(vec![f]));
     }
 

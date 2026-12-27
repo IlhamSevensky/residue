@@ -10,17 +10,24 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
 ## [Unreleased]
 
 ### Added
+- Recording new apps on its own, if switched on in setup or in Settings: a small service
+  (`residue-recorder`, new crates `residue-recorder` and `residue-watch`) that listens while
+  a setup runs and leaves notes that Residue makes app records of. It has an account of its
+  own with hardly any rights, one folder to write to and no way to the internet. The setup
+  file now holds two programs and has a new ending; quiet installs take `--record-apps` and
+  `--no-record-apps`. New optional record fields `installs[].automatic` and `unseen`. See
+  `docs/install-recording.md`.
 - The app and its setup speak English and Indonesian. English is the default; the choice is
-  made in setup or in About and kept in `settings.json` (`language`). Reports, records and
+  made in setup or in Settings and kept in `settings.json` (`language`). Reports, records and
   the command line stay in English. Texts live in a new crate, `residue-text`; see
   `docs/translating.md`. Each line of `whats-new.json` now has a text for each language.
 - Residue's own setup, in its own look (see `docs/installing.md`). It installs to a folder
   that only administrators can change, in Program Files or in another folder or drive;
   FAT32, exFAT, network and removable drives are refused with the reason. A newer version
   replaces the old one in one step, and everything goes back when a step fails. The setup
-  file is the program itself with a 48-byte ending. Quiet command lines for install,
+  file is the program itself with an ending that says so. Quiet command lines for install,
   update and uninstall.
-- A clean removal of Residue, from Installed apps or, for a portable one, from About:
+- A clean removal of Residue, from Installed apps or, for a portable one, from Settings:
   program, data, the administrators' folder and registry keys. When Quarantine isn't
   empty it asks first: restore everything, or delete it permanently.
 - Looking for updates: release versions ask GitHub for the newest release at most once a
@@ -39,7 +46,7 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
 - A message instead of a silent end when Windows has no memory left for a scan, when the
   graphics driver fails or when something breaks inside Residue. Reports about such errors
   hold no file names and stay on the PC (`reports` in the data folder).
-- "What's new" in About, and for a new version before it is installed.
+- "What's new" in Settings, and for a new version before it is installed.
 - The details of a folder show how much of it is cache, settings and sign-in data,
   personal files and other data (new optional report field `contents.inside`), with a
   choice to move only the cache. `residue remove --only-cache`.
@@ -63,7 +70,25 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   is an installed app's with more small letters after it ("Zephyrdata") is left out, and one
   with a longer name than the removed app's ("Orbit Networks") is at most a "Possible
   leftover".
-- About lists the folders Residue remembers for each app, and can forget them.
+- After an uninstall, more is listed when Windows itself shows whose it is ("Likely
+  leftovers"): what names files in the app's own folder (compatibility settings, names
+  Explorer remembers, event log sources, `SharedDLLs`, firewall rules, settings for
+  everyone, the list for default apps) and what is named after its programs ("Open with",
+  crash reports, `LocalDumps`, network tracing). A scan lists compatibility settings, event
+  log sources and default apps whose files or settings are gone. New evidence kinds
+  `points_to_app` and `named_after_program`; coverage sources `names_of_programs` and
+  `default_apps`.
+- After an uninstall, file extensions that only the removed app opened are listed, all in one
+  line ("Likely leftovers"). An extension that another app opens too, or that holds anything
+  else, is left out.
+- What a recording saw a setup make is asked who uses it now, by the same rules as
+  everything else. A folder in the data of another app, such as a plugin, and what is in the
+  maker's folder are then "Possible leftovers" instead of protected.
+- After an uninstall, folders with the app's name in Common Files, in the folder for
+  temporary files and in the user's own folder (`.app`) are listed too.
+- An app with a similar name no longer hides what a removed app left when it can't be what
+  uses it. When it may, the leftover is "Possible" and says why.
+- Settings lists the folders Residue remembers for each app, and can forget them.
 - Workspace with `residue-core`, `residue-scan`, `residue-winsys` and `residue-cli`.
 - Report model (schema version 1) with three evidence classes: proof, strong, weak.
   Only unprotected proof findings are preselected.
@@ -201,7 +226,7 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   wrap, and the window can be made as small as 720 x 560. Export report asks where to save the JSON
   (Windows' Save As, starting in the reports folder) and shows the file in File
   Explorer. Mica on Windows 11 22H2 and later, the Windows light or dark theme, Windows 11 style
-  card hover, and no animations when Windows turns them off. About shows the
+  card hover, and no animations when Windows turns them off. Settings shows the
   version, the data folder and the Slint attribution.
 - App icon: the scan ring. Staging builds carry an amber "S" badge.
 - Branch and release rules (CONTRIBUTING.md), a Release workflow that tags and
@@ -215,6 +240,23 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   and a total under 1 MB is shown in KB.
 
 ### Fixed
+- "Save a copy" starts in Documents and refuses Residue's own folders, which go when Residue
+  is removed. Removing Residue now deletes only what Residue made there; anything else stays,
+  and the last page says where.
+- Setup, an update and an uninstall close a Residue that is open. They also closed a window
+  that the window library keeps for itself, and then the program ran on without a window.
+- When a folder is left alone because an app has a file in it open, the reason names that
+  app again.
+- The language box in setup can be read when Windows uses its light theme.
+- While Residue reads the folders of an app you want to uninstall, the button says
+  "Checking…" with a turning ring instead of only being grey, also after "Check again".
+  When reading breaks off, the dialog closes and says so instead of waiting forever.
+- The other places that waited silently now show it in the same way. In Quarantine the
+  button that was pressed says "Restoring…", "Deleting…" or "Copying…" and the others are
+  grey until it is done. "Stop waiting" says "Stopping…", and Cancel in setup says
+  "Finishing…" once it is too late to cancel, with the reason beside it. In the side bar a
+  ring turns on the open tab and the tabs that can't be opened yet are grey; Settings stays
+  open to use. Screen readers hear what is going on too.
 - Windows' own kinds of things, such as `HKLM\SOFTWARE\Classes\DVD`, are no longer offered
   as an app's file type when that app was the only one with an entry in it (found with VLC).
 - A folder that another installed app uses too, such as Thunderbird's with Betterbird, is no

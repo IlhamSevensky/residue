@@ -1,7 +1,7 @@
 # Languages
 
 Residue speaks English and Indonesian. English is the default. A person chooses in setup or
-in **About**, and the choice is kept in `settings.json` (`language`: `en` or `id`). Residue
+in **Settings**, and the choice is kept in `settings.json` (`language`: `en` or `id`). Residue
 doesn't guess it from Windows.
 
 English is the text in the code. Every other language has one file in gettext's format,

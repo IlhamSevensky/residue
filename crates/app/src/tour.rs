@@ -7,9 +7,11 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
-use slint::{ComponentHandle, Timer};
+use slint::{ComponentHandle, SharedString, Timer};
 
-use crate::{About, MainWindow, Pick, Rec, Screen, Setup, SetupWindow};
+use residue_record::Automatic;
+
+use crate::{About, Busy, BusyButton, MainWindow, Pick, Rec, Screen, Setup, SetupWindow};
 
 /// Does something, gives it time, and takes a picture unless the name is empty.
 struct Step<T> {
@@ -79,7 +81,35 @@ fn next<T: ComponentHandle + 'static>(
 /// Every screen of the main window. Starts with a report from `RESIDUE_PREVIEW_REPORT`.
 pub fn main_window(app: &MainWindow) {
     let view = |i: i32| move |a: &MainWindow| a.global::<Pick>().invoke_view(i);
+    let recorder = |now: Automatic| {
+        move |a: &MainWindow| {
+            crate::tape::pretend(now.clone());
+            crate::automatic::look(a);
+        }
+    };
+    let setup_runs = Automatic::Busy {
+        setup: "Lumen Racing Setup.exe".into(),
+        since: 1_798_000_000_000,
+    };
     let about = |n: i32| move |a: &MainWindow| a.global::<About>().set_open(n);
+    // What a longer job in Quarantine looks like; the preview's own are over too soon.
+    let busy = |button: BusyButton| {
+        move |a: &MainWindow| {
+            let what = match button {
+                BusyButton::None => "",
+                BusyButton::Delete => "Deleting…",
+                BusyButton::Copy => "Copying…",
+                _ => "Restoring…",
+            };
+            let what: SharedString = residue_text::show(what).into();
+            let busy = a.global::<Busy>();
+            busy.set_entry(0);
+            busy.set_item(0);
+            busy.set_button(button);
+            busy.set_what(what.clone());
+            a.set_notice(what);
+        }
+    };
     let steps = vec![
         main("home", 400, |a| a.set_screen(Screen::Home)),
         main("scanning", 200, |a| {
@@ -101,6 +131,15 @@ pub fn main_window(app: &MainWindow) {
         }),
         main("moved", 4000, |_| {}),
         main("quarantine", 300, |a| a.invoke_show_quarantine()),
+        main("quarantine-restoring", 900, busy(BusyButton::Restore)),
+        main(
+            "quarantine-restoring-all",
+            900,
+            busy(BusyButton::RestoreAll),
+        ),
+        main("quarantine-deleting", 900, busy(BusyButton::Delete)),
+        main("quarantine-copying", 900, busy(BusyButton::Copy)),
+        main("", 300, busy(BusyButton::None)),
         main("restored", 1500, |a| a.invoke_restore_item(0, 0)),
         main("restore-refused", 300, |a| {
             crate::removal::show_refused(a);
@@ -110,8 +149,17 @@ pub fn main_window(app: &MainWindow) {
             a.invoke_show_apps()
         }),
         main("uninstall", 900, |a| a.invoke_ask_uninstall(3)),
+        main("uninstall-checking", 900, |a| {
+            let mut ask = a.get_ask();
+            ask.ready = false;
+            a.set_ask(ask);
+        }),
         main("uninstalling", 300, |a| a.invoke_uninstall()),
         main("left", 4000, |_| {}),
+        main("uninstall-stopping", 700, |a| {
+            a.set_uninstall_stopping(true);
+            a.set_screen(Screen::Uninstalling)
+        }),
         main("", 900, |a| a.invoke_back_to_apps()),
         main("", 900, |a| a.invoke_ask_uninstall(4)),
         main("restart", 4000, |a| a.invoke_uninstall()),
@@ -121,7 +169,23 @@ pub fn main_window(app: &MainWindow) {
         main("", 900, |a| a.invoke_back_to_apps()),
         main("uninstall-forced", 900, |a| a.invoke_ask_uninstall(0)),
         main("", 100, |a| a.invoke_ask_dismiss()),
-        main("record", 900, |a| a.invoke_show_record()),
+        main("record-limited", 900, |a| a.invoke_show_record()),
+        main("record", 300, |a| {
+            a.global::<crate::Ui>().set_elevated(true)
+        }),
+        main("record-now", 500, recorder(setup_runs)),
+        main("record-trouble", 500, recorder(Automatic::Trouble)),
+        main("record-portable", 500, recorder(Automatic::Off)),
+        main("record-off", 300, |a| {
+            a.global::<crate::Auto>().set_state(crate::Recorder::Off)
+        }),
+        main("record-sees", 300, |a| {
+            a.global::<crate::Auto>().set_sees_open(true)
+        }),
+        main("", 500, move |a| {
+            a.global::<crate::Auto>().set_sees_open(false);
+            recorder(Automatic::On)(a)
+        }),
         main("record-items", 300, |a| {
             a.global::<Rec>().invoke_view_items(1)
         }),
@@ -137,7 +201,7 @@ pub fn main_window(app: &MainWindow) {
             a.global::<Rec>().set_leaving_open(false);
             a.global::<Rec>().invoke_finish()
         }),
-        main("about", 300, about(1)),
+        main("settings", 300, about(1)),
         main("news", 300, about(2)),
         main("remembered", 300, |a| {
             a.global::<About>().invoke_show_remembered()
@@ -183,6 +247,11 @@ pub fn setup_window(window: &SetupWindow) {
     };
     let steps = vec![
         setup("setup-install", 300, |_| {}),
+        setup("setup-record", 300, |w| {
+            w.global::<Setup>().set_record(true)
+        }),
+        setup("setup-sees", 300, show(9, 0, false)),
+        setup("", 100, show(1, 0, false)),
         setup("setup-folder", 300, |w| {
             w.global::<Setup>().invoke_change_dir()
         }),
@@ -190,6 +259,10 @@ pub fn setup_window(window: &SetupWindow) {
             w.global::<Setup>().invoke_install()
         }),
         setup("setup-installed", 2500, |_| {}),
+        setup("setup-not-recording", 200, |w| {
+            let why = residue_text::show("The recorder doesn't start.");
+            w.global::<Setup>().set_aside(why.into())
+        }),
         setup("setup-update", 200, |w| {
             w.global::<Setup>().set_older("0.0.1".into());
             w.global::<Setup>().set_is_open(true);
@@ -205,6 +278,19 @@ pub fn setup_window(window: &SetupWindow) {
         setup("setup-uninstall", 200, show(6, 2, false)),
         setup("setup-held", 200, show(7, 2, false)),
         setup("setup-gone", 200, show(8, 2, false)),
+        setup("setup-finishing", 700, |w| {
+            let s = w.global::<Setup>();
+            s.set_work(0);
+            s.set_done(0.9);
+            s.set_doing(residue_text::show("Adding Residue to the Start menu…").into());
+            s.set_can_stop(false);
+            s.set_page(2);
+        }),
+        setup("setup-stopping", 700, |w| {
+            w.global::<Setup>().set_stopping(true);
+            w.global::<Setup>()
+                .set_doing(residue_text::show("Stopping…").into());
+        }),
     ];
     if folder().is_some() {
         go(window, steps);

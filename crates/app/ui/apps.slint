@@ -270,7 +270,8 @@ export component UninstallDialog inherits Dialog {
         GhostButton { text: @tr("Cancel"); clicked => { root.dismiss(); } }
         PrimaryButton {
             text: root.data.missing ? @tr("Review items") : @tr("Uninstall");
-            enabled: root.data.ready;
+            busy: !root.data.ready;
+            busy-text: @tr("Checking…");
             clicked => { root.go(); }
         }
     }
@@ -328,7 +329,8 @@ export component UninstallingView inherits Rectangle {
             alignment: start;
             GhostButton {
                 text: @tr("Stop waiting");
-                enabled: !root.stopping;
+                busy: root.stopping;
+                busy-text: @tr("Stopping…");
                 clicked => { root.stop(); }
             }
         }

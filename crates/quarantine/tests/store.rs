@@ -294,6 +294,11 @@ impl Seal for Seals {
 
 fn allow() -> AllowList {
     AllowList {
+        shared: SharedPlaces {
+            common_files: vec![r"C:\Program Files\Common Files".into()],
+            temp: r"C:\Users\ann\AppData\Local\Temp".into(),
+            profile: r"C:\Users\ann".into(),
+        },
         reach: Default::default(),
         protected: ProtectedRoots {
             never_inside: vec![r"C:\Windows".into()],
@@ -1108,6 +1113,86 @@ fn only_listed_places_are_allowed() {
     let task = |p: &str| a.check(&Target::Task { path: p.into() });
     assert!(task(r"\Contoso\Agent").is_ok());
     assert!(task(r"\Microsoft\Windows\Defrag\ScheduledDefrag").is_err());
+}
+
+#[test]
+fn what_windows_keeps_about_an_app_goes_only_with_that_app() {
+    let key = |key: &str| Target::RegKey {
+        hive: Hive::LocalMachine,
+        view: RegView::Native64,
+        key: key.into(),
+    };
+    let ok = |reach: Reach, t: &Target| AllowList { reach, ..allow() }.check(t).is_ok();
+    let dump = |name: &str| Target::File {
+        path: format!(r"C:\Users\ann\AppData\Local\CrashDumps\{name}"),
+    };
+    for t in [
+        key(r"SOFTWARE\Quillmark\Zephyrnote"),
+        key(r"SOFTWARE\Microsoft\Tracing\zephyrnote_RASAPI32"),
+        key(r"SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\zephyrnote.exe"),
+        dump("zephyrnote.exe.4312.dmp"),
+    ] {
+        assert!(ok(Reach::App(vec![t.clone()]), &t), "{t:?}");
+        assert!(ok(Reach::Restore, &t), "{t:?}");
+        // Not on this record, or no record at all.
+        assert!(!ok(Reach::App(vec![key(r"SOFTWARE\Orbit")]), &t), "{t:?}");
+        assert!(!ok(Reach::Scan, &t), "{t:?}");
+    }
+    // A record can say anything. These are never one app's.
+    for t in [
+        key(r"SOFTWARE\Microsoft\Tracing"),
+        key(r"SOFTWARE\Microsoft\Windows Defender"),
+        key(r"SOFTWARE\Policies\Zephyrnote"),
+        key(r"SYSTEM\CurrentControlSet\Services\Zephyrnote"),
+        dump("zephyrnote.exe.dmp"),
+        dump("notes.4312.dmp"),
+        Target::File {
+            path: r"C:\Users\ann\Documents\zephyrnote.exe.4312.dmp".into(),
+        },
+    ] {
+        assert!(!ok(Reach::App(vec![t.clone()]), &t), "{t:?}");
+        assert!(!ok(Reach::Restore, &t), "{t:?}");
+    }
+}
+
+#[test]
+fn folders_among_those_of_other_apps_go_only_when_the_record_names_them() {
+    let ok = |reach: Reach, p: &str| {
+        let a = AllowList { reach, ..allow() };
+        a.check(&Target::Folder { path: p.into() }).is_ok()
+    };
+    let named = |p: &str| Reach::App(vec![Target::Folder { path: p.into() }]);
+    for p in [
+        r"C:\Program Files\Common Files\Zephyrnote",
+        r"C:\Program Files\Common Files\Quillmark\Zephyrnote",
+        r"C:\Users\ann\AppData\Local\Temp\Zephyrnote",
+        r"C:\Users\ann\.zephyrnote",
+        r"C:\Users\ann\AppData\Local\Tarnwick\plugins\Zephyrnote",
+    ] {
+        assert!(ok(named(p), p), "{p}");
+        assert!(ok(Reach::Restore, p), "{p}");
+        assert!(!ok(Reach::App(vec![]), p), "{p}");
+        assert!(!ok(Reach::Scan, p), "{p}");
+    }
+    for p in [
+        r"C:\Program Files\Common Files",
+        r"C:\Program Files\Common Files\Microsoft Shared",
+        r"C:\Program Files\Common Files\System\Ole DB",
+        r"C:\Program Files\Common Files\Quillmark\Zephyrnote\Deeper",
+        r"C:\Users\ann\AppData\Local\Temp",
+        r"C:\Users\ann\AppData\Local\Temp\Zephyrnote\Deeper",
+        r"C:\Users\ann\Zephyrnote",
+        r"C:\Users\ann\Documents\Work\Plans\Zephyrnote\Old",
+        r"C:\Users\ann\AppData\Local\Microsoft\Windows\Zephyrnote",
+        r"C:\ProgramData\Tarnwick\plugins\Zephyrnote",
+        r"C:\Users\ann\.ssh",
+        r"C:\Users\ann\.gnupg",
+        r"C:\Users\ann\.zephyrnote\Deeper",
+        r"C:\Users\bob\.zephyrnote",
+    ] {
+        assert!(!ok(named(p), p), "{p}");
+        assert!(!ok(Reach::Restore, p), "{p}");
+    }
 }
 
 #[test]

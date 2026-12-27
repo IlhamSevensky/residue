@@ -9,7 +9,7 @@ use residue_text::{bytes as size_of, tr, trn};
 use slint::{ComponentHandle, SharedString};
 
 use super::shelf::{shelf, Shelf};
-use super::{about, is_uninstalling, slow, with};
+use super::{about, is_uninstalling, slow, stopped, with};
 use crate::removal;
 use crate::removal::personal_files;
 use crate::results::tint;
@@ -123,11 +123,19 @@ pub(super) fn look(app: &MainWindow) {
     }) else {
         return;
     };
+    // Nothing can be uninstalled while the app is read again.
+    let mut shown = app.get_ask();
+    shown.ready = false;
+    app.set_ask(shown);
     slow(
         app,
         move || (shelf().map(|s| s.before(&a)), a, asked),
         |app, (before, a, asked)| {
-            let Some(b) = before.filter(|_| with(|s| s.asked == asked)) else {
+            if with(|s| s.asked != asked) {
+                return;
+            }
+            let Some(b) = before else {
+                stopped(app);
                 return;
             };
             app.set_ask(ask_text(&a, Some(&b), app.global::<Ui>().get_elevated()));

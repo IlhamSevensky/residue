@@ -275,6 +275,37 @@ pub struct DirEntry {
     pub is_link: bool,
 }
 
+/// Something that Windows keeps about programs and that names their files by full path:
+/// compatibility settings, the names Explorer remembers, sources of the event log.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NamedFiles {
+    pub target: crate::model::Target,
+    pub files: Vec<String>,
+}
+
+/// One file extension, a key such as `Software\Classes\.zeph`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExtensionEntry {
+    pub hive: Hive,
+    pub view: RegView,
+    pub key: String,
+    /// Every file type it names.
+    pub types: Vec<String>,
+    /// It holds something else too, such as what kind of file it is.
+    pub more: bool,
+}
+
+/// One value under `Software\RegisteredApplications`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RegisteredApp {
+    pub hive: Hive,
+    pub view: RegView,
+    pub key: String,
+    pub name: String,
+    /// The key with what the app can open, below the same hive.
+    pub points: String,
+}
+
 /// Everything the scan needs from the machine. All methods are read-only.
 pub trait SystemView {
     fn path_state(&self, path: &str) -> PathState;
@@ -330,6 +361,10 @@ pub trait SystemView {
     /// What is inside a folder, at any depth, without following links. `None`
     /// when it can't be opened at all.
     fn folder_facts(&self, path: &str) -> Option<FolderFacts>;
+    /// When a file or folder was made, in milliseconds since 1970.
+    fn made_at(&self, _path: &str) -> Option<u64> {
+        None
+    }
     /// Full paths of the programs running right now that this user may see.
     fn running_programs(&self) -> Result<Vec<String>, SourceError> {
         Ok(Vec::new())
@@ -382,8 +417,33 @@ pub trait SystemView {
     fn key_exists(&self, _hive: Hive, _key: &str) -> Option<bool> {
         None
     }
+    /// What Windows keeps about programs, with the files it names.
+    fn named_files(&self) -> Result<Read<NamedFiles>, SourceError> {
+        Ok(Read::default())
+    }
+    /// File extensions, for everyone and for the current user.
+    fn extensions(&self) -> Result<Read<ExtensionEntry>, SourceError> {
+        Ok(Read::default())
+    }
+    /// The apps in the list for default apps.
+    fn registered_apps(&self) -> Result<Read<RegisteredApp>, SourceError> {
+        Ok(Read::default())
+    }
+    /// Every text in a key and in the keys below it. `None` when not all of it can be
+    /// read, or when there is too much for the settings of one app.
+    fn key_texts(&self, _hive: Hive, _key: &str) -> Option<Vec<String>> {
+        None
+    }
+    /// Whether a registry value exists, with the path as in [`SystemView::key_exists`].
+    fn value_exists(&self, _hive: Hive, _key: &str, _name: &str) -> Option<bool> {
+        None
+    }
     /// Product codes registered with Windows Installer, upper case with braces.
     fn msi_product_codes(&self) -> Result<Vec<String>, SourceError>;
+    /// The maker that a program names in its own file.
+    fn program_maker(&self, _path: &str) -> Option<String> {
+        None
+    }
     fn os_description(&self) -> String;
     fn is_elevated(&self) -> bool;
 }

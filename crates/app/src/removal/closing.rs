@@ -8,7 +8,7 @@ use residue_text::tr;
 use slint::{ComponentHandle, Model};
 
 use super::with;
-use crate::MainWindow;
+use crate::{Busy, BusyButton, MainWindow};
 
 pub(super) static BUSY: AtomicBool = AtomicBool::new(false);
 
@@ -35,6 +35,38 @@ pub(super) enum Doing {
     Moving,
     Restoring,
     Deleting,
+    Copying,
+    /// Writes down what a removal that was cut off left behind.
+    Noting,
+}
+
+impl Doing {
+    fn said(self) -> String {
+        match self {
+            Doing::Moving => tr!("Moving…"),
+            Doing::Restoring => tr!("Restoring…"),
+            Doing::Deleting => tr!("Deleting…"),
+            Doing::Copying => tr!("Copying…"),
+            Doing::Noting => tr!("Saving…"),
+        }
+    }
+}
+
+/// Which button in Quarantine asked for a job: of the removal at `entry`, and for one item
+/// the item at `item`.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Asked {
+    pub entry: i32,
+    pub button: BusyButton,
+    pub item: i32,
+}
+
+impl Asked {
+    pub const ELSEWHERE: Asked = Asked {
+        entry: -1,
+        button: BusyButton::None,
+        item: -1,
+    };
 }
 
 static DOING: Mutex<Option<Doing>> = Mutex::new(None);
@@ -43,16 +75,23 @@ fn doing() -> MutexGuard<'static, Option<Doing>> {
     DOING.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Starts to follow a job. The caller has set [`BUSY`].
-pub(super) fn begin(what: Doing) {
+/// Starts to follow a job, and says in the window what goes on. The caller has set
+/// [`BUSY`].
+pub(super) fn begin(app: &MainWindow, what: Doing, asked: Asked) {
     *stop() = None;
     *doing() = Some(what);
+    let busy = app.global::<Busy>();
+    busy.set_entry(asked.entry);
+    busy.set_button(asked.button);
+    busy.set_item(asked.item);
+    busy.set_what(what.said().into());
 }
 
 /// The job is over. Returns whether the window closes now, because it waited for that.
 pub(super) fn over(app: &MainWindow) -> bool {
     BUSY.store(false, Ordering::SeqCst);
     *doing() = None;
+    app.global::<Busy>().set_what("".into());
     if app.get_closing_open() {
         let _ = app.hide();
         let _ = slint::quit_event_loop();
@@ -73,7 +112,7 @@ pub(super) fn show_closing(app: &MainWindow, what: Doing, done: usize, all: usiz
             _ if all < 2 => String::new(),
             Doing::Moving => tr!("{0} of {1} items moved", done, all),
             Doing::Restoring => tr!("{0} of {1} items restored", done, all),
-            Doing::Deleting => String::new(),
+            Doing::Deleting | Doing::Copying | Doing::Noting => String::new(),
         }
         .into(),
     );
@@ -89,6 +128,8 @@ fn closing_text(what: Doing, left: usize) -> String {
         (Doing::Restoring, 1) => tr!("Residue closes by itself when this item is back in its place. The other one stays in Quarantine, and you can restore it later."),
         (Doing::Restoring, n) => tr!("Residue closes by itself when this item is back in its place. The other {0} stay in Quarantine, and you can restore them later.", n),
         (Doing::Deleting, _) => tr!("Residue closes by itself when these items are deleted. That can take a moment."),
+        (Doing::Copying, _) => tr!("Residue closes by itself when the copy is saved. That can take a moment."),
+        (Doing::Noting, _) => tr!("Residue closes by itself in a moment."),
     }
 }
 
@@ -105,7 +146,7 @@ pub fn keeps_open(app: &MainWindow) -> bool {
             match what {
                 Doing::Moving => tr!("Keep moving"),
                 Doing::Restoring => tr!("Keep restoring"),
-                Doing::Deleting => String::new(),
+                Doing::Deleting | Doing::Copying | Doing::Noting => String::new(),
             }
             .into(),
         );

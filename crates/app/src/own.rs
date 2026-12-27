@@ -126,6 +126,9 @@ mod fake {
     pub fn another_is_open() -> bool {
         false
     }
+    pub fn stays() -> Option<PathBuf> {
+        set("RESIDUE_PREVIEW_STAYS").map(PathBuf::from)
+    }
     pub fn has_machine_part() -> bool {
         true
     }
@@ -153,9 +156,27 @@ mod fake {
             None => Ok(()),
         }
     }
-    pub fn install(_: &str, _: bool, watch: &dyn Watch) -> Result<(), OpError> {
-        let steps = ["Copying the program…", "Adding Residue to the Start menu…"];
-        work(watch, &steps)
+    /// What was chosen in setup.
+    #[derive(Debug, Clone, Copy)]
+    pub struct Wanted<'a> {
+        pub dir: &'a str,
+        pub desktop: bool,
+        pub record: Option<bool>,
+    }
+    pub fn install(wanted: &Wanted, watch: &dyn Watch) -> Result<Option<OpError>, OpError> {
+        let mut steps = vec!["Copying the program…", "Adding Residue to the Start menu…"];
+        if wanted.record == Some(true) {
+            steps.push("Starting the recorder…");
+        }
+        work(watch, &steps)?;
+        let not_recording = || OpError::Refused("The recorder doesn't start.".into());
+        Ok(set("RESIDUE_PREVIEW_NOT_RECORDING").map(|_| not_recording()))
+    }
+    pub fn record_apps(on: bool, _: &dyn Watch) -> Result<(), OpError> {
+        use residue_record::Automatic;
+        std::thread::sleep(Duration::from_millis(700));
+        crate::tape::pretend(if on { Automatic::On } else { Automatic::Off });
+        Ok(())
     }
     pub fn uninstall(_: Role, _: Held, _: bool, watch: &dyn Watch) -> Result<(), OpError> {
         work(watch, &["Closing Residue…", "Removing Residue…"])

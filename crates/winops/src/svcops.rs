@@ -15,7 +15,8 @@ use crate::machine::{sddl_of, Descriptor};
 use crate::regops::{changed, complete_key, snapshot};
 use crate::{code, from_win, wide};
 
-struct Sc(SC_HANDLE);
+/// A handle of a service, or of Windows' list of them.
+pub(crate) struct Sc(pub SC_HANDLE);
 impl Drop for Sc {
     fn drop(&mut self) {
         // SAFETY: the handle is ours and still open.
@@ -23,7 +24,7 @@ impl Drop for Sc {
     }
 }
 
-fn err(e: windows::core::Error) -> OpError {
+pub(crate) fn err(e: windows::core::Error) -> OpError {
     match WIN32_ERROR(code(&e)) {
         ERROR_SERVICE_DOES_NOT_EXIST => OpError::Missing,
         ERROR_SERVICE_EXISTS | ERROR_DUPLICATE_SERVICE_NAME => OpError::Exists,
@@ -35,14 +36,14 @@ fn err(e: windows::core::Error) -> OpError {
     }
 }
 
-fn manager(access: u32) -> Result<Sc, OpError> {
+pub(crate) fn manager(access: u32) -> Result<Sc, OpError> {
     // SAFETY: null names mean this PC and its active database.
     unsafe { OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), access) }
         .map(Sc)
         .map_err(err)
 }
 
-fn open(name: &str, access: u32) -> Result<Sc, OpError> {
+pub(crate) fn open(name: &str, access: u32) -> Result<Sc, OpError> {
     let scm = manager(SC_MANAGER_CONNECT)?;
     let w = wide(name);
     // SAFETY: `w` is zero-terminated and outlives the call.

@@ -5,14 +5,9 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 
 #: app/ui/about.slint
-msgid "About {0}"
-msgstr "Tentang {0}"
-
-#: app/ui/about.slint
-#: app/ui/setup.slint
-#: app/src/about.rs
-msgid "Version {0}"
-msgstr "Versi {0}"
+#: app/ui/app.slint
+msgid "Settings"
+msgstr "Pengaturan"
 
 #: app/ui/about.slint
 #: app/ui/app.slint
@@ -38,6 +33,47 @@ msgid "Reports that you export stay in English."
 msgstr "Laporan yang Anda ekspor tetap berbahasa Inggris."
 
 #: app/ui/about.slint
+#: app/ui/automatic.slint
+#: app/ui/setup.slint
+msgid "Record new apps automatically"
+msgstr "Rekam aplikasi baru otomatis"
+
+#: app/ui/about.slint
+#: app/ui/automatic.slint
+msgid "Starting the service…"
+msgstr "Menjalankan layanan…"
+
+#: app/ui/about.slint
+#: app/ui/automatic.slint
+msgid "Removing the service…"
+msgstr "Menghapus layanan…"
+
+#: app/ui/about.slint
+msgid "Automatic recording needs the installed version."
+msgstr "Rekam otomatis butuh versi yang diinstal."
+
+#: app/ui/about.slint
+#: app/ui/automatic.slint
+msgid "Residue's service isn't running, so new apps aren't recorded."
+msgstr "Layanan Residue tidak berjalan, jadi aplikasi baru tidak terekam."
+
+#: app/ui/about.slint
+msgid "A small Windows service waits for setups, also when Residue is closed."
+msgstr "Layanan Windows kecil menunggu setup dijalankan, juga saat Residue ditutup."
+
+#: app/ui/about.slint
+msgid "Off. There is no service on this PC. Your recordings stay."
+msgstr "Mati. Tidak ada layanan di PC ini. Rekaman yang sudah ada tetap tersimpan."
+
+#: app/ui/about.slint
+msgid "Always start as administrator"
+msgstr "Selalu buka sebagai administrator"
+
+#: app/ui/about.slint
+msgid "Windows asks once when Residue opens. Without it, some places can't be scanned."
+msgstr "Windows bertanya sekali saat Residue dibuka. Tanpa izin ini, beberapa lokasi tidak bisa dipindai."
+
+#: app/ui/about.slint
 msgid "Check for updates automatically"
 msgstr "Cek pembaruan otomatis"
 
@@ -57,14 +93,6 @@ msgstr "Cek sekarang"
 #: app/src/updates.rs
 msgid "Asking GitHub…"
 msgstr "Bertanya ke GitHub…"
-
-#: app/ui/about.slint
-msgid "Always start as administrator"
-msgstr "Selalu buka sebagai administrator"
-
-#: app/ui/about.slint
-msgid "Windows asks once when Residue opens. Without it, some places can't be scanned."
-msgstr "Windows bertanya sekali saat Residue dibuka. Tanpa izin ini, beberapa lokasi tidak bisa dipindai."
 
 #: app/ui/about.slint
 msgid "Remembered folders"
@@ -90,6 +118,10 @@ msgstr "Hapus Residue dari PC ini"
 #: app/ui/about.slint
 msgid "Deletes this program and everything it keeps. Asks first when Quarantine isn't empty."
 msgstr "Menghapus program ini dan semua yang disimpannya. Bertanya dulu kalau Karantina belum kosong."
+
+#: app/ui/about.slint
+msgid "Deletes this program, its service and everything it keeps. Asks first when Quarantine isn't empty."
+msgstr "Menghapus program ini, layanannya, dan semua yang disimpannya. Bertanya dulu kalau Karantina belum kosong."
 
 #: app/ui/about.slint
 msgid "Remove…"
@@ -120,6 +152,7 @@ msgid "Open the Winapp2 project in the browser"
 msgstr "Buka proyek Winapp2 di browser"
 
 #: app/ui/about.slint
+#: app/ui/automatic.slint
 #: app/ui/life.slint
 #: app/ui/record.slint
 #: app/ui/removal.slint
@@ -207,6 +240,10 @@ msgid "Dismiss"
 msgstr "Abaikan"
 
 #: app/ui/app.slint
+msgid "Scanning…"
+msgstr "Memindai…"
+
+#: app/ui/app.slint
 msgid "Scan"
 msgstr "Pindai"
 
@@ -232,10 +269,6 @@ msgstr "Rekam"
 #: app/ui/removal.slint
 msgid "Quarantine"
 msgstr "Karantina"
-
-#: app/ui/app.slint
-msgid "About"
-msgstr "Tentang"
 
 #: app/ui/app.slint
 msgid "Residue closed unexpectedly"
@@ -296,12 +329,9 @@ msgid "Residue runs without administrator permission, so some places can't be sc
 msgstr "Residue berjalan tanpa izin administrator, jadi beberapa lokasi tidak bisa dipindai."
 
 #: app/ui/app.slint
+#: app/ui/automatic.slint
 msgid "Run as administrator"
 msgstr "Buka sebagai administrator"
-
-#: app/ui/app.slint
-msgid "Scanning…"
-msgstr "Memindai…"
 
 #: app/ui/app.slint
 msgid "No leftovers found"
@@ -454,6 +484,10 @@ msgid "Review items"
 msgstr "Tinjau item"
 
 #: app/ui/apps.slint
+msgid "Checking…"
+msgstr "Memeriksa…"
+
+#: app/ui/apps.slint
 msgid "Uninstalling"
 msgstr "Menguninstal"
 
@@ -464,12 +498,111 @@ msgstr "Berhenti menunggu"
 #: app/ui/apps.slint
 #: app/ui/removal.slint
 #: app/ui/setup.slint
+#: app/src/setup.rs
+msgid "Stopping…"
+msgstr "Menghentikan…"
+
+#: app/ui/apps.slint
+#: app/ui/removal.slint
+#: app/ui/setup.slint
 msgid "Try again"
 msgstr "Coba lagi"
 
 #: app/ui/apps.slint
 msgid "Remove without uninstaller"
 msgstr "Hapus tanpa program uninstal"
+
+#: app/ui/automatic.slint
+msgid "What it writes down"
+msgstr "Apa saja yang dicatat"
+
+#: app/ui/automatic.slint
+msgid "What automatic recording writes down"
+msgstr "Yang dicatat rekam otomatis"
+
+#: app/ui/automatic.slint
+msgid "Written down"
+msgstr "Dicatat"
+
+#: app/ui/automatic.slint
+msgid "Names of new files, folders and settings while a setup runs"
+msgstr "Nama file, folder, dan pengaturan baru selama setup berjalan"
+
+#: app/ui/automatic.slint
+msgid "Which program made them, and when"
+msgstr "Program mana yang membuatnya, dan kapan"
+
+#: app/ui/automatic.slint
+msgid "What a new app makes when it is first opened"
+msgstr "Yang dibuat aplikasi baru saat pertama kali dibuka"
+
+#: app/ui/automatic.slint
+msgid "Never"
+msgstr "Tidak pernah dicatat"
+
+#: app/ui/automatic.slint
+msgid "What is in your files, or what you type"
+msgstr "Isi file atau apa yang Anda ketik"
+
+#: app/ui/automatic.slint
+msgid "Which programs you open day to day"
+msgstr "Program yang Anda buka sehari-hari"
+
+#: app/ui/automatic.slint
+msgid "Anything sent over the internet"
+msgstr "Apa pun yang dikirim lewat internet"
+
+#: app/ui/automatic.slint
+msgid "To notice a setup, the service sees the names of programs as they start. It keeps no list of them. Recordings stay on this PC, where other people who use it can't read yours. Administrators can."
+msgstr "Untuk mengenali setup, layanan ini melihat nama program saat dijalankan, tapi tidak menyimpan daftarnya. Rekaman tetap di PC ini. Orang lain yang memakai PC ini tidak bisa membaca rekaman Anda, kecuali administrator."
+
+#: app/ui/automatic.slint
+msgid "Automatic recording needs the installed version"
+msgstr "Rekam otomatis butuh versi yang diinstal"
+
+#: app/ui/automatic.slint
+msgid "Automatic recording has stopped"
+msgstr "Rekam otomatis berhenti"
+
+#: app/ui/automatic.slint
+msgid "Recording {0}"
+msgstr "Merekam {0}"
+
+#: app/ui/automatic.slint
+msgid "Recording new apps automatically"
+msgstr "Aplikasi baru direkam otomatis"
+
+#: app/ui/automatic.slint
+msgid "Its service has to run from a folder that only administrators can change."
+msgstr "Layanannya harus berjalan dari folder yang hanya bisa diubah administrator."
+
+#: app/ui/automatic.slint
+msgid "Started at {0}. It is saved when the setup has finished."
+msgstr "Dimulai pukul {0}. Rekaman disimpan setelah setup selesai."
+
+#: app/ui/automatic.slint
+msgid "Residue needs administrator permission to change this."
+msgstr "Residue butuh izin administrator untuk mengubah ini."
+
+#: app/ui/automatic.slint
+msgid "Also when Residue is closed."
+msgstr "Juga saat Residue ditutup."
+
+#: app/ui/automatic.slint
+msgid "Off. Residue records only what you start yourself."
+msgstr "Mati. Residue hanya merekam yang Anda mulai sendiri."
+
+#: app/ui/automatic.slint
+msgid "Open download page"
+msgstr "Buka halaman unduhan"
+
+#: app/ui/automatic.slint
+msgid "Turn on again"
+msgstr "Nyalakan lagi"
+
+#: app/ui/automatic.slint
+msgid "Turning on…"
+msgstr "Menyalakan…"
 
 #: app/ui/life.slint
 msgid "Finishing one item"
@@ -501,6 +634,7 @@ msgid "Scan again"
 msgstr "Pindai lagi"
 
 #: app/ui/life.slint
+#: app/ui/setup.slint
 msgid "Back"
 msgstr "Kembali"
 
@@ -516,6 +650,11 @@ msgstr "Sudah tidak terinstal"
 #: app/ui/record.slint
 msgid "Can't tell"
 msgstr "Tidak diketahui"
+
+#: app/ui/record.slint
+#: app/src/about.rs
+msgid "New"
+msgstr "Baru"
 
 #: app/ui/record.slint
 msgid "View items"
@@ -763,11 +902,6 @@ msgid "Skipped"
 msgstr "Dilewati"
 
 #: app/ui/removal.slint
-#: app/src/setup.rs
-msgid "Stopping…"
-msgstr "Menghentikan…"
-
-#: app/ui/removal.slint
 msgid "Stop"
 msgstr "Hentikan"
 
@@ -778,6 +912,11 @@ msgstr "Lihat Karantina"
 #: app/ui/removal.slint
 msgid "Undo"
 msgstr "Urungkan"
+
+#: app/ui/removal.slint
+#: app/src/removal/closing.rs
+msgid "Restoring…"
+msgstr "Mengembalikan…"
 
 #: app/ui/removal.slint
 msgid "Storage settings"
@@ -796,6 +935,16 @@ msgid "Hold to delete permanently"
 msgstr "Tahan untuk hapus permanen"
 
 #: app/ui/removal.slint
+#: app/src/removal/closing.rs
+msgid "Deleting…"
+msgstr "Menghapus…"
+
+#: app/ui/removal.slint
+#: app/src/removal/closing.rs
+msgid "Copying…"
+msgstr "Menyalin…"
+
+#: app/ui/removal.slint
 #: app/src/removal/selection.rs
 msgid "Restore"
 msgstr "Kembalikan"
@@ -807,6 +956,11 @@ msgstr "Windows akan meminta izin administrator."
 #: app/ui/setup.slint
 msgid "Install {0}"
 msgstr "Instal {0}"
+
+#: app/ui/setup.slint
+#: app/src/about.rs
+msgid "Version {0}"
+msgstr "Versi {0}"
 
 #: app/ui/setup.slint
 msgid "Installs to"
@@ -827,6 +981,10 @@ msgstr "Perlu ruang"
 #: app/ui/setup.slint
 msgid "Free space"
 msgstr "Ruang kosong"
+
+#: app/ui/setup.slint
+msgid "A small Windows service writes down what setups add, so the apps can be removed completely later. It removes nothing and never uses the internet. You can switch it off in Settings."
+msgstr "Layanan Windows kecil mencatat apa saja yang ditambahkan setup, supaya aplikasinya nanti bisa dihapus sampai bersih. Layanan ini tidak menghapus apa pun dan tidak memakai internet. Bisa dimatikan di Pengaturan."
 
 #: app/ui/setup.slint
 msgid "Add a desktop shortcut"
@@ -853,10 +1011,23 @@ msgid "Uninstalling {0}"
 msgstr "Menguninstal {0}"
 
 #: app/ui/setup.slint
+msgid "This can't be cancelled now, so that nothing is left half done."
+msgstr "Tahap ini tidak bisa dibatalkan, supaya tidak ada yang tertinggal setengah jadi."
+
+#: app/ui/setup.slint
+msgid "Removing…"
+msgstr "Menghapus…"
+
+#: app/ui/setup.slint
+msgid "Finishing…"
+msgstr "Menyelesaikan…"
+
+#: app/ui/setup.slint
 msgid "{0} is updated"
 msgstr "{0} sudah diperbarui"
 
 #: app/ui/setup.slint
+#: scan/src/unclaimed/alive/who.rs
 #: scan/src/unclaimed/alive.rs
 msgid "{0} is installed"
 msgstr "{0} sudah terinstal"
@@ -917,6 +1088,10 @@ msgstr "Tidak ada yang berubah di PC ini."
 #: app/ui/setup.slint
 msgid "Remove {0}?"
 msgstr "Hapus {0}?"
+
+#: app/ui/setup.slint
+msgid "This removes the app, its recording service and everything it keeps on this PC: scan reports, recordings, remembered folders and its registry entries."
+msgstr "Ini menghapus aplikasi, layanan rekamnya, dan semua yang disimpannya di PC ini: laporan pemindaian, rekaman, folder yang diingat, dan entri registry-nya."
 
 #: app/ui/setup.slint
 msgid "This deletes only this program file. Residue is also installed on this PC, so Quarantine, recordings and settings stay for that one."
@@ -994,10 +1169,6 @@ msgstr "Uninstal {0}"
 #: app/ui/setup.slint
 msgid "{0} Setup"
 msgstr "Setup {0}"
-
-#: app/src/about.rs
-msgid "New"
-msgstr "Baru"
 
 #: app/src/about.rs
 msgid "Changed"
@@ -1226,6 +1397,14 @@ msgstr "Anda masih bisa meninjau apa yang dimiliki {0} di PC ini."
 msgid "{0} was uninstalled. You can still review what it left."
 msgstr "{0} sudah di-uninstal. Anda masih bisa meninjau sisanya."
 
+#: app/src/automatic.rs
+msgid "The service is running. New apps are recorded."
+msgstr "Layanan berjalan. Aplikasi baru akan direkam."
+
+#: app/src/automatic.rs
+msgid "The service was removed. Your recordings stay."
+msgstr "Layanan sudah dihapus. Rekaman Anda tetap ada."
+
 #. translate {0}
 #: app/src/desk.rs
 #: app/src/results.rs
@@ -1241,12 +1420,12 @@ msgid "This settings key can only be viewed."
 msgstr "Kunci pengaturan ini hanya bisa dilihat."
 
 #: app/src/desk.rs
-#: quarantine/src/store.rs
+#: quarantine/src/store/records.rs
 msgid "Made by a newer version of Residue. Update Residue to restore it."
 msgstr "Dibuat oleh versi Residue yang lebih baru. Perbarui Residue untuk mengembalikannya."
 
 #: app/src/desk.rs
-#: quarantine/src/store.rs
+#: quarantine/src/store/records.rs
 msgid "The record was changed outside Residue."
 msgstr "Catatannya diubah di luar Residue."
 
@@ -1256,6 +1435,19 @@ msgstr "Catatannya diubah di luar Residue."
 #: removal/src/engine.rs
 msgid "Stopped before this item."
 msgstr "Berhenti sebelum item ini."
+
+#: app/src/fold.rs
+msgid "{n} file extension"
+msgid_plural "{n} file extensions"
+msgstr[0] "{n} ekstensi file"
+
+#: app/src/fold.rs
+msgid "Only {0} opened these files"
+msgstr "Hanya dibuka oleh {0}"
+
+#: app/src/fold.rs
+msgid "No other app opens these files, and Windows doesn't know them by itself. Your files with these extensions stay where they are."
+msgstr "Tidak ada aplikasi lain yang membuka file seperti ini, dan Windows sendiri tidak mengenalinya. File Anda dengan ekstensi ini tetap di tempatnya."
 
 #: app/src/life.rs
 msgid "Something went wrong inside Residue. A report was saved on this PC only."
@@ -1300,6 +1492,16 @@ msgid "Adding Residue to the Start menu…"
 msgstr "Menambahkan Residue ke menu Start…"
 
 #: app/src/own.rs
+#: winops/src/own.rs
+msgid "Starting the recorder…"
+msgstr "Menjalankan perekam…"
+
+#: app/src/own.rs
+#: winops/src/recorder.rs
+msgid "The recorder doesn't start."
+msgstr "Perekam tidak mau berjalan."
+
+#: app/src/own.rs
 #: removal/src/own.rs
 #: winops/src/own.rs
 msgid "Closing Residue…"
@@ -1319,6 +1521,10 @@ msgstr "Mengunduh versi baru…"
 msgid "{n} recording"
 msgid_plural "{n} recordings"
 msgstr[0] "{n} rekaman"
+
+#: app/src/recording.rs
+msgid "Recorded automatically {0}"
+msgstr "Direkam otomatis {0}"
 
 #: app/src/recording.rs
 msgid "Recorded {0}"
@@ -1436,6 +1642,14 @@ msgid "Couldn't delete the recording."
 msgstr "Rekaman tidak bisa dihapus."
 
 #: app/src/removal/closing.rs
+msgid "Moving…"
+msgstr "Memindahkan…"
+
+#: app/src/removal/closing.rs
+msgid "Saving…"
+msgstr "Menyimpan…"
+
+#: app/src/removal/closing.rs
 msgid "{0} of {1} items moved"
 msgstr "{0} dari {1} item dipindahkan"
 
@@ -1470,6 +1684,14 @@ msgstr "Residue tertutup sendiri setelah item ini kembali ke tempatnya. {0} item
 #: app/src/removal/closing.rs
 msgid "Residue closes by itself when these items are deleted. That can take a moment."
 msgstr "Residue tertutup sendiri setelah item ini terhapus. Ini bisa memakan waktu sebentar."
+
+#: app/src/removal/closing.rs
+msgid "Residue closes by itself when the copy is saved. That can take a moment."
+msgstr "Residue tertutup sendiri setelah salinannya tersimpan. Ini bisa memakan waktu sebentar."
+
+#: app/src/removal/closing.rs
+msgid "Residue closes by itself in a moment."
+msgstr "Residue tertutup sendiri sebentar lagi."
 
 #: app/src/removal/closing.rs
 msgid "Keep moving"
@@ -1548,10 +1770,6 @@ msgstr "Ini tidak bisa disimpan."
 #: app/src/removal/mod.rs
 msgid "{0} is ignored and won't appear in later scans."
 msgstr "{0} diabaikan dan tidak muncul di pemindaian berikutnya."
-
-#: app/src/removal/mod.rs
-msgid "Deleting…"
-msgstr "Menghapus…"
 
 #: app/src/removal/mod.rs
 msgid "Couldn't delete everything."
@@ -1696,10 +1914,6 @@ msgid "What isn't back in its place is still in Quarantine."
 msgstr "Yang belum kembali ke tempatnya masih ada di Karantina."
 
 #: app/src/removal/quarantine.rs
-msgid "Restoring…"
-msgstr "Mengembalikan…"
-
-#: app/src/removal/quarantine.rs
 msgid "{0} was restored to its original location."
 msgstr "{0} sudah kembali ke tempat asalnya."
 
@@ -1716,8 +1930,8 @@ msgid "Finishing an earlier deletion…"
 msgstr "Menyelesaikan penghapusan sebelumnya…"
 
 #: app/src/removal/quarantine.rs
-msgid "Saving a copy…"
-msgstr "Menyimpan salinan…"
+msgid "Choose where to save the copy"
+msgstr "Pilih tempat menyimpan salinan"
 
 #: app/src/removal/quarantine.rs
 msgid "There were no files to copy."
@@ -1995,6 +2209,14 @@ msgid "Report saved to {0}"
 msgstr "Laporan disimpan di {0}"
 
 #: app/src/setup.rs
+msgid "New apps aren't recorded yet."
+msgstr "Aplikasi baru belum direkam."
+
+#: app/src/setup.rs
+msgid "You can try again in Residue's Settings."
+msgstr "Anda bisa mencobanya lagi di Pengaturan Residue."
+
+#: app/src/setup.rs
 msgid "Your recordings and settings are still here. The program file goes when you close this window."
 msgstr "Rekaman dan pengaturan Anda masih ada. File programnya terhapus saat jendela ini ditutup."
 
@@ -2003,8 +2225,16 @@ msgid "The last file goes when you close this window."
 msgstr "File terakhir terhapus saat jendela ini ditutup."
 
 #: app/src/setup.rs
+msgid "Files that you saved in {0} are still there."
+msgstr "File yang Anda simpan di {0} tetap ada."
+
+#: app/src/setup.rs
 msgid "Residue is also installed in {0}, but that drive isn't connected. Setup installs a new copy here and can't remove that one."
 msgstr "Residue juga terinstal di {0}, tetapi drive itu tidak tersambung. Setup menginstal salinan baru di sini dan tidak bisa menghapus yang di sana."
+
+#: app/src/setup.rs
+msgid "Choose where to install Residue"
+msgstr "Pilih tempat menginstal Residue"
 
 #: app/src/tape.rs
 #: scan/src/apps/record.rs
@@ -2059,10 +2289,6 @@ msgstr "Pilih file setup"
 #: app/src/win.rs
 msgid "Setup files (*.exe, *.msi)"
 msgstr "File setup (*.exe, *.msi)"
-
-#: app/src/win.rs
-msgid "Choose where to install Residue"
-msgstr "Pilih tempat menginstal Residue"
 
 #: core/src/caches.rs
 msgid "Downloaded packages. npm downloads them again when a project needs them."
@@ -2170,6 +2396,13 @@ msgid "Folder name \"{0}\" is never removed"
 msgstr "Folder bernama \"{0}\" tidak pernah dihapus"
 
 #: core/src/protect.rs
+#: scan/src/proofs.rs
+#: quarantine/src/allow.rs
+#: record/src/baseline.rs
+msgid "services"
+msgstr "layanan"
+
+#: core/src/protect.rs
 msgid "Outside the SOFTWARE key"
 msgstr "Di luar kunci SOFTWARE"
 
@@ -2229,6 +2462,22 @@ msgstr "Windows menyimpan data aplikasi ini di dalamnya"
 msgid "Part of {0}, which is installed"
 msgstr "Bagian dari {0}, yang masih terinstal"
 
+#: scan/src/apps/sharing.rs
+msgid "It is in the folder of {0}, which is installed"
+msgstr "Ada di dalam folder {0}, yang masih terinstal"
+
+#: scan/src/apps/sharing.rs
+msgid "a component that is registered in it"
+msgstr "komponen yang terdaftar di dalamnya"
+
+#: scan/src/apps/sharing.rs
+msgid "an app that shares files in it"
+msgstr "aplikasi yang berbagi file di dalamnya"
+
+#: scan/src/apps/sharing.rs
+msgid "{0} is installed too. It has the same maker, and apps share this folder"
+msgstr "{0} juga terinstal. Pembuatnya sama, dan folder ini dipakai bersama"
+
 #. translate {0}
 #: scan/src/apps/sharing.rs
 msgid "{0}, which has the same maker"
@@ -2252,6 +2501,82 @@ msgstr "Mungkin dipakai {0}"
 #: scan/src/apps/sharing.rs
 msgid "Used by {0}"
 msgstr "Dipakai {0}"
+
+#: scan/src/apps/traces.rs
+msgid "Windows keeps it, and nothing in it names the app's folder"
+msgstr "Ini milik Windows, dan isinya tidak menyebut folder aplikasinya"
+
+#: scan/src/apps/traces.rs
+msgid "Names {0}, which belongs to the app"
+msgstr "Menyebut {0}, bagian dari aplikasinya"
+
+#: scan/src/apps/traces.rs
+msgid "Only {0} opens it, a file type of the app"
+msgstr "Hanya dibuka oleh {0}, jenis file dari aplikasinya"
+
+#: scan/src/apps/traces.rs
+msgid "Is named after {0}, a program of the app"
+msgstr "Dinamai menurut {0}, program dari aplikasinya"
+
+#: scan/src/apps/traces.rs
+msgid "Points to {0}, the settings of the app"
+msgstr "Menunjuk ke {0}, pengaturan aplikasinya"
+
+#: scan/src/apps/traces.rs
+msgid "It doesn't name only the app's folder any more"
+msgstr "Isinya sekarang bukan hanya menyebut folder aplikasi ini"
+
+#: scan/src/apps/traces.rs
+msgid "Another program on this PC is called {0} too"
+msgstr "Ada program lain di PC ini yang juga bernama {0}"
+
+#: scan/src/apps/traces.rs
+msgid "Compatibility settings of {0}."
+msgstr "Pengaturan kompatibilitas {0}."
+
+#: scan/src/apps/traces.rs
+msgid "The name that Windows shows for {0}."
+msgstr "Nama yang ditampilkan Windows untuk {0}."
+
+#: scan/src/apps/traces.rs
+msgid "Lets {0} write to the Windows event log."
+msgstr "Supaya {0} bisa mencatat di log peristiwa Windows."
+
+#: scan/src/apps/traces.rs
+msgid "Where Windows keeps crash reports of {0}."
+msgstr "Tempat Windows menyimpan laporan crash {0}."
+
+#: scan/src/apps/traces.rs
+msgid "Settings that Windows made to trace the network use of {0}."
+msgstr "Pengaturan yang dibuat Windows untuk melacak pemakaian jaringan {0}."
+
+#: scan/src/apps/traces.rs
+msgid "File extension that only {0} opened."
+msgstr "Ekstensi file yang hanya dibuka oleh {0}."
+
+#: scan/src/apps/traces.rs
+msgid "Lists {0} as a choice in Default apps."
+msgstr "Mencantumkan {0} sebagai pilihan di Aplikasi default."
+
+#: scan/src/apps/traces.rs
+msgid "Settings of {0} for all users. Keep them if you plan to reinstall the app."
+msgstr "Pengaturan {0} untuk semua pengguna. Simpan kalau aplikasinya mau diinstal lagi."
+
+#: scan/src/apps/traces.rs
+msgid "Crash report of {0}."
+msgstr "Laporan crash {0}."
+
+#: scan/src/apps/traces.rs
+msgid "\"Open with\" option for {0}."
+msgstr "Pilihan \"Buka dengan\" untuk {0}."
+
+#: scan/src/apps/traces.rs
+msgid "Firewall rule for {0}. It has no use unless you install the app again."
+msgstr "Aturan firewall untuk {0}. Tidak berguna, kecuali aplikasinya diinstal lagi."
+
+#: scan/src/apps/traces.rs
+msgid "Counts which apps use a file of {0}."
+msgstr "Hitungan aplikasi yang memakai file {0}."
 
 #: scan/src/apps.rs
 msgid "Other apps may need this shared part."
@@ -2392,6 +2717,27 @@ msgid "A sound in the Windows folder; left to Windows"
 msgstr "Suara di folder Windows; diserahkan ke Windows"
 
 #: scan/src/links.rs
+msgid "Compatibility settings for a program that no longer exists."
+msgstr "Pengaturan kompatibilitas untuk program yang sudah tidak ada."
+
+#: scan/src/links.rs
+msgid "Lets a program that no longer exists write to the Windows event log."
+msgstr "Supaya program yang sudah tidak ada bisa mencatat di log peristiwa Windows."
+
+#: scan/src/links.rs
+msgid "Is about {0}, which no longer exists"
+msgstr "Tentang {0}, yang sudah tidak ada"
+
+#: scan/src/links.rs
+#: scan/src/proofs.rs
+msgid "Points to {0}, which no longer exists"
+msgstr "Mengarah ke {0}, yang sudah tidak ada"
+
+#: scan/src/links.rs
+msgid "Listed for Default apps, but its settings no longer exist."
+msgstr "Tercantum di Aplikasi default, padahal pengaturannya sudah tidak ada."
+
+#: scan/src/links.rs
 msgid "Blocks {0}, which no longer exists"
 msgstr "Memblokir {0}, yang sudah tidak ada"
 
@@ -2444,11 +2790,6 @@ msgid "Listed in Installed apps, but the app is no longer on this PC."
 msgstr "Tercantum di Aplikasi terinstal, tetapi aplikasinya sudah tidak ada di PC ini."
 
 #: scan/src/proofs.rs
-#: record/src/baseline.rs
-msgid "services"
-msgstr "layanan"
-
-#: scan/src/proofs.rs
 msgid "The program {0} no longer exists"
 msgstr "Program {0} sudah tidak ada"
 
@@ -2480,10 +2821,6 @@ msgstr "Pintasan menu Start ke program yang sudah tidak ada."
 #: scan/src/proofs.rs
 msgid "Scheduled task for a program that no longer exists. It fails each time it runs."
 msgstr "Tugas terjadwal untuk program yang sudah tidak ada. Selalu gagal setiap kali dijalankan."
-
-#: scan/src/proofs.rs
-msgid "Points to {0}, which no longer exists"
-msgstr "Mengarah ke {0}, yang sudah tidak ada"
 
 #: scan/src/proofs.rs
 msgid "Tells Windows where to find a program that no longer exists."
@@ -2564,6 +2901,10 @@ msgid "{0} was installed in this folder. It holds files that may be your own."
 msgstr "{0} dulu terinstal di folder ini. Di dalamnya ada file yang mungkin milik Anda."
 
 #: scan/src/review.rs
+msgid "Temporary files of {0}."
+msgstr "File sementara {0}."
+
+#: scan/src/review.rs
 msgid "Settings and data of {0}. Keep it if you plan to reinstall the app."
 msgstr "Pengaturan dan data {0}. Simpan kalau Anda berencana menginstalnya lagi."
 
@@ -2600,12 +2941,52 @@ msgid "Still here after {0} was uninstalled"
 msgstr "Masih ada setelah {0} di-uninstal"
 
 #: scan/src/review.rs
+msgid "Points to the folder of {0}"
+msgstr "Menunjuk ke folder {0}"
+
+#: scan/src/review.rs
+msgid "Names {0}, where {1} was"
+msgstr "Menyebut {0}, tempat {1} dulu berada"
+
+#: scan/src/review.rs
+msgid "Settings and data of {0}, which another app may use too. Keep it if you aren't sure."
+msgstr "Pengaturan dan data {0}, yang mungkin dipakai aplikasi lain juga. Simpan saja kalau tidak yakin."
+
+#: scan/src/review.rs
 msgid "Its name begins with that of the app or one of its programs"
 msgstr "Namanya diawali nama aplikasi atau salah satu programnya"
 
 #: scan/src/review.rs
 msgid "It has a longer name than {0}, so it may belong to another app."
 msgstr "Namanya lebih panjang dari {0}, jadi mungkin milik aplikasi lain."
+
+#: scan/src/review.rs
+msgid "Only its name says whose it is, so it can only be viewed."
+msgstr "Hanya namanya yang menunjukkan ini milik siapa, jadi hanya bisa dilihat."
+
+#: scan/src/summary.rs
+msgid "Compatibility settings"
+msgstr "Pengaturan kompatibilitas"
+
+#: scan/src/summary.rs
+msgid "Program name"
+msgstr "Nama program"
+
+#: scan/src/summary.rs
+msgid "Event log source"
+msgstr "Sumber log peristiwa"
+
+#: scan/src/summary.rs
+msgid "File extension"
+msgstr "Ekstensi file"
+
+#: scan/src/summary.rs
+msgid "Default apps entry"
+msgstr "Entri aplikasi default"
+
+#: scan/src/summary.rs
+msgid "Windows settings"
+msgstr "Pengaturan Windows"
 
 #: scan/src/summary.rs
 msgid "Folder"
@@ -2676,9 +3057,23 @@ msgid "Registry settings"
 msgstr "Pengaturan registry"
 
 #. translate {0}
+#: scan/src/unclaimed/alive/who.rs
 #: scan/src/unclaimed/alive.rs
 msgid "There is {0}"
 msgstr "Ada {0}"
+
+#: scan/src/unclaimed/alive/who.rs
+msgid "{0} is installed too. It has a similar name and the same maker, so it may use this as well"
+msgstr "{0} juga terinstal. Namanya mirip dan pembuatnya sama, jadi mungkin ikut memakai ini"
+
+#: scan/src/unclaimed/alive/who.rs
+msgid "{0} is installed too. It has a similar name, so it may use this as well"
+msgstr "{0} juga terinstal. Namanya mirip, jadi mungkin ikut memakai ini"
+
+#. translate {0}
+#: scan/src/unclaimed/alive/who.rs
+msgid "There is also {0}. It has a similar name, so it may use this as well"
+msgstr "Ada juga {0}. Namanya mirip, jadi mungkin ikut memakai ini"
 
 #: scan/src/unclaimed/alive.rs
 msgid "{0} is in Downloads"
@@ -2904,12 +3299,12 @@ msgid "The drive is full."
 msgstr "Drive penuh."
 
 #: quarantine/src/recheck.rs
-msgid "The new scan no longer lists it, so an app may use it again."
-msgstr "Tidak muncul lagi di pemindaian baru, jadi mungkin sudah dipakai aplikasi lagi."
+msgid "Residue is less sure now that nothing uses it. Scan again to see why."
+msgstr "Sekarang Residue kurang yakin item ini tidak dipakai lagi. Pindai lagi untuk melihat alasannya."
 
 #: quarantine/src/recheck.rs
-msgid "The evidence is weaker than before. Scan again."
-msgstr "Buktinya lebih lemah dari sebelumnya. Pindai lagi."
+msgid "The new scan no longer lists it, so an app may use it again."
+msgstr "Tidak muncul lagi di pemindaian baru, jadi mungkin sudah dipakai aplikasi lagi."
 
 #: quarantine/src/recheck.rs
 msgid "It no longer looks like a cache. Scan again."
@@ -2931,40 +3326,41 @@ msgid "It changed since the scan. Scan again."
 msgstr "Item ini berubah sejak pemindaian. Pindai lagi."
 
 #. translate {0}
-#: quarantine/src/store.rs
+#: quarantine/src/store/found.rs
 msgid "Some files could not be deleted. {0}"
 msgstr "Beberapa file tidak bisa dihapus. {0}"
 
-#: quarantine/src/store.rs
+#: quarantine/src/store/found.rs
 msgid "Not changed: the removal was interrupted."
 msgstr "Tidak berubah: penghapusannya terputus."
 
+#: quarantine/src/store/records.rs
 #: quarantine/src/store.rs
 msgid "Not a quarantine entry."
 msgstr "Bukan entri Karantina."
 
-#: quarantine/src/store.rs
+#: quarantine/src/store/records.rs
 msgid "The record is damaged."
 msgstr "Catatannya rusak."
 
-#: quarantine/src/store.rs
+#: quarantine/src/store/records.rs
 msgid "The record does not belong here."
 msgstr "Catatan ini bukan milik tempat ini."
 
-#: quarantine/src/store.rs
+#: quarantine/src/store/records.rs
 msgid "The saved copy was changed outside Residue."
 msgstr "Salinannya diubah di luar Residue."
 
-#: quarantine/src/store.rs
+#: quarantine/src/store/records.rs
 msgid "The saved copy is damaged."
 msgstr "Salinannya rusak."
 
-#: quarantine/src/store.rs
+#: quarantine/src/store/records.rs
 #: winops/src/lib.rs
 msgid "The saved copy does not match the item."
 msgstr "Salinannya tidak cocok dengan item ini."
 
-#: quarantine/src/store.rs
+#: quarantine/src/store/records.rs
 msgid "Could not make a new quarantine folder."
 msgstr "Folder Karantina baru tidak bisa dibuat."
 
@@ -2997,6 +3393,10 @@ msgstr "Ini milik Karantina yang satunya."
 #: removal/src/engine.rs
 msgid "the removal"
 msgstr "proses penghapusan"
+
+#: removal/src/engine.rs
+msgid "This folder belongs to Residue. Choose another one, such as Documents."
+msgstr "Folder ini milik Residue. Pilih folder lain, misalnya Documents."
 
 #: removal/src/engine.rs
 #: removal/src/uninstall.rs
@@ -3043,6 +3443,10 @@ msgstr "Karantina berisi item dari versi Residue yang lebih baru. Instal versi i
 #: removal/src/own.rs
 msgid "The setup file was changed. Download it again."
 msgstr "File setup-nya berubah. Unduh lagi."
+
+#: removal/src/own.rs
+msgid "Only an installed Residue can record apps on its own."
+msgstr "Hanya Residue yang diinstal yang bisa merekam aplikasi secara otomatis."
 
 #: removal/src/own.rs
 msgid "A newer version of Residue ({0}) is already installed. To go back to {1}, uninstall that one first."
@@ -3214,6 +3618,10 @@ msgid "The installer renamed it from something that may be older"
 msgstr "Installer mengganti namanya dari sesuatu yang mungkin lebih lama"
 
 #: record/src/recording.rs
+msgid "The installer created a setting with this name, but Residue couldn't see whether it was this one"
+msgstr "Program instalasi membuat pengaturan dengan nama ini, tapi Residue tidak bisa memastikan apakah ini yang dimaksud"
+
+#: record/src/recording.rs
 msgid "{0} was installed in it on {1}"
 msgstr "{0} diinstal di dalamnya pada {1}"
 
@@ -3252,6 +3660,14 @@ msgstr "PC di-restart sebelum rekaman selesai"
 #: record/src/recording.rs
 msgid "Residue was closed before the recording was finished"
 msgstr "Residue ditutup sebelum rekaman selesai"
+
+#: record/src/recording.rs
+msgid "The recorder was stopped for a while in the middle"
+msgstr "Perekam sempat berhenti di tengah jalan"
+
+#: record/src/recording.rs
+msgid "The setup stayed open for hours, so the end wasn't recorded"
+msgstr "Setup terbuka berjam-jam, jadi bagian akhirnya tidak terekam"
 
 #: record/src/recording.rs
 msgid "Too much happened at once, so some changes were missed"
@@ -3465,6 +3881,18 @@ msgstr "Proses administrator tidak berjalan."
 #: winops/src/pipe.rs
 msgid "Another program answered."
 msgstr "Yang menjawab program lain."
+
+#: winops/src/recorder/service.rs
+msgid "The recorder doesn't stop. Restart Windows, then try again."
+msgstr "Perekam tidak mau berhenti. Restart Windows, lalu coba lagi."
+
+#: winops/src/recorder.rs
+msgid "The recorder is missing. Install Residue again."
+msgstr "File perekam hilang. Instal ulang Residue."
+
+#: winops/src/recorder.rs
+msgid "The recorder can't listen. {0}"
+msgstr "Perekam tidak bisa memantau. {0}"
 
 #: winops/src/regops.rs
 msgid "Not a key an app would own."

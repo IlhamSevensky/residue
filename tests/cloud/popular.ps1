@@ -2,7 +2,7 @@
 # once, uninstall it with Residue, and compare what is really left with what Residue
 # shows. The main question is whether Residue ever claims something wrong.
 # See docs/cloud-tests.md. Never run this on a PC you care about.
-param([Parameter(Mandatory)][string]$App, [string]$Dist = 'dist', [string]$Out = 'cloud-out')
+param([Parameter(Mandatory)][string]$App, [string]$Dist = 'dist', [string]$Out = 'cloud-out', [switch]$Automatic)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'This test installs and removes apps. It only runs on a GitHub runner.' }
 $here = $PSScriptRoot
@@ -14,7 +14,7 @@ $cli = (Resolve-Path "$Dist\residue-cli-staging.exe").Path
 $data = "$env:LOCALAPPDATA\Residue Staging"
 $a = (Get-Content "$here\popular.json" -Raw | ConvertFrom-Json).apps | Where-Object id -eq $App
 if (!$a) { throw "no app '$App' in popular.json" }
-$row = [ordered]@{ id = $a.id; name = $a.name; residue = "$(& $cli --version)"; version = ''; type = ''; recorded = $null; asked = 0; result = 'not run'; left = @(); shown = @(); missed = @(); held = @(); wrong = @(); restored = $null; notes = @() }
+$row = [ordered]@{ id = $a.id; name = $a.name; residue = "$(& $cli --version)"; version = ''; type = ''; recorded = $null; automatic = ''; asked = 0; result = 'not run'; left = @(); shown = @(); missed = @(); held = @(); wrong = @(); restored = $null; notes = @() }
 
 function Mine($text) { $text -match $a.match }
 # Listed as something that is or may be a leftover, also when it can only be viewed.
@@ -61,6 +61,51 @@ function Run-Residue($arguments, $log, $seconds, [switch]$answer) {
   $p.WaitForExit()
   $p.ExitCode
 }
+# ---- The service that records on its own ---------------------------------------
+$notes = "$env:ProgramData\Residue Staging\recorder"
+function Read-Notes { @(Get-ChildItem $notes -ErrorAction SilentlyContinue | Where-Object Name -match '^[0-9a-f]{16}\.json$' | ForEach-Object { Get-Content $_.FullName -Raw | ConvertFrom-Json -Depth 30 }) }
+function Install-Recorder {
+  $said = "$Out\setup.txt"
+  $p = Start-Process "$Dist\Residue-Staging-Setup.exe" '--quiet', '--record-apps', '--result', "`"$said`"" -PassThru -Wait
+  Check 'Residue is installed and its service listens' ($p.ExitCode -eq 0 -and (Get-Service ResidueStagingRecorder).Status -eq 'Running') "$(Get-Content $said -Raw -ErrorAction SilentlyContinue)"
+}
+# Until every installation it follows has ended.
+function Wait-Notes($seconds = 300) {
+  Start-Sleep 5
+  for ($i = 0; $i -lt $seconds / 3 -and @(Read-Notes | Where-Object stage -ne 'done').Count; $i++) { Start-Sleep 3 }
+}
+function Compare-Automatic {
+  Wait-Notes
+  $found = @(Read-Notes)
+  $row.notes += "the service wrote $($found.Count) notes: $(($found | ForEach-Object { "$($_.kind) by $(Split-Path $_.setup -Leaf), $($_.stage), heard after $($_.heard_from - $_.started) ms, $([int](($_.finished - $_.started) / 1000)) s, lost $($_.lost)$($_.gaps.Count ? ", $($_.gaps)" : '')" }) -join '; ')"
+  Copy-Item $notes "$Out\notes" -Recurse -ErrorAction SilentlyContinue
+  $p = Get-CimInstance Win32_Process -Filter "Name='residue-recorder-staging.exe'"
+  if ($p) { $row.notes += "the service uses $([math]::Round($p.PrivatePageCount / 1MB, 1)) MB and used $([math]::Round(($p.KernelModeTime + $p.UserModeTime) / 1e7, 1)) s of the processor" }
+  $byHand = $rec
+  if ($byHand) { $byHand | ConvertTo-Json -Depth 20 | Set-Content "$Out\record-by-hand.json"; & $cli forget $main.identity.id | Out-Null }
+  & $cli recordings *> "$Out\recordings.txt"
+  $all = @(Get-ChildItem "$data\apps\*.json" -ErrorAction SilentlyContinue | ForEach-Object { Read-Report $_.FullName } | Where-Object { @($_.installs).automatic -contains $true })
+  $all | ConvertTo-Json -Depth 20 | Set-Content "$Out\records-automatic.json"
+  $auto = @($all | Where-Object { $_.app.id -eq $main.identity.id })[0]
+  Check 'It was recorded without anyone asking' ([bool]$auto) (($all | ForEach-Object { "$($_.app.name): $(@($_.items).Count) items" }) -join '; ')
+  if (!$auto) { $row.automatic = 'none'; return }
+  $old = @($auto.items | Where-Object { Is-In $snap0 $_.target })
+  Check 'Nothing on the automatic record was there before' (!$old.Count) (($old | ForEach-Object { Show-Target $_.target }) -join '; ')
+  $has = @($auto.items | ForEach-Object { Show-Target $_.target })
+  $within = { param($t, $list) $list | Where-Object { $t -eq $_ -or $t.StartsWith("$_\", 'OrdinalIgnoreCase') } }
+  $row.automatic = "$($has.Count)"
+  if ($byHand) {
+    $hand = @($byHand.items | ForEach-Object { Show-Target $_.target })
+    $less = @($hand | Where-Object { !(& $within $_ $has) })
+    $more = @($has | Where-Object { !(& $within $_ $hand) })
+    $row.automatic = "$($has.Count) of $($hand.Count), $($less.Count) missing"
+    $unsure = @($auto.unconfirmed | Where-Object { $_ } | ForEach-Object { Show-Target $_.target })
+    Check 'It holds everything that the recording by hand holds' (!$less.Count) (($less | ForEach-Object { "$_$($_ -in $unsure ? ' (not confirmed)' : '')" }) -join '; ')
+    if ($more.Count) { $row.notes += "only on the automatic record, which also saw the first start: $($more -join '; ')" }
+  }
+  $why = @($auto.not_read | Where-Object { $_ })
+  if ($why.Count) { $row.notes += "the automatic record says: $($why -join '; ')" }
+}
 function Close-App {
   Get-Process | Where-Object { $_.Path -and (Mine $_.Path) -and $_.Path -notlike "$tmp*" -and $_.Path -ne $setup.file } | Stop-Process -Force -ErrorAction SilentlyContinue
   Start-Sleep 2
@@ -100,6 +145,7 @@ try {
   if ($setup.file -match '\.(exe|msi)$') { $setup.file = (Move-Item $setup.file "$env:USERPROFILE\Downloads" -PassThru).FullName }
   $row.version = $setup.version; $row.type = $setup.type
   Write-Host "Setup: $(Split-Path $setup.file -Leaf), $($setup.type), $($setup.version), arguments '$($setup.args)'"
+  if ($Automatic) { Install-Recorder }
   $listed0 = Listed
   $scan0 = Scan 'scan-0-before'
   $snap0 = Snap
@@ -155,6 +201,7 @@ try {
     Shot '1-first-start'
   } elseif ($a.run) { $row.notes += "its program was not at $($a.run -join ' or ')" }
   Close-App
+  if ($Automatic) { Compare-Automatic }
 
   # ---- While it is installed, for someone who never used Residue before ----------------
   if (Test-Path $data) { Move-Item $data "$tmp\residue-data" }
@@ -325,6 +372,11 @@ try {
       $diff = @($dead | Where-Object { (Get-Print $_.target) -cne $prints[(Show-Target $_.target)] })
       Check "All $($dead.Count) are there again, the same" (!$diff.Count) "$(($diff | ForEach-Object { Show-Target $_.target }) -join '; ') $($diff.Count ? $back : '')"
     }
+  }
+  if ($Automatic) {
+    Wait-Notes
+    $more = @(Read-Notes)
+    Check 'Uninstalling and the rest made no recording' (!$more.Count) (($more | ForEach-Object { "$($_.kind) by $($_.setup)" }) -join '; ')
   }
   $now = @((Listed).identity.id)
   $lost = @($listed0 | Where-Object { $_.identity.id -notin $now })

@@ -374,10 +374,9 @@ pub fn open_page(url: &'static str) {
 /// Asks for a folder, with Windows' own dialog, starting near `from`. None when it is
 /// cancelled.
 #[cfg(windows)]
-pub fn ask_folder<T: ComponentHandle>(app: &T, from: &Path) -> Option<PathBuf> {
+pub fn ask_folder<T: ComponentHandle>(app: &T, title: &str, from: &Path) -> Option<PathBuf> {
     use windows::Win32::UI::Shell::{FileOpenDialog, FOS_PICKFOLDERS};
-    let title = tr!("Choose where to install Residue");
-    let mut dialog = dialog::Dialog::new(&FileOpenDialog, &title, FOS_PICKFOLDERS)?;
+    let mut dialog = dialog::Dialog::new(&FileOpenDialog, title, FOS_PICKFOLDERS)?;
     if let Some(near) = from.ancestors().find(|p| p.is_dir()) {
         dialog = dialog.starting_in(near, true);
     }
@@ -385,7 +384,7 @@ pub fn ask_folder<T: ComponentHandle>(app: &T, from: &Path) -> Option<PathBuf> {
 }
 
 #[cfg(not(windows))]
-pub fn ask_folder<T: ComponentHandle>(_app: &T, _from: &Path) -> Option<PathBuf> {
+pub fn ask_folder<T: ComponentHandle>(_app: &T, _title: &str, _from: &Path) -> Option<PathBuf> {
     let next = std::env::var("RESIDUE_PREVIEW_FOLDER").unwrap_or(r"D:\Apps".into());
     Some(next.into())
 }

@@ -3,10 +3,11 @@
 //! See `docs/install-recording.md`.
 #![forbid(unsafe_code)]
 
+pub mod auto;
 pub mod baseline;
-pub mod ledger;
 pub mod recording;
 pub mod store;
+pub use residue_watch::ledger;
 
 /// Whether to find out who makes what.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,7 +39,26 @@ pub struct Status {
     pub listening: bool,
 }
 
+/// What the recorder is doing, for the Record screen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Automatic {
+    Off,
+    On,
+    /// Something is being installed now: the setup's file name, and since when, in
+    /// milliseconds since 1970.
+    Busy {
+        setup: String,
+        since: u64,
+    },
+    /// It is switched on, but doesn't run or can't listen.
+    Trouble,
+}
+
 #[cfg(windows)]
 mod engine;
 #[cfg(windows)]
+mod pickup;
+#[cfg(windows)]
 pub use engine::*;
+#[cfg(windows)]
+pub use pickup::*;

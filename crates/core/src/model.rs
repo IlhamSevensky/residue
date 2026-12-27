@@ -168,6 +168,10 @@ pub enum EvidenceKind {
     LinkedDuringInstall,
     /// The app was uninstalled and left it behind.
     LeftByUninstall,
+    /// It names a file in the app's own folder, by its full path.
+    PointsToApp,
+    /// It is named after the file of one of the app's programs.
+    NamedAfterProgram,
 }
 
 /// What is inside a folder, at any depth. Links are counted, never followed.

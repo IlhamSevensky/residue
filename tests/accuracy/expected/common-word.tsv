@@ -1,0 +1,33 @@
+whose	item	review	later	cleaned	first
+left	autostart value (Run)	ticked	ticked	none	none
+left	HKCU, app name	held	none	none	none
+left	HKCU, maker\app	held	view	view	view
+left	HKLM, app name	likely	none	none	none
+left	Local, maker\app	held	possible	possible	possible
+left	program folder	likely	none	none	none
+left	Roaming, app name	held	none	none	none
+trap	installed app: 32-bit HKLM key called like it	held	none	none	none
+trap	installed app: another theme next to it	none	none	none	none
+trap	installed app: App Paths of the same program name	none	none	none	none
+trap	installed app: Applications key of the same program name	none	none	none	none
+trap	installed app: COM class called like it	none	none	none	none
+trap	installed app: crash dump of the same program name	none	none	none	none
+trap	installed app: event log source called like it	none	none	none	none
+trap	installed app: file type that names it	none	none	none	none
+trap	installed app: firewall rule called like it	none	none	none	none
+trap	installed app: its theme folder with that name	none	none	none	none
+trap	installed app: LocalDumps key of the same program name	none	none	none	none
+trap	installed app: plugin with that name in its program folder	none	none	none	none
+trap	installed app: RegisteredApplications value called like it	none	none	none	none
+trap	installed app: service called like it	none	none	none	none
+trap	installed app: settings key with that name	none	none	none	none
+trap	installed app: task called like it	none	none	none	none
+trap	longer name, not installed: HKCU	none	none	none	none
+trap	longer name, not installed: ProgramData	none	none	none	none
+trap	longer name, not installed: Roaming	none	none	none	none
+trap	personal: Documents\app name	none	none	none	none
+trap	personal: folder behind a link in its data	none	none	none	none
+trap	personal: Music\app name	none	none	none	none
+trap	personal: Pictures\app name	none	none	none	none
+trap	portable program with that name	none	none	none	none
+trap	shortcut to the portable program	none	none	none	none

@@ -70,23 +70,87 @@ share is protected.
 | Data folders, an install folder with personal files, settings keys | Likely leftovers | No |
 | What only an [install recording](install-recording.md) names | Likely leftovers | No |
 | The empty Start menu folder that its shortcuts were in | Safe to remove | Yes |
-| Single files, settings for everyone (`HKLM`), folders outside the usual places | View only | Never |
+| What [names the app's folder or its program](#what-names-the-app), settings for everyone among it | Likely leftovers | No |
+| Other single files, other settings for everyone (`HKLM`), folders outside the usual places | View only | Never |
 | Anything another installed app uses | Protected, with that app's name | Never |
-| Folders and settings with the name of a maker that another installed app has too | Protected, with that app's name | Never |
+| Folders and settings that an app or program with a similar name may use too | Possible leftovers, with that name | Never |
+| The folder or settings key with the maker's own name, while another app of that maker is installed | Protected, with that app's name | Never |
 | Tasks and services Residue could not restore | View only | Never |
 | Another app that the same setup installed, with its services, tasks and folders | Protected while that app is installed | Never |
 | What starts a program in a folder that stays | Protected | Never |
 | Names that many apps share: link types such as `mailto` or `tel`, `SquirrelTemp` | Protected | Never |
 
 A folder also stays while a service, scheduled task, shortcut, startup entry or running
-program uses it or has its name, and the reason says which one.
+program has its files in it, and the reason says which one.
+
+### Similar names
+
+The app is known to have had these folders and settings, so another name that is alike
+isn't enough to keep them. Residue asks whether the other one can be what uses them:
+
+| What has a similar name | The app's folder |
+|---|---|
+| Something with exactly that name, such as a portable copy | Protected |
+| An app of the same maker that has no folder or settings of its own | Protected |
+| An app of the same maker that has | Possible leftover |
+| An app of another maker whose own folder or settings aren't found | Possible leftover |
+| An app of another maker that has them | Likely leftover |
+| A portable program or a service with that name, whose file names another maker | Possible leftover |
+| The same, whose file names the same maker or none | Protected |
+| A service, task or shortcut that only starts an installed app with another name | Likely leftover |
+
+The folder that the app's own entry says it was installed in is only held by a name while
+nobody knows where the other app is. "zephyrnote-updater" is treated like "Zephyrnote".
+
+A [recording](install-recording.md) shows who made something, not who uses it now. So it
+only changes these answers from protected to **Possible leftover**: an app of the same maker
+that has no folder of its own, a program with that name that names no maker when the maker's
+folder came with the setup, and a folder in the data of another app, such as a plugin.
+
+A maker's folder with the app's folder in it is one line. It is as sure as the least sure
+thing in it, and stays when something in it stays.
 
 The review also lists components, file types and Explorer menu entries that start a program
 or DLL in the app's own folder, once that is gone. They are **Likely leftovers**, never
 selected at first, and go to Quarantine as a whole. The name alone is never a reason.
 
-Settings for everyone are looked up by name after the uninstall, also without a
-recording: `SOFTWARE\<app>` and `SOFTWARE\<maker>\<app>`, for 64-bit and 32-bit programs.
+### What names the app
+
+Windows keeps things about each app in keys of its own. Two things show that one of them is
+only the removed app's, and both are asked again when the review opens and right before
+anything is moved:
+
+| Proof | What it is asked of |
+|---|---|
+| Every file it names is in the folder that the app's own entry said it was installed in, and nothing else here uses that folder | Compatibility settings, names that Explorer remembers (`MuiCache`), event log sources, shared file counters (`SharedDLLs`), firewall rules |
+| Its texts name that folder and no folder of an installed app | Settings for everyone: `SOFTWARE\<app>` and `SOFTWARE\<maker>\<app>`, 64-bit and 32-bit |
+| It is named after a program in that folder, and no other program here has that file name | "Open with" (`Classes\Applications`), `LocalDumps`, network tracing, crash reports (`CrashDumps\<program>.<number>.dmp`) |
+| Every file type it names is the app's, starts nothing outside that folder, and nothing else is in the key | File extensions (`Classes\.zeph`), for everyone and for the user together |
+| It leads to the settings with the app's and its maker's name | The app's line in the list for default apps (`RegisteredApplications`) |
+
+An extension that Windows or another app knew before has more in it, such as `Content Type`
+or a preview, and stays. So do extensions that many apps open, such as `.jpg` and `.docx`,
+whoever registered them. All extensions of an app are one line in every list, and are moved,
+restored and counted as one. The files with these extensions are never touched.
+
+The programs are those with the app's name or whose file names the app's maker, so what
+comes with an app, such as a `python.exe`, proves nothing. Settings for everyone are looked
+up by name after the uninstall, also without a recording. When only the name fits, they are
+view only.
+
+A record can be changed by any program of the user. So the administrator helper reads all
+of this from Windows again, and takes no folder from a record that many apps are in.
+
+### Places that many apps share
+
+A folder with exactly one of the app's names is also listed in `Common Files` (or in the
+maker's folder there), in the user's folder for temporary files, and as `.zephyrnote` in
+the user's own folder. Only a review lists them, never a normal scan. Folders such as `.ssh`
+and `.config` are nobody's leftovers.
+
+What is in `Common Files` stays when a component or a shared file counter of something else
+names a file in it. While another app of the same maker is installed, it is a **Possible
+leftover**.
 
 A settings key under `HKCU\Software` can be moved to Quarantine here, and only here: in a
 normal scan it stays view-only. Folders one level deeper than a scan would touch

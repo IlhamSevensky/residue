@@ -57,7 +57,8 @@ rules, the check that no installed app uses it, and the allow-list again.
       "setup": "orbitcast-setup.exe",
       "setup_path": "C:\\Users\\Ann\\Downloads\\orbitcast-setup.exe",
       "version": "4.2.0",
-      "complete": true
+      "complete": true,
+      "automatic": true
     }
   ],
   "programs": ["C:\\Program Files\\Orbitcast\\orbitcast.exe"],
@@ -71,14 +72,17 @@ rules, the check that no installed app uses it, and the allow-list again.
 | `app.source` | `classic`, `windows_installer`, `store`, `steam` or `epic` |
 | `state` | `installed`; `uninstalling` (started, its end not seen yet); `awaiting_restart` with `booted_at`; `gone` with `without_uninstaller` |
 | `items[].target` | The same `Target` as in a scan report: `file`, `folder`, `shortcut`, `reg_key`, `reg_value`, `service` or `task` |
-| `items[].evidence` | Why it is the app's. Kinds for records: `uninstall_entry`, `install_folder`, `starts_app_program`, `named_after_app`, `created_during_install`, `linked_during_install` (uses something that the installer made), `appeared_during_install` (new, but nobody saw who made it) |
+| `items[].evidence` | Why it is the app's. Kinds for records: `uninstall_entry`, `install_folder`, `starts_app_program`, `named_after_app`, `points_to_app` and `named_after_program` are only true as long as Windows says the same,
+so they are read again before anything is offered. `created_during_install`, `linked_during_install` (uses something that the installer made), `appeared_during_install` (new, but nobody saw who made it), `points_to_app` (names files in its install folder), `named_after_program` |
 | `items[].used_by` | Other installed apps that use it as well |
 | `items[].contents` | What a folder held when the record was made |
 | `not_read` | Sources that could not be read, in plain words |
 | `unconfirmed` | Optional. Items that were new during a recorded installation, but not seen being made by it. Never the app's own |
 | `installs` | Optional. The recorded installations and updates, oldest first. An app with at least one counts as recorded |
 | `programs` | Optional. Programs in the recorded folders. For a `RECORDED:` app they tell whether it is still there |
+| `installs[].automatic` | Optional. The recording service saw it; nobody pressed Record |
 | `installs[].setup_path` | Optional. Where the setup file was, so that it isn't taken for an app that uses the folders |
+| `unseen` | Optional. Recorded on its own, and not looked at yet |
 | `names` | Optional. What the app's folders and settings can be called, for another look after the uninstall |
 
 ## What it proves

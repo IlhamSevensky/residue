@@ -58,7 +58,7 @@ $script:nth = 1
 function Own-Window { [W]::SetWindowPos($hwnd, [IntPtr]::Zero, -7, $CAP, $W0 + 14, $H0 - $CAP + 7, 0x0040) | Out-Null; Wait 800 }
 Start-Process $setupExe; Find-Window 'Residue Staging Setup'; Press-Fixed 'Install'; Await 'Open Residue Staging' 60 | Out-Null
 Get-Process | Where-Object Path -eq $setupExe | Stop-Process -Force
-$installed = @(Get-ChildItem $home1 -Filter *.exe)[0].FullName
+$installed = @(Get-ChildItem $home1 -Filter residue-staging.exe)[0].FullName
 $bad = @()
 foreach ($set in @(@('portable', $gui), @('installed', $installed), @('the build before, portable', $oldGui))) {
   foreach ($how in @(@('not looked at', $false, $false), @('looked at', $true, $false), @('after a scan', $true, $true))) {

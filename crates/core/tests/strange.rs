@@ -2,7 +2,7 @@
 //! write them. Whatever they are, nothing in here may break off.
 
 use residue_core::cmdline::{resolve, split};
-use residue_core::model::Hive;
+use residue_core::model::{Hive, RegView};
 use residue_core::names::{clean_app_name, clean_publisher, name_from_entry, name_from_path, Name};
 use residue_core::paths::*;
 use residue_core::system::PathState;
@@ -64,9 +64,16 @@ fn no_text_breaks_a_reader() {
             for t in [
                 Target::Folder { path: a.clone() },
                 Target::Task { path: a.clone() },
+                Target::RegValue {
+                    hive: Hive::LocalMachine,
+                    view: RegView::Native64,
+                    key: a.clone(),
+                    name: b.clone(),
+                },
             ] {
                 let _ = protect::check(&t, &Default::default());
                 let _ = protect::shared_link(&t);
+                let _ = protect::check_named(&t, &Default::default());
             }
             let _ = (release::read(&a, &b), release::unpack(a.as_bytes()));
             let _ = (release::Version::parse(&a), time::seconds(&a));

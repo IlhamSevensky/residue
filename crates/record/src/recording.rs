@@ -32,6 +32,22 @@ pub struct Input<'a> {
     pub finished_at: String,
     /// Folders of Residue itself.
     pub own_dirs: Vec<String>,
+    /// For what the recorder saw on its own.
+    pub auto: Option<Auto>,
+}
+
+/// What is different when nobody started the recording.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Auto {
+    /// An app was opened for the first time, some time after its installation.
+    pub opening: bool,
+    /// New keys of which only the end of the name is known, at each place where such a
+    /// key is.
+    pub doubtful: Vec<residue_core::trace::Key>,
+    /// The recorder was stopped for a while in the middle.
+    pub paused: bool,
+    /// The setup was still open after hours, so nobody waited for its end.
+    pub endless: bool,
 }
 
 /// Why a recording could not see everything to its end.
@@ -244,6 +260,20 @@ impl Build<'_> {
                 push(&mut items, target, made(self.made_text(k.by, when)));
             }
         }
+        for key in self.i.auto.iter().flat_map(|a| &a.doubtful) {
+            if is_windows_key(key.hive, &key.path) {
+                continue;
+            }
+            let target = Target::RegKey {
+                hive: key.hive,
+                view: key.view(),
+                key: key.path.clone(),
+            };
+            if !items.iter().any(|i| same_target(&i.target, &target)) {
+                let detail = "The installer created a setting with this name, but Residue couldn't see whether it was this one";
+                push(&mut unsure, target, unconfirmed(detail.into()));
+            }
+        }
         // The app's own line in Installed apps, and the folder it names. That is
         // enough when a launcher made it, or when nobody could listen.
         let new = self.fresh.apps.iter().chain(&self.fresh.updated);
@@ -347,7 +377,8 @@ impl Build<'_> {
                 && !self.is_noise(p)
                 && self.i.ledger.is_some_and(|l| l.maker_of(p).is_some())
         };
-        if image.is_some_and(new_program) {
+        let opening = self.i.auto.as_ref().is_some_and(|a| a.opening);
+        if opening || image.is_some_and(new_program) {
             format!("Created when the app was opened on {when}")
         } else {
             format!("Created by the installer on {when}")
@@ -513,7 +544,10 @@ impl Build<'_> {
             setup_path: self.i.setup_path.clone(),
             version: String::new(),
             complete: not_read.is_empty(),
+            automatic: self.i.auto.is_some(),
         };
+        let opening = self.i.auto.as_ref().is_some_and(|a| a.opening);
+        let new = |id: &AppIdentity| self.fresh.apps.iter().any(|a| a.identity.id == id.id);
         for id in &apps {
             let mut r = AppRecord::new(
                 id.clone(),
@@ -521,10 +555,14 @@ impl Build<'_> {
                 self.i.finished_at.clone(),
             );
             r.not_read = not_read.clone();
-            r.installs = vec![InstallNote {
-                version: id.version.clone(),
-                ..note.clone()
-            }];
+            // Opening an app adds to its record, but nothing was installed.
+            if !opening {
+                r.installs = vec![InstallNote {
+                    version: id.version.clone(),
+                    ..note.clone()
+                }];
+                r.unseen = note.automatic && new(id);
+            }
             out.records.push(r);
         }
         let others: Vec<String> = apps.iter().skip(1).map(|a| a.name.clone()).collect();
@@ -641,6 +679,14 @@ impl Build<'_> {
                 out.push("Recorded without administrator permission".into());
             }
             None => {}
+        }
+        if let Some(auto) = &self.i.auto {
+            if auto.paused {
+                out.push("The recorder was stopped for a while in the middle".into());
+            }
+            if auto.endless {
+                out.push("The setup stayed open for hours, so the end wasn't recorded".into());
+            }
         }
         if self.i.lost > 0 || self.i.ledger.is_some_and(|l| l.overflow) {
             out.push("Too much happened at once, so some changes were missed".into());

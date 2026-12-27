@@ -12,7 +12,7 @@ use residue_removal::{Ended, Entry, IgnoreList, OpError, Picked};
 use slint::{ComponentHandle, SharedString};
 
 use crate::desk::{desk, Kept};
-use crate::{win, MainWindow, Pick, Screen};
+use crate::{win, BusyButton, MainWindow, Pick, Screen};
 
 mod closing;
 mod details;
@@ -26,12 +26,12 @@ pub use moving::kind_of;
 pub use quarantine::{tidy, when};
 pub use selection::{can_still_move, merge, was_cut_off};
 
-use closing::{stop, Doing};
+use closing::{stop, Asked, Doing};
 use details::{choose_only_cache, view, viewed};
 use moving::{review, start};
 #[cfg(not(windows))]
 pub use quarantine::show_refused;
-use quarantine::{problem, removal_at, restore, run, save_copy};
+use quarantine::{problem, removal_at, restore, restore_line, run, save_copy};
 use selection::{cut_off, picked_now, refresh, select_safe, show_scan, toggle, toggle_card};
 
 /// What one app left behind, for the results screen.
@@ -234,13 +234,13 @@ pub fn connect(app: &MainWindow) {
             _ => None,
         });
         if let Some(what) = of {
-            save_copy(app, what);
+            save_copy(app, what, Some(e));
         }
     });
     on!(app, app.on_save_conflict_copy, |app| {
         app.set_conflict_open(false);
         if let Some(what) = with(|s| s.conflict_kept.take()) {
-            save_copy(app, what);
+            save_copy(app, what, None);
         }
     });
     on!(app, app.on_undo_removal, |app| {
@@ -285,10 +285,7 @@ pub fn connect(app: &MainWindow) {
     });
     on!(app, app.on_restore_item, |app, e, n| {
         if let Some(r) = removal_at(e) {
-            let item = r.held().nth(n as usize).map(|(s, i)| (s, i.n));
-            if let Some(item) = item {
-                restore(app, r, Some(vec![item]));
-            }
+            restore_line(app, r, n as usize);
         }
     });
     on!(app, app.on_restore_removal, |app, e| {
@@ -308,7 +305,11 @@ pub fn connect(app: &MainWindow) {
             app,
             Doing::Deleting,
             0,
-            tr!("Deleting…"),
+            Asked {
+                entry: e,
+                button: BusyButton::Delete,
+                item: -1,
+            },
             move |note| match &entry {
                 Entry::Removal(r) => desk().delete(r, note),
                 Entry::Damaged { scope, batch, .. } => desk().discard(*scope, batch, note),
@@ -358,9 +359,9 @@ pub fn connect(app: &MainWindow) {
         if let Some(r) = interrupted() {
             run(
                 app,
-                Doing::Restoring,
+                Doing::Noting,
                 0,
-                String::new(),
+                Asked::ELSEWHERE,
                 move |note| desk().settle(&r, note),
                 |app, r| problem(app, tr!("Couldn't update the record."), r, String::new()),
             );

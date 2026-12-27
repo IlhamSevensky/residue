@@ -30,8 +30,64 @@ pub struct AllowList {
     pub menu_roots: Vec<String>,
     /// Folders that hold shortcuts: Start menu, desktop, Startup.
     pub shortcut_roots: Vec<String>,
+    /// Places that many apps share, whose folders may only go when the record of a removed
+    /// app names them.
+    pub shared: SharedPlaces,
     /// How far this one job may reach.
     pub reach: Reach,
+}
+
+/// What Windows and Office have in Common Files themselves.
+const WINDOWS_COMMON: [&str; 6] = [
+    "designer",
+    "microsoft shared",
+    "odbc",
+    "services",
+    "speechengines",
+    "system",
+];
+
+/// See [`AllowList::shared`]. An empty text is a place that isn't there.
+#[derive(Debug, Clone, Default)]
+pub struct SharedPlaces {
+    /// `Common Files`: a folder in it, or in a maker's folder there.
+    pub common_files: Vec<String>,
+    /// The user's folder for temporary files.
+    pub temp: String,
+    /// The user's own folder: only names that begin with a dot.
+    pub profile: String,
+}
+
+impl SharedPlaces {
+    /// A plugin of the app that is in another app's data: `AppData\Local\Tarnwick\plugins\Zephyrnote`.
+    /// Only in what is the user's own.
+    fn is_deep_in_appdata(&self, path: &str) -> bool {
+        let data = normalize(&format!(r"{}\AppData", self.profile));
+        if self.profile.is_empty() || !is_within(path, &data) {
+            return false;
+        }
+        let path = normalize(path);
+        let parts: Vec<&str> = path[data.len()..].split('\\').skip(1).collect();
+        // Local, the other app, a folder in it, and the plugin.
+        let shared = ["microsoft", "packages", "temp"];
+        matches!(parts.as_slice(), [_, app, _, _, ..] if !shared.contains(app))
+    }
+
+    fn holds(&self, path: &str) -> bool {
+        let Some(up) = parent(path).filter(|_| is_judgeable(path)) else {
+            return false;
+        };
+        let same = |a: &str, b: &str| !a.is_empty() && normalize(a) == normalize(b);
+        let common = |p: &str| self.common_files.iter().any(|c| same(c, p));
+        let of_windows = [path, &up].iter().any(|p| {
+            let name = file_name(p).to_lowercase();
+            WINDOWS_COMMON.contains(&name.as_str())
+        });
+        (!of_windows && (common(&up) || parent(&up).is_some_and(|p| common(&p))))
+            || same(&self.temp, &up)
+            || self.is_deep_in_appdata(path)
+            || (same(&self.profile, &up) && protect::is_apps_dot_folder(file_name(path)))
+    }
 }
 
 /// What the allow-list adds for one job.
@@ -59,20 +115,28 @@ impl AllowList {
 
     pub fn check(&self, target: &Target) -> Result<(), OpError> {
         let no = |why: &str| Err(OpError::Refused(why.to_string()));
-        if let Some(why) = protect::check(target, &self.protected) {
-            return Err(OpError::Refused(format!("Protected: {why}.")));
-        }
         let named = match &self.reach {
             Reach::Scan => false,
             Reach::App(own) => own.iter().any(|t| same_target(t, target)),
             Reach::Restore => true,
         };
+        let forbidden = match named {
+            true => protect::check_named(target, &self.protected),
+            false => protect::check(target, &self.protected),
+        };
+        if let Some(why) = forbidden {
+            return Err(OpError::Refused(format!("Protected: {why}.")));
+        }
         // What was moved before this rule may still go back.
         if let (Some(why), false) = (
             protect::shared_link(target),
             matches!(self.reach, Reach::Restore),
         ) {
             return Err(OpError::Refused(format!("Protected: {why}.")));
+        }
+        // What Windows keeps about one program or app goes with the app it is about.
+        if protect::is_told_by_scan(target) || (named && protect::trace(target).is_some()) {
+            return Ok(());
         }
         match target {
             Target::Folder { path } if self.is_menu_folder(path) => {
@@ -104,7 +168,13 @@ impl AllowList {
                     is_judgeable(path)
                         && up.any(|p| self.check(&Target::Folder { path: p }).is_ok())
                 };
-                if direct || (named && deeper) || (!app && (game || cache() || known())) || part() {
+                let shared = || named && self.shared.holds(path);
+                if direct
+                    || (named && deeper)
+                    || shared()
+                    || (!app && (game || cache() || known()))
+                    || part()
+                {
                     Ok(())
                 } else {
                     no("Folders in this place can only be viewed.")
@@ -121,6 +191,7 @@ impl AllowList {
                     no("Not a Start menu, desktop or Startup shortcut.")
                 }
             }
+            Target::File { path } if named && is_crash_report(path) => Ok(()),
             Target::File { .. } => no("Single files can only be viewed."),
             Target::RegKey { hive, key, .. } => {
                 if key_allowed(*hive, key) || (named && is_settings(*hive, key)) {
@@ -170,6 +241,21 @@ impl AllowList {
             }
         }
     }
+}
+
+/// `...\AppData\Local\CrashDumps\zephyrnote.exe.4312.dmp`, as Windows names them: after the
+/// program and the number it ran under.
+fn is_crash_report(path: &str) -> bool {
+    let p = normalize(path);
+    let folder = parent(&p).is_some_and(|d| d.ends_with(r"\appdata\local\crashdumps"));
+    let name = file_name(&p).strip_suffix(".dmp");
+    let parts = name.and_then(|n| n.rsplit_once('.'));
+    is_judgeable(path)
+        && folder
+        && parts.is_some_and(|(program, number)| {
+            let digits = !number.is_empty() && number.chars().all(|c| c.is_ascii_digit());
+            digits && program.ends_with(".exe") && program.len() > 4
+        })
 }
 
 /// An app's own settings: directly in HKCU\Software, or in its maker's key.

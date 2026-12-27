@@ -53,6 +53,9 @@ If living things are named or placed by what you read, add them to the alive inv
 - `crates/cli/tests/planted.rs` or `sources.rs`: the same on real Windows, with things the test
   makes and removes itself. It only runs in CI.
 
+- `tests/accuracy/stories.ps1`: plant it with one of the made-up apps, and a trap for each
+  look-alike with the others. `docs/accuracy.md` says how the expected answers change.
+
 ## Afterwards
 
 Add the source to the tables in `docs/scanning.md`, a line to `CHANGELOG.md` and, when people

@@ -8,10 +8,11 @@ use residue_core::app::AppRecord;
 use residue_core::channel::Channel;
 use residue_core::history::OwnerHistory;
 use residue_core::keep::{self, Kept};
+use residue_core::paths::is_within;
 use residue_core::{Finding, Report, Target};
 use residue_quarantine::{
     same_folder, scope_of, still_found, valid_batch, AllowList, Ended, Hooks, Manifest, NoSeal,
-    OpError, Picked, Reach, Scope, Seal, Step, Store,
+    OpError, Picked, Reach, Scope, Seal, SharedPlaces, Step, Store, LESS_SURE,
 };
 use residue_winops::account::{self, folder};
 use residue_winops::machine::{lock_down, RegistrySeal};
@@ -181,6 +182,11 @@ pub fn data_dir() -> Option<PathBuf> {
     Some(PathBuf::from(folder("LOCALAPPDATA")?).join(Channel::current().data_dir_name()))
 }
 
+/// Where a person keeps files of their own.
+pub fn documents() -> PathBuf {
+    folder("Documents").map(PathBuf::from).unwrap_or_default()
+}
+
 /// `%ProgramData%\Residue`, or `Residue Staging`; only administrators write there.
 fn machine_dir() -> Option<PathBuf> {
     Some(PathBuf::from(folder("ProgramData")?).join(Channel::current().data_dir_name()))
@@ -247,6 +253,13 @@ fn allow_list() -> AllowList {
     );
     AllowList {
         reach: Reach::Scan,
+        shared: SharedPlaces {
+            common_files: pick(&["CommonProgramFiles", "CommonProgramFiles(x86)"]),
+            temp: folder("LOCALAPPDATA")
+                .map(|l| format!(r"{l}\Temp"))
+                .unwrap_or_default(),
+            profile: folder("USERPROFILE").unwrap_or_default(),
+        },
         protected,
         folder_parents: parents,
         known_nested: known_nested(),
@@ -614,6 +627,17 @@ impl Engine {
         items: Option<&[u32]>,
         to: &std::path::Path,
     ) -> Result<(u64, usize), OpError> {
+        // Residue's own folders go when Residue is removed.
+        let real = |p: &std::path::Path| {
+            let real = fs::canonicalize(p).unwrap_or(p.into());
+            real.to_string_lossy().into_owned()
+        };
+        let own = [data_dir(), machine_dir()];
+        if own.iter().flatten().any(|o| is_within(&real(to), &real(o))) {
+            return Err(OpError::Refused(
+                "This folder belongs to Residue. Choose another one, such as Documents.".into(),
+            ));
+        }
         // The person can choose any folder, also one that another program can change.
         account::with_usual_rights(|| {
             self.in_store(scope, false, Reach::Restore, |s| {
@@ -658,7 +682,7 @@ impl Engine {
                 let m = self.remove_here(scope, &group, &picked, &fresh, app, false, watch)?;
                 Ok(Reply {
                     manifest: Some(m),
-                    problems: Vec::new(),
+                    ..Reply::default()
                 })
             }
             Job::Restore { batch, items } => self.with_store(scope, true, Reach::Restore, |s| {
@@ -672,6 +696,7 @@ impl Engine {
                 Ok(Reply {
                     manifest: Some(m),
                     problems,
+                    ..Reply::default()
                 })
             }),
             Job::Delete { batch } => self.with_store(scope, true, Reach::Restore, |s| {
@@ -683,15 +708,26 @@ impl Engine {
             Job::Settle { batch } => self.with_store(scope, true, Reach::Restore, |s| {
                 Ok(Reply {
                     manifest: Some(s.dismiss(&batch)?),
-                    problems: Vec::new(),
+                    ..Reply::default()
                 })
             }),
             Job::Install {
                 dir,
                 desktop,
+                record,
                 sha256,
-            } => own::install_here(&dir, desktop, Some(&sha256), &[], watch)
-                .map(|()| Reply::default()),
+            } => {
+                let wanted = own::Wanted {
+                    dir: &dir,
+                    desktop,
+                    record,
+                };
+                own::install_here(&wanted, Some(&sha256), &[], watch).map(|aside| Reply {
+                    aside,
+                    ..Reply::default()
+                })
+            }
+            Job::Record { on } => own::record_apps_here(on).map(|()| Reply::default()),
             Job::Update { feed, from } => {
                 own::update_here(feed.as_deref(), from, watch).map(|()| Reply::default())
             }
@@ -812,7 +848,7 @@ impl Engine {
                     return match last.take() {
                         Some(m) => Ok(Reply {
                             manifest: self.reread(&m).or(Some(m)),
-                            problems: Vec::new(),
+                            ..Reply::default()
                         }),
                         None => Err(lost("the administrator step")),
                     }
@@ -868,10 +904,24 @@ fn lost(what: &str) -> OpError {
     ))
 }
 
+/// Says which app has a file of the folder open, when that is why Residue is less sure.
+fn who_has_it_open(p: &Picked, e: OpError) -> OpError {
+    let Target::Folder { path } = &p.target else {
+        return e;
+    };
+    if e != OpError::Refused(LESS_SURE.into()) {
+        return e;
+    }
+    match residue_winsys::who_has_open(path.as_ref(), 1_000, true) {
+        names if names.is_empty() => e,
+        names => OpError::InUse(names),
+    }
+}
+
 /// The item itself, right now: still found, whole, unchanged and not running.
 fn check_now(fresh: &Report, p: &Picked, strict: bool) -> Result<(), OpError> {
     if strict {
-        still_found(fresh, p)?;
+        still_found(fresh, p).map_err(|e| who_has_it_open(p, e))?;
     } else {
         still_found(
             fresh,

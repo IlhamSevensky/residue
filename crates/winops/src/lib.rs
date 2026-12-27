@@ -16,6 +16,7 @@ pub mod machine;
 pub mod net;
 pub mod own;
 pub mod pipe;
+pub mod recorder;
 pub mod regops;
 pub mod rights;
 pub mod setup;

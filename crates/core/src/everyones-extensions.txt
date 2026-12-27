@@ -1,0 +1,10 @@
+7z aac ai aif aiff apk appx asf avi avif bak bat bin bmp bz2 c cab cfg chm cmd conf cpl
+cpp cr2 crt cs css csv cue cur dat db dds der dic dll dng doc docm docx dot dotx emf eml
+eps epub exe exr flac flv fon gif gz h hdr heic heif hlp hta htm html ico ics img inf ini
+iso jar java jfif jpe jpeg jpg js json jxl key lnk log lua m3u m3u8 m4a m4v md mdb mht mid
+midi mkv mobi mov mp3 mp4 mpeg mpg msg msi msix msp nef obj odg odp ods odt oga ogg ogv
+one opus otf p12 pbm pdf pem pfx pgm php pif pl plist png pnm pot potx ppm pps ppsx ppt
+pptm pptx ps ps1 psd psm1 pub py pyw rar raw rb reg rm rs rtf scr sh sln sql srt stl svg
+svgz swf sys tar tga tgz theme tif tiff toml torrent ts tsv ttc ttf txt url vb vbs vcf vhd
+vhdx vob vsd vsdx wav wbmp weba webm webp wma wmf wmv woff woff2 wsf xht xhtml xls xlsb
+xlsm xlsx xlt xltx xml xps xsl xz yaml yml z zip zst

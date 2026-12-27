@@ -1,0 +1,50 @@
+whose	item	review	later	cleaned	first
+left	App Paths	ticked	ticked	none	none
+left	autostart value (Run)	ticked	ticked	none	none
+left	Classes\Applications	held	none	none	none
+left	COM class in its folder	likely	likely	likely	none
+left	Common Files, maker\app	held	none	none	none
+left	compatibility value	likely	likely	likely	likely
+left	crash dump of its program	held	none	none	none
+left	crash reports key (LocalDumps)	held	none	none	none
+left	desktop shortcut	ticked	ticked	none	none
+left	event log source	likely	likely	likely	likely
+left	Explorer menu entry	likely	likely	likely	none
+left	file extension	likely	view	view	none
+left	file type, ProgID	likely	likely	likely	none
+left	firewall rule	likely	likely	likely	likely
+left	HKLM 32-bit, app name	held	none	none	none
+left	HKLM, app name	likely	view	view	none
+left	HKLM, maker\app	likely	view	view	none
+left	in the folder of another app, app name	possible	view	view	none
+left	link type (protocol)	ticked	likely	none	none
+left	Local\Programs, app name	held	none	none	none
+left	MuiCache value	likely	view	view	none
+left	network trace key	held	none	none	none
+left	PATH entry	none	none	none	none
+left	Program Files (x86), app name	held	none	none	none
+left	program folder	likely	likely	likely	none
+left	ProgramData, app name	held	none	none	none
+left	Public Documents, app name	held	none	none	none
+left	RegisteredApplications value	likely	likely	likely	none
+left	scheduled task	ticked	likely	none	none
+left	service	ticked	likely	none	none
+left	SharedDLLs value	likely	likely	likely	none
+left	Start menu shortcut	ticked	ticked	likely	none
+left	Startup shortcut	ticked	ticked	none	none
+trap	app with a plugin of it: another plugin	none	none	none	none
+trap	file extension that everyone knows and only it opens	none	none	none	none
+trap	HKCU, app name	held	none	none	none
+trap	HKCU, maker\app	held	none	none	none
+trap	Local, app name	held	none	none	none
+trap	Local, app name + suffix	held	none	none	none
+trap	LocalLow, app name	held	none	none	none
+trap	personal: a document that names it	none	none	none	none
+trap	personal: Documents\app name	none	none	none	none
+trap	personal: its setup in Downloads	none	none	none	none
+trap	portable copy: its folder	none	none	none	none
+trap	portable copy: its shortcut	none	none	none	none
+trap	Roaming, app name	held	none	none	none
+trap	Roaming, maker\app	held	none	none	none
+trap	Temp, app name	held	none	none	none
+trap	user folder, .app	held	none	none	none

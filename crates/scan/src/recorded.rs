@@ -141,8 +141,10 @@ fn merge(all: &mut Vec<Finding>, mut f: Finding) {
         all.push(f.settle());
         return;
     };
-    // What the scan proved by itself stays; the recording only says whose it is.
-    if have.class == EvidenceClass::Weak {
+    // What the scan proved by itself stays; the recording only says whose it is. When
+    // something else may use it, that counts more than who used it before.
+    let doubtful = f.class == EvidenceClass::Weak && have.class == EvidenceClass::Strong;
+    if have.class == EvidenceClass::Weak || doubtful {
         have.class = f.class;
         have.score = f.score;
         have.app_guess = f.app_guess;

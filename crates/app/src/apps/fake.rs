@@ -250,6 +250,25 @@ impl Shelf for Fake {
                     "May be used by {n} Player, which has the same maker"
                 ));
             }
+            for ext in [
+                "abr", "ase", "bwav", "clr", "dcm", "orb", "orbc", "orbl", "orbx", "scnl", "tally",
+                "wavl",
+            ] {
+                let mut f = Finding::new(
+                    Target::RegKey {
+                        hive: residue_core::Hive::CurrentUser,
+                        view: residue_core::RegView::Native64,
+                        key: format!(r"Software\Classes\.{ext}"),
+                    },
+                    n.clone(),
+                    EvidenceClass::Strong,
+                    75,
+                    vec![],
+                    format!("File extension that only {n} opened."),
+                );
+                f = f.settle();
+                findings.push(f);
+            }
             let mut task = Finding::new(
                 Target::Task {
                     path: format!(r"\{}\Updater", record.app.publisher),

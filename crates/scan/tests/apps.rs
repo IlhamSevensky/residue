@@ -1050,6 +1050,7 @@ fn a_setup_file_is_not_an_app_that_uses_the_folders() {
         setup_path: Some(setup.to_uppercase()),
         version: "2.0".into(),
         complete: true,
+        automatic: false,
     }];
     assert_eq!(why(&leftovers(&pc, &config(), &known), &data), None);
 
@@ -1162,9 +1163,18 @@ fn the_reason_names_who_holds_a_folder() {
     let r = gone(record_app(&pc, &config(), &find(&pc, "Pinecone Reel")));
     pc.remove_entry("Pinecone Reel");
     pc.remove_dir(&format!(r"{PF}\Pinecone Reel"));
-    // Another app of the maker is still there, and says no more than that.
+    // Another app of the maker is still there. The folder has the name of the app that is
+    // gone, which Lumen has no use for.
+    assert_eq!(why(&leftovers(&pc, &config(), &r), &data), None);
+    // Unless the name is the maker's own.
+    let maker = format!(r"{ROAM}\Pinecone");
+    let mut of_both = r.clone();
+    of_both.add(recorded(Target::Folder {
+        path: maker.clone(),
+    }));
+    let both = pc.clone().file(&format!(r"{maker}\shared.ini"));
     assert_eq!(
-        why(&leftovers(&pc, &config(), &r), &data).as_deref(),
+        why(&leftovers(&both, &config(), &of_both), &maker).as_deref(),
         Some("May be used by Lumen, which has the same maker")
     );
     // A service in the folder surely uses it.

@@ -131,6 +131,9 @@ pub struct AppRecord {
     /// after the uninstall, when the programs are gone.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub names: Vec<String>,
+    /// Recorded on its own, and nobody has looked at it yet.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub unseen: bool,
 }
 
 /// One recorded installation or update.
@@ -150,6 +153,13 @@ pub struct InstallNote {
     pub version: String,
     /// False when something could not be seen; `not_read` says what.
     pub complete: bool,
+    /// The recorder noticed it on its own; nobody started a recording.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub automatic: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !b
 }
 
 impl AppRecord {
@@ -167,6 +177,7 @@ impl AppRecord {
             installs: Vec::new(),
             programs: Vec::new(),
             names: Vec::new(),
+            unseen: false,
         }
     }
 
@@ -206,6 +217,7 @@ impl AppRecord {
     /// Takes over what an earlier record of the same app knew, such as one made
     /// while it was installed.
     pub fn take_over(&mut self, earlier: AppRecord) {
+        self.unseen |= earlier.unseen;
         for i in earlier.items {
             self.add(i);
         }

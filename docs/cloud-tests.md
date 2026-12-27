@@ -19,6 +19,9 @@ is compiled. Add `-f ci_run=<id>` to test the build of another CI run, and
 `-f part=popular` for the [popular apps](#popular-apps) or `-f part=features` for
 [one feature at a time](#one-feature-at-a-time).
 
+`-f part=automatic` does what popular does, with an installed Residue whose service records
+new apps on its own. The recording by hand runs next to it, and the two records are compared.
+
 Each part takes about 5 minutes on a Windows machine. That is free for a public
 repository, but run it when it answers a question, not on every change.
 
@@ -101,7 +104,7 @@ the maintainer adds one.
 | `caches` | Developer tools fill their caches, lose them to Quarantine and have to work again |
 | `inside` | The kinds of data in VSCodium's folder; only its cache is moved, on video. Installed again, it has to have its settings |
 | `setup` | On video: Residue's setup, uninstall with Quarantine in use and one item in the way, and removal of the portable program. Nothing of Residue may be left |
-| `limited` | An ordinary Windows account, the window without administrator rights and the switch in About |
+| `limited` | An ordinary Windows account, the window without administrator rights and the switch in Settings |
 | `interrupted` | Ends Residue by force at 40 moments of a removal and 30 of a restore. Every item has to be in its place or in Quarantine, and come back the same |
 | `shared` | Betterbird uses Thunderbird's folder, and Thunderbird goes. The folder has to stay. Then a restore that is refused and **Save a copy**, on video, and a folder that a program has open |
 | `updated` | The builds of `old_run` and `older_run` move items to Quarantine, one is ended by force, and this build is installed over them, on video. All of it has to come back the same |

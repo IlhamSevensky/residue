@@ -11,7 +11,7 @@ description: Runs the checks that fit what changed in Residue before a commit or
    | Changed | Run |
    |---|---|
    | Any Rust file | `cargo fmt --all --check` |
-   | `core`, `scan`, `quarantine`, `removal`, `record`, `text`, or any text that people see | `cargo test -p residue-core -p residue-scan -p residue-quarantine -p residue-removal -p residue-record -p residue-text --locked` |
+   | `core`, `scan`, `quarantine`, `removal`, `record`, `watch`, `text`, or any text that people see | `cargo test -p residue-core -p residue-scan -p residue-quarantine -p residue-removal -p residue-record -p residue-watch -p residue-text --locked` |
    | The same, elsewhere than on Windows | `cargo clippy` with the same `-p` list and `--all-targets --locked -- -D warnings` |
    | Anything that is only for Windows | On Windows `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo test --workspace --locked`; elsewhere the same clippy with `--target x86_64-pc-windows-gnu` |
    | `crates/app` | `cargo check -p residue-app --all-targets` on Linux or macOS too: CI doesn't build the preview |

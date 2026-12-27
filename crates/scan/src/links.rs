@@ -2,7 +2,7 @@
 
 use residue_core::names::{clean_app_name, name_from_path};
 use residue_core::paths::{expand_env, file_name, parent};
-use residue_core::protect::FIREWALL_RULES;
+use residue_core::protect::{trace, Trace, FIREWALL_RULES};
 use residue_core::*;
 
 use crate::{gone, Scan};
@@ -81,10 +81,87 @@ fn parse(text: &str) -> Option<Rule<'_>> {
     (!app.is_empty() && !named_by_windows).then_some(Rule { app, name, blocks })
 }
 
+/// The program that a rule is only about, as it is written.
+pub(crate) fn program_of(rule: &str) -> Option<&str> {
+    parse(rule).map(|r| r.app)
+}
+
+/// Compatibility settings and sources of the event log whose files are all gone.
+pub(crate) fn names_of_programs(s: &mut Scan) {
+    let read = s.named_files().clone();
+    s.cover("names_of_programs", read.as_ref());
+    for n in read.iter().flat_map(|r| &r.items) {
+        let what = match trace(&n.target) {
+            Some(Trace::Compatibility) => {
+                "Compatibility settings for a program that no longer exists."
+            }
+            Some(Trace::EventSource) => {
+                "Lets a program that no longer exists write to the Windows event log."
+            }
+            // Explorer remembers every program that ever ran, and forgets them itself.
+            _ => continue,
+        };
+        let is_gone = |f: &String| !s.in_windows_dir(f) && gone(s.view, f, f);
+        if n.files.is_empty() || !n.files.iter().all(is_gone) {
+            continue;
+        }
+        let first = &n.files[0];
+        let why = format!("Is about {first}, which no longer exists");
+        let f = Finding::new(
+            n.target.clone(),
+            name_from_path(first),
+            EvidenceClass::Strong,
+            60,
+            vec![Evidence::new(EvidenceKind::TargetMissing, why)],
+            what.into(),
+        );
+        s.add_with(f, None);
+    }
+}
+
+/// Lines in the list for default apps whose settings are gone. Windows leaves them out.
+pub(crate) fn default_apps(s: &mut Scan) {
+    let read = s.view.registered_apps();
+    s.cover("default_apps", read.as_ref());
+    for r in read.into_iter().flat_map(|r| r.items) {
+        // A 32-bit app writes the short path and has its key in the other half.
+        let half = |of: &str| {
+            let rest = r.points.get("software\\".len()..)?;
+            Some(format!(r"SOFTWARE\{of}{rest}"))
+        };
+        let software = r.points.to_lowercase().starts_with(r"software\");
+        let places = [half(""), half(r"WOW6432Node\")];
+        let missing = |k: &Option<String>| {
+            let k = k.as_deref();
+            k.is_some_and(|k| s.view.key_exists(r.hive, k) == Some(false))
+        };
+        if !software || !places.iter().all(missing) {
+            continue;
+        }
+        let f = Finding::new(
+            Target::RegValue {
+                hive: r.hive,
+                view: r.view,
+                key: r.key.clone(),
+                name: r.name.clone(),
+            },
+            clean_app_name(&r.name),
+            EvidenceClass::Strong,
+            60,
+            vec![Evidence::new(
+                EvidenceKind::TargetMissing,
+                format!("Points to {}, which no longer exists", r.points),
+            )],
+            "Listed for Default apps, but its settings no longer exist.".into(),
+        );
+        s.add_with(f, None);
+    }
+}
+
 /// Rules for a program that is gone. Likely leftovers and not proof: a rule that
 /// blocks a program would no longer do so if the program came back.
 pub(crate) fn firewall(s: &mut Scan) {
-    let read = s.view.firewall_rules();
+    let read = s.firewall_rules().clone();
     s.cover("firewall_rules", read.as_ref());
     let Ok(read) = read else { return };
     for r in read.items {
