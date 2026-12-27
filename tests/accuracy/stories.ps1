@@ -68,7 +68,7 @@ function Zephyrnote-Setup {
   Folder 'Local\Programs, app name' "$la\Programs\Zephyrnote"
   Folder 'Program Files (x86), app name' "$pf86\Zephyrnote"
   Folder 'Public Documents, app name' "$env:PUBLIC\Documents\Zephyrnote"
-  Folder 'inside another folder, app name' "$la\Tarnwick\plugins\Zephyrnote"
+  Folder 'in the folder of another app, app name' "$la\Tarnwick\plugins\Zephyrnote"
   Link 'Start menu shortcut' "$pd\Microsoft\Windows\Start Menu\Programs\Zephyrnote\Zephyrnote.lnk" "$z\zephyrnote.exe"
   Link 'desktop shortcut' "$env:PUBLIC\Desktop\Zephyrnote.lnk" "$z\zephyrnote.exe"
   Link 'Startup shortcut' "$ad\Microsoft\Windows\Start Menu\Programs\Startup\Zephyrnote.lnk" "$z\zephyrnote.exe"
@@ -118,6 +118,8 @@ function Zephyrnote-Later {
 }
 function Around-Personal {
   $script:now = 'around'
+  # The app that has a plugin of Zephyrnote in its folder.
+  App 'Tarnwick' 'Tarnwick' 'launcher.exe' 'Tarnwick Works'
   Folder 'personal: Documents\app name' "$up\Documents\Zephyrnote" $true 'my notes.txt'
   OneFile 'personal: a document that names it' "$up\Documents\Zephyrnote ideas.txt" $true
   OneFile 'personal: its setup in Downloads' "$up\Downloads\Zephyrnote-setup-4.2.exe" $true
