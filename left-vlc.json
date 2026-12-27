@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "tool_version": "0.0.0-staging+d0ec3ce",
+  "channel": "staging",
+  "scanned_at": "2026-12-27T07:16:21Z",
+  "machine": {
+    "os": "Windows 11 24H2 (build 26100)",
+    "elevated": true
+  },
+  "coverage": [],
+  "findings": [
+    {
+      "id": "u-0001",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Program Files\\VideoLAN"
+      },
+      "app_guess": "VLC media player",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": true,
+      "evidence": [
+        {
+          "kind": "empty_folder",
+          "detail": "It is empty, and the folder of VLC media player was in it"
+        }
+      ],
+      "verdict": "Empty folder that VLC media player was installed in or kept its data in.",
+      "protected": null,
+      "size_bytes": 0,
+      "contents": {
+        "bytes": 0,
+        "files": 0,
+        "changed_at": "2026-12-27T07:16:14Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    },
+    {
+      "id": "u-0002",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Users\\runneradmin\\AppData\\Roaming\\vlc"
+      },
+      "app_guess": "VLC media player",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after VLC media player was uninstalled"
+        },
+        {
+          "kind": "named_after_app",
+          "detail": "Has the name of the app or one of its programs"
+        }
+      ],
+      "verdict": "Settings and data of VLC media player. Keep it if you plan to reinstall the app.",
+      "protected": null,
+      "size_bytes": 825,
+      "contents": {
+        "bytes": 825,
+        "files": 2,
+        "changed_at": "2026-12-27T07:14:46Z",
+        "written_at": "2026-12-27T07:14:46Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true,
+        "inside": {
+          "cache": 0,
+          "settings": 521,
+          "personal": 0
+        }
+      }
+    },
+    {
+      "id": "u-0003",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache",
+        "name": "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe.FriendlyAppName"
+      },
+      "app_guess": "VLC media player",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after VLC media player was uninstalled"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Names C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ],
+      "verdict": "The name that Windows shows for VLC media player.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "u-0004",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache",
+        "name": "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe.ApplicationCompany"
+      },
+      "app_guess": "VLC media player",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after VLC media player was uninstalled"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Names C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ],
+      "verdict": "The name that Windows shows for VLC media player.",
+      "protected": null,
+      "size_bytes": null
+    }
+  ]
+}

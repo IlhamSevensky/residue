@@ -1,0 +1,1927 @@
+{
+  "schema_version": 1,
+  "tool_version": "0.0.0-staging+d0ec3ce",
+  "channel": "staging",
+  "scanned_at": "2026-12-27T07:12:41Z",
+  "machine": {
+    "os": "Windows 11 24H2 (build 26100)",
+    "elevated": true
+  },
+  "coverage": [
+    {
+      "source": "owner_history",
+      "status": "read",
+      "items": 40
+    },
+    {
+      "source": "msi_products",
+      "status": "read",
+      "items": 411
+    },
+    {
+      "source": "startup_run_values",
+      "status": "read",
+      "items": 2
+    },
+    {
+      "source": "uninstall_entries",
+      "status": "read",
+      "items": 470
+    },
+    {
+      "source": "services",
+      "status": "read",
+      "items": 689
+    },
+    {
+      "source": "shortcuts",
+      "status": "read",
+      "items": 167
+    },
+    {
+      "source": "scheduled_tasks",
+      "status": "read",
+      "items": 210
+    },
+    {
+      "source": "app_paths",
+      "status": "read",
+      "items": 31
+    },
+    {
+      "source": "shared_dlls",
+      "status": "read",
+      "items": 211
+    },
+    {
+      "source": "open_with",
+      "status": "read",
+      "items": 8
+    },
+    {
+      "source": "user_file_types",
+      "status": "read",
+      "items": 1
+    },
+    {
+      "source": "fonts",
+      "status": "read",
+      "items": 157
+    },
+    {
+      "source": "sounds",
+      "status": "read",
+      "items": 76
+    },
+    {
+      "source": "firewall_rules",
+      "status": "read",
+      "items": 341
+    },
+    {
+      "source": "names_of_programs",
+      "status": "read",
+      "items": 174
+    },
+    {
+      "source": "default_apps",
+      "status": "read",
+      "items": 16
+    },
+    {
+      "source": "leftover_folders",
+      "status": "read",
+      "items": 134
+    },
+    {
+      "source": "store_app_data",
+      "status": "read",
+      "items": 15
+    },
+    {
+      "source": "user_vendor_keys",
+      "status": "read",
+      "items": 10
+    },
+    {
+      "source": "start_menu_folders",
+      "status": "read",
+      "items": 40
+    },
+    {
+      "source": "steam_libraries",
+      "status": "read",
+      "items": 0
+    },
+    {
+      "source": "components_and_menus",
+      "status": "read",
+      "items": 12223
+    },
+    {
+      "source": "package_cache",
+      "status": "read",
+      "items": 156
+    },
+    {
+      "source": "msi_records",
+      "status": "read",
+      "items": 411
+    },
+    {
+      "source": "developer_caches",
+      "status": "read",
+      "items": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "f-0001",
+      "target": {
+        "kind": "service",
+        "name": "edgeupdate"
+      },
+      "app_guess": "Microsoft Edge Update Service",
+      "class": "proof",
+      "score": 95,
+      "would_preselect": true,
+      "evidence": [
+        {
+          "kind": "service_binary_missing",
+          "detail": "The program C:\\Program Files (x86)\\Microsoft\\EdgeUpdate\\MicrosoftEdgeUpdate.exe no longer exists"
+        }
+      ],
+      "verdict": "Service for a program that no longer exists. It fails each time it tries to start.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "f-0002",
+      "target": {
+        "kind": "service",
+        "name": "edgeupdatem"
+      },
+      "app_guess": "Microsoft Edge Update Service",
+      "class": "proof",
+      "score": 95,
+      "would_preselect": true,
+      "evidence": [
+        {
+          "kind": "service_binary_missing",
+          "detail": "The program C:\\Program Files (x86)\\Microsoft\\EdgeUpdate\\MicrosoftEdgeUpdate.exe no longer exists"
+        }
+      ],
+      "verdict": "Service for a program that no longer exists. It fails each time it tries to start.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "f-0003",
+      "target": {
+        "kind": "task",
+        "path": "\\MicrosoftEdgeUpdateBrowserReplacementTask"
+      },
+      "app_guess": "MicrosoftEdgeUpdateBrowserReplacementTask",
+      "class": "proof",
+      "score": 95,
+      "would_preselect": true,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Starts C:\\Program Files (x86)\\Microsoft\\EdgeUpdate\\MicrosoftEdgeUpdate.exe, which no longer exists"
+        }
+      ],
+      "verdict": "Scheduled task for a program that no longer exists. It fails each time it runs.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "f-0004",
+      "target": {
+        "kind": "task",
+        "path": "\\MicrosoftEdgeUpdateTaskMachineCore{386EB828-4B9D-4E98-A4F6-79C7C2A84FCA}"
+      },
+      "app_guess": "MicrosoftEdgeUpdateTaskMachineCore",
+      "class": "proof",
+      "score": 95,
+      "would_preselect": true,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Starts C:\\Program Files (x86)\\Microsoft\\EdgeUpdate\\MicrosoftEdgeUpdate.exe, which no longer exists"
+        }
+      ],
+      "verdict": "Scheduled task for a program that no longer exists. It fails each time it runs.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "f-0005",
+      "target": {
+        "kind": "task",
+        "path": "\\MicrosoftEdgeUpdateTaskMachineUA{54B524B1-C376-4135-BEF5-4D347987C0A0}"
+      },
+      "app_guess": "MicrosoftEdgeUpdateTaskMachineUA",
+      "class": "proof",
+      "score": 95,
+      "would_preselect": true,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Starts C:\\Program Files (x86)\\Microsoft\\EdgeUpdate\\MicrosoftEdgeUpdate.exe, which no longer exists"
+        }
+      ],
+      "verdict": "Scheduled task for a program that no longer exists. It fails each time it runs.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "f-0006",
+      "target": {
+        "kind": "task",
+        "path": "\\Microsoft\\Windows\\UpdateOrchestrator\\USO_UxBroker"
+      },
+      "app_guess": "USO_UxBroker",
+      "class": "proof",
+      "score": 95,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Starts C:\\Windows\\system32\\MusNotification.exe, which no longer exists"
+        }
+      ],
+      "verdict": "Scheduled task for a program that no longer exists. It fails each time it runs.",
+      "protected": "Windows' own scheduled task",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0007",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\WinMerge_is1"
+      },
+      "app_guess": "WinMerge",
+      "class": "proof",
+      "score": 95,
+      "would_preselect": true,
+      "evidence": [
+        {
+          "kind": "uninstaller_missing",
+          "detail": "The uninstaller C:\\Program Files\\WinMerge\\unins000.exe no longer exists"
+        },
+        {
+          "kind": "install_location_missing",
+          "detail": "The install folder C:\\Program Files\\WinMerge\\ no longer exists"
+        }
+      ],
+      "verdict": "Listed in Installed apps, but the app is no longer on this PC.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "f-0008",
+      "target": {
+        "kind": "shortcut",
+        "path": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\WinMerge\\User's Guide.lnk"
+      },
+      "app_guess": "WinMerge",
+      "class": "proof",
+      "score": 95,
+      "would_preselect": true,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Opens C:\\Program Files\\WinMerge\\Docs\\WinMerge.chm, which no longer exists"
+        }
+      ],
+      "verdict": "Start menu shortcut to a program that no longer exists.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "f-0009",
+      "target": {
+        "kind": "shortcut",
+        "path": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\WinMerge\\WinMerge.lnk"
+      },
+      "app_guess": "WinMerge",
+      "class": "proof",
+      "score": 95,
+      "would_preselect": true,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Opens C:\\Program Files\\WinMerge\\WinMergeU.exe, which no longer exists"
+        }
+      ],
+      "verdict": "Start menu shortcut to a program that no longer exists.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "f-0010",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\system32\\D2D1Debug2.dll"
+      },
+      "app_guess": "D2D1Debug2",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\system32\\D2D1Debug2.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0011",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.1.4322\\Microsoft.JScript.tlb"
+      },
+      "app_guess": "Microsoft.JScript",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.1.4322\\Microsoft.JScript.tlb, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0012",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\Microsoft.JScript.tlb"
+      },
+      "app_guess": "Microsoft.JScript",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\Microsoft.JScript.tlb, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0013",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.1.4322\\System.tlb"
+      },
+      "app_guess": "System",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.1.4322\\System.tlb, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0014",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\System.tlb"
+      },
+      "app_guess": "System",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\System.tlb, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0015",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.1.4322\\System.Drawing.tlb"
+      },
+      "app_guess": "System.Drawing",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.1.4322\\System.Drawing.tlb, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0016",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\System.Drawing.tlb"
+      },
+      "app_guess": "System.Drawing",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\System.Drawing.tlb, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0017",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.1.4322\\System.EnterpriseServices.tlb"
+      },
+      "app_guess": "System.EnterpriseServices",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.1.4322\\System.EnterpriseServices.tlb, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0018",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\System.EnterpriseServices.tlb"
+      },
+      "app_guess": "System.EnterpriseServices",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\System.EnterpriseServices.tlb, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0019",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.1.4322\\System.Windows.Forms.tlb"
+      },
+      "app_guess": "System.Windows.Forms",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.1.4322\\System.Windows.Forms.tlb, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0020",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\System.Windows.Forms.tlb"
+      },
+      "app_guess": "System.Windows.Forms",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\System.Windows.Forms.tlb, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0021",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\system32\\VSD3DRefDebug.dll"
+      },
+      "app_guess": "VSD3DRefDebug",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\system32\\VSD3DRefDebug.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0022",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\system32\\VsGraphicsHelper.dll"
+      },
+      "app_guess": "VsGraphicsHelper",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\system32\\VsGraphicsHelper.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0023",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\WinMerge.exe"
+      },
+      "app_guess": "WinMerge",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": true,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Points to C:\\Program Files\\WinMerge\\WinMergeU.exe, which no longer exists"
+        }
+      ],
+      "verdict": "Tells Windows where to find a program that no longer exists.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "f-0024",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\WinMergeU.exe"
+      },
+      "app_guess": "WinMergeU",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": true,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Points to C:\\Program Files\\WinMerge\\WinMergeU.exe, which no longer exists"
+        }
+      ],
+      "verdict": "Tells Windows where to find a program that no longer exists.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "f-0025",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\system32\\d3d11ref.dll"
+      },
+      "app_guess": "d3d11ref",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\system32\\d3d11ref.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0026",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\diasymreader.dll"
+      },
+      "app_guess": "diasymreader",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\diasymreader.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0027",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\diasymreader.dll"
+      },
+      "app_guess": "diasymreader",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\diasymreader.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0028",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\iehost.dll"
+      },
+      "app_guess": "iehost",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\iehost.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0029",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\iehost.dll"
+      },
+      "app_guess": "iehost",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\iehost.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0030",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\system32\\libomp140.i386.dll"
+      },
+      "app_guess": "libomp140.i386",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\system32\\libomp140.i386.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0031",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\system32\\libomp140d.i386.dll"
+      },
+      "app_guess": "libomp140d.i386",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\system32\\libomp140d.i386.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0032",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\microsoft.jscript.dll"
+      },
+      "app_guess": "microsoft.jscript",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\microsoft.jscript.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0033",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\microsoft.jscript.dll"
+      },
+      "app_guess": "microsoft.jscript",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\microsoft.jscript.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0034",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\microsoft.vsa.vb.codedomprocessor.dll"
+      },
+      "app_guess": "microsoft.vsa.vb.codedomprocessor",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\microsoft.vsa.vb.codedomprocessor.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0035",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\microsoft.vsa.vb.codedomprocessor.dll"
+      },
+      "app_guess": "microsoft.vsa.vb.codedomprocessor",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\microsoft.vsa.vb.codedomprocessor.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0036",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\mscordbi.dll"
+      },
+      "app_guess": "mscordbi",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\mscordbi.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0037",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\mscordbi.dll"
+      },
+      "app_guess": "mscordbi",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\mscordbi.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0038",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.1.4322\\mscoree.tlb"
+      },
+      "app_guess": "mscoree",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.1.4322\\mscoree.tlb, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0039",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\mscoree.tlb"
+      },
+      "app_guess": "mscoree",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\mscoree.tlb, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0040",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.1.4322\\mscorlib.tlb"
+      },
+      "app_guess": "mscorlib",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.1.4322\\mscorlib.tlb, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0041",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\mscorlib.tlb"
+      },
+      "app_guess": "mscorlib",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\mscorlib.tlb, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0042",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\mscorrc.dll"
+      },
+      "app_guess": "mscorrc",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\mscorrc.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0043",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\mscorrc.dll"
+      },
+      "app_guess": "mscorrc",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\mscorrc.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0044",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\mscorsec.dll"
+      },
+      "app_guess": "mscorsec",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\mscorsec.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0045",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\mscorsec.dll"
+      },
+      "app_guess": "mscorsec",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\mscorsec.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0046",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\system.configuration.install.dll"
+      },
+      "app_guess": "system.configuration.install",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\system.configuration.install.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0047",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\system.configuration.install.dll"
+      },
+      "app_guess": "system.configuration.install",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\system.configuration.install.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0048",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\system.data.dll"
+      },
+      "app_guess": "system.data",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\system.data.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0049",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\system.data.dll"
+      },
+      "app_guess": "system.data",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\system.data.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0050",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\system.enterpriseservices.dll"
+      },
+      "app_guess": "system.enterpriseservices",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\system.enterpriseservices.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0051",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\system.enterpriseservices.dll"
+      },
+      "app_guess": "system.enterpriseservices",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\system.enterpriseservices.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0052",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\vsavb7rt.dll"
+      },
+      "app_guess": "vsavb7rt",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\vsavb7rt.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0053",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\vsavb7rt.dll"
+      },
+      "app_guess": "vsavb7rt",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\vsavb7rt.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0054",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\wminet_utils.dll"
+      },
+      "app_guess": "wminet_utils",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\wminet_utils.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0055",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\SharedDLLs",
+        "name": "C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\wminet_utils.dll"
+      },
+      "app_guess": "wminet_utils",
+      "class": "proof",
+      "score": 90,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "target_missing",
+          "detail": "Counts uses of C:\\Windows\\Microsoft.NET\\Framework\\v1.0.3705\\wminet_utils.dll, which no longer exists"
+        }
+      ],
+      "verdict": "Shared DLL entry for a file that no longer exists.",
+      "protected": "A file in the Windows folder; left to Windows",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0056",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Users\\runneradmin\\AppData\\Roaming\\KeePassXC"
+      },
+      "app_guess": "KeePassXC",
+      "class": "strong",
+      "score": 70,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app, service, task, shortcut or startup entry uses this folder"
+        },
+        {
+          "kind": "owner_uninstalled",
+          "detail": "KeePassXC used it (last seen installed on 2026-12-27) and is no longer installed"
+        },
+        {
+          "kind": "recently_changed",
+          "detail": "Something in it changed today"
+        }
+      ],
+      "verdict": "Used by KeePassXC, which is no longer installed.",
+      "protected": null,
+      "size_bytes": 85,
+      "contents": {
+        "bytes": 85,
+        "files": 1,
+        "changed_at": "2026-12-27T07:12:06Z",
+        "written_at": "2026-12-27T07:12:06Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true,
+        "inside": {
+          "cache": 0,
+          "settings": 85,
+          "personal": 0
+        }
+      }
+    },
+    {
+      "id": "f-0057",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Program Files\\VideoLAN"
+      },
+      "app_guess": "VLC media player",
+      "class": "strong",
+      "score": 70,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app, service, task, shortcut or startup entry uses this folder"
+        },
+        {
+          "kind": "owner_uninstalled",
+          "detail": "VLC media player used it (last seen installed on 2026-12-27) and is no longer installed"
+        },
+        {
+          "kind": "recently_changed",
+          "detail": "Something in it changed today"
+        }
+      ],
+      "verdict": "Used by VLC media player, which is no longer installed.",
+      "protected": null,
+      "size_bytes": 0,
+      "contents": {
+        "bytes": 0,
+        "files": 0,
+        "changed_at": "2026-12-27T07:12:33Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    },
+    {
+      "id": "f-0058",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Users\\runneradmin\\AppData\\Roaming\\vlc"
+      },
+      "app_guess": "VLC media player",
+      "class": "strong",
+      "score": 70,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app, service, task, shortcut or startup entry uses this folder"
+        },
+        {
+          "kind": "owner_uninstalled",
+          "detail": "VLC media player used it (last seen installed on 2026-12-27) and is no longer installed"
+        },
+        {
+          "kind": "recently_changed",
+          "detail": "Something in it changed today"
+        }
+      ],
+      "verdict": "Used by VLC media player, which is no longer installed.",
+      "protected": null,
+      "size_bytes": 814,
+      "contents": {
+        "bytes": 814,
+        "files": 2,
+        "changed_at": "2026-12-27T07:12:03Z",
+        "written_at": "2026-12-27T07:12:03Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true,
+        "inside": {
+          "cache": 0,
+          "settings": 510,
+          "personal": 0
+        }
+      }
+    },
+    {
+      "id": "f-0059",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Classes\\CLSID\\{AA6F8426-159F-418E-9FE3-EFB0C46C3DBF}"
+      },
+      "app_guess": "WinMerge",
+      "class": "strong",
+      "score": 60,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\WinMerge\\WinMerge32BitPluginProxy.exe, in the folder of WinMerge"
+        }
+      ],
+      "verdict": "Component of WinMerge that other programs could load.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "f-0060",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\ProgramData\\Package Cache\\095E3A19B409456C0A5B4E4C276C7C66413ABCE3"
+      },
+      "app_guess": "Package Cache",
+      "class": "strong",
+      "score": 55,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app and no registered product refers to it"
+        }
+      ],
+      "verdict": "Setup files (ISVsixPreInstall.exe) kept to repair or uninstall an app that is no longer installed.",
+      "protected": "Residue can't tell which app these setup files are for",
+      "size_bytes": 43088,
+      "contents": {
+        "bytes": 43088,
+        "files": 1,
+        "changed_at": "2026-12-13T22:57:54Z",
+        "written_at": "2026-03-26T22:59:42Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    },
+    {
+      "id": "f-0061",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\ProgramData\\Package Cache\\15160B731819F56D87A626F9A2777550340022D7"
+      },
+      "app_guess": "Package Cache",
+      "class": "strong",
+      "score": 55,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app and no registered product refers to it"
+        }
+      ],
+      "verdict": "Setup files (VSIXBootstrapper.exe) kept to repair or uninstall an app that is no longer installed.",
+      "protected": "Residue can't tell which app these setup files are for",
+      "size_bytes": 416040280,
+      "contents": {
+        "bytes": 416040280,
+        "files": 2,
+        "changed_at": "2026-12-13T22:57:55Z",
+        "written_at": "2026-03-26T22:59:44Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    },
+    {
+      "id": "f-0062",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\ProgramData\\Package Cache\\22AA1D13A8FC0000A4B6A3CE091D0E616F3BA63A"
+      },
+      "app_guess": "Package Cache",
+      "class": "strong",
+      "score": 55,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app and no registered product refers to it"
+        }
+      ],
+      "verdict": "Setup files (vsta_setup_2022.exe) kept to repair or uninstall an app that is no longer installed.",
+      "protected": "Residue can't tell which app these setup files are for",
+      "size_bytes": 3442808,
+      "contents": {
+        "bytes": 3442808,
+        "files": 1,
+        "changed_at": "2026-12-13T22:57:55Z",
+        "written_at": "2026-03-26T22:59:44Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    },
+    {
+      "id": "f-0063",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\ProgramData\\Package Cache\\410D9594DED1F9AC09E6606BD72A4ACFAC46BC01"
+      },
+      "app_guess": "Package Cache",
+      "class": "strong",
+      "score": 55,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app and no registered product refers to it"
+        }
+      ],
+      "verdict": "Setup files (ISVsixPostInstall.exe) kept to repair or uninstall an app that is no longer installed.",
+      "protected": "Residue can't tell which app these setup files are for",
+      "size_bytes": 34896,
+      "contents": {
+        "bytes": 34896,
+        "files": 1,
+        "changed_at": "2026-12-13T22:57:55Z",
+        "written_at": "2026-03-26T22:59:42Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    },
+    {
+      "id": "f-0064",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\ProgramData\\Package Cache\\C167D2B538C69F448E624684B540CE6856E7BF65BDD624B5D02C16ED0E2A5D78"
+      },
+      "app_guess": "Package Cache",
+      "class": "strong",
+      "score": 55,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app and no registered product refers to it"
+        }
+      ],
+      "verdict": "Setup files (VstaVsixInst.exe) kept to repair or uninstall an app that is no longer installed.",
+      "protected": "Residue can't tell which app these setup files are for",
+      "size_bytes": 1219485,
+      "contents": {
+        "bytes": 1219485,
+        "files": 2,
+        "changed_at": "2026-12-13T23:01:50Z",
+        "written_at": "2026-03-10T20:23:18Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    },
+    {
+      "id": "f-0065",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\ProgramData\\Package Cache\\{665A0435-D5D5-4A49-9DE0-FBC23C5425ED}v3.12.10150.0"
+      },
+      "app_guess": "Package Cache",
+      "class": "strong",
+      "score": 55,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app and no registered product refers to it"
+        }
+      ],
+      "verdict": "Setup files (launcher.msi) kept to repair or uninstall an app that is no longer installed.",
+      "protected": "An installed app has the same version, so these may be its setup files",
+      "size_bytes": 561152,
+      "contents": {
+        "bytes": 561152,
+        "files": 1,
+        "changed_at": "2026-12-13T23:35:54Z",
+        "written_at": "2025-04-08T13:00:48Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    },
+    {
+      "id": "f-0066",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\ProgramData\\Package Cache\\{6B583BCB-05C0-1BF3-C8D5-546F4E40854C}v10.1.26100.9457"
+      },
+      "app_guess": "Package Cache",
+      "class": "strong",
+      "score": 55,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app and no registered product refers to it"
+        }
+      ],
+      "verdict": "Setup files (Kits Configuration Installer-x86_en-us.msi) kept to repair or uninstall an app that is no longer installed.",
+      "protected": "An installed app has the same version, so these may be its setup files",
+      "size_bytes": 446464,
+      "contents": {
+        "bytes": 446464,
+        "files": 1,
+        "changed_at": "2026-12-13T22:28:30Z",
+        "written_at": "2026-12-13T22:28:30Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    },
+    {
+      "id": "f-0067",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\ProgramData\\Package Cache\\{8078A005-EBA5-4E1A-9AAF-EC4693A1D7C3}v3.13.17150.0"
+      },
+      "app_guess": "Package Cache",
+      "class": "strong",
+      "score": 55,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app and no registered product refers to it"
+        }
+      ],
+      "verdict": "Setup files (launcher.msi) kept to repair or uninstall an app that is no longer installed.",
+      "protected": "An installed app has the same version, so these may be its setup files",
+      "size_bytes": 565248,
+      "contents": {
+        "bytes": 565248,
+        "files": 1,
+        "changed_at": "2026-12-13T23:36:47Z",
+        "written_at": "2026-10-21T15:09:44Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    },
+    {
+      "id": "f-0068",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\ProgramData\\Package Cache\\{F3C5A650-8224-4CEC-B034-EF721E333796}v3.11.9150.0"
+      },
+      "app_guess": "Package Cache",
+      "class": "strong",
+      "score": 55,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app and no registered product refers to it"
+        }
+      ],
+      "verdict": "Setup files (launcher.msi) kept to repair or uninstall an app that is no longer installed.",
+      "protected": "An installed app has the same version, so these may be its setup files",
+      "size_bytes": 552960,
+      "contents": {
+        "bytes": 552960,
+        "files": 1,
+        "changed_at": "2026-12-13T23:35:13Z",
+        "written_at": "2024-04-02T12:45:12Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    },
+    {
+      "id": "f-0069",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\ProgramData\\Package Cache\\{F738809A-5803-475F-8593-993AE3A69719}v3.14.11150.0"
+      },
+      "app_guess": "Package Cache",
+      "class": "strong",
+      "score": 55,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app and no registered product refers to it"
+        }
+      ],
+      "verdict": "Setup files (launcher.msi) kept to repair or uninstall an app that is no longer installed.",
+      "protected": "An installed app has the same version, so these may be its setup files",
+      "size_bytes": 565248,
+      "contents": {
+        "bytes": 565248,
+        "files": 1,
+        "changed_at": "2026-12-13T23:37:21Z",
+        "written_at": "2026-12-08T14:13:02Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    },
+    {
+      "id": "f-0070",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Users\\runneradmin\\AppData\\Roaming\\Adobe"
+      },
+      "app_guess": "Adobe",
+      "class": "weak",
+      "score": 30,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app, service, task, shortcut or startup entry uses this folder"
+        },
+        {
+          "kind": "known_app",
+          "detail": "Known apps that use a folder in it: Adobe Flash Player"
+        },
+        {
+          "kind": "recently_changed",
+          "detail": "Something in it changed today"
+        }
+      ],
+      "verdict": "No installed app seems to use this folder. It might belong to an app you removed, or to a portable app you still use. It may contain saved games or settings.",
+      "protected": null,
+      "size_bytes": 0,
+      "contents": {
+        "bytes": 0,
+        "files": 0,
+        "changed_at": "2026-12-27T07:10:02Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    },
+    {
+      "id": "f-0071",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\ProgramData\\dbg"
+      },
+      "app_guess": "dbg",
+      "class": "weak",
+      "score": 30,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app, service, task, shortcut or startup entry uses this folder"
+        },
+        {
+          "kind": "recently_changed",
+          "detail": "Something in it changed 13 days ago"
+        }
+      ],
+      "verdict": "No installed app seems to use this folder. It might belong to an app you removed, or to a portable app you still use.",
+      "protected": null,
+      "size_bytes": 0,
+      "contents": {
+        "bytes": 0,
+        "files": 0,
+        "changed_at": "2026-12-14T00:57:23Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    },
+    {
+      "id": "f-0072",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\7-Zip"
+      },
+      "app_guess": "7-Zip",
+      "class": "weak",
+      "score": 25,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app or publisher has this name"
+        }
+      ],
+      "verdict": "Settings for a program that no longer seems to be installed.",
+      "protected": null,
+      "view_only": "This settings key can only be viewed.",
+      "size_bytes": null
+    },
+    {
+      "id": "f-0073",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Thingamahoochie"
+      },
+      "app_guess": "Thingamahoochie",
+      "class": "weak",
+      "score": 25,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "unclaimed",
+          "detail": "No installed app or publisher has this name"
+        }
+      ],
+      "verdict": "Settings for a program that no longer seems to be installed.",
+      "protected": null,
+      "view_only": "This settings key can only be viewed.",
+      "size_bytes": null
+    }
+  ]
+}

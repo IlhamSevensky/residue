@@ -1,0 +1,329 @@
+{
+  "record_version": 1,
+  "tool_version": "0.0.0-staging+d0ec3ce",
+  "app": {
+    "id": "HKLM:64:7-Zip",
+    "name": "7-Zip 26.06 (x64)",
+    "publisher": "Igor Pavlov",
+    "version": "26.06",
+    "source": "classic",
+    "all_users": true
+  },
+  "origin": "install_recording",
+  "recorded_at": "2026-12-27T07:19:19Z",
+  "state": "installed",
+  "items": [
+    {
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Program Files\\7-Zip"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "install_folder",
+          "detail": "7-Zip 26.06 (x64) is installed in it"
+        },
+        {
+          "kind": "named_after_app",
+          "detail": "Has the name of the app or one of its programs"
+        }
+      ],
+      "contents": {
+        "bytes": 5899436,
+        "files": 107,
+        "changed_at": "2026-12-27T07:18:12Z",
+        "written_at": "2026-11-06T11:00:00Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\*\\shellex\\ContextMenuHandlers\\7-Zip"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\7-Zip\\7-zip.dll, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\CLSID\\{23170F69-40C1-278A-1000-000100020000}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\7-Zip\\7-zip.dll, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Directory\\shellex\\ContextMenuHandlers\\7-Zip"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\7-Zip\\7-zip.dll, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Directory\\shellex\\DragDropHandlers\\7-Zip"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Drive\\shellex\\DragDropHandlers\\7-Zip"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Folder\\shellex\\ContextMenuHandlers\\7-Zip"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\7-Zip\\7-zip.dll, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\Classes\\WOW6432Node\\CLSID\\{23170F69-40C1-278A-1000-000100020000}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\7zFM.exe"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\7-Zip\\7zFM.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\7-Zip"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "uninstall_entry",
+          "detail": "The app's line in Installed apps"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\7-Zip"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "named_after_app",
+          "detail": "Has the name of the app or one of its programs"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "shortcut",
+        "path": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\7-Zip\\7-Zip File Manager.lnk"
+      },
+      "evidence": [
+        {
+          "kind": "linked_during_install",
+          "detail": "Added on 2026-12-27 and uses C:\\Program Files\\7-Zip\\7zFM.exe"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\7-Zip\\7zFM.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "shortcut",
+        "path": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\7-Zip\\7-Zip Help.lnk"
+      },
+      "evidence": [
+        {
+          "kind": "linked_during_install",
+          "detail": "Added on 2026-12-27 and uses C:\\Program Files\\7-Zip\\7-zip.chm"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\7-Zip\\7-zip.chm, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\WOW6432Node\\Classes\\CLSID\\{23170F69-40C1-278A-1000-000100020000}"
+      },
+      "evidence": [
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\7-Zip\\7-zip32.dll, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache",
+        "name": "C:\\Program Files\\7-Zip\\7zFM.exe.FriendlyAppName"
+      },
+      "evidence": [
+        {
+          "kind": "points_to_app",
+          "detail": "Names C:\\Program Files\\7-Zip\\7zFM.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache",
+        "name": "C:\\Program Files\\7-Zip\\7zFM.exe.ApplicationCompany"
+      },
+      "evidence": [
+        {
+          "kind": "points_to_app",
+          "detail": "Names C:\\Program Files\\7-Zip\\7zFM.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\7-Zip"
+      },
+      "evidence": [
+        {
+          "kind": "named_after_app",
+          "detail": "Has the same name as HKCU\\Software\\7-Zip"
+        },
+        {
+          "kind": "named_after_app",
+          "detail": "Has the name of the app or one of its programs"
+        }
+      ]
+    }
+  ],
+  "installs": [
+    {
+      "started_at": "2026-12-27T07:18:09Z",
+      "finished_at": "2026-12-27T07:19:19Z",
+      "setup": "7z2606-x64.exe",
+      "setup_path": "D:\\a\\_temp\\cloud\\7z2606-x64.exe",
+      "version": "26.06",
+      "complete": true
+    }
+  ],
+  "programs": [
+    "C:\\Program Files\\7-Zip\\7z.exe",
+    "C:\\Program Files\\7-Zip\\7zFM.exe",
+    "C:\\Program Files\\7-Zip\\7zG.exe",
+    "C:\\Program Files\\7-Zip\\Uninstall.exe"
+  ],
+  "names": [
+    "7zfm",
+    "7zg",
+    "7zip"
+  ]
+}

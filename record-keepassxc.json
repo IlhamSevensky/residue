@@ -1,0 +1,259 @@
+{
+  "record_version": 1,
+  "tool_version": "0.0.0-staging+d0ec3ce",
+  "app": {
+    "id": "HKLM:64:{7B154FB8-DD64-452C-9B09-64AD98205DE1}",
+    "name": "KeePassXC",
+    "publisher": "KeePassXC Team",
+    "version": "2.8.0",
+    "source": "windows_installer",
+    "all_users": true
+  },
+  "origin": "install_recording",
+  "recorded_at": "2026-12-27T07:20:28Z",
+  "state": "installed",
+  "items": [
+    {
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Program Files\\KeePassXC"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "install_folder",
+          "detail": "KeePassXC is installed in it"
+        },
+        {
+          "kind": "named_after_app",
+          "detail": "Has the name of the app or one of its programs"
+        }
+      ],
+      "contents": {
+        "bytes": 144075777,
+        "files": 154,
+        "changed_at": "2026-12-27T07:20:22Z",
+        "written_at": "2026-10-21T11:04:16Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.kdbx"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\KeePassXC.kdbx"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\KeePassXC\\KeePassXC.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{7B154FB8-DD64-452C-9B09-64AD98205DE1}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "uninstall_entry",
+          "detail": "The app's line in Installed apps"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\KeePassXC"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "named_after_app",
+          "detail": "Has the name of the app or one of its programs"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Run",
+        "name": "KeePassXC"
+      },
+      "evidence": [
+        {
+          "kind": "linked_during_install",
+          "detail": "Added on 2026-12-27 and uses C:\\Program Files\\KeePassXC\\KeePassXC.exe"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\KeePassXC\\KeePassXC.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "shortcut",
+        "path": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\KeePassXC\\KeePassXC - Getting Started.lnk"
+      },
+      "evidence": [
+        {
+          "kind": "linked_during_install",
+          "detail": "Added on 2026-12-27 and uses C:\\Program Files\\KeePassXC\\share\\docs\\KeePassXC_GettingStarted.html"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\KeePassXC\\share\\docs\\KeePassXC_GettingStarted.html, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "shortcut",
+        "path": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\KeePassXC\\KeePassXC - User Guide.lnk"
+      },
+      "evidence": [
+        {
+          "kind": "linked_during_install",
+          "detail": "Added on 2026-12-27 and uses C:\\Program Files\\KeePassXC\\share\\docs\\KeePassXC_UserGuide.html"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\KeePassXC\\share\\docs\\KeePassXC_UserGuide.html, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "shortcut",
+        "path": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\KeePassXC\\KeePassXC.lnk"
+      },
+      "evidence": [
+        {
+          "kind": "linked_during_install",
+          "detail": "Added on 2026-12-27 and uses C:\\Program Files\\KeePassXC\\KeePassXC.exe"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\KeePassXC\\KeePassXC.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Users\\runneradmin\\AppData\\Roaming\\KeePassXC"
+      },
+      "evidence": [
+        {
+          "kind": "named_after_app",
+          "detail": "Has the name of the app or one of its programs"
+        }
+      ],
+      "contents": {
+        "bytes": 85,
+        "files": 1,
+        "changed_at": "2026-12-27T07:14:49Z",
+        "written_at": "2026-12-27T07:14:49Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true,
+        "inside": {
+          "cache": 0,
+          "settings": 85,
+          "personal": 0
+        }
+      }
+    },
+    {
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache",
+        "name": "C:\\Program Files\\KeePassXC\\KeePassXC.exe.FriendlyAppName"
+      },
+      "evidence": [
+        {
+          "kind": "points_to_app",
+          "detail": "Names C:\\Program Files\\KeePassXC\\KeePassXC.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache",
+        "name": "C:\\Program Files\\KeePassXC\\KeePassXC.exe.ApplicationCompany"
+      },
+      "evidence": [
+        {
+          "kind": "points_to_app",
+          "detail": "Names C:\\Program Files\\KeePassXC\\KeePassXC.exe, which belongs to the app"
+        }
+      ]
+    }
+  ],
+  "installs": [
+    {
+      "started_at": "2026-12-27T07:20:18Z",
+      "finished_at": "2026-12-27T07:20:28Z",
+      "setup": "KeePassXC-2.8.0-x64.msi",
+      "setup_path": "D:\\a\\_temp\\cloud\\KeePassXC-2.8.0-x64.msi",
+      "version": "2.8.0",
+      "complete": true
+    }
+  ],
+  "programs": [
+    "C:\\Program Files\\KeePassXC\\KeePassXC.exe",
+    "C:\\Program Files\\KeePassXC\\keepassxc-cli.exe",
+    "C:\\Program Files\\KeePassXC\\keepassxc-proxy.exe",
+    "C:\\Program Files\\KeePassXC\\vc_redist.x64.exe"
+  ],
+  "names": [
+    "keepassxc",
+    "keepassxccli",
+    "keepassxcproxy",
+    "vcredistx64"
+  ]
+}

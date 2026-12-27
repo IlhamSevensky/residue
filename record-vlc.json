@@ -1,0 +1,4539 @@
+{
+  "record_version": 1,
+  "tool_version": "0.0.0-staging+d0ec3ce",
+  "app": {
+    "id": "HKLM:64:VLC media player",
+    "name": "VLC media player",
+    "publisher": "VideoLAN",
+    "version": "3.0.24",
+    "source": "classic",
+    "all_users": true
+  },
+  "origin": "install_recording",
+  "recorded_at": "2026-12-27T07:20:17Z",
+  "state": "installed",
+  "items": [
+    {
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Program Files\\VideoLAN"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ],
+      "contents": {
+        "bytes": 197344405,
+        "files": 583,
+        "changed_at": "2026-12-27T07:19:39Z",
+        "written_at": "2026-12-27T07:19:39Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    },
+    {
+      "target": {
+        "kind": "shortcut",
+        "path": "C:\\Users\\Public\\Desktop\\VLC media player.lnk"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.3ga"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.3ga opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.669"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.669 opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.a52"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.a52 opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.ac3"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.ac3 opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.amr"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.amr opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.amv"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.amv opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.aob"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.aob opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.ape"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.ape opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.b4s"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.b4s opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.bik"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.bik opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.caf"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.caf opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.cue"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.dav"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.dav opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.divx"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.divx opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.drc"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.drc opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.dts"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.dts opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.dv"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.dv opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.dvr-ms"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.dvr-ms opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.evo"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.evo opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.f4v"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.f4v opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.flv"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.gvi"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.gvi opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.gxf"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.gxf opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.ifo"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.ifo opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.it"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.it opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.m3u8"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.m4p"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.m4p opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.mlp"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.mlp opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.mp1"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.mp1 opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.mpc"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.mpc opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.mpeg1"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.mpeg1 opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.mpeg2"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.mpeg2 opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.mpeg4"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.mpeg4 opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.mpga"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.mpga opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.mtv"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.mtv opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.mxf"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.mxf opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.nsv"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.nsv opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.nuv"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.nuv opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.oga"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.ogg"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.ogm"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.ogm opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.ogv"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.ogx"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.ogx opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.oma"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.oma opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.opus"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.pls"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.pls opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.qcp"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.qcp opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.ra"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.ra opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.ram"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.ram opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.rec"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.rec opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.rm"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.rmvb"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.rmvb opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.rpl"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.rpl opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.s3m"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.s3m opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.sdp"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.sdp opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.spx"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.spx opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.thp"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.thp opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.tod"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.tod opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.tp"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.tp opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.tta"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.tta opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.vlc"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.vlc opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.vob"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.voc"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.voc opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.vqf"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.vqf opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.vro"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.vro opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.w64"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.w64 opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.webm"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.wtv"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.wtv opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.wv"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.wv opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.xa"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.xa opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.xesc"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.xesc opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.xm"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.xm opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.xspf"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.xspf opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\.zpl"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Only VLC.zpl opens it, a file type of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Applications\\vlc.exe"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        },
+        {
+          "kind": "named_after_program",
+          "detail": "Is named after vlc.exe, a program of the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\AudioCD\\shell\\PlayWithVLC"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\CLSID\\{9BE31822-FDAD-461B-AD51-BE1D1C159921}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\axvlc.dll, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Directory\\shell\\AddToPlaylistVLC"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Directory\\shell\\PlayWithVLC"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\DVD\\shell\\PlayWithVLC"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Interface\\{0AAEDF0B-D333-4B27-A0C6-BBF31413A42E}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Interface\\{2D719729-5333-406C-BF12-8DE787FD65E3}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Interface\\{465E787A-0556-452F-9477-954E4A940003}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Interface\\{49E0DBD1-9440-466C-9C97-95C67190C603}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Interface\\{54613049-40BF-4035-9E70-0A9312C0188D}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Interface\\{5AF314CF-8849-4A79-A3FC-8DE6625D9E72}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Interface\\{796A2C2D-5B11-4FB5-9077-56D5E674972B}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Interface\\{8A4A20C2-93F3-44E8-8644-BEB2E3487E84}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Interface\\{8D076AD6-9B6F-4150-A0FD-5D7E8C8CB02C}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Interface\\{9E0BD17B-2D3C-4656-B94D-03084F3FD9D4}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Interface\\{B5DEF5A1-FFB6-4E68-B3D8-A12AC60FDA54}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Interface\\{BC97469F-CB11-4037-8DCE-5FC9F5F85307}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Interface\\{DF48072F-5EF8-434E-9B40-E2F3AE759B5F}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Interface\\{FD37FE32-82BC-4A25-B056-315F4DBB194D}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\MIME\\Database\\Content Type\\application/x-vlc-plugin"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\TypeLib\\{DF2BBE39-40A8-433B-A279-073F48DA94B6}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VideoLAN.VLCPlugin"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.3g2"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.3ga"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.3gp"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.3gp2"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.3gpp"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.669"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.a52"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.aac"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.ac3"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.adt"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.adts"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.aif"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.aifc"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.aiff"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.amr"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.amv"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.aob"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.ape"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.asf"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.asx"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.au"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.avi"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.b4s"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.bik"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.Bluray"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.caf"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.cda"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.CDAudio"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.cue"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.dav"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.divx"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.drc"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.dts"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.dv"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.DVDMovie"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.dvr-ms"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.evo"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.f4v"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.flac"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.flv"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.gvi"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.gxf"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.ifo"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.iso"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.it"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.m1v"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.m2t"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.m2ts"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.m2v"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.m3u"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.m3u8"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.m4a"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.m4p"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.m4v"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mid"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mka"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mkv"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mlp"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mod"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mov"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mp1"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mp2"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mp2v"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mp3"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mp4"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mp4v"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mpa"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mpc"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mpe"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mpeg"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mpeg1"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mpeg2"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mpeg4"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mpg"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mpga"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mpv2"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mts"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mtv"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.mxf"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.nsv"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.nuv"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.oga"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.ogg"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.ogm"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.ogv"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.ogx"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.oma"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.OPENFolder"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.opus"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.pls"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.qcp"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.ra"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.ram"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.rar"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.rec"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.rm"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.rmi"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.rmvb"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.rpl"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.s3m"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.sdp"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.snd"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.spx"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.SVCDMovie"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.thp"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.tod"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.tp"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.ts"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.tta"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.tts"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.VCDMovie"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.vlc"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.vlt"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.vob"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.voc"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.vqf"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.vro"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.w64"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.wav"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.webm"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.wma"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.wmv"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.wpl"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.wsz"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.wtv"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.wv"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.wvx"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.xa"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.xesc"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.xm"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.xspf"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.zip"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\VLC.zpl"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "Software\\Classes\\WOW6432Node\\Interface\\{0AAEDF0B-D333-4B27-A0C6-BBF31413A42E}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "Software\\Classes\\WOW6432Node\\Interface\\{2D719729-5333-406C-BF12-8DE787FD65E3}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "Software\\Classes\\WOW6432Node\\Interface\\{465E787A-0556-452F-9477-954E4A940003}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "Software\\Classes\\WOW6432Node\\Interface\\{49E0DBD1-9440-466C-9C97-95C67190C603}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "Software\\Classes\\WOW6432Node\\Interface\\{54613049-40BF-4035-9E70-0A9312C0188D}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "Software\\Classes\\WOW6432Node\\Interface\\{5AF314CF-8849-4A79-A3FC-8DE6625D9E72}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "Software\\Classes\\WOW6432Node\\Interface\\{796A2C2D-5B11-4FB5-9077-56D5E674972B}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "Software\\Classes\\WOW6432Node\\Interface\\{8A4A20C2-93F3-44E8-8644-BEB2E3487E84}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "Software\\Classes\\WOW6432Node\\Interface\\{8D076AD6-9B6F-4150-A0FD-5D7E8C8CB02C}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "Software\\Classes\\WOW6432Node\\Interface\\{9E0BD17B-2D3C-4656-B94D-03084F3FD9D4}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "Software\\Classes\\WOW6432Node\\Interface\\{B5DEF5A1-FFB6-4E68-B3D8-A12AC60FDA54}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "Software\\Classes\\WOW6432Node\\Interface\\{BC97469F-CB11-4037-8DCE-5FC9F5F85307}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "Software\\Classes\\WOW6432Node\\Interface\\{DF48072F-5EF8-434E-9B40-E2F3AE759B5F}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "Software\\Classes\\WOW6432Node\\Interface\\{FD37FE32-82BC-4A25-B056-315F4DBB194D}"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Clients\\Media\\VLC"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\vlc.exe"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\VLC media player"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        },
+        {
+          "kind": "uninstall_entry",
+          "detail": "The app's line in Installed apps"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\VideoLAN"
+      },
+      "evidence": [
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-27"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "shortcut",
+        "path": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\VideoLAN\\Documentation.lnk"
+      },
+      "evidence": [
+        {
+          "kind": "linked_during_install",
+          "detail": "Added on 2026-12-27 and uses C:\\Program Files\\VideoLAN\\VLC\\Documentation.url"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\Documentation.url, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "shortcut",
+        "path": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\VideoLAN\\Release Notes.lnk"
+      },
+      "evidence": [
+        {
+          "kind": "linked_during_install",
+          "detail": "Added on 2026-12-27 and uses C:\\Program Files\\VideoLAN\\VLC\\NEWS.txt"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\NEWS.txt, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "shortcut",
+        "path": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\VideoLAN\\VideoLAN Website.lnk"
+      },
+      "evidence": [
+        {
+          "kind": "linked_during_install",
+          "detail": "Added on 2026-12-27 and uses C:\\Program Files\\VideoLAN\\VLC\\VideoLAN Website.url"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\VideoLAN Website.url, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "shortcut",
+        "path": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\VideoLAN\\VLC media player - reset preferences and cache files.lnk"
+      },
+      "evidence": [
+        {
+          "kind": "linked_during_install",
+          "detail": "Added on 2026-12-27 and uses C:\\Program Files\\VideoLAN\\VLC\\vlc.exe"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "shortcut",
+        "path": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\VideoLAN\\VLC media player skinned.lnk"
+      },
+      "evidence": [
+        {
+          "kind": "linked_during_install",
+          "detail": "Added on 2026-12-27 and uses C:\\Program Files\\VideoLAN\\VLC\\vlc.exe"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "shortcut",
+        "path": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\VideoLAN\\VLC media player.lnk"
+      },
+      "evidence": [
+        {
+          "kind": "linked_during_install",
+          "detail": "Added on 2026-12-27 and uses C:\\Program Files\\VideoLAN\\VLC\\vlc.exe"
+        },
+        {
+          "kind": "starts_app_program",
+          "detail": "Starts C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Program Files\\VideoLAN\\VLC"
+      },
+      "evidence": [
+        {
+          "kind": "install_folder",
+          "detail": "VLC media player is installed in it"
+        },
+        {
+          "kind": "named_after_app",
+          "detail": "Has the name of the app or one of its programs"
+        }
+      ],
+      "contents": {
+        "bytes": 197344405,
+        "files": 583,
+        "changed_at": "2026-12-27T07:14:41Z",
+        "written_at": "2026-12-27T07:14:41Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    },
+    {
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Users\\runneradmin\\AppData\\Roaming\\vlc"
+      },
+      "evidence": [
+        {
+          "kind": "named_after_app",
+          "detail": "Has the name of the app or one of its programs"
+        }
+      ],
+      "contents": {
+        "bytes": 825,
+        "files": 2,
+        "changed_at": "2026-12-27T07:14:46Z",
+        "written_at": "2026-12-27T07:14:46Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true,
+        "inside": {
+          "cache": 0,
+          "settings": 521,
+          "personal": 0
+        }
+      }
+    },
+    {
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache",
+        "name": "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe.FriendlyAppName"
+      },
+      "evidence": [
+        {
+          "kind": "points_to_app",
+          "detail": "Names C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    },
+    {
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache",
+        "name": "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe.ApplicationCompany"
+      },
+      "evidence": [
+        {
+          "kind": "points_to_app",
+          "detail": "Names C:\\Program Files\\VideoLAN\\VLC\\vlc.exe, which belongs to the app"
+        }
+      ]
+    }
+  ],
+  "installs": [
+    {
+      "started_at": "2026-12-27T07:19:30Z",
+      "finished_at": "2026-12-27T07:20:17Z",
+      "setup": "vlc-3.0.24-win64.exe",
+      "setup_path": "D:\\a\\_temp\\cloud\\vlc-3.0.24-win64.exe",
+      "version": "3.0.24",
+      "complete": true
+    }
+  ],
+  "programs": [
+    "C:\\Program Files\\VideoLAN\\VLC\\uninstall.exe",
+    "C:\\Program Files\\VideoLAN\\VLC\\vlc-cache-gen.exe",
+    "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe"
+  ],
+  "names": [
+    "vlc",
+    "vlccachegen",
+    "vlcmediaplayer"
+  ]
+}

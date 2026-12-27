@@ -1,0 +1,39 @@
+Waiting for administrator permission…
+Looking at this PC…
+Recording. Install the app now.
+Comparing…
+WinMerge 2.16.60.0  [HKLM:64:WinMerge_is1]
+  C:\Program Files\WinMerge
+    - Created by the installer on 2026-12-27
+  HKLM\Software\Classes\.WinMerge
+    - Created by the installer on 2026-12-27
+  HKLM\Software\Classes\Interface\{46C062C2-0497-4004-9FAC-06E4021DA550}
+    - Created when the app was opened on 2026-12-27
+  HKLM\Software\Classes\TypeLib\{B8AA7CCC-2D80-4FCB-BF92-145831C091F6}
+    - Created when the app was opened on 2026-12-27
+  HKLM\Software\Classes\WinMerge.Project.File
+    - Created by the installer on 2026-12-27
+  HKLM\Software\Classes\WinMerge32BitPluginProxy.Loader
+    - Created when the app was opened on 2026-12-27
+  HKLM\Software\Classes\WinMerge32BitPluginProxy.Loader.1
+    - Created when the app was opened on 2026-12-27
+  HKLM\Software\Classes\WOW6432Node\CLSID\{AA6F8426-159F-418E-9FE3-EFB0C46C3DBF}
+    - Created when the app was opened on 2026-12-27
+  HKLM\Software\Classes\WOW6432Node\Interface\{46C062C2-0497-4004-9FAC-06E4021DA550}
+    - Created when the app was opened on 2026-12-27
+  HKLM\Software\Microsoft\Windows\CurrentVersion\App Paths\WinMerge.exe
+    - Created by the installer on 2026-12-27
+  HKLM\Software\Microsoft\Windows\CurrentVersion\App Paths\WinMergeU.exe
+    - Created by the installer on 2026-12-27
+  HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\WinMerge_is1
+    - Created by the installer on 2026-12-27
+    - The app's line in Installed apps
+  HKLM\Software\Thingamahoochie
+    - Created by the installer on 2026-12-27
+  HKCU\Software\Thingamahoochie
+    - Created by the installer on 2026-12-27
+  C:\ProgramData\Microsoft\Windows\Start Menu\Programs\WinMerge\User's Guide.lnk
+    - Added on 2026-12-27 and uses C:\Program Files\WinMerge\Docs\WinMerge.chm
+  C:\ProgramData\Microsoft\Windows\Start Menu\Programs\WinMerge\WinMerge.lnk
+    - Added on 2026-12-27 and uses C:\Program Files\WinMerge\WinMergeU.exe
+1 new items from other programs were left out.

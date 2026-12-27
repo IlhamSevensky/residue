@@ -1,0 +1,24 @@
+Waiting for administrator permission…
+Looking at this PC…
+Recording. Install the app now.
+Comparing…
+KeePassXC 2.8.0  [HKLM:64:{7B154FB8-DD64-452C-9B09-64AD98205DE1}]
+  C:\Program Files\KeePassXC
+    - Created by the installer on 2026-12-27
+  HKLM\Software\Classes\.kdbx
+    - Created by the installer on 2026-12-27
+  HKLM\Software\Classes\KeePassXC.kdbx
+    - Created by the installer on 2026-12-27
+  HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\{7B154FB8-DD64-452C-9B09-64AD98205DE1}
+    - Created by the installer on 2026-12-27
+    - The app's line in Installed apps
+  HKCU\Software\KeePassXC
+    - Created by the installer on 2026-12-27
+  HKCU\Software\Microsoft\Windows\CurrentVersion\Run : KeePassXC
+    - Added on 2026-12-27 and uses C:\Program Files\KeePassXC\KeePassXC.exe
+  C:\ProgramData\Microsoft\Windows\Start Menu\Programs\KeePassXC\KeePassXC - Getting Started.lnk
+    - Added on 2026-12-27 and uses C:\Program Files\KeePassXC\share\docs\KeePassXC_GettingStarted.html
+  C:\ProgramData\Microsoft\Windows\Start Menu\Programs\KeePassXC\KeePassXC - User Guide.lnk
+    - Added on 2026-12-27 and uses C:\Program Files\KeePassXC\share\docs\KeePassXC_UserGuide.html
+  C:\ProgramData\Microsoft\Windows\Start Menu\Programs\KeePassXC\KeePassXC.lnk
+    - Added on 2026-12-27 and uses C:\Program Files\KeePassXC\KeePassXC.exe
