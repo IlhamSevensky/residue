@@ -236,10 +236,25 @@ function Stop-Recording {
 # ---- Driving the app --------------------------------------------------------
 $AE = [System.Windows.Automation.AutomationElement]
 $TS = [System.Windows.Automation.TreeScope]
+# Without a graphics card Residue starts itself once more, so the window is looked for
+# by its name and has to stay for a moment, whatever process it belongs to.
 function Start-App($exe) {
-  $script:app = Start-Process $exe -PassThru
-  for ($i = 0; $i -lt 60; $i++) { Wait 250; $app.Refresh(); if ($app.MainWindowHandle -ne 0) { break } }
-  $script:hwnd = $app.MainWindowHandle
+  $first = Start-Process $exe -PassThru
+  $c = New-Object System.Windows.Automation.PropertyCondition $AE::NameProperty, 'Residue Staging'
+  $seen = @(); $stay = 0; $at = 0
+  for ($i = 0; $i -lt 160 -and $stay -lt 6; $i++) {
+    Wait 250
+    $w = @($AE::RootElement.FindAll($TS::Children, $c) | Where-Object { try { $_.Current.BoundingRectangle.Width -gt 300 -and (Get-Process -Id $_.Current.ProcessId).Path -eq $exe } catch {} })[0]
+    $h = $w ? $w.Current.NativeWindowHandle : 0
+    if ($h -and $h -notin $seen) { $seen += $h }
+    $stay = $h -and $h -eq $at ? $stay + 1 : 0; $at = $h
+  }
+  if (!$at) { Shot 'no-window'; throw 'the window did not open' }
+  $script:app = Get-Process -Id $w.Current.ProcessId
+  $again = $app.Id -ne $first.Id
+  $script:opened = @{ ms = $i * 250; windows = $seen.Count; again = $again }
+  Write-Host "The window is there after $($i * 250) ms; windows seen: $($seen.Count); Residue started itself again: $again"
+  $script:hwnd = [IntPtr]$at
   # The 7 px on three sides are Windows' invisible window edge.
   [W]::SetWindowPos($hwnd, [IntPtr]::Zero, -7, $CAP, $W0 + 14, $H0 - $CAP + 7, 0x0040) | Out-Null
   [W]::SetForegroundWindow($hwnd) | Out-Null
@@ -305,6 +320,11 @@ function Press($name, $hold = 60, $pick = { param($a) $a[0] }) {
 }
 # For dialogs, the side bar and the strip at the bottom, which never scroll.
 function Press-Fixed($name) { Click-At (Await $name)[0] }
+# A dialog's own Close button, not the X in the title bar, which has the same name.
+function Close-Dialog($name = 'Close') {
+  $e = @(All $name | Where-Object { $_.Current.BoundingRectangle.Top -gt $CAP + 45 } | Sort-Object { $_.Current.BoundingRectangle.Top })[-1]
+  if ($e) { Click-At $e }
+}
 # The button called $button in the row or card that shows the text $near, at most
 # $below px under it, and next to the label $pill when several cards share a name.
 function Press-Near($near, $button, $below = 100, $pill = $null) {

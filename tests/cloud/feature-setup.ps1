@@ -9,21 +9,6 @@ $home0 = Snap
 $menu0 = @(Get-ChildItem "$env:ProgramData\Microsoft\Windows\Start Menu", "$env:APPDATA\Microsoft\Windows\Start Menu", "$env:USERPROFILE\Desktop", "$env:PUBLIC\Desktop" -Recurse -File -Force -ErrorAction SilentlyContinue | ForEach-Object FullName)
 $dir = "$env:ProgramFiles\Residue Staging"
 $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Residue Staging'
-# A small window of Residue's setup, wherever its process is.
-function Find-Window($title, $seconds = 30) {
-  $c = New-Object System.Windows.Automation.PropertyCondition $AE::NameProperty, $title
-  for ($i = 0; $i -lt $seconds * 4; $i++) {
-    $w = $AE::RootElement.FindFirst($TS::Children, $c)
-    if ($w) {
-      $script:win = $w; $script:hwnd = [IntPtr]$w.Current.NativeWindowHandle
-      [W]::SetWindowPos($hwnd, [IntPtr]::Zero, 60, 160, 0, 0, 0x0041) | Out-Null
-      [W]::SetForegroundWindow($hwnd) | Out-Null
-      Wait 1000; return
-    }
-    Wait 250
-  }
-  throw "no window '$title'"
-}
 # What Residue left on the machine.
 function Traces {
   $now = Snap

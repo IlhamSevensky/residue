@@ -1,6 +1,7 @@
 # One new feature of Residue at a time, with real apps on a throwaway Windows
 # machine: alike names, sounds and firewall rules, Steam folders, setup files,
-# caches, Residue's own setup, limited mode and work that is cut off.
+# caches, Residue's own setup, limited mode, work that is cut off, folders that two
+# apps share, an update over an older Residue, and the app in Indonesian.
 # See docs/cloud-tests.md. Never run this on a PC you care about.
 param([Parameter(Mandatory)][string]$Case, [string]$Dist = 'dist', [string]$OldDist = 'dist-old', [string]$Out = 'cloud-out')
 $ErrorActionPreference = 'Stop'
@@ -13,6 +14,8 @@ $tmp = (New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\cloud").FullName
 $cli = (Resolve-Path "$Dist\residue-cli-staging.exe").Path
 $gui = (Resolve-Path "$Dist\Residue-Staging-Portable.exe").Path
 $setupExe = (Resolve-Path "$Dist\Residue-Staging-Setup.exe").Path
+$home1 = "$env:ProgramFiles\Residue Staging"   # where setup puts it
+$homeKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Residue Staging'
 $data = "$env:LOCALAPPDATA\Residue Staging"
 $shell = New-Object -ComObject WScript.Shell
 
@@ -118,6 +121,21 @@ function Open-Video($name) {
 function Press-Scan {
   Press 'Scan' -pick { param($a) $a | Sort-Object { $_.Current.BoundingRectangle.X } | Select-Object -Last 1 }
   Await 'Export report' 180 | Out-Null; Wait 1200
+}
+# A small window of Residue's setup, wherever its process is.
+function Find-Window($title, $seconds = 30) {
+  $c = New-Object System.Windows.Automation.PropertyCondition $AE::NameProperty, $title
+  for ($i = 0; $i -lt $seconds * 4; $i++) {
+    $w = $AE::RootElement.FindFirst($TS::Children, $c)
+    if ($w) {
+      $script:win = $w; $script:hwnd = [IntPtr]$w.Current.NativeWindowHandle
+      [W]::SetWindowPos($hwnd, [IntPtr]::Zero, 60, 160, 0, 0, 0x0041) | Out-Null
+      [W]::SetForegroundWindow($hwnd) | Out-Null
+      Wait 1000; return
+    }
+    Wait 250
+  }
+  throw "no window '$title'"
 }
 function Has($pattern) { [bool](Names | Where-Object { $_ -match $pattern }) }
 

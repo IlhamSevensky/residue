@@ -90,7 +90,7 @@ the maintainer adds one.
 ## One feature at a time
 
 `-f part=features` runs each case of `tests/cloud/features.ps1` on a machine of its own.
-`-f apps=steam,setup` picks a few. Each takes 3 to 25 minutes.
+`-f apps=steam,setup` picks a few. Each takes 3 to 35 minutes.
 
 | Case | What it does |
 |---|---|
@@ -102,7 +102,12 @@ the maintainer adds one.
 | `inside` | The kinds of data in VSCodium's folder; only its cache is moved, on video. Installed again, it has to have its settings |
 | `setup` | On video: Residue's setup, uninstall with Quarantine in use and one item in the way, and removal of the portable program. Nothing of Residue may be left |
 | `limited` | An ordinary Windows account, the window without administrator rights and the switch in About |
-| `interrupted` | Ends Residue by force at 14 moments of a removal and 14 of a restore. Every item has to be in its place or in Quarantine, and come back the same |
+| `interrupted` | Ends Residue by force at 40 moments of a removal and 30 of a restore. Every item has to be in its place or in Quarantine, and come back the same |
+| `shared` | Betterbird uses Thunderbird's folder, and Thunderbird goes. The folder has to stay. Then a restore that is refused and **Save a copy**, on video, and a folder that a program has open |
+| `updated` | The builds of `old_run` and `older_run` move items to Quarantine, one is ended by force, and this build is installed over them, on video. All of it has to come back the same |
+| `open` | Setup and Installed apps have to close a Residue that is open. Nothing reads its window meanwhile |
+| `window` | Starts and closes the app many times next to the older build and compares the pictures |
+| `language` | Setup and the app in Indonesian, on video. No English text may show. Then dark, small and without the graphics card. Look at the pictures yourself for text that is cut off |
 
 ## Results
 
