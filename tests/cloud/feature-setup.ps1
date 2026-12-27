@@ -9,13 +9,16 @@ $home0 = Snap
 $menu0 = @(Get-ChildItem "$env:ProgramData\Microsoft\Windows\Start Menu", "$env:APPDATA\Microsoft\Windows\Start Menu", "$env:USERPROFILE\Desktop", "$env:PUBLIC\Desktop" -Recurse -File -Force -ErrorAction SilentlyContinue | ForEach-Object FullName)
 $dir = "$env:ProgramFiles\Residue Staging"
 $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Residue Staging'
+$service = 'ResidueStagingRecorder'
+function Recorder { "$((Get-Service $service -ErrorAction SilentlyContinue).Status)" }
 # What Residue left on the machine.
 function Traces {
   $now = Snap
   $t = @(New-Since $now $home0 | Where-Object { $_.path -match 'Residue' } | ForEach-Object path)
   $t += @(Get-ChildItem "$env:ProgramData\Microsoft\Windows\Start Menu", "$env:APPDATA\Microsoft\Windows\Start Menu", "$env:USERPROFILE\Desktop", "$env:PUBLIC\Desktop" -Recurse -File -Force -ErrorAction SilentlyContinue | ForEach-Object FullName | Where-Object { $_ -notin $menu0 })
   foreach ($k in 'HKLM:\SOFTWARE\Residue Staging', 'HKCU:\Software\Residue Staging', $key) { if (Test-Path $k) { $t += $k } }
-  foreach ($d in $dir, $data, "$env:ProgramData\Residue Staging") { if (Test-Path $d) { $t += $d } }
+  foreach ($d in $dir, $data, "$env:ProgramData\Residue Staging", "C:\Users\$service") { if (Test-Path $d) { $t += $d } }
+  if (Recorder) { $t += "service $service" }
   @($t | Select-Object -Unique)
 }
 function Leftovers-To-Quarantine($name) {
@@ -31,11 +34,12 @@ Say 'Install' 'Residue goes to a folder that only administrators can change.' 50
 Start-Process $setupExe
 Find-Window 'Residue Staging Setup'; Shot '1-setup'; Wait 1500
 Check 'Setup says where it goes' ([bool](All $dir).Count) $dir
+Check 'The box for recording new apps is empty at first' ((Switch-It 'Record new apps automatically') -eq 'On'); Shot '1-setup-ticked'
 Press-Fixed 'Install'
 Await 'Open Residue Staging' 60 | Out-Null; Wait 800; Shot '2-installed'
 $e = Get-ItemProperty $key -ErrorAction SilentlyContinue
 Check 'It is in Installed apps' ($e.DisplayName -like 'Residue Staging*') "$($e.DisplayName) $($e.DisplayVersion), $($e.EstimatedSize) KB, $($e.InstallLocation)"
-$exe = @(Get-ChildItem $dir -Filter *.exe)[0].FullName
+$exe = @(Get-ChildItem $dir -Filter residue-staging.exe)[0].FullName
 $acl = (Get-Acl $dir).Access
 $weak = @($acl | Where-Object { $_.AccessControlType -eq 'Allow' -and $_.IdentityReference -notmatch 'Administrators|SYSTEM|TrustedInstaller|CREATOR OWNER' -and "$($_.FileSystemRights)" -match 'Write|Modify|FullControl|Delete|ChangePermissions|TakeOwnership' })
 Check 'Only administrators can change its folder' (!$weak.Count) (($acl | ForEach-Object { "$($_.IdentityReference): $($_.FileSystemRights)" }) -join '; ')
@@ -44,7 +48,19 @@ Press-Fixed 'Open Residue Staging'
 Start-Sleep 4
 $p = @(Get-Process | Where-Object Path -eq $exe)[0]
 Check 'It opens from there' ([bool]$p)
+Check 'The service that records apps runs' ((Recorder) -eq 'Running') (Recorder)
 Find-Window 'Residue Staging'; [W]::SetWindowPos($hwnd, [IntPtr]::Zero, -7, $CAP, $W0 + 14, $H0 - $CAP + 7, 0x0040) | Out-Null; Wait 1500; Shot '3-open'
+Press-Fixed 'Settings'
+Switch-It 'Record new apps automatically' | Out-Null
+for ($i = 0; $i -lt 60 -and (Recorder); $i++) { Wait 500 }
+Shot '3-settings-off'
+Check 'Switched off in Settings, the service is gone' (!(Recorder)) (Recorder)
+Switch-It 'Record new apps automatically' | Out-Null
+for ($i = 0; $i -lt 60 -and (Recorder) -ne 'Running'; $i++) { Wait 500 }
+Wait 1500; Shot '3-settings-on'
+Check 'Switched on again, it runs' ((Recorder) -eq 'Running') (Recorder)
+Close-Dialog; Press-Fixed 'Record'; Wait 1000; Shot '3-record'
+Check 'The Record screen says so' ([bool](All 'Recording new apps automatically').Count)
 Stop-Process -Id $p.Id -Force; Wait 800
 $n = Leftovers-To-Quarantine 'scan-1'
 Check 'Its scan lists nothing of Residue itself' (!@(Shown (Read-Report "$Out\scan-1.json") | Where-Object { (Show-Target $_.target) -match 'Residue' }).Count)
@@ -77,8 +93,8 @@ Check 'Nothing of Residue is left' (!$t.Count) ($t -join '; ')
 $diff = @($items | Where-Object { (Get-Print $_.target) -cne $prints[$_.id] })
 Check "What was in Quarantine is back the same ($($items.Count))" (!$diff.Count) (List $diff)
 
-# ---- Portable: Remove in About, deleting what is in Quarantine -------------------------
-Say 'Portable' 'The portable program removes itself from About.' 300
+# ---- Portable: Remove in Settings, deleting what is in Quarantine -------------------------
+Say 'Portable' 'The portable program removes itself from Settings.' 300
 $n = Leftovers-To-Quarantine 'scan-2'
 $copy = "$env:USERPROFILE\Downloads\Residue-Staging-Portable.exe"
 New-Item -ItemType Directory -Force (Split-Path $copy) | Out-Null

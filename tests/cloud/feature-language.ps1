@@ -130,7 +130,7 @@ Press-Fixed (T "What's new"); Wait 600; Screen '28-news'; Wait 1200; Wheel -30; 
 # ---- Small, dark, and without the graphics card --------------------------------------------------------
 function Open-Installed {
   Get-Process | Where-Object { $_.Path -like "$home1\*" } | Stop-Process -Force -ErrorAction SilentlyContinue; Wait 900
-  Start-Process (Get-ChildItem $home1 -Filter *.exe)[0].FullName; Start-Sleep 4; Find-Window $product 40; Own-Place
+  Start-Process (Get-ChildItem $home1 -Filter residue-staging.exe)[0].FullName; Start-Sleep 4; Find-Window $product 40; Own-Place
 }
 function Set-Setting($name, $value) {
   $f = "$data\settings.json"; $j = Get-Content $f -Raw | ConvertFrom-Json
