@@ -86,8 +86,9 @@ fn restart_manager(files: &[PathBuf], apps_only: bool) -> Vec<String> {
                     found = list[..count as usize]
                         .iter()
                         .filter(|p| {
-                            let not_app = [RmExplorer, RmService, RmCritical];
-                            !apps_only || !not_app.contains(&p.ApplicationType)
+                            // `RmCritical` counts as an app: it is also what Windows
+                            // says of one that this person may not close.
+                            !apps_only || ![RmExplorer, RmService].contains(&p.ApplicationType)
                         })
                         .map(|p| text(&p.strAppName))
                         .filter(|n| !n.is_empty())
