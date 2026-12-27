@@ -19,6 +19,9 @@ is compiled. Add `-f ci_run=<id>` to test the build of another CI run, and
 `-f part=popular` for the [popular apps](#popular-apps) or `-f part=features` for
 [one feature at a time](#one-feature-at-a-time).
 
+`-f part=automatic` does what popular does, with an installed Residue whose service records
+new apps on its own. The recording by hand runs next to it, and the two records are compared.
+
 Each part takes about 5 minutes on a Windows machine. That is free for a public
 repository, but run it when it answers a question, not on every change.
 
