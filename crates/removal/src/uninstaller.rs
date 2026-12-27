@@ -313,10 +313,9 @@ impl Uninstaller {
             .peekable();
         if folders.peek().is_some() {
             let name = residue_core::names::clean_app_name(&record.app.name);
-            let day: String = record.recorded_at.chars().take(10).collect();
             add_to_history(|h| {
                 for (path, by_longer_name) in folders {
-                    h.record(path, &name, &day, by_longer_name);
+                    h.record(path, &name, &record.recorded_at, by_longer_name);
                 }
             });
         }

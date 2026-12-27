@@ -739,6 +739,10 @@ msgid "Open quarantined copy"
 msgstr "Buka salinan di Karantina"
 
 #: app/ui/removal.slint
+msgid "Save a copy…"
+msgstr "Simpan salinan…"
+
+#: app/ui/removal.slint
 msgid "{0} of {1}"
 msgstr "{0} dari {1}"
 
@@ -790,10 +794,6 @@ msgstr "Kembalikan semua"
 #: app/ui/removal.slint
 msgid "Hold to delete permanently"
 msgstr "Tahan untuk hapus permanen"
-
-#: app/ui/removal.slint
-msgid "Save a copy…"
-msgstr "Simpan salinan…"
 
 #: app/ui/removal.slint
 #: app/src/removal/selection.rs
@@ -1746,6 +1746,10 @@ msgstr "Item ini tidak bisa dikembalikan"
 #: app/src/removal/quarantine.rs
 msgid "Can't restore {0} items"
 msgstr "{0} item tidak bisa dikembalikan"
+
+#: app/src/removal/quarantine.rs
+msgid "Residue never overwrites anything. You can save a copy of the old files somewhere else, or move what is there now and restore again."
+msgstr "Residue tidak pernah menimpa apa pun. Anda bisa menyimpan salinan file lama di tempat lain, atau memindahkan yang ada sekarang lalu mengembalikannya lagi."
 
 #: app/src/removal/quarantine.rs
 msgid "Residue never overwrites anything. Move or rename what is there now, then restore again."
@@ -2775,6 +2779,18 @@ msgstr "Anda pernah membuka {0}, yang sekarang sudah tidak ada"
 #: scan/src/unclaimed/folders.rs
 msgid "It may contain saved games or settings."
 msgstr "Mungkin berisi save game atau pengaturan."
+
+#: scan/src/unclaimed/still_used.rs
+msgid "Something wrote to it on {0}, after {1} was last seen installed"
+msgstr "Ada yang menulis ke dalamnya pada {0}, setelah {1} terakhir terlihat terinstal"
+
+#: scan/src/unclaimed/still_used.rs
+msgid "{0} has files in it open"
+msgstr "{0} sedang membuka file di dalamnya"
+
+#: scan/src/unclaimed/still_used.rs
+msgid "Used by {0}, which is no longer installed. Another app may use it now, so look inside before you move it."
+msgstr "Dipakai {0}, yang sudah tidak terinstal. Aplikasi lain mungkin memakainya sekarang, jadi periksa isinya sebelum memindahkannya."
 
 #: scan/src/unclaimed.rs
 msgid "A shared component that many apps use"

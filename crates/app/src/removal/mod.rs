@@ -11,7 +11,7 @@ use residue_core::{Finding, Report, Target};
 use residue_removal::{Ended, Entry, IgnoreList, OpError, Picked};
 use slint::{ComponentHandle, SharedString};
 
-use crate::desk::desk;
+use crate::desk::{desk, Kept};
 use crate::{win, MainWindow, Pick, Screen};
 
 mod closing;
@@ -29,6 +29,8 @@ pub use selection::{can_still_move, merge, was_cut_off};
 use closing::{stop, Doing};
 use details::{choose_only_cache, view, viewed};
 use moving::{review, start};
+#[cfg(not(windows))]
+pub use quarantine::show_refused;
 use quarantine::{problem, removal_at, restore, run, save_copy};
 use selection::{cut_off, picked_now, refresh, select_safe, show_scan, toggle, toggle_card};
 
@@ -69,6 +71,7 @@ struct State {
     done: Option<moving::Done>,
     last_group: Option<String>,
     conflict_copy: Option<PathBuf>,
+    conflict_kept: Option<Kept>,
     /// How many items of the restore at hand are back, and how many were asked for.
     progress: (usize, usize),
 }
@@ -223,11 +226,21 @@ pub fn connect(app: &MainWindow) {
     });
     on!(app, app.on_save_copy, |app, e| {
         let of = with(|s| match s.entries.get(e as usize) {
-            Some(Entry::Damaged { scope, batch, .. }) => Some((*scope, batch.clone())),
+            Some(Entry::Damaged { scope, batch, .. }) => Some(Kept {
+                scope: *scope,
+                batch: batch.clone(),
+                items: None,
+            }),
             _ => None,
         });
-        if let Some((scope, batch)) = of {
-            save_copy(app, scope, batch);
+        if let Some(what) = of {
+            save_copy(app, what);
+        }
+    });
+    on!(app, app.on_save_conflict_copy, |app| {
+        app.set_conflict_open(false);
+        if let Some(what) = with(|s| s.conflict_kept.take()) {
+            save_copy(app, what);
         }
     });
     on!(app, app.on_undo_removal, |app| {

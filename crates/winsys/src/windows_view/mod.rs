@@ -320,6 +320,10 @@ impl SystemView for WindowsView {
         const KEY: &str = r"Software\Classes\Applications";
         let mut out = Read::default();
         for (hive, view, flag) in places() {
+            // 32-bit programs see the very same key here.
+            if view == RegView::Wow32 {
+                continue;
+            }
             let Some(k) = open(hive, KEY, flag, &mut out.errors) else {
                 continue;
             };
@@ -523,6 +527,12 @@ impl SystemView for WindowsView {
 
     fn folder_facts(&self, path: &str) -> Option<FolderFacts> {
         folders::facts(path)
+    }
+
+    fn open_in(&self, path: &str) -> Vec<String> {
+        // Enough to meet the files that a running app keeps open, and quick.
+        const MOST: usize = 1_000;
+        crate::who_has_open(std::path::Path::new(path), MOST)
     }
 
     fn running_programs(&self) -> Result<Vec<String>, SourceError> {

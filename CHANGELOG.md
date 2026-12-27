@@ -217,11 +217,22 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
 ### Fixed
 - Windows' own kinds of things, such as `HKLM\SOFTWARE\Classes\DVD`, are no longer offered
   as an app's file type when that app was the only one with an entry in it (found with VLC).
+- A folder that another installed app uses too, such as Thunderbird's with Betterbird, is no
+  longer a leftover of the app that was removed. A folder that is open in a program, or was
+  written to after its app was last seen, is at most a "Possible leftover" and says why.
+- When a restore is refused because something new is in the old place, "Save a copy" gives
+  the old files back next to it.
+- The settings keys of installed Electron apps, and folders of MKVToolNix, Pidgin and
+  TortoiseSVN, are no longer listed while the app is installed.
+- "Open with" entries for everyone were listed twice, once as 32-bit.
+- A folder in Steam's library whose name begins like that of an installed game is listed.
 
 ### Performance
 - A scan takes about half the time: scheduled tasks, shortcuts and Store packages are read
   side by side, large folders are read by several workers, and files aren't opened for what
   their folder's listing already says. Moving a large folder profits as well.
+- Registry entries that are moved or restored together share a record on disk, which takes a
+  fraction of the time. What is written before an item is touched hasn't changed.
 - Only the parts of Slint that Residue uses are built in.
 - `scan_times` (an example of `residue-removal`) shows what a scan spends its time on.
 

@@ -3,6 +3,7 @@
 use residue_core::*;
 
 use super::alive::{key, may_be_in_use, Alive, Claim};
+use super::still_used::{doubt, open_now, still_used};
 use super::{
     age, idle_days, in_appdata, is_recent, is_system_dir, left_alone_by_name, places, set_contents,
 };
@@ -11,10 +12,7 @@ use crate::Scan;
 
 /// Checks the folders in every root, moving the progress from 62% to 92%.
 pub(super) fn folders(s: &mut Scan, alive: &Alive, progress: &dyn Fn(f32, &str)) {
-    let today: String = residue_core::time::rfc3339(std::time::SystemTime::now())
-        .chars()
-        .take(10)
-        .collect();
+    let now = residue_core::time::rfc3339(std::time::SystemTime::now());
     let mut items = 0;
     let mut errors = Vec::new();
     let mut any = false;
@@ -49,11 +47,11 @@ pub(super) fn folders(s: &mut Scan, alive: &Alive, progress: &dyn Fn(f32, &str))
             match alive.claim(Some(&d.path), &d.name) {
                 Some(Claim::App(app)) => {
                     let loose = alive.by_longer_name(&d.path, &d.name);
-                    s.history.record(&d.path, &app, &today, loose);
+                    s.history.record(&d.path, &app, &now, loose);
                     of_a_used_maker(s, alive, place, &d);
                 }
                 Some(_) => of_a_used_maker(s, alive, place, &d),
-                None => unclaimed_folder(s, alive, place, d, &today),
+                None => unclaimed_folder(s, alive, place, d, &now),
             }
         }
     }
@@ -125,12 +123,12 @@ fn unclaimed_folder(
     alive: &Alive,
     place: Place,
     d: residue_core::system::DirEntry,
-    today: &str,
+    now: &str,
 ) {
     let told = told(s, alive, place, &d.name, &d.path);
     if let Told::Used(by) = told {
         if let Some(app) = by {
-            s.history.record(&d.path, &app, today, false);
+            s.history.record(&d.path, &app, now, false);
         }
         return;
     }
@@ -236,7 +234,18 @@ fn unclaimed_folder(
             format!("You opened {program} before, and it no longer exists"),
         ));
     }
-    if let Some(e) = age(days) {
+    // Whose it was says nothing about who uses it now.
+    let since = match owner {
+        Some(o) => still_used(s, &d.path, facts.as_ref(), &o.app, Some(&o.seen())),
+        None if class == EvidenceClass::Strong => open_now(s, &d.path, facts.as_ref()),
+        None => None,
+    };
+    if let Some(e) = since {
+        class = EvidenceClass::Weak;
+        score = 40;
+        verdict = doubt(&app_guess);
+        evidence.push(e);
+    } else if let Some(e) = age(days) {
         if e.kind == EvidenceKind::Untouched {
             score += 20;
         }

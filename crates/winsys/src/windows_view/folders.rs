@@ -100,6 +100,8 @@ struct Part {
 struct Seen {
     facts: FolderFacts,
     newest: Option<SystemTime>,
+    /// The latest time that a file was written.
+    written: Option<SystemTime>,
     parts: HashMap<Arc<str>, Part>,
     /// Something could not be read.
     gap: bool,
@@ -129,6 +131,7 @@ impl Seen {
         a.inside.personal += b.inside.personal;
         a.inside.settings += b.inside.settings;
         self.newest = self.newest.max(other.newest);
+        self.written = self.written.max(other.written);
         self.gap |= other.gap;
         for (path, b) in other.parts {
             let a = self.parts.entry(path).or_default();
@@ -297,6 +300,7 @@ impl Walk {
             };
             return self.add(Job::Folder(e.path(), deeper));
         }
+        out.written = out.written.max(changed);
         out.facts.files += 1;
         out.facts.bytes += md.len();
         let kind = inside::kind_of_file(&name);
@@ -361,6 +365,7 @@ fn sum_up(path: &str, all: Seen, over_limit: bool) -> FolderFacts {
     let mut out = all.facts;
     out.complete = !all.gap && !over_limit;
     out.changed_at = all.newest.max(itself.ok()).map(residue_core::time::rfc3339);
+    out.written_at = all.written.map(residue_core::time::rfc3339);
     // A folder that wasn't read to its end may hold something else as well.
     let mut parts: Vec<_> = all.parts.into_iter().collect();
     parts.retain(|(_, p)| !p.doubt && p.bytes > 0 && out.complete);

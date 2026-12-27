@@ -20,6 +20,8 @@ const SAVED: &str = "saved.json";
 /// something from here would work.
 const SPARE: &str = "spare";
 const SPARE_BYTES: usize = 1024 * 1024;
+/// The most items that share one record.
+const TOGETHER: usize = 32;
 /// How long another program, such as an antivirus, may hold a record.
 const PATIENCE: Duration = Duration::from_secs(2);
 
@@ -34,7 +36,7 @@ pub enum Step {
     RecordWritten,
     /// The item is gone from its place; the record still says moving.
     Taken,
-    /// The record says moved.
+    /// The item is moved. The record says so with the next one that is written.
     ItemDone,
     /// The item is marked restoring; it is not back yet.
     RestoreWritten,
@@ -143,67 +145,111 @@ impl Store<'_> {
             return Err(e);
         }
         (hooks.step)(Step::BatchWritten);
-        for (i, p) in picked.iter().enumerate() {
-            let mut end = (hooks.stop)();
-            if end.is_none() {
-                end = self.remove_one(&mut m, i, p, hooks);
-                (hooks.progress)(&m);
-                (hooks.step)(Step::ItemDone);
-            }
-            if end.is_some() {
-                for item in m.items.iter_mut().filter(|i| i.state == State::Pending) {
-                    item.state = State::Skipped;
-                    item.note = Some("Stopped before this item.".into());
-                }
-                m.ended = end;
-                break;
+        let mut next = 0;
+        while next < picked.len() && m.ended.is_none() {
+            let n = together(picked[next..].iter().map(|p| &p.target));
+            m.ended = self.remove_some(&mut m, next, &picked[next..next + n], hooks);
+            next += n;
+        }
+        if m.ended.is_some() {
+            for item in m.items.iter_mut().filter(|i| i.state == State::Pending) {
+                item.state = State::Skipped;
+                item.note = Some("Stopped before this item.".into());
             }
         }
         // Without these, the next start looks at the machine to see what happened.
         if m.held().next().is_none() {
             let _ = self.save(&m).and_then(|()| self.drop_batch(&batch));
-        } else {
-            let _ = self.save(&m);
+        } else if let Err(e) = self.save(&m) {
+            m.ended.get_or_insert(ended_by(e));
         }
         (hooks.progress)(&m);
         Ok(m)
     }
 
-    /// Moves one item. The answer is why nothing more should be moved, if so.
-    fn remove_one(&self, m: &mut Manifest, i: usize, p: &Picked, hooks: &Hooks) -> Option<Ended> {
-        let slot = self.slot(&m.batch, m.items[i].n);
-        // The undo record goes to disk first. If that fails nothing was touched.
-        let prepared = (self.guard)(&p.target)
-            .and_then(|()| (hooks.verify)(p))
-            .and_then(|()| self.ops.capture(&p.target))
-            .and_then(|saved| {
-                fs::create_dir_all(&slot).map_err(io_err)?;
-                let text =
-                    serde_json::to_vec_pretty(&saved).map_err(|e| OpError::Io(e.to_string()))?;
-                self.write(&slot.join(SAVED), &text)?;
-                self.write_rescue(&slot, &p.target, &saved)?;
-                Ok((saved, digest(&text)))
-            });
-        let (saved, sha256) = match prepared {
-            Ok(p) => p,
-            Err(e) => {
-                skip(&mut m.items[i], &e);
-                if e == OpError::Full {
-                    return Some(Ended::Full);
-                }
-                return self.save(m).err().map(ended_by);
+    /// Moves the items from `first` on that go [`together`]: their copies are written, then
+    /// one record says "moving" for all of them, and then they go one after another. What
+    /// became of them is written down with the next record. When that never comes, the
+    /// machine itself tells, see [`Store::settled`]. The answer is why nothing more should
+    /// be moved, if so.
+    fn remove_some(
+        &self,
+        m: &mut Manifest,
+        first: usize,
+        picked: &[Picked],
+        hooks: &Hooks,
+    ) -> Option<Ended> {
+        let mut ready = Vec::new();
+        let mut end = None;
+        for (i, p) in (first..).zip(picked) {
+            end = (hooks.stop)();
+            if end.is_some() {
+                break;
             }
-        };
-        (hooks.step)(Step::SavedWritten);
-        m.items[i].saved_sha256 = Some(sha256);
-        m.items[i].state = State::Moving;
-        if let Err(e) = self.save(m) {
-            skip(&mut m.items[i], &e);
+            match self.prepare(m, i, p, hooks) {
+                Ok((saved, sha256)) => {
+                    (hooks.step)(Step::SavedWritten);
+                    m.items[i].saved_sha256 = Some(sha256);
+                    ready.push((i, p, saved));
+                }
+                Err(e) => {
+                    skip(&mut m.items[i], &e);
+                    if e == OpError::Full {
+                        end = Some(Ended::Full);
+                        break;
+                    }
+                }
+            }
+        }
+        if ready.is_empty() {
+            (hooks.progress)(m);
+            return end;
+        }
+        let mut record = m.clone();
+        for (i, ..) in &ready {
+            record.items[*i].state = State::Moving;
+        }
+        if let Err(e) = self.save(&record) {
+            for (i, ..) in &ready {
+                skip(&mut m.items[*i], &e);
+            }
             return Some(ended_by(e));
         }
-        (hooks.progress)(m);
-        (hooks.step)(Step::RecordWritten);
-        match self.ops.take(&p.target, &saved, &slot) {
+        for (i, p, saved) in &ready {
+            m.items[*i].state = State::Moving;
+            (hooks.progress)(m);
+            (hooks.step)(Step::RecordWritten);
+            self.take(m, *i, p, saved, hooks);
+            (hooks.progress)(m);
+            (hooks.step)(Step::ItemDone);
+        }
+        // They took the last bit of space that was kept for the record.
+        end.or_else(|| (!self.has_spare()).then_some(Ended::Full))
+    }
+
+    /// Checks an item for the last time and writes its copy to disk. If that fails
+    /// nothing was touched.
+    fn prepare(
+        &self,
+        m: &Manifest,
+        i: usize,
+        p: &Picked,
+        hooks: &Hooks,
+    ) -> Result<(Saved, String), OpError> {
+        let slot = self.slot(&m.batch, m.items[i].n);
+        (self.guard)(&p.target)?;
+        (hooks.verify)(p)?;
+        let saved = self.ops.capture(&p.target)?;
+        fs::create_dir_all(&slot).map_err(io_err)?;
+        let text = serde_json::to_vec_pretty(&saved).map_err(|e| OpError::Io(e.to_string()))?;
+        self.write(&slot.join(SAVED), &text)?;
+        self.write_rescue(&slot, &p.target, &saved)?;
+        Ok((saved, digest(&text)))
+    }
+
+    fn take(&self, m: &mut Manifest, i: usize, p: &Picked, saved: &Saved, hooks: &Hooks) {
+        let slot = self.slot(&m.batch, m.items[i].n);
+        match self.ops.take(&p.target, saved, &slot) {
             Ok(()) => {
                 (hooks.step)(Step::Taken);
                 m.items[i].state = State::Moved;
@@ -220,11 +266,6 @@ impl Store<'_> {
                 }
             }
         }
-        if let Err(e) = self.save(m) {
-            return Some(ended_by(e));
-        }
-        // It took the last bit of space that was kept for the record.
-        (!self.has_spare()).then_some(Ended::Full)
     }
 
     /// Everything in this quarantine, newest first. Changes nothing: what is left of
@@ -481,33 +522,39 @@ impl Store<'_> {
         let mut problems = Vec::new();
         // Last in, first out: a folder comes back before the entries that point to it
         // only if it was removed after them, so go in reverse order of removal.
-        for i in (0..m.items.len()).rev() {
-            if !m.wanted.contains(&m.items[i].n) {
-                continue;
-            }
+        let order: Vec<usize> = (0..m.items.len())
+            .rev()
+            .filter(|i| m.wanted.contains(&m.items[*i].n))
+            .collect();
+        let mut next = 0;
+        while next < order.len() {
             m.ended = (hooks.stop)();
             if m.ended.is_some() {
                 let _ = self.save(&m);
                 break;
             }
-            let n = m.items[i].n;
-            let (result, end) = self.restore_one(&mut m, i, hooks);
-            if let Err(e) = result {
+            let n = together(order[next..].iter().map(|i| &m.items[*i].target));
+            let few = &order[next..next + n];
+            next += n;
+            let (failed, end) = self.restore_some(&mut m, few, hooks);
+            for (i, e) in failed {
                 m.items[i].note = Some(e.to_string());
-                problems.push((n, e));
+                problems.push((m.items[i].n, e));
             }
             if end.is_some() {
                 m.ended = end;
                 break;
             }
-            m.wanted.retain(|w| *w != n);
-            // Written down with the next item, or right here after the last.
+            let done: Vec<u32> = few.iter().map(|i| m.items[*i].n).collect();
+            m.wanted.retain(|w| !done.contains(w));
             if let Err(e) = self.save(&m) {
                 m.ended = Some(ended_by(e));
                 break;
             }
             (hooks.progress)(&m);
-            (hooks.step)(Step::RestoreDone);
+            for _ in few {
+                (hooks.step)(Step::RestoreDone);
+            }
         }
         problems.reverse();
         if m.ended.is_none() && !m.wanted.is_empty() {
@@ -522,41 +569,69 @@ impl Store<'_> {
         Ok((m, problems))
     }
 
-    /// Puts one item back. The second answer is why nothing more should be tried.
-    fn restore_one(
+    /// Puts items back that go [`together`]. Returns which could not be restored, and why
+    /// nothing more should be tried, if so.
+    fn restore_some(
         &self,
         m: &mut Manifest,
-        i: usize,
+        few: &[usize],
         hooks: &Hooks,
-    ) -> (Result<(), OpError>, Option<Ended>) {
-        let item = m.items[i].clone();
-        let saved = match (self.guard)(&item.target).and_then(|()| self.read_saved(m, &item)) {
-            Ok(s) => s,
-            Err(e) => return (Err(e), None),
-        };
-        // First the record, so that a restore that is cut off can be finished.
-        m.items[i].state = State::Restoring;
-        if let Err(e) = self.save(m) {
-            m.items[i].state = item.state;
-            return (Err(e.clone()), Some(ended_by(e)));
-        }
-        (hooks.progress)(m);
-        (hooks.step)(Step::RestoreWritten);
-        // And the item to disk, before its copy goes.
-        let result = self
-            .put_back(m, &item, &saved)
-            .and_then(|()| self.ops.flush(&item.target));
-        (hooks.step)(Step::PutBack);
-        match &result {
-            Ok(()) => {
-                m.items[i].state = State::Restored;
-                m.items[i].note = None;
+    ) -> (Vec<(usize, OpError)>, Option<Ended>) {
+        let mut failed = Vec::new();
+        let mut ready = Vec::new();
+        for &i in few {
+            let item = m.items[i].clone();
+            match (self.guard)(&item.target).and_then(|()| self.read_saved(m, &item)) {
+                Ok(saved) => ready.push((i, item, saved)),
+                Err(e) => failed.push((i, e)),
             }
-            // Something else is in its place, or it is half back.
-            Err(OpError::Exists) => m.items[i].state = item.state,
-            Err(_) => m.items[i].state = self.half_back(&item, &saved),
         }
-        (result, None)
+        if ready.is_empty() {
+            return (failed, None);
+        }
+        // First the record, so that a restore that is cut off can be finished.
+        let mut record = m.clone();
+        for (i, ..) in &ready {
+            record.items[*i].state = State::Restoring;
+        }
+        if let Err(e) = self.save(&record) {
+            failed.extend(ready.iter().map(|(i, ..)| (*i, e.clone())));
+            return (failed, Some(ended_by(e)));
+        }
+        let mut back = Vec::new();
+        for (i, item, saved) in &ready {
+            m.items[*i].state = State::Restoring;
+            (hooks.progress)(m);
+            (hooks.step)(Step::RestoreWritten);
+            back.push(self.put_back(m, item, saved));
+            (hooks.step)(Step::PutBack);
+        }
+        // And the items to disk, before their copies go.
+        let mut flushed: Vec<(String, Result<(), OpError>)> = Vec::new();
+        for ((i, item, saved), back) in ready.iter().zip(back) {
+            let result = back.and_then(|()| {
+                let place = place_on_disk(&item.target);
+                if let Some((_, r)) = flushed.iter().find(|(p, _)| *p == place) {
+                    return r.clone();
+                }
+                let r = self.ops.flush(&item.target);
+                flushed.push((place, r.clone()));
+                r
+            });
+            match &result {
+                Ok(()) => {
+                    m.items[*i].state = State::Restored;
+                    m.items[*i].note = None;
+                }
+                // Something else is in its place, or it is half back.
+                Err(OpError::Exists) => m.items[*i].state = item.state,
+                Err(_) => m.items[*i].state = self.half_back(item, saved),
+            }
+            if let Err(e) = result {
+                failed.push((*i, e));
+            }
+        }
+        (failed, None)
     }
 
     fn put_back(&self, m: &Manifest, item: &Item, saved: &Saved) -> Result<(), OpError> {
@@ -607,14 +682,37 @@ impl Store<'_> {
         fs::read_dir(self.dir(batch).join("items")).is_ok_and(|mut d| d.next().is_some())
     }
 
-    /// Copies what is kept of a removal to a folder of the person's choice, for one
-    /// whose record can't be used. Every item gets a folder with its number. Links are
-    /// not followed. Returns how many files were copied, and what could not be.
-    pub fn copy_out(&self, batch: &str, to: &Path) -> Result<(u64, Vec<PathBuf>), OpError> {
+    /// Copies what is kept of a removal to a folder of the person's choice: the files and
+    /// folders among these `items`, or everything there is for a removal whose record
+    /// can't be used; then every item gets a folder with its number. Links are not
+    /// followed. Returns how many files were copied, and what could not be.
+    pub fn copy_out(
+        &self,
+        batch: &str,
+        items: Option<&[u32]>,
+        to: &Path,
+    ) -> Result<(u64, Vec<PathBuf>), OpError> {
         if !valid_batch(batch) {
             return Err(OpError::Refused("Not a quarantine entry.".into()));
         }
-        let from = self.dir(batch);
+        let all = self.dir(batch).join("items");
+        let mut from = vec![(all.clone(), PathBuf::new())];
+        if let Some(items) = items {
+            let m = self.load(batch)?;
+            from.clear();
+            for i in m.held().filter(|i| items.contains(&i.n)) {
+                if let Saved::Path { name } = self.read_saved(&m, i)? {
+                    let slot = all.join(i.n.to_string()).join(&name);
+                    let taken = from.iter().any(|(_, to)| to.as_os_str() == name.as_str());
+                    let to = if taken {
+                        format!("{name} ({})", i.n)
+                    } else {
+                        name
+                    };
+                    from.push((slot, to.into()));
+                }
+            }
+        }
         // A new folder: nothing that is there already is written over.
         let mut out = to.join(format!("Residue {batch}"));
         for n in 2.. {
@@ -627,7 +725,25 @@ impl Store<'_> {
             }
         }
         let (mut files, mut left) = (0, Vec::new());
-        let mut stack = vec![(from.join("items"), out)];
+        let mut stack = Vec::new();
+        for (from, name) in from {
+            let to = out.join(name);
+            match fs::symlink_metadata(&from).map(|m| m.file_type()) {
+                Ok(t) if t.is_dir() => {
+                    // The folder for everything is there already.
+                    if to != out {
+                        fs::create_dir(&to).map_err(io_err)?;
+                    }
+                    stack.push((from, to));
+                }
+                Ok(t) if t.is_file() => match fs::copy(&from, &to).map_err(io_err) {
+                    Ok(_) => files += 1,
+                    Err(OpError::Full) => return Err(OpError::Full),
+                    Err(_) => left.push(from),
+                },
+                _ => left.push(from),
+            }
+        }
         while let Some((from, to)) = stack.pop() {
             let entries = match fs::read_dir(&from) {
                 Ok(e) => e,
@@ -841,6 +957,27 @@ impl Store<'_> {
         Err(OpError::Io(
             "Could not make a new quarantine folder.".into(),
         ))
+    }
+}
+
+/// How many of the next items share one record. Writing a record all the way to the disk
+/// takes longer than anything else, and an app can leave hundreds of small registry
+/// entries. Whether one of those is there can always be seen on the machine itself, and it
+/// only goes while it is the same as its copy. Everything else goes alone.
+fn together<'a>(targets: impl Iterator<Item = &'a Target>) -> usize {
+    let small = |t: &&Target| matches!(t, Target::RegKey { .. } | Target::RegValue { .. });
+    targets.take(TOGETHER).take_while(small).count().max(1)
+}
+
+/// What is written to disk at once for an item: Windows keeps the registry in a few files
+/// and always writes a whole one.
+fn place_on_disk(t: &Target) -> String {
+    match t {
+        Target::RegKey { hive, key, .. } | Target::RegValue { hive, key, .. } => {
+            let top: Vec<&str> = key.split('\\').take(2).collect();
+            format!(r"{}\{}", hive.short(), top.join(r"\")).to_lowercase()
+        }
+        t => t.display(),
     }
 }
 

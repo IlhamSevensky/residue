@@ -4,6 +4,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Mutex;
 use std::time::SystemTime;
 
+use residue_core::Target;
 use residue_removal::{
     Ended, Entry, Manifest, OpError, Phase, Removal, Scope, State as Moved, Watch,
     REMIND_AFTER_DAYS,
@@ -15,7 +16,7 @@ use super::closing::{begin, is_busy, over, show_closing, stop, Doing, BUSY};
 use super::moving::kind_of;
 use super::selection::{cut_text, refresh};
 use super::with;
-use crate::desk::{desk, Desk, Trouble};
+use crate::desk::{desk, Desk, Kept, Trouble};
 use crate::ui::{list, place, said};
 use crate::{life, win, Conflict, MainWindow, QuarantineEntry, QuarantineItem, Screen};
 
@@ -284,7 +285,7 @@ pub fn tidy(app: &MainWindow) {
     });
 }
 
-pub(super) fn save_copy(app: &MainWindow, scope: Scope, batch: String) {
+pub(super) fn save_copy(app: &MainWindow, what: Kept) {
     let start = crate::data_dir().unwrap_or_default();
     let Some(to) = win::ask_folder(app, &start) else {
         return;
@@ -295,7 +296,7 @@ pub(super) fn save_copy(app: &MainWindow, scope: Scope, batch: String) {
         Doing::Deleting,
         0,
         tr!("Saving a copy…"),
-        move |_| desk().save_copy(scope, &batch, &to),
+        move |_| desk().save_copy(&what, &to),
         move |app, r| {
             let note = match r {
                 Ok((0, _)) => tr!("There were no files to copy."),
@@ -335,7 +336,23 @@ fn show_conflict(app: &MainWindow, r: &Removal, troubles: &[Trouble]) {
         (n, _) => tr!("Can't restore {0} items", n),
     };
     let paths: Vec<String> = known.iter().take(5).map(|i| place(&i.target)).collect();
-    let note = if first.why == OpError::Exists {
+    // Something new is in the way. The old files can still be had next to it.
+    let files = |t: &&Trouble| {
+        let i = item(t);
+        let is_file =
+            i.is_some_and(|i| matches!(i.target, Target::File { .. } | Target::Folder { .. }));
+        t.scope == first.scope && t.why == OpError::Exists && is_file
+    };
+    let blocked: Vec<u32> = troubles.iter().filter(files).filter_map(|t| t.n).collect();
+    let record = r.records.iter().find(|m| m.scope == first.scope);
+    let kept = record.filter(|_| !blocked.is_empty()).map(|m| Kept {
+        scope: first.scope,
+        batch: m.batch.clone(),
+        items: Some(blocked),
+    });
+    let note = if kept.is_some() {
+        tr!("Residue never overwrites anything. You can save a copy of the old files somewhere else, or move what is there now and restore again.")
+    } else if first.why == OpError::Exists {
         tr!("Residue never overwrites anything. Move or rename what is there now, then restore again.")
     } else {
         tr!("It stays in Quarantine.")
@@ -346,9 +363,46 @@ fn show_conflict(app: &MainWindow, r: &Removal, troubles: &[Trouble]) {
         path: paths.join("\n").into(),
         note: note.into(),
         can_open: copy.is_some(),
+        can_copy: kept.is_some(),
     });
-    with(|s| s.conflict_copy = copy);
+    with(|s| {
+        s.conflict_copy = copy;
+        s.conflict_kept = kept;
+    });
     app.set_conflict_open(true);
+}
+
+/// A restore that something new is in the way of, for the pictures of the preview.
+#[cfg(not(windows))]
+pub fn show_refused(app: &MainWindow) {
+    let kept = residue_removal::Item {
+        n: 1,
+        state: Moved::Moved,
+        target: Target::Folder {
+            path: r"C:\Users\Ann\AppData\Roaming\Harbor Mail".into(),
+        },
+        app: "Harbor Mail".into(),
+        class: residue_core::EvidenceClass::Weak,
+        size_bytes: Some(48 << 20),
+        saved_sha256: None,
+        note: None,
+    };
+    let mut r = with(|s| {
+        s.entries.iter().find_map(|e| match e {
+            Entry::Removal(r) => Some(r.clone()),
+            _ => None,
+        })
+    });
+    if let Some(r) = &mut r {
+        r.records.truncate(1);
+        r.records[0].items = vec![kept];
+        let why = Trouble {
+            scope: r.records[0].scope,
+            n: Some(1),
+            why: OpError::Exists,
+        };
+        show_conflict(app, r, &[why]);
+    }
 }
 
 pub(super) fn removal_at(entry: i32) -> Option<Removal> {

@@ -37,6 +37,10 @@ struct Pc {
     /// Programs that were started before.
     remembered: Vec<String>,
     machine_keys: Vec<String>,
+    /// When something in every folder was last written.
+    written_at: Option<String>,
+    /// Programs that have a file open, everywhere.
+    open: Vec<String>,
 }
 
 fn under(path: &str, dir: &str) -> bool {
@@ -174,6 +178,9 @@ impl SystemView for Pc {
     fn read_text(&self, path: &str) -> Option<String> {
         self.texts.get(path).cloned()
     }
+    fn open_in(&self, _: &str) -> Vec<String> {
+        self.open.clone()
+    }
     fn folder_facts(&self, path: &str) -> Option<FolderFacts> {
         let n = self.files.iter().filter(|f| under(f, path)).count() as u64;
         let own = self
@@ -186,6 +193,7 @@ impl SystemView for Pc {
             files: n,
             personal: own,
             complete: true,
+            written_at: self.written_at.clone(),
             ..Default::default()
         })
     }
@@ -890,6 +898,65 @@ fn what_starts_a_program_in_a_folder_that_stays_does_too() {
     pc.remove_entry("Quillmark");
     let left = leftovers(&pc, &config(), &gone(r));
     assert_eq!(why(&left, r"Task \Pinecone\Up"), None);
+}
+
+/// Betterbird keeps its mail in Thunderbird's folder.
+#[test]
+fn a_data_folder_that_another_app_uses_too() {
+    let (own, other) = (format!(r"{PF}\Harbor Mail"), format!(r"{PF}\Betterquay"));
+    let mail = format!(r"{ROAM}\Harbor Mail");
+    let mut pc = Pc::default()
+        .app("Harbor Mail", &own)
+        .app("Betterquay", &other)
+        .file(&format!(r"{mail}\inbox.db"));
+    let r = record_app(&pc, &config(), &find(&pc, "Harbor Mail"));
+    pc.remove_entry("Harbor Mail");
+    pc.remove_dir(&own);
+    let r = gone(r);
+    let mail_of = |pc: &Pc| {
+        let left = leftovers(pc, &config(), &r);
+        let f = left.into_iter().find(|f| f.target.display() == mail);
+        f.expect("the mail is listed")
+    };
+    let f = mail_of(&pc);
+    assert_eq!((f.class, f.protected), (EvidenceClass::Strong, None));
+
+    // Its own settings say so.
+    let ini = "[App]\nVendor=Betterquay Project\nName=Betterquay\nProfile=Harbor Mail\n\n[Gecko]\nProfile=X";
+    let at = format!(r"{other}\application.ini").to_lowercase();
+    pc.texts.insert(at.clone(), ini.into());
+    let f = mail_of(&pc);
+    assert_eq!(f.protected.as_deref(), Some("Used by Betterquay"));
+    pc.texts.remove(&at);
+
+    // It is open right now.
+    let ago = |hours: u64| {
+        let t = std::time::SystemTime::now() - std::time::Duration::from_secs(hours * 3600);
+        residue_core::time::rfc3339(t)
+    };
+    pc.written_at = Some(ago(0));
+    pc.open = vec!["Betterquay".into()];
+    let f = mail_of(&pc);
+    assert_eq!((f.class, f.protected), (EvidenceClass::Weak, None));
+    let said = |f: &Finding, what: &str| f.evidence.iter().any(|e| e.detail.contains(what));
+    assert!(mail_of(&pc)
+        .evidence
+        .iter()
+        .any(|e| e.detail == "Betterquay has files in it open"));
+    pc.open.clear();
+
+    // Written just now, by the uninstaller perhaps.
+    assert_eq!(mail_of(&pc).class, EvidenceClass::Strong);
+    // But not two days after it.
+    let mut old = r.clone();
+    old.recorded_at = ago(48);
+    let left = leftovers(&pc, &config(), &old);
+    let f = left.iter().find(|f| f.target.display() == mail).unwrap();
+    assert_eq!(f.class, EvidenceClass::Weak);
+    assert!(
+        said(f, "after Harbor Mail was last seen installed"),
+        "{f:#?}"
+    );
 }
 
 #[test]
