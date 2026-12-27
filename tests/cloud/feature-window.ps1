@@ -34,3 +34,37 @@ foreach ($k in 'new', 'old') {
 Check 'The window of this build opened every time' ($log.new.Count -eq 24) ($failed -join '; ')
 Check 'It looked the same every time' (!@($blank | Where-Object { $_ -like 'new*' }).Count) ($blank -join '; ')
 Note "This build next to the one before: $(Alike 'new-01' 'old-01')% of the points look the same"
+
+# ---- Closing the window ends the program ----------------------------------------------
+# Portable and installed, this build and the one before, first without any help
+# program looking at the window, then after one did (as a screen reader does).
+function Opens-And-Closes($exe, $look, $scan) {
+  Get-Process | Where-Object Path -eq $exe | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 1
+  $p = Start-Process $exe -PassThru; Start-Sleep 5; $p.Refresh()
+  if ($look) { $script:win = $AE::FromHandle($p.MainWindowHandle); $script:hwnd = $p.MainWindowHandle; $null = Names; if ($scan) { Own-Window; Press-Scan } ; $script:win = $null; [GC]::Collect(); [GC]::WaitForPendingFinalizers() }
+  $w = [Diagnostics.Stopwatch]::StartNew()
+  $asked = $p.CloseMainWindow(); $ended = $p.WaitForExit(12000)
+  if ($ended) { return "ends after $($w.ElapsedMilliseconds) ms" }
+  $p.Refresh()
+  $why = "asked $asked, still runs after 12 s, window $($p.MainWindowHandle), threads: $((@($p.Threads) | Group-Object { "$($_.ThreadState) $($_.WaitReason)" } | ForEach-Object { "$($_.Count) $($_.Name)" }) -join ', ')"
+  # What someone sees who opens it again meanwhile.
+  $q = Start-Process $exe -PassThru; Start-Sleep 6; $q.Refresh()
+  $why += "; opened again: $($q.HasExited ? 'nothing opens' : "window '$($q.MainWindowTitle)' $($q.MainWindowHandle)")"
+  Shot "still-there-$($script:nth++)"
+  foreach ($x in $q, $p) { if (!$x.HasExited) { Stop-Process -Id $x.Id -Force } }
+  "STAYS: $why"
+}
+$script:nth = 1
+function Own-Window { [W]::SetWindowPos($hwnd, [IntPtr]::Zero, -7, $CAP, $W0 + 14, $H0 - $CAP + 7, 0x0040) | Out-Null; Wait 800 }
+Start-Process $setupExe; Find-Window 'Residue Staging Setup'; Press-Fixed 'Install'; Await 'Open Residue Staging' 60 | Out-Null
+Get-Process | Where-Object Path -eq $setupExe | Stop-Process -Force
+$installed = @(Get-ChildItem $home1 -Filter *.exe)[0].FullName
+$bad = @()
+foreach ($set in @(@('portable', $gui), @('installed', $installed), @('the build before, portable', $oldGui))) {
+  foreach ($how in @(@('not looked at', $false, $false), @('looked at', $true, $false), @('after a scan', $true, $true))) {
+    $got = foreach ($n in 1..2) { Opens-And-Closes $set[1] $how[1] $how[2] }
+    Note "Closing the window, $($set[0]), $($how[0]): $($got -join ' | ')"
+    if ($set[0] -notlike 'the build*' -and $got -match 'STAYS') { $bad += "$($set[0]), $($how[0])" }
+  }
+}
+Check 'Residue ends when its window is closed' (!$bad.Count) ($bad -join '; ')
