@@ -13,6 +13,7 @@ works and why it is careful.
 | [App records](app-record.md) | The file format for what belongs to one app (for developers) |
 | [Coding guidelines](coding-guidelines.md) | How the code is built and written: architecture, names, errors, tests (for developers) |
 | [Languages](translating.md) | How texts are written and translated, and how to add a language (for developers) |
+| [The accuracy check](accuracy.md) | What Residue has to say about made-up apps and traps, on every change (for developers) |
 | [Cloud tests with real apps](cloud-tests.md) | How the whole app is tried with real apps on a throwaway machine, on video (for developers) |
 
 Working on the code? See [CONTRIBUTING.md](../CONTRIBUTING.md). Security problem? See

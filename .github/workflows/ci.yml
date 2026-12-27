@@ -104,3 +104,44 @@ jobs:
         with:
           name: residue-staging-windows
           path: dist/
+
+  # What Residue says about made-up apps and the traps next to them. See docs/accuracy.md.
+  accuracy:
+    name: Accuracy (${{ matrix.story }}, ${{ matrix.how }})
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        how: [plain]
+        story:
+          - all-neighbours
+          - longer-name
+          - shorter-name
+          - same-maker
+          - alone
+          - portable-copy
+          - common-word
+          - common-word-portable
+          - portable-other-maker
+          - portable-same-maker
+          - short-name-goes
+          - long-name-goes
+          - nothing-goes
+        include:
+          - { story: all-neighbours, how: recorded }
+          - { story: alone, how: recorded }
+          - { story: portable-copy, how: recorded }
+          - { story: common-word, how: recorded }
+          - { story: short-name-goes, how: recorded }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: residue-staging-windows
+          path: dist
+      - shell: pwsh
+        run: ./tests/accuracy/run.ps1 -Cli (Resolve-Path dist/residue-cli-staging.exe).Path -Story '${{ matrix.story }}' -How '${{ matrix.how }}'

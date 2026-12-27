@@ -139,6 +139,8 @@ Each crate has one job. Dependencies go down this list, never up:
   `an_install_folder_that_may_be_shared`, not `test_claim_2`.
 - Rules are tested against a made-up machine (`crates/scan/tests/common`), including what
   must *not* be found: see the traps in `crates/scan/tests/lookalikes.rs`.
+- Every new rule for what is a leftover gets a trap in `tests/accuracy`, which asks the same
+  on real Windows. See [accuracy.md](accuracy.md).
 - What only real Windows can show is tested there, with things the test made itself. Such
   tests run only where `RESIDUE_PLANT_TESTS=1` is set, which is CI, and clean up after
   themselves.
