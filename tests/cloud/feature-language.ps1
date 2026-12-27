@@ -12,7 +12,7 @@ foreach ($l in (Get-Content "$here\..\..\crates\text\lang\id\LC_MESSAGES\residue
 Note "$($po.Count) texts are translated"
 # The Indonesian text for an English one.
 function T($en, $with) { if (!$po.ContainsKey($en)) { throw "no translation of '$en'" }; $po[$en] -replace '\{0\}', $with }
-$R = 'Residue Staging'
+$product = 'Residue Staging'
 $light = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize'
 if (!(Test-Path $light)) { New-Item $light | Out-Null }
 function Theme($on) { foreach ($n in 'AppsUseLightTheme', 'SystemUsesLightTheme') { Set-ItemProperty $light $n $on -Type DWord } }
@@ -67,14 +67,14 @@ function Own-Place { [W]::SetWindowPos($hwnd, [IntPtr]::Zero, -7, $CAP, $W0 + 14
 Open-Video 'residue-in-indonesian'
 Say 'Setup' 'The language is chosen here. English is the default.' 800
 Start-Process $setupExe
-Find-Window "$R Setup"; Shot '00-setup-english'; Wait 800
+Find-Window "$product Setup"; Shot '00-setup-english'; Wait 800
 Choose-Indonesian
 Check 'Setup speaks Indonesian once it is chosen' ([bool](All (T 'Install')).Count) ((Names) -join ' | ')
 Screen '01-setup'; Wait 1500
 Press-Fixed (T 'Install'); Wait 250; Screen '02-installing'
-Await (T 'Open {0}' $R) 60 | Out-Null; Screen '03-installed'; Wait 1200
-Press-Fixed (T 'Open {0}' $R); Start-Sleep 4
-Find-Window $R 40; Own-Place
+Await (T 'Open {0}' $product) 60 | Out-Null; Screen '03-installed'; Wait 1200
+Press-Fixed (T 'Open {0}' $product); Start-Sleep 4
+Find-Window $product 40; Own-Place
 Check 'The app opens in the language that setup was given' ([bool](All (T 'Scan')).Count) ((Names | Select-Object -First 20) -join ' | ')
 
 # ---- The app ------------------------------------------------------------------------------------
@@ -126,7 +126,7 @@ Press-Fixed (T "What's new"); Wait 600; Screen '28-news'; Wait 1200; Wheel -30; 
 # ---- Small, dark, and without the graphics card --------------------------------------------------------
 function Open-Installed {
   Get-Process | Where-Object { $_.Path -like "$home1\*" } | Stop-Process -Force -ErrorAction SilentlyContinue; Wait 900
-  Start-Process (Get-ChildItem $home1 -Filter *.exe)[0].FullName; Start-Sleep 4; Find-Window $R 40; Own-Place
+  Start-Process (Get-ChildItem $home1 -Filter *.exe)[0].FullName; Start-Sleep 4; Find-Window $product 40; Own-Place
 }
 function Set-Setting($name, $value) {
   $f = "$data\settings.json"; $j = Get-Content $f -Raw | ConvertFrom-Json
@@ -171,9 +171,9 @@ Note "Points that look the same with and without the graphics card: home $(Alike
 Get-Process | Where-Object { $_.Path -like "$home1\*" } | Stop-Process -Force; Wait 800
 $f = @(Offered (Scan 'scan-3') | Where-Object { $_.target.kind -eq 'folder' })[0]; if ($f) { & $cli remove "$Out\scan-3.json" $f.id 2>&1 | Out-Null }
 $null = (Get-ItemProperty $homeKey).UninstallString -match '^"([^"]+)"\s*(.*)$'; Start-Process $Matches[1] $Matches[2]
-Find-Window (T 'Uninstall {0}' $R); Screen '30-uninstall'
+Find-Window (T 'Uninstall {0}' $product); Screen '30-uninstall'
 Press-Fixed (T 'Uninstall'); Await (T "Quarantine isn't empty") 30 | Out-Null; Screen '31-not-empty'
-Press-Fixed (T 'Restore and uninstall'); Await (T '{0} is uninstalled' $R) 60 | Out-Null; Screen '32-uninstalled'
+Press-Fixed (T 'Restore and uninstall'); Await (T '{0} is uninstalled' $product) 60 | Out-Null; Screen '32-uninstalled'
 Press-Fixed (T 'Close')
 
 # ---- Every text -------------------------------------------------------------------------------------------

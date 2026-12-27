@@ -18,7 +18,8 @@ foreach ($i in 1..24) {
     try { Start-App $set[1] } catch { $failed += "$name`: $_"; Get-Process | Where-Object Path -eq $set[1] | Stop-Process -Force; continue }
     $words = (Names).Count
     Shot $name
-    $first = "$($set[0])-01"; $alike = Alike $first $name
+    # Every second start says that the last one ended by force, so it has another picture.
+    $first = "$($set[0])-0$($i % 2 ? 1 : 2)"; $alike = Alike $first $name
     if ($alike -lt 97 -or $words -lt 8) { $blank += "$name`: $alike% like the first, $words texts" }
     $set2 = Get-Content "$data\settings.json" -Raw -ErrorAction SilentlyContinue
     $log[$set[0]] += [pscustomobject]@{ ms = $opened.ms; windows = $opened.windows; again = $opened.again; simple = [bool]($set2 -match 'drawing_failed_at') }

@@ -74,9 +74,9 @@ if ($mine.Count) {
   Wait 800; Shot '3-choose-folder'
   Note "The window to choose a folder is called: $($dlg.Current.Name)"
   $edit = $dlg.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition $AE::AutomationIdProperty, '1152'), (New-Object System.Windows.Automation.PropertyCondition $AE::ClassNameProperty, 'Edit')))
-  $edit.SetFocus(); $v = $null
-  if ($edit.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$v)) { $v.SetValue($to) }
-  Wait 600
+  Click-At $edit
+  [System.Windows.Forms.SendKeys]::SendWait('^a'); [System.Windows.Forms.SendKeys]::SendWait($to)
+  Wait 900; Shot '3-folder-chosen'
   $ok = $dlg.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition $AE::AutomationIdProperty, '1'), (New-Object System.Windows.Automation.PropertyCondition $AE::ClassNameProperty, 'Button')))
   Click-At $ok
   for ($i = 0; $i -lt 120 -and !(Names | Where-Object { $_ -match 'copied to|Couldn.t save' }); $i++) { Wait 250 }
