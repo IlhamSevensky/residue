@@ -6,11 +6,14 @@ use std::time::{Duration, Instant};
 use residue_core::channel::Channel;
 use residue_quarantine::OpError;
 use windows::core::{PCWSTR, PWSTR};
-use windows::Win32::Foundation::{ERROR_SERVICE_ALREADY_RUNNING, ERROR_SERVICE_NOT_ACTIVE, HANDLE};
+use windows::Win32::Foundation::{
+    ERROR_FILE_NOT_FOUND, ERROR_SERVICE_ALREADY_RUNNING, ERROR_SERVICE_NOT_ACTIVE, HANDLE,
+};
 use windows::Win32::Security::{LookupAccountNameW, PSID, SID_NAME_USE};
 use windows::Win32::Storage::FileSystem::DELETE;
 use windows::Win32::System::Services::*;
 use windows::Win32::System::Threading::*;
+use windows::Win32::UI::Shell::DeleteProfileW;
 
 use crate::account::sid_text;
 use crate::svcops::{err, manager, open, Sc};
@@ -233,6 +236,24 @@ fn end(program: HANDLE) {
         if WaitForSingleObject(program, PATIENCE.as_millis() as u32).0 != 0 {
             let _ = TerminateProcess(program, 1);
             let _ = WaitForSingleObject(program, 5000);
+        }
+    }
+}
+
+/// Deletes the folder in `C:\Users` that Windows makes for every account that a program
+/// has run as, and its line in the registry. Windows lets go of it a moment after the
+/// program has ended.
+pub fn delete_profile(sid: &str) -> Result<(), OpError> {
+    let sid = wide(sid);
+    let since = Instant::now();
+    loop {
+        // SAFETY: a zero-terminated text; the other two may be left out.
+        let done = unsafe { DeleteProfileW(PCWSTR(sid.as_ptr()), PCWSTR::null(), PCWSTR::null()) };
+        match done {
+            Err(e) if code(&e) == ERROR_FILE_NOT_FOUND.0 => return Ok(()),
+            Err(e) if since.elapsed() > PATIENCE / 2 => return Err(from_win(e)),
+            Err(_) => std::thread::sleep(Duration::from_millis(200)),
+            Ok(()) => return Ok(()),
         }
     }
 }

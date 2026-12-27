@@ -96,6 +96,10 @@ pub fn turn_off(all: bool) -> Result<(), OpError> {
         Ok(()) | Err(OpError::Missing) => {}
         Err(e) => return Err(e),
     }
+    if let Some(account) = &account {
+        // Only an empty folder of Windows'. It can go with the next cleaning as well.
+        let _ = service::delete_profile(account);
+    }
     let Some(notes) = notes().filter(|n| n.path().exists()) else {
         return Ok(());
     };

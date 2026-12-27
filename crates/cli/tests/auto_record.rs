@@ -119,6 +119,8 @@ fn a_service_records_what_nobody_told_it_about() {
     println!("switched on in {:?}", start.elapsed());
     let name = Channel::current().service_name();
     let folder = recorder::notes().unwrap();
+    let profile = env("SystemDrive").join(r"\Users").join(name);
+    let had_profile = profile.exists();
     powershell(&format!(
         "sc.exe qc {name}; sc.exe qprivs {name}; sc.exe qsidtype {name}; sc.exe qfailure {name}; sc.exe qdescription {name}; icacls '{}'",
         folder.path().display()
@@ -212,6 +214,9 @@ fn a_service_records_what_nobody_told_it_about() {
     recorder::turn_off(true).unwrap();
     assert_eq!(recorder::state(), State::Off);
     assert!(!folder.path().exists());
+    // Windows makes a folder for every account that a program runs as.
+    println!("the account's folder was there: {had_profile}");
+    assert!(!profile.exists());
     for (was, is) in before.iter().zip(rights()) {
         assert_eq!(services_in(&is), services_in(was));
     }

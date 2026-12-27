@@ -123,7 +123,8 @@ has no code that removes, changes or sends anything; CI checks that. It
 
 - runs as an account of its own that Windows makes for it (`NT SERVICE\ResidueRecorder`),
   with no password, one right that every account has, and a restricted token: it can write
-  only where its own account is named, and that is one folder;
+  only where its own account is named, and that is one folder. Windows gives every account a
+  folder in `C:\Users`, this one as well; Residue removes it with the service;
 - may start and read one session of Windows' own reports. Windows keeps that as a line for
   the session and for each of the three providers, and Residue takes back exactly its own;
 - is refused by Windows' firewall, in both directions;

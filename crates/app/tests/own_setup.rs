@@ -119,6 +119,8 @@ fn no_data() {
     }
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
     assert!(hklm.open_subkey(format!(r"SOFTWARE\{NAME}")).is_err());
+    let account = Path::new(r"C:\Users").join("ResidueStagingRecorder");
+    assert!(!account.exists(), "the service's own folder");
 }
 
 /// Whether ordinary programs may not change anything in the folder.
