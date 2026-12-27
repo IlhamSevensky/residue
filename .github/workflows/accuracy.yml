@@ -1,0 +1,39 @@
+# Only on this work branch: candidate rules against made-up apps and traps, on throwaway machines.
+name: Accuracy probe
+on:
+  push:
+    branches: ['wip/accuracy-probe']
+permissions:
+  contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+  # CI run of the staging build to measure next to the candidate.
+  CI_RUN: '52052311279'
+jobs:
+  story:
+    name: ${{ matrix.build }} ${{ matrix.story }} ${{ matrix.how }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [today]
+        story: [a, c, g, e, n, p, b, o, q, d, f, h]
+        how: [plain]
+        include:
+          - { build: today, story: a, how: rec }
+          - { build: today, story: a, how: recsetup }
+          - { build: today, story: b, how: rec }
+          - { build: today, story: n, how: rec }
+          - { build: today, story: f, how: rec }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          gh run download $env:CI_RUN --name residue-staging-windows --dir "$env:RUNNER_TEMP\today"
+          $cli = (Get-ChildItem "$env:RUNNER_TEMP\today" -Recurse -Filter residue-cli-staging.exe)[0].FullName
+          ./.github/wip/accuracy.ps1 $cli '${{ matrix.build }}' '${{ matrix.story }}' '${{ matrix.how }}'
+        timeout-minutes: 12
