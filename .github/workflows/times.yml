@@ -19,33 +19,16 @@ jobs:
           'class S : System.ServiceProcess.ServiceBase { static void Main() { Run(new S()); } }' | Set-Content "$dir\s.cs"
           & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /r:System.ServiceProcess.dll "/out:$exe" "$dir\s.cs"
           icacls $dir /grant '*S-1-1-0:(OI)(CI)RX' | Out-Null
-          Add-Type @'
-          using System; using System.Runtime.InteropServices;
-          public static class A {
-            [DllImport("advapi32", CharSet = CharSet.Unicode)] public static extern int RegUnLoadKeyW(IntPtr k, string s);
-            [DllImport("ntdll")] public static extern int RtlAdjustPrivilege(int p, bool on, bool thread, out bool was);
-            [DllImport("userenv", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool DeleteProfileW(string sid, string path, string machine);
-          }
-          '@
-          foreach ($type in 'restricted', 'unrestricted') {
-            "=== $type"
-            sc.exe create ProbeSvc binPath= $exe obj= 'NT SERVICE\ProbeSvc' | Out-Null; sc.exe sidtype ProbeSvc $type | Out-Null; sc.exe start ProbeSvc | Out-Null; Start-Sleep 4
-            $sid = (Get-CimInstance Win32_UserProfile | Where-Object LocalPath -match ProbeSvc).SID
-            sc.exe stop ProbeSvc | Out-Null; Start-Sleep 2; sc.exe delete ProbeSvc | Out-Null
-            Get-ChildItem Registry::HKEY_USERS | Where-Object Name -match $sid | ForEach-Object Name
-            $was = $false
-            $hku = [IntPtr]::new([int]0x80000003)
-            "without the right: $([A]::RegUnLoadKeyW($hku, $sid))"
-            "restore: $([A]::RtlAdjustPrivilege(18, $true, $false, [ref]$was))"
-            "with it: $([A]::RegUnLoadKeyW($hku, "${sid}_Classes")) $([A]::RegUnLoadKeyW($hku, $sid))"
-            "backup: $([A]::RtlAdjustPrivilege(17, $true, $false, [ref]$was))"
-            foreach ($n in 1..8) { [GC]::Collect(); $a = [A]::RegUnLoadKeyW($hku, "${sid}_Classes"); $b = [A]::RegUnLoadKeyW($hku, $sid); "with both: $a $b"; if (!$b) { break }; Start-Sleep 2 }
-            reg.exe unload "HKU\$sid" 2>&1 | Out-String
-            Get-ChildItem Registry::HKEY_USERS | Where-Object Name -match $sid | ForEach-Object Name
-            "DeleteProfile: $([A]::DeleteProfileW($sid, $null, $null)) $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
-            cmd /c "rmdir /s /q C:\Windows\ServiceProfiles\ProbeSvc" 2>&1 | Select-Object -First 5
-            "FOLDER $(Test-Path C:\Windows\ServiceProfiles\ProbeSvc)"
-            Get-ChildItem C:\Windows\ServiceProfiles\ProbeSvc -Recurse -Force -ErrorAction SilentlyContinue | Select-Object -First 12 | ForEach-Object FullName
-            [GC]::Collect()
-            Remove-Item "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$sid" -Recurse; Start-Sleep 1
-          }
+          $list = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList'; $f = 'C:\Windows\ServiceProfiles\ProbeSvc'
+          function Look($what) { "--- $what"; Get-ChildItem $list | ForEach-Object { if ($_.GetValue('ProfileImagePath') -match 'ProbeSvc') { "PROFILE $($_.PSChildName) $($_.GetValue('ProfileImagePath', '', 'DoNotExpandEnvironmentNames')) state $($_.GetValue('State'))" } }; Get-ChildItem C:\Windows\ServiceProfiles | ForEach-Object { "HAS $($_.Name) $(@(Get-ChildItem $_.FullName -Recurse -Force -ErrorAction SilentlyContinue).Count)" }; (Get-Service ProbeSvc -ErrorAction SilentlyContinue).Status; Get-ChildItem Registry::HKEY_USERS -ErrorAction SilentlyContinue | Where-Object Name -match 'S-1-5-80' | ForEach-Object Name }
+          function Make { sc.exe create ProbeSvc binPath= $exe obj= 'NT SERVICE\ProbeSvc' | Out-Null; sc.exe sidtype ProbeSvc restricted | Out-Null; sc.exe start ProbeSvc | Select-String 'STATE|FAILED|error'; Start-Sleep 4 }
+          function Off { sc.exe stop ProbeSvc | Out-Null; Start-Sleep 2; sc.exe delete ProbeSvc | Out-Null; Start-Sleep 1 }
+          Make; Look 'new'; Off; Look 'gone'
+          $sid = Get-ChildItem $list | Where-Object { $_.GetValue('ProfileImagePath') -match 'ProbeSvc' } | ForEach-Object PSChildName
+          Make; Look 'again, nothing changed in between'; Off
+          Remove-Item "$list\$sid" -Recurse; Make; Look 'again, without the line'; Off
+          Remove-Item "$list\$sid" -Recurse -ErrorAction SilentlyContinue
+          cmd /c "rmdir /s /q $f" 2>$null; Look 'without the line, and all that can go is gone'
+          Get-ChildItem $f -Recurse -Force -ErrorAction SilentlyContinue | ForEach-Object FullName
+          Make; Look 'again after that'; Off
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Microsoft-Windows-User Profiles Service' } -MaxEvents 12 -ErrorAction SilentlyContinue | Format-List Id, Message | Out-String
