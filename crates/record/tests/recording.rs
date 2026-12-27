@@ -160,7 +160,6 @@ impl SystemView for Pc {
             .map(|name| DirEntry {
                 path: format!(r"{root}\{name}"),
                 name: name.into(),
-                idle_days: None,
                 is_link: false,
             })
             .collect())

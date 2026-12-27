@@ -133,7 +133,7 @@ pub(crate) fn package_cache(s: &mut Scan, msi: Option<&HashSet<String>>) {
                 "An installed app has the same version, so these may be its setup files"
                     .to_string(),
             )
-        } else if d.idle_days.is_none_or(|n| n < 1) {
+        } else if s.view.idle_days(&d.path).is_none_or(|n| n < 1) {
             Some("It changed today, so a setup may still be using it".to_string())
         } else {
             None

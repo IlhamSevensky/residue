@@ -27,10 +27,10 @@ fn dirs(fake: &mut Fake, root: &str, names: &[(&str, u32)]) {
     for (name, days) in names {
         let path = format!(r"{root}\{name}");
         fake.files.insert(path.to_lowercase(), PathState::Exists);
+        fake.idle.insert(path.to_lowercase(), *days);
         all.push(DirEntry {
             path,
             name: name.to_string(),
-            idle_days: Some(*days),
             is_link: false,
         });
     }

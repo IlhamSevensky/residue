@@ -13,7 +13,6 @@ mod timed {
     use residue_winsys::WindowsView;
 
     /// The real machine, with a clock on every question.
-    #[derive(Default)]
     pub struct Timed {
         view: WindowsView,
         spent: RefCell<BTreeMap<&'static str, (u32, Duration)>>,
@@ -21,6 +20,14 @@ mod timed {
     }
 
     impl Timed {
+        pub fn new() -> Self {
+            Timed {
+                view: WindowsView::for_scan(),
+                spent: RefCell::default(),
+                slowest: RefCell::default(),
+            }
+        }
+
         fn clock<T>(&self, name: &'static str, what: &str, ask: impl FnOnce() -> T) -> T {
             let start = Instant::now();
             let answer = ask();
@@ -72,6 +79,7 @@ mod timed {
         ask! {
             path_state(path: &str) -> PathState;
             drive_kind(path: &str) -> DriveKind;
+            idle_days(path: &str) -> Option<u32>;
             env(name: &str) -> Option<String>;
             run_values() -> Answer<RunValue>;
             uninstall_entries() -> Answer<UninstallEntry>;
@@ -121,8 +129,8 @@ fn main() {
         recordings: Vec::new(),
         known: Default::default(),
     };
-    let view = timed::Timed::default();
     let start = Instant::now();
+    let view = timed::Timed::new();
     let steps = RefCell::new(Vec::new());
     let step = |_: f32, what: &str| steps.borrow_mut().push((what.to_string(), Instant::now()));
     let (report, _) = residue_scan::scan_with_progress(&view, &config, &step);

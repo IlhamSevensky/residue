@@ -8,7 +8,9 @@ mod registry;
 mod shortcuts;
 mod tasks;
 
+use std::cell::RefCell;
 use std::io;
+use std::thread::JoinHandle;
 
 use residue_core::model::{Hive, RegView};
 use residue_core::system::*;
@@ -31,11 +33,55 @@ const SHARED_DLLS_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Shared
 
 /// The real machine, read-only.
 #[derive(Debug, Default)]
-pub struct WindowsView;
+pub struct WindowsView {
+    ahead: Ahead,
+}
 
 impl WindowsView {
     pub fn new() -> Self {
-        WindowsView
+        WindowsView::default()
+    }
+
+    /// For a scan, which needs everything: starts on the sources that Windows is slow
+    /// with right away, next to the others.
+    pub fn for_scan() -> Self {
+        WindowsView {
+            ahead: Ahead {
+                tasks: Early::start(tasks::read),
+                shortcuts: Early::start(shortcuts::read),
+                packages: Early::start(crate::store::packages),
+            },
+        }
+    }
+}
+
+/// What is being read on threads of its own.
+#[derive(Debug, Default)]
+struct Ahead {
+    tasks: Early<Result<Read<TaskEntry>, SourceError>>,
+    shortcuts: Early<Result<Read<ShortcutEntry>, SourceError>>,
+    packages: Early<Result<Vec<StorePackage>, SourceError>>,
+}
+
+/// An answer that may be on its way. It is given once; who asks again wants a new one.
+#[derive(Debug)]
+struct Early<T>(RefCell<Option<JoinHandle<T>>>);
+
+impl<T> Default for Early<T> {
+    fn default() -> Self {
+        Early(RefCell::new(None))
+    }
+}
+
+impl<T: Send + 'static> Early<T> {
+    fn start(read: fn() -> T) -> Self {
+        // Without a thread it is read when it is asked for.
+        Early(RefCell::new(std::thread::Builder::new().spawn(read).ok()))
+    }
+
+    fn or_read(&self, read: fn() -> T) -> T {
+        let early = self.0.take().and_then(|t| t.join().ok());
+        early.unwrap_or_else(read)
     }
 }
 
@@ -206,11 +252,11 @@ impl SystemView for WindowsView {
     }
 
     fn shortcuts(&self) -> Result<Read<ShortcutEntry>, SourceError> {
-        shortcuts::read()
+        self.ahead.shortcuts.or_read(shortcuts::read)
     }
 
     fn tasks(&self) -> Result<Read<TaskEntry>, SourceError> {
-        tasks::read()
+        self.ahead.tasks.or_read(tasks::read)
     }
 
     fn app_paths(&self) -> Result<Read<AppPathEntry>, SourceError> {
@@ -471,6 +517,10 @@ impl SystemView for WindowsView {
         folders::list(root)
     }
 
+    fn idle_days(&self, path: &str) -> Option<u32> {
+        folders::idle_days(path)
+    }
+
     fn folder_facts(&self, path: &str) -> Option<FolderFacts> {
         folders::facts(path)
     }
@@ -547,7 +597,7 @@ impl SystemView for WindowsView {
     }
 
     fn store_packages(&self) -> Result<Vec<StorePackage>, SourceError> {
-        crate::store::packages()
+        self.ahead.packages.or_read(crate::store::packages)
     }
 
     fn user_vendor_keys(&self, vendor: &str) -> Vec<String> {

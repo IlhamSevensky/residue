@@ -35,12 +35,12 @@ impl Pc {
     fn folder(&mut self, path: &str) -> &mut Self {
         let (up, name) = path.rsplit_once('\\').unwrap();
         self.f.files.insert(path.to_lowercase(), PathState::Exists);
+        self.f.idle.insert(path.to_lowercase(), 400);
         let list = self.f.dirs.entry(up.to_lowercase()).or_default();
         if !list.iter().any(|d| d.name == name) {
             list.push(DirEntry {
                 path: path.into(),
                 name: name.into(),
-                idle_days: Some(400),
                 is_link: false,
             });
         }

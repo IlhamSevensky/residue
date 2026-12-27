@@ -224,7 +224,7 @@ fn steam_folders(s: &mut Scan, alive: &Alive) {
                 EvidenceKind::Unclaimed,
                 "Steam has no installed game with this folder",
             )];
-            evidence.extend(age(idle_days(facts.as_ref(), &d)));
+            evidence.extend(age(idle_days(s, facts.as_ref(), &d.path)));
             evidence.extend(alive.similar(&[&d.name]));
             let mut f = Finding::new(
                 Target::Folder {
@@ -340,11 +340,11 @@ pub(crate) fn is_system_dir(name: &str) -> bool {
 
 /// Days since anything in a folder changed: at any depth when it can be read,
 /// otherwise what is directly in it.
-fn idle_days(facts: Option<&FolderFacts>, d: &residue_core::system::DirEntry) -> Option<u32> {
+fn idle_days(s: &Scan, facts: Option<&FolderFacts>, path: &str) -> Option<u32> {
     facts
         .and_then(|f| f.changed_at.as_deref())
         .and_then(|t| residue_core::time::days_since(t, std::time::SystemTime::now()))
-        .or(d.idle_days)
+        .or_else(|| s.view.idle_days(path))
 }
 
 fn is_recent(days: Option<u32>) -> bool {

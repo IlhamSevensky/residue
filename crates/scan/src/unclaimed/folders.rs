@@ -159,7 +159,7 @@ fn unclaimed_folder(
     let mut app_guess = d.name.clone();
     let mut verdict = "No installed app seems to use this folder. It might belong to an app you removed, or to a portable app you still use.".to_string();
     let facts = s.facts(&d.path);
-    let days = idle_days(facts.as_ref(), &d);
+    let days = idle_days(s, facts.as_ref(), &d.path);
     // Only the name tells a similar app from this one, so the known apps alone, which go
     // by names too, are not enough then.
     let mut names = vec![d.name.as_str()];
@@ -331,7 +331,7 @@ fn of_a_used_maker(
             continue;
         };
         let facts = s.facts(&d.path);
-        let days = idle_days(facts.as_ref(), &d);
+        let days = idle_days(s, facts.as_ref(), &d.path);
         if is_recent(days) || alive.similar(&[&d.name, &app.name]).is_some() {
             continue;
         }

@@ -26,6 +26,8 @@ pub struct Fake {
     /// Keys in a maker's key, by its lower-case name.
     pub vendor_keys: HashMap<String, Vec<String>>,
     pub dirs: HashMap<String, Vec<DirEntry>>,
+    /// Days since a folder changed, by lower-case path.
+    pub idle: HashMap<String, u32>,
     pub families: Vec<String>,
     pub user_keys: Vec<String>,
     pub msi: Option<Vec<String>>,
@@ -168,6 +170,9 @@ impl SystemView for Fake {
             .get(&root.to_lowercase())
             .cloned()
             .unwrap_or_default())
+    }
+    fn idle_days(&self, path: &str) -> Option<u32> {
+        self.idle.get(&path.to_lowercase()).copied()
     }
     fn folder_facts(&self, path: &str) -> Option<FolderFacts> {
         Some(

@@ -41,35 +41,39 @@ pub fn list(root: &str) -> Result<Vec<system::DirEntry>, SourceError> {
     let entries = std::fs::read_dir(root).map_err(|e| SourceError::new(e.to_string()))?;
     let mut out = Vec::new();
     for e in entries.flatten() {
+        // What the folder says of an entry is enough to pass over the files in it.
+        let is_file =
+            |m: &std::fs::Metadata| !m.is_dir() && m.file_attributes() & REPARSE_POINT == 0;
+        if e.metadata().is_ok_and(|m| is_file(&m)) {
+            continue;
+        }
         let Ok(md) = std::fs::symlink_metadata(e.path()) else {
             continue;
         };
-        if !md.is_dir() && md.file_attributes() & REPARSE_POINT == 0 {
-            continue;
-        }
         let is_link = md.file_attributes() & NOT_LOCAL != 0;
         if !is_link && !md.is_dir() {
             continue;
         }
-        // Newest change of the folder or anything directly in it.
-        let mut newest = md.modified().ok();
-        if !is_link {
-            if let Ok(children) = std::fs::read_dir(e.path()) {
-                for c in children.flatten().take(5_000) {
-                    if let Ok(t) = c.metadata().and_then(|m| m.modified()) {
-                        newest = Some(newest.map_or(t, |n| n.max(t)));
-                    }
-                }
-            }
-        }
         out.push(system::DirEntry {
             path: e.path().to_string_lossy().to_string(),
             name: e.file_name().to_string_lossy().to_string(),
-            idle_days: newest.and_then(days_since),
             is_link,
         });
     }
     Ok(out)
+}
+
+/// Days since a folder, or anything directly in it, last changed.
+pub fn idle_days(path: &str) -> Option<u32> {
+    let md = std::fs::symlink_metadata(path).ok()?;
+    let mut newest = md.modified().ok();
+    if md.file_attributes() & NOT_LOCAL == 0 {
+        let children = std::fs::read_dir(path).into_iter().flatten().flatten();
+        for c in children.take(5_000) {
+            newest = newest.max(c.metadata().and_then(|m| m.modified()).ok());
+        }
+    }
+    newest.and_then(days_since)
 }
 
 /// Where in the folder the walk is.

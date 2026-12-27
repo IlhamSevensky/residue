@@ -91,7 +91,7 @@ pub fn full_scan(progress: &dyn Fn(f32, &str)) -> Result<Report, NoScan> {
 fn scan_all(progress: &dyn Fn(f32, &str)) -> Result<Report, NoScan> {
     let may_save = history_is_free();
     let config = scan_config(None);
-    let view = residue_winsys::WindowsView::new();
+    let view = residue_winsys::WindowsView::for_scan();
     let (mut report, history) = residue_scan::scan_with_progress(&view, &config, progress);
     if let Some(why) = report.stopped() {
         return Err(NoScan::Other(format!(
@@ -164,7 +164,7 @@ pub fn fresh_scan(picked: &[Picked], app: Option<&AppRecord>) -> Report {
         })
         .collect();
     let config = scan_config(Some(measure));
-    let view = residue_winsys::WindowsView::new();
+    let view = residue_winsys::WindowsView::for_scan();
     match app {
         None => residue_scan::scan(&view, &config),
         Some(rec) => residue_scan::review::report(&view, &config, rec),

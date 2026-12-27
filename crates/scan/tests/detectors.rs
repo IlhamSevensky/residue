@@ -392,11 +392,10 @@ fn app_paths_and_shared_dlls() {
     assert!(sys.protected.is_some() && !sys.would_preselect);
 }
 
-fn dir(root: &str, name: &str, idle: Option<u32>, link: bool) -> DirEntry {
+fn dir(root: &str, name: &str, link: bool) -> DirEntry {
     DirEntry {
         path: format!(r"{root}\{name}"),
         name: name.into(),
-        idle_days: idle,
         is_link: link,
     }
 }
@@ -425,38 +424,32 @@ fn unclaimed_folders_store_data_and_user_keys() {
         image_path: r"C:\Program Files\Bright\bright.exe".into(),
         ..Default::default()
     }];
+    f.idle
+        .insert(format!(r"{pf}\Old Editor").to_lowercase(), 800);
     f.dirs.insert(
         pf.to_lowercase(),
         vec![
-            dir(pf, "Live Tool", None, false), // holds the uninstaller: claimed
-            dir(pf, "Bright", None, false),    // holds a service: claimed
-            dir(pf, "Common Files", None, false), // Windows' own
-            dir(pf, "Old Editor", Some(800), false), // unclaimed and untouched
-            dir(pf, "Linked", None, true),     // a junction: never offered
+            dir(pf, "Live Tool", false),    // holds the uninstaller: claimed
+            dir(pf, "Bright", false),       // holds a service: claimed
+            dir(pf, "Common Files", false), // Windows' own
+            dir(pf, "Old Editor", false),   // unclaimed and untouched
+            dir(pf, "Linked", true),        // a junction: never offered
         ],
     );
+    f.idle
+        .insert(format!(r"{roaming}\GoneChat").to_lowercase(), 10);
     f.dirs.insert(
         roaming.to_lowercase(),
         vec![
-            dir(roaming, "Acme", None, false), // publisher name: claimed
-            dir(roaming, "GoneChat", Some(10), false),
+            dir(roaming, "Acme", false), // publisher name: claimed
+            dir(roaming, "GoneChat", false),
         ],
     );
     f.dirs.insert(
         format!(r"{local}\Packages").to_lowercase(),
         vec![
-            dir(
-                &format!(r"{local}\Packages"),
-                "Vendor.Kept_abc123",
-                None,
-                false,
-            ),
-            dir(
-                &format!(r"{local}\Packages"),
-                "Vendor.Gone_def456",
-                None,
-                false,
-            ),
+            dir(&format!(r"{local}\Packages"), "Vendor.Kept_abc123", false),
+            dir(&format!(r"{local}\Packages"), "Vendor.Gone_def456", false),
         ],
     );
     f.families = vec!["Vendor.Kept_abc123".into()];
@@ -514,7 +507,7 @@ fn owner_history_turns_a_folder_of_an_uninstalled_app_into_check_first() {
     let mut f = Fake::new().exists(&folder);
     f.dirs.insert(
         roaming.to_lowercase(),
-        vec![dir(roaming, "Pixelforge", None, false)],
+        vec![dir(roaming, "Pixelforge", false)],
     );
 
     // First scan: the app is installed and its name claims the folder.
@@ -683,13 +676,15 @@ fn installed_games_and_programs_claim_their_data_folders() {
             "readme.txt".into(),
         ],
     );
+    f.idle
+        .insert(format!(r"{roaming}\Gone Tool").to_lowercase(), 3);
     f.dirs.insert(
         roaming.to_lowercase(),
         vec![
-            dir(roaming, "QuietRiverGame", None, false),
-            dir(roaming, "orbit", None, false),
-            dir(roaming, "Gone Tool", Some(3), false),
-            dir(roaming, "CEF", None, false),
+            dir(roaming, "QuietRiverGame", false),
+            dir(roaming, "orbit", false),
+            dir(roaming, "Gone Tool", false),
+            dir(roaming, "CEF", false),
         ],
     );
     f.dirs.insert(
@@ -697,7 +692,6 @@ fn installed_games_and_programs_claim_their_data_folders() {
         vec![dir(
             &format!(r"{local}\Packages"),
             "windows_ie_ac_001",
-            None,
             false,
         )],
     );
@@ -744,16 +738,13 @@ fn running_and_remembered_programs_claim_their_folders() {
     ];
     f.dirs.insert(
         local.to_lowercase(),
-        vec![
-            dir(local, "Quiet Game", None, false),
-            dir(local, "Faded", None, false),
-        ],
+        vec![dir(local, "Quiet Game", false), dir(local, "Faded", false)],
     );
     f.dirs.insert(
         roaming.to_lowercase(),
         vec![
-            dir(roaming, "Notely", None, false),
-            dir(roaming, "GoneChat", None, false),
+            dir(roaming, "Notely", false),
+            dir(roaming, "GoneChat", false),
         ],
     );
     let mut found: Vec<String> = scan(&f, &config())
@@ -770,10 +761,10 @@ fn the_last_change_counts_at_any_depth() {
     let local = r"C:\Users\Ann\AppData\Local";
     let mut f = Fake::new();
     // Nothing directly in it changed for years, but something deep inside did.
-    f.dirs.insert(
-        local.to_lowercase(),
-        vec![dir(local, "Deep Game", Some(900), false)],
-    );
+    f.idle
+        .insert(format!(r"{local}\Deep Game").to_lowercase(), 900);
+    f.dirs
+        .insert(local.to_lowercase(), vec![dir(local, "Deep Game", false)]);
     let facts = |complete| FolderFacts {
         bytes: 5 << 20,
         files: 12,
@@ -825,9 +816,9 @@ fn cloud_test_findings_with_real_apps() {
     f.dirs.insert(
         programs.to_lowercase(),
         vec![
-            dir(&programs, "Old Viewer", None, false),
-            dir(&programs, "Startup", None, false),
-            dir(&programs, "Kept", None, false),
+            dir(&programs, "Old Viewer", false),
+            dir(&programs, "Startup", false),
+            dir(&programs, "Kept", false),
         ],
     );
     f.file_names.insert(
@@ -848,10 +839,10 @@ fn cloud_test_findings_with_real_apps() {
     f.dirs.insert(
         local.to_lowercase(),
         vec![
-            dir(local, "kind", None, false),
-            dir(local, "pipx", None, false),
-            dir(local, "Kindle Notes", None, false),
-            dir(local, "NuGet", None, false),
+            dir(local, "kind", false),
+            dir(local, "pipx", false),
+            dir(local, "Kindle Notes", false),
+            dir(local, "NuGet", false),
         ],
     );
     let r = scan(&f, &config());
@@ -910,12 +901,12 @@ fn runtimes_and_owned_data_folders_and_progress() {
     f.dirs.insert(
         local.to_lowercase(),
         vec![
-            dir(local, "babl-0.1", None, false),
-            dir(local, "gtk-3.0", None, false),
-            dir(local, "UnrealEngineLauncher", None, false),
-            dir(local, "AzureFunctionsTools", None, false),
-            dir(local, "Android", None, false),
-            dir(local, "Old Painter", None, false),
+            dir(local, "babl-0.1", false),
+            dir(local, "gtk-3.0", false),
+            dir(local, "UnrealEngineLauncher", false),
+            dir(local, "AzureFunctionsTools", false),
+            dir(local, "Android", false),
+            dir(local, "Old Painter", false),
         ],
     );
     let steps = std::cell::RefCell::new(Vec::new());
