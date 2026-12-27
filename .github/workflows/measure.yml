@@ -28,5 +28,17 @@ jobs:
           git fetch -q --depth=1 origin wip/performance
           mkdir -p crates/winops/examples
           git show origin/wip/performance:crates/winops/examples/many_items.rs > crates/winops/examples/many_items.rs
-      - run: cargo run --release --locked -p residue-winops --example many_items
-      - run: cargo run --release --locked -p residue-winops --example many_items
+      - run: cargo build --release --locked -p residue-winops --example many_items
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: target/release/examples/many_items.exe
+  measure:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: exe
+      - shell: pwsh
+        run: foreach ($i in 1..4) { foreach ($v in 'before', 'now') { $v; & exe/$v/many_items.exe } }

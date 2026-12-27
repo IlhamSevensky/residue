@@ -254,19 +254,26 @@ fn the_power_can_go_out_at_any_moment() {
     let steps = REMOVING.iter().chain(&RESTORING).map(|s| Some(*s));
     for (n, step) in steps.chain([None]).enumerate() {
         for settings in [true, false] {
-            let name = format!("Harbor{n}{}", if settings { "Key" } else { "" });
-            let place = d.at(&name);
-            let picked = if settings {
-                let key = format!(r"HKLM\ResiduePower\{name}");
-                run("reg", &["add", &key, "/v", "Theme", "/d", "dark", "/f"]);
-                pick(Target::RegKey {
-                    hive: Hive::LocalMachine,
-                    view: RegView::Native64,
-                    key: format!(r"ResiduePower\{name}"),
-                })
-            } else {
-                folder(&place)
+            // Two registry entries, because those share a record.
+            let names = match settings {
+                true => vec![format!("Harbor{n}Key"), format!("Harbor{n}Other")],
+                false => vec![format!("Harbor{n}")],
             };
+            let picked: Vec<Picked> = names
+                .iter()
+                .map(|name| {
+                    if !settings {
+                        return folder(&d.at(name));
+                    }
+                    let key = format!(r"HKLM\ResiduePower\{name}");
+                    run("reg", &["add", &key, "/v", "Theme", "/d", "dark", "/f"]);
+                    pick(Target::RegKey {
+                        hive: Hive::LocalMachine,
+                        view: RegView::Native64,
+                        key: format!(r"ResiduePower\{name}"),
+                    })
+                })
+                .collect();
             WindowsOps
                 .flush(&Target::RegKey {
                     hive: Hive::LocalMachine,
@@ -283,40 +290,49 @@ fn the_power_can_go_out_at_any_moment() {
                 }
             };
             let store = store(d.at("quarantine"), &NoSeal);
-            let m = store.remove("g", &[picked], &at(&hook)).unwrap();
-            assert_eq!(m.items[0].state, State::Moved, "{m:?}");
+            let m = store.remove("g", &picked, &at(&hook)).unwrap();
+            assert!(m.items.iter().all(|i| i.state == State::Moved), "{m:?}");
             let (_, problems) = store.restore(&m.batch, None, &at(&hook)).unwrap();
             assert!(problems.is_empty(), "{problems:?}");
             let image = image.into_inner().unwrap_or_else(|| d.cut());
 
-            let (there, kept) = after_the_cut(&image, |root| {
-                let there = if settings {
-                    let file = root.join("settings.dat");
-                    let load = ["load", r"HKLM\ResidueSeen", file.to_str().unwrap()];
+            let found = after_the_cut(&image, |root| {
+                let file = root.join("settings.dat");
+                let load = ["load", r"HKLM\ResidueSeen", file.to_str().unwrap()];
+                if settings {
                     println!("{}", run("reg", &load));
-                    let key = format!(r"HKLM\ResidueSeen\{name}");
-                    let has = run("reg", &["query", &key]).contains("dark");
-                    run("reg", &["unload", r"HKLM\ResidueSeen"]);
-                    has
-                } else {
-                    is_whole(&root.join(&name))
-                };
+                }
                 let store = self::store(root.join("quarantine"), &NoSeal);
-                let kept = records(&store).iter().any(|m| {
-                    let dir = store.root.join(&m.batch);
-                    m.items[0].state != State::Restored
-                        && if settings {
-                            is_kept(&dir, "saved.json", "Theme")
-                        } else {
-                            is_kept(&dir, "drawing.txt", "my drawing")
-                        }
-                });
-                (there, kept)
+                let records = records(&store);
+                let look = |(i, name): (usize, &String)| {
+                    let key = format!(r"HKLM\ResidueSeen\{name}");
+                    let there = match settings {
+                        true => run("reg", &["query", &key]).contains("dark"),
+                        false => is_whole(&root.join(name)),
+                    };
+                    let kept = records.iter().any(|m| {
+                        let slot = store.root.join(&m.batch).join("items");
+                        let slot = slot.join((i + 1).to_string());
+                        m.items[i].state != State::Restored
+                            && match settings {
+                                true => is_kept(&slot, "saved.json", "Theme"),
+                                false => is_kept(&slot, "drawing.txt", "my drawing"),
+                            }
+                    });
+                    (there, kept)
+                };
+                let found: Vec<(bool, bool)> = names.iter().enumerate().map(look).collect();
+                if settings {
+                    run("reg", &["unload", r"HKLM\ResidueSeen"]);
+                }
+                found
             });
-            println!("{name}, cut at {step:?}: at its place {there}, in Quarantine {kept}");
-            assert!(there || kept, "{name} is lost after a cut at {step:?}");
-            if matches!(step, Some(Step::RestoreDone) | None) {
-                assert!(there, "{name} was restored, and the power cut took it away");
+            for (name, (there, kept)) in names.iter().zip(found) {
+                println!("{name}, cut at {step:?}: at its place {there}, in Quarantine {kept}");
+                assert!(there || kept, "{name} is lost after a cut at {step:?}");
+                if matches!(step, Some(Step::RestoreDone) | None) {
+                    assert!(there, "{name} was restored, and the power cut took it away");
+                }
             }
         }
     }

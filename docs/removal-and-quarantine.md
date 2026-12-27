@@ -13,7 +13,7 @@ these states, each written to disk and flushed:
 |---|---|
 | `pending` | Not touched yet |
 | `moving` | Its undo record is written; it may or may not be gone. Only seen after a crash |
-| `moved` | In Quarantine |
+| `moved` | In Quarantine. Written down with the next item, or at the end |
 | `partial` | A crash left a registry key half removed or half restored; restoring fills in the rest |
 | `skipped` | Stayed where it was; `note` says why |
 | `restoring` | On its way back; it may or may not be there. Only seen after a crash |
@@ -24,6 +24,13 @@ Both directions follow it. A restore marks an item `restoring` first. The copy i
 Quarantine goes only when the item is back **and on disk**: Windows keeps registry changes
 in memory for a while, so Residue asks for them to be written (`RegFlushKey`) before it
 lets go of the copy.
+
+Writing a record all the way to the disk takes longer than anything else, and an app can
+leave hundreds of registry entries. So up to 32 registry keys and values that follow each
+other share one record: their copies are written first, then one record says `moving` for
+all of them, and then they go one by one. After a crash the registry itself tells which of
+them are gone, and an entry only goes while it is the same as its copy. Folders, files,
+services and tasks each get a record of their own.
 
 ## When something gets in the way
 
@@ -91,7 +98,9 @@ scheduled for the next restart.
 | Service | Service Control Manager, only when it is stopped. Services with an account that needs a password are refused | Its settings and whole registry key |
 
 Restoring never overwrites. When something is already in the original place, the
-item stays in Quarantine.
+item stays in Quarantine. This happens when another app used the folder too and made a new
+one. **Save a copy** then puts the old files, by their names, in a folder of the person's
+choice, next to what is there now.
 
 ## Where it is kept
 
