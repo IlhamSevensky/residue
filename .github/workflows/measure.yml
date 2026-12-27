@@ -11,20 +11,21 @@ jobs:
     strategy:
       matrix:
         include:
-          - { name: before, ref: da54dfcff8fe02b59e1702d23207ba26bd448c53 }
-          - { name: now, ref: '' }
+          - { name: now, opt: '3' }
+          - { name: small, opt: 's' }
+    env:
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: ${{ matrix.opt }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.ref || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.name }}
       - run: cargo build --release --locked -p residue-cli -p residue-app
-      - if: matrix.name == 'now'
-        run: cargo build --release --locked -p residue-removal --example scan_times
+      - run: cargo build --release --locked -p residue-removal --example scan_times
       - shell: pwsh
         run: |
           mkdir out | Out-Null

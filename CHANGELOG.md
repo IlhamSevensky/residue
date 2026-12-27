@@ -227,3 +227,6 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
 - A portable Residue with a stray OpenGL library next to it draws without OpenGL.
 - The feed address for update tests, which only staging builds take, has to be this PC.
 - Workflows name actions by commit, and the job that publishes a release runs no build.
+- What starts a program of an installed app is protected, whatever the record of an
+  uninstalled app says: any program of the person can write such a record.
+- A release comes with the license texts of everything in it (`third-party-licenses.txt`).

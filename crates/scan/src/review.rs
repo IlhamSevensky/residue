@@ -78,8 +78,16 @@ pub(crate) fn left_by<'a>(
                 |p: &String| paths::is_within(p, dir) && s.view.path_state(p) != PathState::Missing;
             starts.iter().any(there)
         });
-        if let (None, Some((dir, _))) = (&f.protected, used) {
-            f.protected = Some(format!("Starts a program in {dir}, which stays"));
+        // Anyone can write in a record, and a setup can touch things of other apps.
+        let theirs = starts
+            .iter()
+            .filter(|p| !s.in_windows_dir(p) && s.view.path_state(p) != PathState::Missing)
+            .find_map(|p| others.app_of(p));
+        let why = used
+            .map(|(dir, _)| format!("Starts a program in {dir}, which stays"))
+            .or_else(|| theirs.map(|a| format!("Starts a program of {a}, which is installed")));
+        if f.protected.is_none() && why.is_some() {
+            f.protected = why;
             f = f.settle();
         }
         out.push(f);
