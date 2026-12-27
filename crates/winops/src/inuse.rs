@@ -42,7 +42,7 @@ pub fn names(programs: &[String]) -> Vec<String> {
 pub fn who_uses(path: &Path) -> Vec<String> {
     let mut names = names(&running_inside(&path.to_string_lossy()));
     if names.is_empty() {
-        names = with_own_rights(|| residue_winsys::who_has_open(path, MAX_FILES));
+        names = with_own_rights(|| residue_winsys::who_has_open(path, MAX_FILES, false));
     }
     names
 }

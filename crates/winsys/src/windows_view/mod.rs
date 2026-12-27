@@ -532,7 +532,7 @@ impl SystemView for WindowsView {
     fn open_in(&self, path: &str) -> Vec<String> {
         // Enough to meet the files that a running app keeps open, and quick.
         const MOST: usize = 1_000;
-        crate::who_has_open(std::path::Path::new(path), MOST)
+        crate::who_has_open(std::path::Path::new(path), MOST, true)
     }
 
     fn running_programs(&self) -> Result<Vec<String>, SourceError> {

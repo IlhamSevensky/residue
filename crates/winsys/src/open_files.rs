@@ -8,11 +8,13 @@ use windows::Win32::Foundation::ERROR_MORE_DATA;
 use windows::Win32::System::RestartManager::*;
 
 /// Names of the programs that have `path`, or a file inside it, open. Windows can only be
-/// asked about files, so at most `most` are looked at. Empty when Windows can't tell.
-pub fn who_has_open(path: &Path, most: usize) -> Vec<String> {
+/// asked about files, so at most `most` are looked at. With `apps_only`, Explorer and
+/// services are left out: Windows' search and an antivirus look into every folder. Empty
+/// when Windows can't tell.
+pub fn who_has_open(path: &Path, most: usize, apps_only: bool) -> Vec<String> {
     let mut files = Vec::new();
     collect(path, most, &mut files);
-    let mut names = restart_manager(&files);
+    let mut names = restart_manager(&files, apps_only);
     names.sort();
     names.dedup();
     names
@@ -46,7 +48,7 @@ fn collect(path: &Path, most: usize, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn restart_manager(files: &[PathBuf]) -> Vec<String> {
+fn restart_manager(files: &[PathBuf], apps_only: bool) -> Vec<String> {
     if files.is_empty() {
         return Vec::new();
     }
@@ -83,6 +85,10 @@ fn restart_manager(files: &[PathBuf]) -> Vec<String> {
                 if e.0 == 0 {
                     found = list[..count as usize]
                         .iter()
+                        .filter(|p| {
+                            let not_app = [RmExplorer, RmService, RmCritical];
+                            !apps_only || !not_app.contains(&p.ApplicationType)
+                        })
                         .map(|p| text(&p.strAppName))
                         .filter(|n| !n.is_empty())
                         .collect();

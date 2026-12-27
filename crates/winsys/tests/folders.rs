@@ -48,3 +48,28 @@ fn every_file_of_a_large_folder_is_counted_once() {
     }
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_program_with_a_file_open_is_named() {
+    let dir = std::env::temp_dir().join(format!("residue-open-{}", std::process::id()));
+    fs::create_dir_all(dir.join("Profile")).unwrap();
+    let path = dir.join(r"Profile\mail.db");
+    let open = fs::File::create(&path).unwrap();
+    let names = residue_winsys::who_has_open(&dir, 100, true);
+    // This test itself.
+    assert_eq!(names.len(), 1, "{names:?}");
+    drop(open);
+    assert!(residue_winsys::who_has_open(&dir, 100, true).is_empty());
+    let facts = residue_winsys::folder_facts(dir.to_str().unwrap()).unwrap();
+    // Taking a file out changes the folder, but writes to no file.
+    let written = facts.written_at.expect("when the file was written");
+    fs::remove_file(&path).unwrap();
+    fs::write(dir.join("other.txt"), "x").unwrap();
+    let times = |at: &str| residue_core::time::seconds(at).unwrap();
+    let after = residue_winsys::folder_facts(dir.to_str().unwrap()).unwrap();
+    assert!(times(&after.written_at.unwrap()) >= times(&written));
+    fs::remove_file(dir.join("other.txt")).unwrap();
+    let empty = residue_winsys::folder_facts(dir.to_str().unwrap()).unwrap();
+    assert!(empty.written_at.is_none() && empty.changed_at.is_some());
+    fs::remove_dir_all(dir).unwrap();
+}
