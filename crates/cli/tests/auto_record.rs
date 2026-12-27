@@ -163,8 +163,14 @@ fn a_service_records_what_nobody_told_it_about() {
     assert!(said.contains("Residue Test Harbor"), "{said}");
     // Something else on this machine may be installing itself right now.
     let left = notes();
-    println!("left: {left:#?}");
+    println!(
+        "left: {:?}",
+        left.iter().map(|n| &n.setup).collect::<Vec<_>>()
+    );
     assert!(!left.iter().any(|n| n.id == note.id), "picked up");
+    residue(&["recordings"]);
+    let rec = record_of("Residue Test Harbor").unwrap();
+    assert_eq!(rec["installs"].as_array().unwrap().len(), 1, "only once");
     let rec = record_of("Residue Test Harbor").expect("no record");
     println!("{rec:#}");
     assert_eq!(rec["app"]["id"], "HKLM:64:ResidueTestHarbor_is1");

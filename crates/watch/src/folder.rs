@@ -77,8 +77,12 @@ impl Folder {
         self.drop_file(id)
     }
 
+    /// With the program's own rights, not those that `keep` changes a person's files
+    /// with: only administrators and the service may delete anything here.
     fn drop_file(&self, name: &str) -> io::Result<()> {
-        match keep::forget(&self.file(name)) {
+        let file = self.file(name);
+        let _ = fs::remove_file(file.with_extension("json.tmp"));
+        match fs::remove_file(file) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
             _ => Ok(()),
         }
