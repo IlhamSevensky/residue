@@ -361,6 +361,15 @@ fn steam_folders_without_a_game() {
         r.findings.iter().map(|f| f.target.display()).collect()
     };
     assert_eq!(found(&fake), [format!(r"{common}\Moor")]);
+    // The name of an installed game says nothing about it: Steam knows that one's folder.
+    let mut sequel = fake.clone();
+    let both = [("Tidefall", 1), ("Tidefall 3", 90)];
+    dirs(&mut sequel, &common, &both);
+    let r = scan(&sequel, &config());
+    let f = of(&r, &format!(r"{common}\Tidefall 3")).unwrap();
+    assert!(f.protected.is_none() && !f.would_preselect);
+    let near = |e: &Evidence| e.kind == EvidenceKind::SimilarName;
+    assert!(f.evidence.iter().any(near), "{f:#?}");
 
     // Another program is kept there.
     let mut used = fake;

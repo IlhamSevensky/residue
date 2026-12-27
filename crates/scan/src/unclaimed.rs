@@ -17,8 +17,10 @@ use crate::Scan;
 
 mod alive;
 mod folders;
+mod still_used;
 
 pub(crate) use alive::{alive, key, program_names, Alive, Claim, Holder};
+pub(crate) use still_used::{doubt, still_used};
 
 use alive::may_be_in_use;
 use folders::folders;
@@ -206,10 +208,13 @@ fn steam_folders(s: &mut Scan, alive: &Alive) {
         }
         for d in dirs {
             let k = key(&d.name);
-            let used = matches!(
-                alive.claim(Some(&d.path), &d.name),
-                Some(Claim::App(_) | Claim::Thing(_))
-            );
+            // "Tidepool 2" next to an installed "Tidepool", whose folder Steam names.
+            let elsewhere = alive.named_next_to(&d.path, &d.name);
+            let used = elsewhere.is_none()
+                && matches!(
+                    alive.claim(Some(&d.path), &d.name),
+                    Some(Claim::App(_) | Claim::Thing(_))
+                );
             if d.is_link
                 || used
                 || is_system_dir(&d.name)
@@ -225,7 +230,7 @@ fn steam_folders(s: &mut Scan, alive: &Alive) {
                 "Steam has no installed game with this folder",
             )];
             evidence.extend(age(idle_days(s, facts.as_ref(), &d.path)));
-            evidence.extend(alive.similar(&[&d.name]));
+            evidence.extend(elsewhere.or_else(|| alive.similar(&[&d.name])));
             let mut f = Finding::new(
                 Target::Folder {
                     path: d.path.clone(),

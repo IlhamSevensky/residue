@@ -11,7 +11,7 @@ use crate::apps::{
     any_installed, empty_menu_folders, empty_parents, guests, is_settings, list, only_begins_like,
     programs_of, shared_by_name, similar_to, why_used,
 };
-use crate::unclaimed::alive;
+use crate::unclaimed::{alive, doubt, still_used};
 use crate::{Inventory, Scan, ScanConfig};
 
 /// Findings for an app that is gone, or that is removed without its uninstaller.
@@ -361,6 +361,25 @@ fn finding(
         (EvidenceClass::Weak, verdict)
     } else {
         (class, verdict)
+    };
+    let doubtful = match &i.target {
+        Target::Folder { path } if used.is_none() => {
+            // What a recording knows is as old as the installation.
+            let owner = s.config.history.owner_of(path).filter(|o| o.app == *app);
+            let seen = match rec.origin {
+                RecordOrigin::BeforeUninstall => Some(rec.recorded_at.clone()),
+                RecordOrigin::InstallRecording => owner.map(|o| o.seen()),
+            };
+            still_used(s, path, contents.as_ref(), app, seen.as_deref())
+        }
+        _ => None,
+    };
+    let (class, verdict) = match doubtful {
+        Some(e) => {
+            evidence.push(e);
+            (EvidenceClass::Weak, doubt(app))
+        }
+        None => (class, verdict),
     };
     let score = match class {
         EvidenceClass::Proof => 95,

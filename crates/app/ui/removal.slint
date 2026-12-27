@@ -100,6 +100,7 @@ export struct Conflict {
     path: string,
     note: string,
     can-open: bool,
+    can-copy: bool,
 }
 
 export component Shield inherits Text {
@@ -457,6 +458,7 @@ export component ReviewDialog inherits Dialog {
 export component ConflictDialog inherits Dialog {
     in property <Conflict> data;
     callback open-copy();
+    callback save-copy();
     label: root.data.title;
     wanted: 560px;
     VerticalLayout {
@@ -472,6 +474,7 @@ export component ConflictDialog inherits Dialog {
         spacing: 10px;
         alignment: end;
         if root.data.can-open: GhostButton { text: @tr("Open quarantined copy"); clicked => { root.open-copy(); } }
+        if root.data.can-copy: GhostButton { text: @tr("Save a copy…"); clicked => { root.save-copy(); } }
         PrimaryButton { text: @tr("Close"); clicked => { root.dismiss(); } }
     }
 }

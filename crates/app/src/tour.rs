@@ -102,7 +102,13 @@ pub fn main_window(app: &MainWindow) {
         main("moved", 4000, |_| {}),
         main("quarantine", 300, |a| a.invoke_show_quarantine()),
         main("restored", 1500, |a| a.invoke_restore_item(0, 0)),
-        main("apps", 900, |a| a.invoke_show_apps()),
+        main("restore-refused", 300, |a| {
+            crate::removal::show_refused(a);
+        }),
+        main("apps", 900, |a| {
+            a.set_conflict_open(false);
+            a.invoke_show_apps()
+        }),
         main("uninstall", 900, |a| a.invoke_ask_uninstall(3)),
         main("uninstalling", 300, |a| a.invoke_uninstall()),
         main("left", 4000, |_| {}),

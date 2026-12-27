@@ -178,6 +178,10 @@ pub struct FolderFacts {
     /// Newest change of anything in it, RFC 3339.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub changed_at: Option<String>,
+    /// When a file in it was last written, RFC 3339. Unlike `changed_at`, taking files out
+    /// doesn't change it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub written_at: Option<String>,
     /// Documents, photos, videos and saved games.
     #[serde(default)]
     pub personal: u64,
