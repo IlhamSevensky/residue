@@ -59,6 +59,41 @@ jobs:
           $cli = (Get-ChildItem "$env:RUNNER_TEMP\b" -Recurse -Include residue-cli-staging.exe, residue.exe)[0].FullName
           ./.github/wip/accuracy.ps1 $cli '${{ matrix.build }}' '${{ matrix.story }}' '${{ matrix.how }}'
         timeout-minutes: 12
+  real:
+    if: contains(github.event.head_commit.message, '[real]')
+    needs: build
+    name: real ${{ matrix.build }} ${{ matrix.app.id }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        build: [trial, today]
+        app:
+          - { id: vscodium, with: vscode }
+          - { id: vscode, with: vscodium }
+          - { id: githubdesktop, with: '' }
+          - { id: obs, with: '' }
+          - { id: gimp, with: inkscape }
+          - { id: libreoffice, with: '' }
+          - { id: audacity, with: '' }
+          - { id: sharex, with: '' }
+          - { id: epic, with: steam }
+          - { id: zoom, with: discord }
+          - { id: discord, with: zoom }
+          - { id: qbittorrent, with: '' }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          if ('${{ matrix.build }}' -eq 'today') { gh run download $env:CI_RUN --name residue-staging-windows --dir "$env:RUNNER_TEMP\b" }
+          else { gh run download $env:GITHUB_RUN_ID --name trial --dir "$env:RUNNER_TEMP\b" }
+          $cli = (Get-ChildItem "$env:RUNNER_TEMP\b" -Recurse -Include residue-cli-staging.exe, residue.exe)[0].FullName
+          ./.github/wip/realapps.ps1 $cli '${{ matrix.build }}' '${{ matrix.app.id }}' '${{ matrix.app.with }}'
+        timeout-minutes: 17
   prefetch:
     if: contains(github.event.head_commit.message, '[prefetch]')
     runs-on: ${{ matrix.os }}

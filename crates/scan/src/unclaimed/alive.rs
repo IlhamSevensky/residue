@@ -83,6 +83,9 @@ pub(crate) struct Asked<'a> {
     pub in_maker: bool,
     /// It has the whole name of the app, not only that of one of its programs.
     pub full: bool,
+    /// It has exactly one of the app's own names. A longer one can be a part of another app
+    /// that is here as well.
+    pub exact: bool,
     /// The app's installer was seen making it.
     pub made: bool,
 }
@@ -212,6 +215,13 @@ impl Alive {
             .map(|(_, file)| Claim::Download(file.clone()))
     }
 
+    /// An installed app of this maker.
+    pub(crate) fn of_maker(&self, maker: &str) -> Option<&str> {
+        let mut all = self.makers.iter();
+        all.find(|(_, m)| !maker.is_empty() && *m == maker)
+            .map(|(a, _)| a.as_str())
+    }
+
     /// Whether a program of this file name is still here.
     pub(crate) fn has_program(&self, file: &str) -> bool {
         self.files.contains(&file.to_lowercase())
@@ -299,6 +309,22 @@ impl Alive {
         }
         let mut doubt = None;
         for (n, by) in self.names.iter().filter(|(n, _)| holds(n, &me)) {
+            // What starts a program of an installed app is that app's: a service called
+            // like the removed app says nothing about who uses its folder.
+            let starts = self.programs.iter().filter(|(_, b)| b == by);
+            let apps: Option<Vec<&str>> = starts.map(|(p, _)| self.app_of(p)).collect();
+            let app = apps.as_deref().and_then(|a| match (by, a) {
+                (Holder::Thing(_), [one, rest @ ..]) if rest.iter().all(|r| r == one) => {
+                    Some(Holder::App(one.to_string()))
+                }
+                _ => None,
+            });
+            if let Some(Holder::App(a)) = &app {
+                if Name::of(a).likeness(&me) == Likeness::Different {
+                    continue;
+                }
+            }
+            let by = app.as_ref().unwrap_or(by);
             let maker = self.maker_of(s, by);
             let other_maker = maker
                 .as_deref()
@@ -324,15 +350,7 @@ impl Alive {
                     doubt.get_or_insert_with(|| said(" and the same maker"));
                 }
                 Holder::Thing(t) => {
-                    // A service called like it that starts a program of another app is
-                    // that app's.
-                    let mut starts = self.programs.iter().filter(|(_, b)| b == by).peekable();
-                    let of_another = starts.peek().is_some()
-                        && starts.all(|(p, _)| {
-                            self.app_of(p)
-                                .is_some_and(|a| Name::of(a).likeness(&me) == Likeness::Different)
-                        });
-                    if of_another || (other_maker && q.in_maker) {
+                    if other_maker && q.in_maker {
                         continue;
                     }
                     if !other_maker {
@@ -341,7 +359,7 @@ impl Alive {
                     doubt.get_or_insert_with(|| said(" and another maker"));
                 }
                 Holder::App(a) => {
-                    if n.key() == me.key() {
+                    if n.key() == me.key() || !(q.exact || q.made) {
                         return Who::Held(Claim::App(a.clone()));
                     }
                     if other_maker && q.in_maker {

@@ -181,6 +181,20 @@ pub(crate) fn who_uses(
     };
     let full = path.or(reg).unwrap_or_default();
     let name = file_name(full).trim_start_matches('.');
+    // Common Files is there to be shared: what is registered in it is used, and another app
+    // of the maker may use the rest.
+    let common = ["CommonProgramFiles", "CommonProgramFiles(x86)"];
+    let mut common = common.iter().filter_map(|n| s.view.env(n));
+    if path.is_some_and(|p| common.any(|c| is_within(p, &c))) {
+        if let Some(what) = registered_in(s, full) {
+            return Who::Held(Claim::Thing(what));
+        }
+        if let Some(app) = others.of_maker(&maker) {
+            let why =
+                format!("{app} is installed, which has the same maker, and apps share this folder");
+            return Who::Doubt(Evidence::new(EvidenceKind::SimilarName, why));
+        }
+    }
     // "zephyrnote-updater" is as much in use as "Zephyrnote" is.
     let me = Name::of(name);
     let base = names_of(rec)
@@ -197,9 +211,28 @@ pub(crate) fn who_uses(
             own: has(EvidenceKind::InstallFolder),
             in_maker: maker.len() >= 3 && key(file_name(&up)) == maker,
             full: Name::of(&clean_app_name(&rec.app.name)).likeness(&me) == Likeness::Same,
+            exact: base.is_some()
+                || names_of(rec)
+                    .iter()
+                    .any(|n| Name::of(n).likeness(&me) == Likeness::Same),
             made: has(EvidenceKind::CreatedDuringInstall),
         },
     )
+}
+
+/// A component or a counter that names a file in this folder which is still there.
+fn registered_in(s: &Scan, dir: &str) -> Option<String> {
+    use residue_core::cmdline::CmdTarget;
+    let there = |p: &str| is_within(p, dir) && !surely_missing(s.view, p);
+    let classes = s.classes().iter().flat_map(|r| &r.items);
+    let mut commands = classes.flat_map(|c| &c.commands);
+    if commands.any(|c| matches!(s.resolve(c), CmdTarget::Path(p) if there(&p))) {
+        return Some("a component that is registered in it".into());
+    }
+    let mut shared = s.inv.shared.iter().flat_map(|r| &r.items);
+    shared
+        .any(|d| there(&d.path))
+        .then(|| "an app that counts its files".into())
 }
 
 /// Settings of an app: the user's, or those for everyone.
