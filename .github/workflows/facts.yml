@@ -1,0 +1,38 @@
+name: Facts
+# What some open-source apps write down about their folders. Only for this branch.
+on:
+  push:
+    branches: [wip/facts]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Windows' own kinds
+        shell: cmd
+        run: |
+          reg query HKLM\Software\Classes\DVD /s
+          reg query HKLM\Software\Classes\AudioCD /s
+          ver
+      - name: Install
+        shell: pwsh
+        run: |
+          foreach ($id in 'Betterbird.Betterbird', 'Mozilla.Thunderbird', 'Joplin.Joplin') {
+            winget install --exact --id $id --silent --accept-package-agreements --accept-source-agreements --disable-interactivity | Select-Object -Last 2
+          }
+      - name: What the apps say
+        shell: pwsh
+        run: |
+          foreach ($d in 'C:\Program Files\Betterbird', 'C:\Program Files\Mozilla Thunderbird', 'C:\Program Files\Mozilla Firefox') { "== $d"; Get-Content "$d\application.ini" -ErrorAction SilentlyContinue }
+          foreach ($r in 'HKCU:\Software', 'HKLM:\SOFTWARE') { Get-ItemProperty "$r\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue | Where-Object DisplayName -match 'Joplin|bird' | ForEach-Object { '{0} | {1} | {2}' -f $_.PSChildName, $_.DisplayName, $_.InstallLocation } }
+          Get-ChildItem HKCU:\Software | ForEach-Object Name
+      - name: Start both
+        shell: pwsh
+        run: |
+          Start-Process 'C:\Program Files\Betterbird\betterbird.exe'; Start-Sleep 15
+          Get-ChildItem $env:APPDATA, $env:LOCALAPPDATA | Where-Object Name -match 'bird' | ForEach-Object FullName
+          Get-ChildItem $env:APPDATA\Thunderbird -Recurse -Depth 2 | Select-Object -First 40 FullName, LastWriteTime | Format-Table -AutoSize | Out-String -Width 200
+          Get-Content $env:APPDATA\Thunderbird\installs.ini, $env:APPDATA\Thunderbird\profiles.ini
+          Get-ChildItem $env:APPDATA\Thunderbird -Recurse -Filter compatibility.ini | Get-Content
