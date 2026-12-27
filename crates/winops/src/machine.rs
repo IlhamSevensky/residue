@@ -142,18 +142,7 @@ pub fn path_sddl(path: &Path) -> Result<String, OpError> {
 /// Makes the locked folder `base` when it is missing. A folder that is already
 /// there with other permissions was not made by Residue and is refused.
 pub fn lock_down(base: &Path) -> Result<(), OpError> {
-    let d = Descriptor::parse(LOCKED)?;
-    let sa = SECURITY_ATTRIBUTES {
-        nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
-        lpSecurityDescriptor: d.as_ptr().0,
-        bInheritHandle: false.into(),
-    };
-    let w = wide(base);
-    // SAFETY: the descriptor and the path outlive the call.
-    match unsafe { CreateDirectoryW(PCWSTR(w.as_ptr()), Some(&sa)) }.map_err(from_win) {
-        Ok(()) | Err(OpError::Exists) => {}
-        Err(e) => return Err(e),
-    }
+    make_folder(base, LOCKED)?;
     if is_locked_folder(base) {
         Ok(())
     } else {
@@ -163,12 +152,43 @@ pub fn lock_down(base: &Path) -> Result<(), OpError> {
     }
 }
 
+/// Makes a folder inside a locked one with these permissions, unless it is there. Only
+/// administrators can have made one there.
+pub(crate) fn make_private(folder: &Path, sddl: &str) -> Result<(), OpError> {
+    make_folder(folder, sddl)?;
+    if is_real_folder(folder) {
+        Ok(())
+    } else {
+        Err(OpError::Refused(
+            "Residue's own folder was changed by something else.".into(),
+        ))
+    }
+}
+
+fn make_folder(base: &Path, sddl: &str) -> Result<(), OpError> {
+    let d = Descriptor::parse(sddl)?;
+    let sa = SECURITY_ATTRIBUTES {
+        nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: d.as_ptr().0,
+        bInheritHandle: false.into(),
+    };
+    let w = wide(base);
+    // SAFETY: the descriptor and the path outlive the call.
+    match unsafe { CreateDirectoryW(PCWSTR(w.as_ptr()), Some(&sa)) }.map_err(from_win) {
+        Ok(()) | Err(OpError::Exists) => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
+fn is_real_folder(path: &Path) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    std::fs::symlink_metadata(path)
+        .is_ok_and(|m| m.is_dir() && m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 == 0)
+}
+
 /// Whether this is a real folder with the permissions that [`lock_down`] gives.
 pub fn is_locked_folder(base: &Path) -> bool {
-    use std::os::windows::fs::MetadataExt;
-    let real = std::fs::symlink_metadata(base)
-        .is_ok_and(|m| m.is_dir() && m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 == 0);
-    real && path_sddl(base).is_ok_and(|s| is_locked(&s))
+    is_real_folder(base) && path_sddl(base).is_ok_and(|s| is_locked(&s))
 }
 
 /// Owned by administrators or Windows, protected from ProgramData's permissions,

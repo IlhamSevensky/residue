@@ -164,6 +164,7 @@ mod here {
             setup_path: None,
             version: version.into(),
             complete: heard,
+            automatic: false,
         }];
         r
     }

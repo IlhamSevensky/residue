@@ -1,0 +1,15 @@
+[package]
+name = "residue-watch"
+description = "Recording without being asked: when to listen, which installation a change belongs to, and what is written down. Rules only; the service around them is residue-recorder."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+residue-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

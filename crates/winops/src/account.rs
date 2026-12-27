@@ -33,8 +33,19 @@ pub(crate) fn sid_of(process: windows::Win32::Foundation::HANDLE) -> Result<Stri
         )
         .map_err(from_win)?;
         let user = &*buf.as_ptr().cast::<TOKEN_USER>();
-        let mut text = PWSTR::null();
-        ConvertSidToStringSidW(user.User.Sid, &mut text).map_err(from_win)?;
+        sid_text(user.User.Sid)
+    }
+}
+
+/// An account's identifier as text.
+///
+/// # Safety
+/// `sid` must point to a valid SID.
+pub(crate) unsafe fn sid_text(sid: PSID) -> Result<String, OpError> {
+    let mut text = PWSTR::null();
+    // SAFETY: the caller vouches for `sid`; Windows allocates the text, freed once.
+    unsafe {
+        ConvertSidToStringSidW(sid, &mut text).map_err(from_win)?;
         let s = String::from_utf16_lossy(text.as_wide());
         LocalFree(Some(HLOCAL(text.0.cast())));
         Ok(s)

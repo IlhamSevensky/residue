@@ -529,6 +529,12 @@ impl SystemView for WindowsView {
         folders::facts(path)
     }
 
+    fn made_at(&self, path: &str) -> Option<u64> {
+        let made = std::fs::symlink_metadata(path).ok()?.created().ok()?;
+        let since = made.duration_since(std::time::UNIX_EPOCH).ok()?;
+        Some(since.as_millis() as u64)
+    }
+
     fn open_in(&self, path: &str) -> Vec<String> {
         // Enough to meet the files that a running app keeps open, and quick.
         const MOST: usize = 1_000;

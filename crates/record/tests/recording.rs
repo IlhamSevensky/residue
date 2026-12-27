@@ -240,7 +240,7 @@ impl Tape {
         t
     }
     fn says(&mut self, pid: u32, change: Change) {
-        self.ledger.take(Event { pid, change });
+        self.ledger.take(Event::new(pid, change));
     }
     fn dir(&mut self, pid: u32, path: &str) -> &mut Self {
         self.pc.file(&format!(r"{path}\a.dat"));
@@ -288,6 +288,7 @@ impl Tape {
                 interrupted,
                 finished_at: "2026-12-26T10:10:00Z".into(),
                 own_dirs: vec![format!(r"{LOCAL}\Residue Staging")],
+                auto: None,
             },
         )
     }

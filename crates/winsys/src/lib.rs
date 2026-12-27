@@ -10,6 +10,8 @@ mod open_files;
 #[cfg(windows)]
 mod programs;
 #[cfg(windows)]
+pub mod service;
+#[cfg(windows)]
 mod store;
 #[cfg(windows)]
 pub mod trace;
@@ -19,7 +21,7 @@ mod windows_view;
 pub use open_files::who_has_open;
 #[cfg(windows)]
 pub use programs::{
-    booted_at, processes, restarted_since, running as running_programs, started, uptime,
+    awake, booted_at, processes, restarted_since, running as running_programs, started, uptime,
     windows_version,
 };
 #[cfg(windows)]

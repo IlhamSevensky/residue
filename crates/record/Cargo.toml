@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 residue-core.workspace = true
 residue-scan.workspace = true
+residue-watch.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

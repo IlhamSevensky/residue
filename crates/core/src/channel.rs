@@ -36,6 +36,22 @@ impl Channel {
         self.app_name()
     }
 
+    /// Name of the service that records apps, for Windows and in the name of its account.
+    pub const fn service_name(self) -> &'static str {
+        match self {
+            Channel::Prod => "ResidueRecorder",
+            Channel::Staging => "ResidueStagingRecorder",
+        }
+    }
+
+    /// File name of the service's program, which lies next to Residue's.
+    pub const fn recorder_name(self) -> &'static str {
+        match self {
+            Channel::Prod => "residue-recorder.exe",
+            Channel::Staging => "residue-recorder-staging.exe",
+        }
+    }
+
     /// File name of the program as it is shipped.
     pub const fn exe_name(self) -> &'static str {
         match self {

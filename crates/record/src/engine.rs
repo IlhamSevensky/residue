@@ -467,6 +467,7 @@ fn conclude(
                 .flatten()
                 .map(|p| p.to_string_lossy().into_owned())
                 .collect(),
+            auto: None,
         },
     );
     for r in &out.records {

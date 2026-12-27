@@ -658,7 +658,7 @@ impl Engine {
                 let m = self.remove_here(scope, &group, &picked, &fresh, app, false, watch)?;
                 Ok(Reply {
                     manifest: Some(m),
-                    problems: Vec::new(),
+                    ..Reply::default()
                 })
             }
             Job::Restore { batch, items } => self.with_store(scope, true, Reach::Restore, |s| {
@@ -672,6 +672,7 @@ impl Engine {
                 Ok(Reply {
                     manifest: Some(m),
                     problems,
+                    ..Reply::default()
                 })
             }),
             Job::Delete { batch } => self.with_store(scope, true, Reach::Restore, |s| {
@@ -683,15 +684,26 @@ impl Engine {
             Job::Settle { batch } => self.with_store(scope, true, Reach::Restore, |s| {
                 Ok(Reply {
                     manifest: Some(s.dismiss(&batch)?),
-                    problems: Vec::new(),
+                    ..Reply::default()
                 })
             }),
             Job::Install {
                 dir,
                 desktop,
+                record,
                 sha256,
-            } => own::install_here(&dir, desktop, Some(&sha256), &[], watch)
-                .map(|()| Reply::default()),
+            } => {
+                let wanted = own::Wanted {
+                    dir: &dir,
+                    desktop,
+                    record,
+                };
+                own::install_here(&wanted, Some(&sha256), &[], watch).map(|aside| Reply {
+                    aside,
+                    ..Reply::default()
+                })
+            }
+            Job::Record { on } => own::record_apps_here(on).map(|()| Reply::default()),
             Job::Update { feed, from } => {
                 own::update_here(feed.as_deref(), from, watch).map(|()| Reply::default())
             }
@@ -812,7 +824,7 @@ impl Engine {
                     return match last.take() {
                         Some(m) => Ok(Reply {
                             manifest: self.reread(&m).or(Some(m)),
-                            problems: Vec::new(),
+                            ..Reply::default()
                         }),
                         None => Err(lost("the administrator step")),
                     }

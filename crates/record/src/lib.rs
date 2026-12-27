@@ -3,10 +3,11 @@
 //! See `docs/install-recording.md`.
 #![forbid(unsafe_code)]
 
+pub mod auto;
 pub mod baseline;
-pub mod ledger;
 pub mod recording;
 pub mod store;
+pub use residue_watch::ledger;
 
 /// Whether to find out who makes what.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
