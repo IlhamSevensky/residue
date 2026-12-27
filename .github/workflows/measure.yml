@@ -11,7 +11,7 @@ jobs:
     strategy:
       matrix:
         include:
-          - { name: before, ref: b8f6f2a2da51828de4160d8d14f27f30f7cb7544 }
+          - { name: before, ref: da54dfcff8fe02b59e1702d23207ba26bd448c53 }
           - { name: now, ref: '' }
     steps:
       - uses: actions/checkout@v4
@@ -22,23 +22,27 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.name }}
-      - if: matrix.name == 'before'
-        shell: bash
+      - run: cargo build --release --locked -p residue-cli -p residue-app
+      - if: matrix.name == 'now'
+        run: cargo build --release --locked -p residue-removal --example scan_times
+      - shell: pwsh
         run: |
-          git fetch -q --depth=1 origin wip/performance
-          mkdir -p crates/winops/examples
-          git show origin/wip/performance:crates/winops/examples/many_items.rs > crates/winops/examples/many_items.rs
-      - run: cargo build --release --locked -p residue-winops --example many_items
+          mkdir out | Out-Null
+          copy target/release/residue-app.exe, target/release/residue.exe out/
+          if (Test-Path target/release/examples/scan_times.exe) { copy target/release/examples/scan_times.exe out/ }
+          Get-ChildItem out | Select-Object Name, Length
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}
-          path: target/release/examples/many_items.exe
+          path: out
   measure:
     needs: build
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: exe
       - shell: pwsh
-        run: foreach ($i in 1..4) { foreach ($v in 'before', 'now') { $v; & exe/$v/many_items.exe } }
+        run: ./perf/measure.ps1
