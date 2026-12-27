@@ -12,7 +12,7 @@ jobs:
       matrix:
         include:
           - { name: before, ref: 3391b098e77a6abce3d082ab91beaaf000bcc24e }
-          - { name: staging, ref: 9ad55c96 }
+          - { name: staging, ref: 9ad55c96ad6855daec142b46f5f7b5cff1493d8d }
           - { name: now, ref: deb13b66321a4b3747d401152e879f1681cf7fc1 }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
