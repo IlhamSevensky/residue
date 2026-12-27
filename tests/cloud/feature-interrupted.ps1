@@ -17,8 +17,6 @@ foreach ($a in $apps) { Delete-By-Hand $a.dir | Out-Null }
 $r = Scan 'scan-2-gone'
 $file = "$Out\scan-2-gone.json"
 $items = @(Offered $r | Where-Object { (Show-Target $_.target) -notin $base })
-# One key that Residue lists under both of its names; the second one is always passed over.
-$items = @($items | Where-Object { (Show-Target $_.target) -notlike 'HKLM\SOFTWARE\WOW6432Node\Classes\Applications\*' })
 $prints = @{}; foreach ($f in $items) { $prints[$f.id] = Get-Print $f.target }
 Note "$($items.Count) items: $(($items | Group-Object { $_.target.kind } | ForEach-Object { "$($_.Count) $($_.Name)" }) -join ', ')"
 $ids = @($items.id)
@@ -46,7 +44,7 @@ $w = [Diagnostics.Stopwatch]::StartNew(); & $cli restore @(& $groups)[0] | Out-N
 Note "The first time took $times. Moving takes $move ms, restoring $back ms"
 
 $log = @(); $lost = @(); $wrongAfter = @()
-$steps = 14
+$steps = 40
 foreach ($n in 0..($steps - 1)) {
   $at = [int]($move * $n / $steps)
   $p = Start-Cli "remove `"$file`" $($ids -join ' ')"
@@ -67,7 +65,7 @@ Note "Moving cut off: $($log -join ' | ')"
 Check "Cut off at $steps moments while moving, no item is ever missing from both places" (!$lost.Count) ($lost -join '; ')
 Check 'Each time a restore brings all of it back the same' (!$wrongAfter.Count) ($wrongAfter -join ' || ')
 
-$log = @(); $lost = @(); $wrongAfter = @()
+$log = @(); $lost = @(); $wrongAfter = @(); $steps = 30
 foreach ($n in 0..($steps - 1)) {
   & $cli remove $file @ids 2>&1 | Out-Null
   $g = @(& $groups)[0]
@@ -103,7 +101,7 @@ try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop | 
 Get-ChildItem $stores -Directory -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 $p = Start-Cli "remove `"$file`" $($ids -join ' ')"
 while (!$p.HasExited -and !(Get-ChildItem $stores -Filter manifest.json -Recurse -Depth 1 -ErrorAction SilentlyContinue)) { }
-& $sleep 1000
+& $sleep ([int]($move / 3))
 $cut = !$p.HasExited; if ($cut) { $p.Kill() }; $p.WaitForExit()
 Start-App $gui
 Wait 1500; Shot '1-next-start'
