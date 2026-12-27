@@ -60,12 +60,42 @@ function Judge($moment, $report) {
   "N`t$Name`t$Story`t$How`t$moment`t" + (($n.Keys | Sort-Object | ForEach-Object { "$_=$($n[$_])" }) -join ', ')
 }
 function Scan($to) { & $Cli scan --out "$tmp\$to.json" | Out-Null; Get-Content "$tmp\$to.json" -Raw | ConvertFrom-Json -Depth 40 }
+# What each planted thing holds, to compare before a move and after putting it back.
+function Holds($i) {
+  switch ($i.kind) {
+    { $_ -in 'dir', 'file' } { if (Test-Path -LiteralPath $i.path) { (Get-ChildItem -LiteralPath $i.path -Recurse -Force -File -ErrorAction SilentlyContinue | Sort-Object FullName | ForEach-Object { "$($_.FullName) $((Get-FileHash -LiteralPath $_.FullName).Hash)" }) -join "`n" | ForEach-Object { "there $_" } } }
+    'key' { $f = "$tmp\key.reg"; Remove-Item $f -ErrorAction SilentlyContinue; reg.exe export (Long $i.path) $f /y 2>&1 | Out-Null; if (Test-Path $f) { Get-Content $f -Raw } }
+    'val' { $v = [Microsoft.Win32.Registry]::GetValue((Long $i.path), $i.name, $null); if ($null -ne $v) { "value $v" } }
+    'fw' { [Microsoft.Win32.Registry]::GetValue('HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules', $i.path, $null) }
+    'svc' { (Get-Service $i.path -ErrorAction SilentlyContinue).DisplayName } 'task' { Export-ScheduledTask $i.path -ErrorAction SilentlyContinue }
+  }
+}
+# Moves everything likely or ticked to Quarantine and puts it back.
+function Move-AndBack($from, $id) {
+  $before = @($items | ForEach-Object { Holds $_ })
+  $r = Get-Content $from -Raw | ConvertFrom-Json -Depth 40
+  $take = @($r.findings | Where-Object { !$_.protected -and !$_.view_only -and $_.class -ne 'weak' })
+  if (!$take) { return }
+  $out = @(& $Cli remove $from @($take.id) --app $id 2>&1 | ForEach-Object { "$_" })
+  $out | Where-Object { $_ -match '^Skipped|^error' } | ForEach-Object { "M`t$Story`t$How`tNOT MOVED`t$_" }
+  $gone = 0
+  foreach ($n in 0..($items.Count - 1)) {
+    if (!$before[$n] -or (Holds $items[$n])) { continue }
+    $gone++; if ($items[$n].trap) { "M`t$Story`t$How`tTRAP GONE`t$($items[$n].id)" }
+  }
+  $group = ($out -match '^In quarantine as ') -replace '^In quarantine as ', ''
+  & $Cli restore "$group" 2>&1 | Where-Object { "$_" -match '^Not restored|^Error' } | ForEach-Object { "M`t$Story`t$How`tNOT BACK`t$_" }
+  $other = 0
+  foreach ($n in 0..($items.Count - 1)) { if ("$($before[$n])" -ne "$(Holds $items[$n])") { $other++; "M`t$Story`t$How`tDIFFERENT`t$($items[$n].id)" } }
+  "M`t$Story`t$How`tTOTAL`tasked $($take.Count), planted things gone $gone, different after restoring $other"
+}
 Judge 'installed' (Scan 'installed')
 if ($app) {
   $id = @(& $Cli apps --json | ConvertFrom-Json -Depth 20 | Where-Object { $_.identity.name -eq $app })[0].identity.id
   & $Cli uninstall $id --out "$tmp\review.json" 2>&1 | Select-Object -Last 3 | ForEach-Object { "U $_" }
   Judge 'review' (Get-Content "$tmp\review.json" -Raw | ConvertFrom-Json -Depth 40)
   Judge 'later' (Scan 'later')
+  Move-AndBack "$tmp\review.json" $id
   # The person keeps what was ticked and nothing more, and scans again later.
   $t = @((Get-Content "$tmp\review.json" -Raw | ConvertFrom-Json -Depth 40).findings | Where-Object would_preselect)
   if ($t) { & $Cli remove "$tmp\review.json" @($t.id) --app $id 2>&1 | Select-Object -Last 2 | ForEach-Object { "U $_" } }
