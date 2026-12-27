@@ -129,7 +129,14 @@ fn a_service_records_what_nobody_told_it_about() {
     );
     powershell(&uses);
     // Switching it on once more changes nothing.
+    let start = Instant::now();
     recorder::turn_on(&here).unwrap();
+    println!("once more in {:?}", start.elapsed());
+    let start = Instant::now();
+    recorder::pause().unwrap();
+    println!("stopped in {:?}", start.elapsed());
+    recorder::start().unwrap();
+    println!("and started in {:?}", start.elapsed());
     let given = rights();
     for (was, is) in before.iter().zip(&given) {
         assert_eq!(services_in(is), services_in(was) + 1);
