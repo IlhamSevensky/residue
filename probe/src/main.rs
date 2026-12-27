@@ -59,7 +59,7 @@ pub fn mode(name: &str) -> Option<(Ask, Room)> {
         // As fast as Windows likes to.
         "light-20" => (light, small(8, 16, 20)),
         // One session that can grow: program starts, and more while something is installed.
-        "one" | "back" => (light, small(8, 256, 100)),
+        "one" | "back" | "real" => (light, small(8, 256, 100)),
         // New, renamed and deleted files and new keys, without what is only opened.
         "lean" => (lean, small(16, 64, 1000)),
         // What a recording listens to today.
