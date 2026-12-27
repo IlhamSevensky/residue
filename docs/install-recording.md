@@ -73,6 +73,10 @@ of their folders names the other app in `used_by`.
   **Safe to remove**, and nothing starts selected because of it.
 - `unconfirmed` items change nothing in a scan.
 
+[Who else may use it](uninstalling.md#similar-names) is asked the same way as without a
+recording. Settings for everyone still have to name the app's folder before they can be
+moved, because a record can be changed by any program of the user.
+
 The protected rules, the check that no other app uses it, the allow-list and
 Quarantine are the same as for every other finding. Single files and settings outside
 `HKCU\Software` can be recorded and viewed, but not removed.

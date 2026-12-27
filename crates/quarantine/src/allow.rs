@@ -59,6 +59,20 @@ pub struct SharedPlaces {
 }
 
 impl SharedPlaces {
+    /// A plugin of the app that is in another app's data: `AppData\Local\Tarnwick\plugins\Zephyrnote`.
+    /// Only in what is the user's own.
+    fn is_deep_in_appdata(&self, path: &str) -> bool {
+        let data = normalize(&format!(r"{}\AppData", self.profile));
+        if self.profile.is_empty() || !is_within(path, &data) {
+            return false;
+        }
+        let path = normalize(path);
+        let parts: Vec<&str> = path[data.len()..].split('\\').skip(1).collect();
+        // Local, the other app, a folder in it, and the plugin.
+        let shared = ["microsoft", "packages", "temp"];
+        matches!(parts.as_slice(), [_, app, _, _, ..] if !shared.contains(app))
+    }
+
     fn holds(&self, path: &str) -> bool {
         let Some(up) = parent(path).filter(|_| is_judgeable(path)) else {
             return false;
@@ -71,6 +85,7 @@ impl SharedPlaces {
         });
         (!of_windows && (common(&up) || parent(&up).is_some_and(|p| common(&p))))
             || same(&self.temp, &up)
+            || self.is_deep_in_appdata(path)
             || (same(&self.profile, &up) && protect::is_apps_dot_folder(file_name(path)))
     }
 }

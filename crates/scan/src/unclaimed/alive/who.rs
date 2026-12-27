@@ -26,6 +26,10 @@ pub(crate) struct Left<'a> {
     pub apps_name: bool,
     /// It has exactly one of the app's names. A longer one can be a part of another app.
     pub exact: bool,
+    /// The app's installer was seen making it. That tells who made it and not who uses it
+    /// now, so it turns some answers from "in use" to "may be in use", and none to "free"
+    /// on its own.
+    pub made: bool,
 }
 
 pub(crate) enum User {
@@ -89,7 +93,8 @@ impl Alive {
             return User::May(e);
         }
         let mut downloads = self.downloads.iter();
-        if let Some((_, file)) = downloads.find(|(n, _)| holds(n, me)) {
+        let named = downloads.find(|(n, _)| holds(n, me));
+        if let Some((_, file)) = named.filter(|_| !left.made) {
             return User::Is(Claim::Download(file.clone()));
         }
         User::Nobody(self.similar_to(std::slice::from_ref(me)))
@@ -164,15 +169,20 @@ impl Alive {
             // "Harbor" holds the maker's own folder. "Harbor Mail" isn't used by Harbor
             // Chat for that.
             Holder::Maker(_) if same_name => Some(User::Is(by.claim())),
-            Holder::Maker(_) if left.apps_name => None,
+            Holder::Maker(_) if left.apps_name || left.made => None,
             Holder::Maker(_) => Some(User::May(may_share(by, true))),
-            Holder::Thing(_) if other_maker => Some(User::May(may_share(by, false))),
+            // The maker's folder came with the app, so what names no maker had none in it.
+            Holder::Thing(_) if other_maker || (left.made && left.in_makers && known.is_none()) => {
+                Some(User::May(may_share(by, false)))
+            }
             Holder::Thing(_) => Some(User::Is(by.claim())),
-            Holder::App(_) if same_name || !left.exact => Some(User::Is(by.claim())),
+            Holder::App(_) if same_name => Some(User::Is(by.claim())),
+            Holder::App(_) if !left.exact && !left.made => Some(User::Is(by.claim())),
             Holder::App(a) => match (other_maker, self.has_its_own(s, a)) {
                 (true, true) => None,
                 (true, false) => Some(User::May(may_share(by, false))),
                 (false, true) => Some(User::May(may_share(by, true))),
+                (false, false) if left.made => Some(User::May(may_share(by, true))),
                 (false, false) => Some(User::Is(by.claim())),
             },
         }

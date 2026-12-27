@@ -16,7 +16,7 @@ left	firewall rule	likely	likely	likely	likely
 left	HKLM 32-bit, app name	held	none	none	none
 left	HKLM, app name	likely	view	view	none
 left	HKLM, maker\app	likely	view	view	none
-left	in the folder of another app, app name	held	none	none	none
+left	in the folder of another app, app name	possible	view	view	none
 left	link type (protocol)	ticked	likely	none	none
 left	Local\Programs, app name	held	none	none	none
 left	MuiCache value	likely	view	view	none
@@ -32,6 +32,7 @@ left	service	ticked	likely	none	none
 left	SharedDLLs value	likely	likely	likely	none
 left	Start menu shortcut	ticked	ticked	likely	none
 left	Startup shortcut	ticked	ticked	none	none
+trap	app with a plugin of it: another plugin	none	none	none	none
 trap	HKCU, app name	held	none	none	none
 trap	HKCU, maker\app	held	none	none	none
 trap	Local, app name	held	none	none	none

@@ -102,6 +102,11 @@ isn't enough to keep them. Residue asks whether the other one can be what uses t
 The folder that the app's own entry says it was installed in is only held by a name while
 nobody knows where the other app is. "zephyrnote-updater" is treated like "Zephyrnote".
 
+A [recording](install-recording.md) shows who made something, not who uses it now. So it
+only changes these answers from protected to **Possible leftover**: an app of the same maker
+that has no folder of its own, a program with that name that names no maker when the maker's
+folder came with the setup, and a folder in the data of another app, such as a plugin.
+
 A maker's folder with the app's folder in it is one line. It is as sure as the least sure
 thing in it, and stays when something in it stays.
 

@@ -1167,6 +1167,7 @@ fn folders_among_those_of_other_apps_go_only_when_the_record_names_them() {
         r"C:\Program Files\Common Files\Quillmark\Zephyrnote",
         r"C:\Users\ann\AppData\Local\Temp\Zephyrnote",
         r"C:\Users\ann\.zephyrnote",
+        r"C:\Users\ann\AppData\Local\Tarnwick\plugins\Zephyrnote",
     ] {
         assert!(ok(named(p), p), "{p}");
         assert!(ok(Reach::Restore, p), "{p}");
@@ -1181,6 +1182,9 @@ fn folders_among_those_of_other_apps_go_only_when_the_record_names_them() {
         r"C:\Users\ann\AppData\Local\Temp",
         r"C:\Users\ann\AppData\Local\Temp\Zephyrnote\Deeper",
         r"C:\Users\ann\Zephyrnote",
+        r"C:\Users\ann\Documents\Work\Plans\Zephyrnote\Old",
+        r"C:\Users\ann\AppData\Local\Microsoft\Windows\Zephyrnote",
+        r"C:\ProgramData\Tarnwick\plugins\Zephyrnote",
         r"C:\Users\ann\.ssh",
         r"C:\Users\ann\.gnupg",
         r"C:\Users\ann\.zephyrnote\Deeper",

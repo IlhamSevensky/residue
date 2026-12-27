@@ -18,7 +18,7 @@ left	HKCU, maker\app	likely	view	view	view
 left	HKLM 32-bit, app name	view	view	view	none
 left	HKLM, app name	likely	view	view	none
 left	HKLM, maker\app	likely	view	view	none
-left	in the folder of another app, app name	held	none	none	none
+left	in the folder of another app, app name	possible	view	view	none
 left	link type (protocol)	ticked	likely	none	none
 left	Local, app name	likely	likely	likely	possible
 left	Local, app name + suffix	likely	likely	likely	possible
@@ -42,6 +42,7 @@ left	Startup shortcut	ticked	ticked	none	none
 left	Temp, app name	likely	view	view	none
 left	user folder, .app	likely	view	view	none
 trap	a file next to crash dumps	none	none	none	none
+trap	app with a plugin of it: another plugin	none	none	none	none
 trap	compatibility value of a folder beside it	none	none	none	none
 trap	compatibility value on a drive that is not here	none	none	none	none
 trap	event log source with its name and a file of Windows	none	none	none	none

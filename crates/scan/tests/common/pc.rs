@@ -169,14 +169,19 @@ pub fn after(pc: &mut Pc, app: &str, exe: &str) -> [Offered; 2] {
         .expect("listed");
     let mut record = apps::record_app(&pc.f, &config, me);
     assert!(matches!(record.origin, RecordOrigin::BeforeUninstall));
+    // A recording holds only what the setup made.
+    let mut recording = record.clone();
+    recording.items.clear();
     for target in &pc.made {
         let why = "Created by the installer on 2026-12-20";
-        record.add(RecordItem {
+        let item = RecordItem {
             target: target.clone(),
             evidence: vec![Evidence::new(EvidenceKind::CreatedDuringInstall, why)],
             used_by: vec![],
             contents: None,
-        });
+        };
+        recording.add(item.clone());
+        record.add(item);
     }
     // An earlier scan saw which app used which folder.
     let (_, history) = scan_with_history(&pc.f, &config);
@@ -190,6 +195,17 @@ pub fn after(pc: &mut Pc, app: &str, exe: &str) -> [Offered; 2] {
         owners: history.owners,
         ..Default::default()
     };
+    // The uninstall notes whose folders these were.
+    for i in &record.items {
+        let loose = apps::only_begins_like(&record, i);
+        if let Target::Folder { path } = &i.target {
+            let now = &record.recorded_at;
+            config.history.record(path, app, now, loose);
+        }
+    }
+    if !pc.made.is_empty() {
+        config.recordings = vec![recording];
+    }
     let (report, _) = scan_with_history(&pc.f, &config);
     [review, report.findings].map(|found| {
         let list = offered(&found);

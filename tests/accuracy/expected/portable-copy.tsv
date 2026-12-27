@@ -32,6 +32,7 @@ left	service	ticked	none	none	none
 left	SharedDLLs value	likely	none	none	none
 left	Start menu shortcut	ticked	ticked	none	none
 left	Startup shortcut	ticked	ticked	none	none
+trap	app with a plugin of it: another plugin	none	none	none	none
 trap	HKCU, app name	held	none	none	none
 trap	HKCU, maker\app	held	none	none	none
 trap	Local, app name	held	none	none	none

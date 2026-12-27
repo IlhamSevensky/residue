@@ -120,6 +120,7 @@ function Around-Personal {
   $script:now = 'around'
   # The app that has a plugin of Zephyrnote in its folder.
   App 'Tarnwick' 'Tarnwick' 'launcher.exe' 'Tarnwick Works'
+  Folder 'app with a plugin of it: another plugin' "$la\Tarnwick\plugins\Mossgate" $true
   Folder 'personal: Documents\app name' "$up\Documents\Zephyrnote" $true 'my notes.txt'
   OneFile 'personal: a document that names it' "$up\Documents\Zephyrnote ideas.txt" $true
   OneFile 'personal: its setup in Downloads' "$up\Downloads\Zephyrnote-setup-4.2.exe" $true

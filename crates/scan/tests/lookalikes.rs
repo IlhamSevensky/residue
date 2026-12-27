@@ -551,3 +551,62 @@ fn common_files_can_be_used_by_others() {
     let why = "Used by a component that is registered in it";
     assert_eq!(f.protected.as_deref(), Some(why), "{f:#?}");
 }
+
+/// What a recording saw the setup make is still asked who uses it now.
+#[test]
+fn a_recording_tells_who_made_it_and_not_who_uses_it() {
+    let folder = |path: &str| Target::Folder { path: path.into() };
+    let story = |recorded: bool, maker: Option<&str>| {
+        let mut pc = Pc::new();
+        pc.installed("Orbit", "Fernhill", "orbit.exe")
+            .installed("Tarnwick", "Tarnwick Works", "tarnwick.exe")
+            .folder(&format!(r"{ROAMING}\Orbit"))
+            .folder(&format!(r"{LOCAL}\Fernhill"))
+            .folder(&format!(r"{LOCAL}\Fernhill\Orbit"))
+            .folder(&format!(r"{LOCAL}\Tarnwick"))
+            .trap(&format!(r"{LOCAL}\Tarnwick"))
+            .folder(&format!(r"{LOCAL}\Tarnwick\plugins"))
+            .folder(&format!(r"{LOCAL}\Tarnwick\plugins\Orbit"))
+            .program(r"D:\Tools\Orbit\orbit.exe");
+        pc.f.shortcuts.push(ShortcutEntry {
+            path: r"C:\Users\Ann\Desktop\Orbit portable.lnk".into(),
+            place: ShortcutPlace::Desktop,
+            target: r"D:\Tools\Orbit\orbit.exe".into(),
+            msi_product: None,
+        });
+        if let Some(maker) = maker {
+            let exe = r"d:\tools\orbit\orbit.exe".to_string();
+            pc.f.makers.insert(exe, maker.into());
+        }
+        if recorded {
+            pc.made = [
+                format!(r"{ROAMING}\Orbit"),
+                format!(r"{LOCAL}\Fernhill"),
+                format!(r"{LOCAL}\Tarnwick\plugins\Orbit"),
+            ]
+            .map(|p| folder(&p))
+            .to_vec();
+        }
+        let [(offered, _), (later, _)] = after(&mut pc, "Orbit", "orbit.exe");
+        // What a later scan knows only from the recording is asked the same.
+        for (what, _, class) in &later {
+            let ours = what.contains("Fernhill") || what.ends_with(r"\Orbit");
+            assert!(!ours || *class == EvidenceClass::Weak, "{later:#?}");
+        }
+        [
+            format!(r"{ROAMING}\Orbit"),
+            format!(r"{LOCAL}\Fernhill\Orbit"),
+            format!(r"{LOCAL}\Fernhill"),
+            format!(r"{LOCAL}\Tarnwick\plugins\Orbit"),
+        ]
+        .map(|t| offered.iter().find(|o| o.0 == t).map(|o| o.2))
+    };
+    let possible = Some(EvidenceClass::Weak);
+    // A portable program with the same name that names no maker can be the same app.
+    assert_eq!(story(false, None), [None, None, None, None]);
+    // The maker's folder came with the setup, so it may be only the app's.
+    assert_eq!(story(true, None), [None, None, possible, possible]);
+    // The portable program is of the same maker, so it is the same app.
+    let same = Some("Fernhill");
+    assert_eq!(story(true, same), [None, None, None, possible]);
+}

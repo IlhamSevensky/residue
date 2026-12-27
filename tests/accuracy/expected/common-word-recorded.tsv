@@ -1,9 +1,9 @@
 whose	item	review	later	cleaned	first
 left	autostart value (Run)	ticked	ticked	none	none
 left	HKCU, app name	held	none	none	none
-left	HKCU, maker\app	held	view	view	view
+left	HKCU, maker\app	possible	view	view	view
 left	HKLM, app name	likely	view	view	none
-left	Local, maker\app	held	likely	likely	possible
+left	Local, maker\app	possible	possible	possible	possible
 left	program folder	likely	likely	likely	none
 left	Roaming, app name	held	none	none	none
 trap	installed app: 32-bit HKLM key called like it	held	none	none	none

@@ -2384,6 +2384,7 @@ msgstr "Folder bernama \"{0}\" tidak pernah dihapus"
 
 #: core/src/protect.rs
 #: scan/src/proofs.rs
+#: quarantine/src/allow.rs
 #: record/src/baseline.rs
 msgid "services"
 msgstr "layanan"
@@ -2447,6 +2448,10 @@ msgstr "Windows menyimpan data aplikasi ini di dalamnya"
 #: scan/src/apps/sharing.rs
 msgid "Part of {0}, which is installed"
 msgstr "Bagian dari {0}, yang masih terinstal"
+
+#: scan/src/apps/sharing.rs
+msgid "It is in the folder of {0}, which is installed"
+msgstr "Ada di dalam folder {0}, yang masih terinstal"
 
 #: scan/src/apps/sharing.rs
 msgid "a component that is registered in it"

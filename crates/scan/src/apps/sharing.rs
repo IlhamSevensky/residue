@@ -6,6 +6,7 @@ use residue_core::app::*;
 use residue_core::cmdline::CmdTarget;
 use residue_core::names::{clean_app_name, clean_publisher, Likeness, Name};
 use residue_core::paths::{file_name, is_within, normalize, parent};
+use residue_core::system::PathState;
 use residue_core::*;
 
 use super::record::{common_files, is_settings, names_of};
@@ -152,6 +153,29 @@ pub(crate) fn user_of(
             return user;
         }
     }
+    let made = is_made(rec, &i.target);
+    if let Some(e) = path
+        .filter(|_| made)
+        .and_then(|p| in_folder_of(s, others, p))
+    {
+        return User::May(e);
+    }
+    let maker_only = me.key() == maker && !own.iter().any(|n| n.key() == maker);
+    if maker_only {
+        // A recording names the outermost folder. What the app has in it says who uses it.
+        let mut inside = inside_of(s, &i.target, &names_of(rec)).into_iter();
+        let used = inside.find_map(|target| {
+            let part = RecordItem {
+                target,
+                ..i.clone()
+            };
+            let user = user_of(s, others, rec, &part);
+            (!matches!(user, User::Nobody(_))).then_some(user)
+        });
+        if let Some(user) = used {
+            return user;
+        }
+    }
     let up = parent(full).unwrap_or_default();
     others.user_of(
         s,
@@ -165,9 +189,65 @@ pub(crate) fn user_of(
             in_makers: maker.len() >= 3 && key(file_name(&up)) == maker,
             apps_name: key(&app) == me.key(),
             exact: own.iter().any(|n| n.key() == me.key()),
+            made,
             name: me,
         },
     )
+}
+
+/// What is in a folder or key under one of these names.
+fn inside_of(s: &Scan, t: &Target, names: &[String]) -> Vec<Target> {
+    let there = |t: &Target| match t {
+        Target::Folder { path } => s.view.path_state(path) == PathState::Exists,
+        Target::RegKey { hive, key, .. } => s.view.key_exists(*hive, key) == Some(true),
+        _ => false,
+    };
+    let below = |name: &String| match t {
+        Target::Folder { path } => Some(Target::Folder {
+            path: format!(r"{path}\{name}"),
+        }),
+        Target::RegKey { hive, view, key } => Some(Target::RegKey {
+            hive: *hive,
+            view: *view,
+            key: format!(r"{key}\{name}"),
+        }),
+        _ => None,
+    };
+    names.iter().filter_map(below).filter(there).collect()
+}
+
+/// Whether a recording saw the app's installer make this, or the folder or key it is in.
+fn is_made(rec: &AppRecord, t: &Target) -> bool {
+    let holds = |outer: &Target| match (outer, t) {
+        (Target::Folder { path: o }, Target::Folder { path }) => is_within(path, o),
+        (
+            Target::RegKey {
+                hive: h, key: o, ..
+            },
+            Target::RegKey { hive, key, .. },
+        ) => h == hive && is_within(key, o),
+        _ => false,
+    };
+    let made = |i: &&RecordItem| {
+        let mut why = i.evidence.iter();
+        why.any(|e| e.kind == EvidenceKind::CreatedDuringInstall)
+    };
+    rec.items.iter().filter(made).any(|i| holds(&i.target))
+}
+
+/// The installed app in whose data folder this is: a plugin can be a leftover there.
+fn in_folder_of(s: &Scan, others: &crate::unclaimed::Alive, path: &str) -> Option<Evidence> {
+    let roots: Vec<String> = roots(s).iter().map(|r| normalize(r)).collect();
+    let direct = |p: &String| parent(p).is_some_and(|up| roots.contains(&normalize(&up)));
+    let up = std::iter::successors(parent(path), |p| parent(p)).find(direct)?;
+    match others.claim(Some(&up), file_name(&up))? {
+        // The maker's own folder has a rule of its own.
+        Claim::App(app) if parent(path).is_some_and(|p| normalize(&p) != normalize(&up)) => {
+            let why = format!("It is in the folder of {app}, which is installed");
+            Some(Evidence::new(EvidenceKind::SimilarName, why))
+        }
+        _ => None,
+    }
 }
 
 /// Common Files is there to be shared. What is registered in one of its folders is used,
