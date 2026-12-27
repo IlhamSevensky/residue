@@ -1,20 +1,39 @@
-# Only on this work branch: one test of wip/accuracy on Windows, without the rest of CI.
-name: Recorder test
+# Only on this work branch: how long a scan takes, two commits on one machine, by turns.
+name: Scan times
 on:
   push:
     branches: ['wip/accuracy-probe']
 permissions:
   contents: read
 jobs:
-  look:
+  times:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2]
     env:
-      RESIDUE_PLANT_TESTS: '1'
+      BEFORE: 3391b098e77a6abce3d082ab91beaaf000bcc24e
+      AFTER: 518452d
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-          ref: wip/accuracy
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-      - run: git log --oneline -1; cargo test --locked -p residue-cli --test auto_record -- --nocapture
-# again
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($w in 'before', 'after') {
+            git checkout -q (Get-Item "env:$w").Value; git log --oneline -1
+            cargo build -q --release --locked -p residue-removal --example scan_times
+            if ($LASTEXITCODE) { throw 'build' }
+            Copy-Item target/release/examples/scan_times.exe "$env:RUNNER_TEMP\$w.exe"
+          }
+          $all = @{ before = @(); after = @() }
+          foreach ($n in 1..32) { foreach ($w in 'before', 'after') {
+            $t = (Measure-Command { & "$env:RUNNER_TEMP\$w.exe" > "$env:RUNNER_TEMP\$w.txt" }).TotalMilliseconds
+            if ($n -gt 2) { $all[$w] += $t }
+          } }
+          foreach ($w in 'before', 'after') { $s = $all[$w] | Sort-Object; "TIME $w median {0:n0} ms, fastest {1:n0}, slowest {2:n0}" -f (($s[14] + $s[15]) / 2), $s[0], $s[29] }
+          foreach ($w in 'before', 'after') { "--- $w"; Get-Content "$env:RUNNER_TEMP\$w.txt" }
