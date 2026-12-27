@@ -9,7 +9,7 @@ $apps = @(
   @{ id = 'WinMerge.WinMerge'; at = 'WinMerge'; exe = 'WinMergeU.exe' }
   @{ id = 'VideoLAN.VLC'; at = 'VideoLAN\VLC'; exe = 'vlc.exe' }
   @{ id = 'qBittorrent.qBittorrent'; at = 'qBittorrent'; exe = 'qbittorrent.exe' }
-  @{ id = 'Audacity.Audacity'; at = 'Audacity'; exe = 'Audacity.exe' }
+  @{ id = 'Pidgin.Pidgin'; at = 'Pidgin'; exe = 'pidgin.exe' }
 )
 # The older Residue is installed first, with its own setup.
 Start-Process $oldSetup; Find-Window 'Residue Staging Setup'; Press-Fixed 'Install'
@@ -51,7 +51,8 @@ Remember $a3; $ids = @($a3.id)
 $had = @(Get-ChildItem "$data\quarantine", "$env:ProgramData\Residue Staging\quarantine" -Filter manifest.json -Recurse -Depth 1 -ErrorAction SilentlyContinue).Count
 $p = Start-Process $old "remove `"$Out\scan-3-old.json`" $($ids -join ' ')" -PassThru -NoNewWindow -RedirectStandardOutput "$tmp\cut.txt"; $null = $p.Handle
 while (!$p.HasExited -and @(Get-ChildItem "$data\quarantine", "$env:ProgramData\Residue Staging\quarantine" -Filter manifest.json -Recurse -Depth 1 -ErrorAction SilentlyContinue).Count -le $had) { }
-Start-Sleep -Milliseconds 3000
+$some = @($a3 | Where-Object { $_.target.kind -eq 'reg_key' }); $some = $some[[int]($some.Count / 3)].target
+while (!$p.HasExited -and $null -ne (Get-Print $some)) { }
 $cut = !$p.HasExited; if ($cut) { $p.Kill() }; $p.WaitForExit()
 Note "The same build, ended by force $($cut ? 'in the middle' : 'too late') of $($a3.Count) items. Quarantine: $(& $states)"
 $away = @($target.Keys | Where-Object { $null -eq (Get-Print $target[$_]) })
@@ -69,7 +70,28 @@ Find-Window 'Residue Staging Setup'; Wait 800; Shot '2-update'
 $n = Names
 Check 'Setup says that Quarantine, recordings and settings stay, and that Residue is open' ([bool]($n -match 'stay as they are') -and [bool]($n -match 'is open')) ($n -join ' | ')
 Press-Fixed (@('Install again', 'Update') | Where-Object { (All $_).Count } | Select-Object -First 1)
-Await 'Open Residue Staging' 90 | Out-Null; Wait 600; Shot '3-updated'
+# Setup asks the open Residue to close. When that fails, find out what stays open.
+function Await-Updated($what) {
+  for ($i = 0; $i -lt 240 -and !(All 'Open Residue Staging').Count -and !(All 'Try again').Count; $i++) { Wait 250 }
+  $fine = [bool](All 'Open Residue Staging').Count
+  Check "$what`: setup closes the open Residue by itself" $fine ($fine ? '' : (Names) -join ' | ')
+  if ($fine) { return }
+  Shot 'update-stopped'
+  $open = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$home1\*" })
+  foreach ($o in $open) {
+    $q = Get-Process -Id $o.ProcessId
+    Note "Still open: $($o.ExecutablePath) $($o.CommandLine), started $($q.StartTime.ToString('HH:mm:ss')), window '$($q.MainWindowTitle)' $($q.MainWindowHandle), answers: $($q.Responding)"
+    $c = New-Object System.Windows.Automation.PropertyCondition $AE::ProcessIdProperty, ([int]$o.ProcessId)
+    foreach ($w in $AE::RootElement.FindAll($TS::Children, $c)) { Note "It shows: $((@($w.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Unique -First 30) -join ' | ')" }
+    $sent = $q.CloseMainWindow(); $ended = $q.WaitForExit(8000)
+    Note "Closed by this test instead: asked $sent, ended $ended"
+    if (!$ended) { Stop-Process -Id $q.Id -Force }
+  }
+  Press-Fixed 'Try again'; Wait 1000
+  $go = @('Install again', 'Update') | Where-Object { (All $_).Count } | Select-Object -First 1; if ($go) { Press-Fixed $go }
+  Await 'Open Residue Staging' 60 | Out-Null
+}
+Await-Updated 'Over the older build'; Wait 600; Shot '3-updated'
 Check 'The installed program is the new one' ((Get-FileHash $exe).Hash -eq (Get-FileHash $gui).Hash -and (Get-FileHash $exe).Hash -ne $hashOld)
 Check 'Only one Residue is in Installed apps' (@(Get-Entries | Where-Object { $_.DisplayName -like 'Residue*' }).Count -eq 1)
 Check 'What was away is still away, nothing came back or went by itself' (!@($target.Keys | Where-Object { ($null -eq (Get-Print $target[$_])) -ne ($_ -in $away) }).Count)
@@ -90,6 +112,10 @@ foreach ($d in $diff | Select-Object -First 4) { $f = $d -replace '\W+', '-'; $p
 Check "All $($target.Count) items that the two older builds moved are back the same" ($target.Count -and !$diff.Count) "$($diff -join '; ') $($diff.Count ? $said : '')"
 Check 'Quarantine holds nothing afterwards' (!@(Quarantined | Where-Object { $_.state -notin 'restored', 'skipped', 'pending', 'deleted' }).Count) (& $states)
 Say 'Done' 'Everything is back the same.' 1500
+# The same over itself, with the window open.
+Start-Process $setupExe; Find-Window 'Residue Staging Setup'; Wait 600
+Press-Fixed (@('Install again', 'Update') | Where-Object { (All $_).Count } | Select-Object -First 1)
+Await-Updated 'Over the same build'
 Stop-Recording; Get-Process | Where-Object Path -eq $exe | Stop-Process -Force
 $set = Get-Content $settings -Raw | ConvertFrom-Json
 Check 'The settings and remembered folders are kept' ($set.check_for_updates -eq $setBefore.check_for_updates -and $set.start_as_admin -eq $setBefore.start_as_admin -and (Get-Content "$data\history.json" -Raw | ConvertFrom-Json -Depth 10).owners.Count -ge $histBefore) "language: $($set.language)"
