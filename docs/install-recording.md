@@ -131,7 +131,9 @@ has no code that removes, changes or sends anything; CI checks that. It
   and reads its folder, and only administrators can do either.
 
 The folder can be read by administrators only, because its notes hold names of files of
-everyone who installs something. Residue hands each person their own.
+everyone who installs something. Residue hands each person their own. As an
+administrator, Residue only reads and deletes in that folder. It never writes there, so a
+link in a file's place leads nowhere.
 
 ### When it listens
 

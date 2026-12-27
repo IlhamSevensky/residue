@@ -74,7 +74,11 @@ impl Folder {
         if !valid_id(id) {
             return Err(io::ErrorKind::InvalidInput.into());
         }
-        match keep::forget(&self.file(id)) {
+        self.drop_file(id)
+    }
+
+    fn drop_file(&self, name: &str) -> io::Result<()> {
+        match keep::forget(&self.file(name)) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
             _ => Ok(()),
         }
@@ -90,6 +94,12 @@ impl Folder {
 
     pub fn health(&self) -> Option<Health> {
         self.read("health")
+    }
+
+    /// For Residue, which runs as administrator and so never writes in here: a link that
+    /// something else put in the file's place would lead it anywhere.
+    pub fn drop_health(&self) -> io::Result<()> {
+        self.drop_file("health")
     }
 
     pub fn write_health(&self, health: &Health) -> io::Result<()> {

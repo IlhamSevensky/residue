@@ -120,7 +120,7 @@ pub fn start() -> Result<(), OpError> {
         return Err(OpError::Missing);
     };
     // What it said the last time.
-    let _ = notes.write_health(&Health::default());
+    let _ = notes.drop_health();
     service::start(name())?;
     let since = Instant::now();
     while since.elapsed() < Duration::from_secs(20) {
