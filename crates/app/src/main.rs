@@ -46,12 +46,17 @@ fn is_working(app: &MainWindow) -> bool {
 
 /// Residue's own folder in the person's app data: reports, settings and owner history.
 #[cfg(windows)]
-use residue_removal::data_dir;
+use residue_removal::{data_dir, documents};
 
 #[cfg(not(windows))]
 fn data_dir() -> Option<std::path::PathBuf> {
     std::env::var_os("LOCALAPPDATA")
         .map(|b| std::path::PathBuf::from(b).join(Channel::current().data_dir_name()))
+}
+
+#[cfg(not(windows))]
+fn documents() -> std::path::PathBuf {
+    std::path::PathBuf::new()
 }
 
 #[cfg(windows)]

@@ -8,10 +8,11 @@ use residue_core::app::AppRecord;
 use residue_core::channel::Channel;
 use residue_core::history::OwnerHistory;
 use residue_core::keep::{self, Kept};
+use residue_core::paths::is_within;
 use residue_core::{Finding, Report, Target};
 use residue_quarantine::{
     same_folder, scope_of, still_found, valid_batch, AllowList, Ended, Hooks, Manifest, NoSeal,
-    OpError, Picked, Reach, Scope, Seal, Step, Store,
+    OpError, Picked, Reach, Scope, Seal, Step, Store, LESS_SURE,
 };
 use residue_winops::account::{self, folder};
 use residue_winops::machine::{lock_down, RegistrySeal};
@@ -182,6 +183,11 @@ pub fn data_dir() -> Option<PathBuf> {
 }
 
 /// `%ProgramData%\Residue`, or `Residue Staging`; only administrators write there.
+/// Where a person keeps files of their own.
+pub fn documents() -> PathBuf {
+    folder("Documents").map(PathBuf::from).unwrap_or_default()
+}
+
 fn machine_dir() -> Option<PathBuf> {
     Some(PathBuf::from(folder("ProgramData")?).join(Channel::current().data_dir_name()))
 }
@@ -614,6 +620,17 @@ impl Engine {
         items: Option<&[u32]>,
         to: &std::path::Path,
     ) -> Result<(u64, usize), OpError> {
+        // Residue's own folders go when Residue is removed.
+        let real = |p: &std::path::Path| {
+            let real = fs::canonicalize(p).unwrap_or(p.into());
+            real.to_string_lossy().into_owned()
+        };
+        let own = [data_dir(), machine_dir()];
+        if own.iter().flatten().any(|o| is_within(&real(to), &real(o))) {
+            return Err(OpError::Refused(
+                "This folder belongs to Residue. Choose another one, such as Documents.".into(),
+            ));
+        }
         // The person can choose any folder, also one that another program can change.
         account::with_usual_rights(|| {
             self.in_store(scope, false, Reach::Restore, |s| {
@@ -868,10 +885,24 @@ fn lost(what: &str) -> OpError {
     ))
 }
 
+/// Says which app has a file of the folder open, when that is why Residue is less sure.
+fn who_has_it_open(p: &Picked, e: OpError) -> OpError {
+    let Target::Folder { path } = &p.target else {
+        return e;
+    };
+    if e != OpError::Refused(LESS_SURE.into()) {
+        return e;
+    }
+    match residue_winsys::who_has_open(path.as_ref(), 1_000, true) {
+        names if names.is_empty() => e,
+        names => OpError::InUse(names),
+    }
+}
+
 /// The item itself, right now: still found, whole, unchanged and not running.
 fn check_now(fresh: &Report, p: &Picked, strict: bool) -> Result<(), OpError> {
     if strict {
-        still_found(fresh, p)?;
+        still_found(fresh, p).map_err(|e| who_has_it_open(p, e))?;
     } else {
         still_found(
             fresh,

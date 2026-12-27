@@ -215,6 +215,13 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   and a total under 1 MB is shown in KB.
 
 ### Fixed
+- "Save a copy" starts in Documents and refuses Residue's own folders, which go when Residue
+  is removed. Removing Residue now deletes only what Residue made there; anything else stays,
+  and the last page says where.
+- Setup, an update and an uninstall close a Residue that is open. They also closed a window
+  that the window library keeps for itself, and then the program ran on without a window.
+- When a folder is left alone because an app has a file in it open, the reason names that
+  app again.
 - The language box in setup can be read when Windows uses its light theme.
 - While Residue reads the folders of an app you want to uninstall, the button says
   "Checking…" with a turning ring instead of only being grey, also after "Check again".

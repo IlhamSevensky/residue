@@ -8,6 +8,9 @@ use residue_core::{FolderFacts, Report, Target};
 use crate::manifest::Picked;
 use crate::ops::OpError;
 
+/// Why something that was a sure find a moment ago isn't moved.
+pub const LESS_SURE: &str = "Residue is less sure now that nothing uses it. Scan again to see why.";
+
 fn no(why: &str) -> Result<(), OpError> {
     Err(OpError::Refused(why.to_string()))
 }
@@ -22,7 +25,7 @@ pub fn still_found(fresh: &Report, p: &Picked) -> Result<(), OpError> {
     }
     // Ordered from strongest to weakest.
     if f.class > p.class {
-        return no("The evidence is weaker than before. Scan again.");
+        return no(LESS_SURE);
     }
     // Only a cache folder goes without the rest, and it has to be one still.
     if let (Some(whole), Target::Folder { path }) = (&p.part_of, &p.target) {

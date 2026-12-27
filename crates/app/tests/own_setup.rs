@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use residue_core::release;
-use residue_removal::{own, Engine, Entry, Picked, Quiet};
+use residue_removal::{own, Engine, Entry, Picked, Quiet, Scope};
 use winreg::enums::*;
 use winreg::RegKey;
 
@@ -281,6 +281,7 @@ fn installs_updates_goes_back_and_leaves_nothing() {
     installing(&f, &usual);
     going_back(&f, &usual);
     updating(&f, &usual);
+    closing_an_open_one(&f, &usual);
     keeping_and_removing(&f, &usual);
     a_portable_one(&f);
     another_drive(&f, &temp, &usual);
@@ -460,11 +461,56 @@ fn updating(f: &Files, usual: &Path) {
     assert_eq!(names_in(usual), [EXE]);
 }
 
+/// Setup and uninstall ask a Residue that is open to close, and it really ends.
+fn closing_an_open_one(f: &Files, usual: &Path) {
+    let exe = usual.join(EXE);
+    let open = || {
+        let app = Command::new(&exe).spawn().unwrap();
+        let ask = format!("(Get-Process -Id {}).MainWindowTitle", app.id());
+        let start = Instant::now();
+        while powershell(&ask) != NAME {
+            assert!(start.elapsed() < Duration::from_secs(60), "no window");
+        }
+        app
+    };
+    let ended = |mut app: std::process::Child, what: &str| {
+        let status = app.try_wait().unwrap();
+        println!("{what}: the open one ended with {status:?}");
+        let _ = app.kill();
+        assert!(status.is_some_and(|s| s.success()), "{what}");
+    };
+    let app = open();
+    let (code, said) = run(&f.first, &["--quiet"], &[]);
+    ended(app, "update");
+    assert_eq!((code, said.as_str()), (0, ""));
+    assert_eq!(std::fs::read(&exe).unwrap(), f.program);
+    let app = open();
+    let (code, said) = run(&exe, &["--uninstall", "--quiet"], &[]);
+    ended(app, "uninstall");
+    assert_eq!((code, said.as_str()), (0, ""));
+    no_program(usual);
+    assert_eq!(run(&f.second, &["--quiet"], &[]).0, 0);
+}
+
 fn keeping_and_removing(f: &Files, usual: &Path) {
     let exe = usual.join(EXE);
     let data = var("LOCALAPPDATA").join(NAME);
     let folders = fill_quarantine();
     assert_eq!(held(), 2);
+    // A copy can't go where it would be deleted with Residue.
+    let list = Engine::new().list();
+    let batch = list.iter().find_map(|e| match e {
+        Entry::Removal(r) => r.records.iter().find(|m| m.scope == Scope::User),
+        Entry::Damaged { .. } => None,
+    });
+    let copy = |to: &Path| Engine::new().save_copy(Scope::User, &batch.unwrap().batch, None, to);
+    for inside in [data.clone(), data.join("quarantine")] {
+        let no = copy(&inside).unwrap_err().to_string();
+        assert!(no.contains("belongs to Residue"), "{no}");
+    }
+    let elsewhere = f.portable.parent().unwrap().join("copies");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    assert_eq!(copy(&elsewhere).unwrap(), (1, 0));
     // Removing data is refused while something is in Quarantine.
     let (code, said) = run(&exe, &["--uninstall", "--quiet", "--remove-data"], &[]);
     assert_eq!(code, 1);
@@ -518,6 +564,11 @@ fn keeping_and_removing(f: &Files, usual: &Path) {
 
 fn a_portable_one(f: &Files) {
     fill_quarantine();
+    // A copy that an older Residue put in its own folder.
+    let data = var("LOCALAPPDATA").join(NAME);
+    let copy = data.join("Residue 20261227-101500-7f3a");
+    std::fs::create_dir_all(&copy).unwrap();
+    std::fs::write(copy.join("letter.txt"), b"keep me").unwrap();
     let args = [
         "--uninstall",
         "--quiet",
@@ -527,6 +578,9 @@ fn a_portable_one(f: &Files) {
     let (code, said) = run(&f.portable, &args, &[("RESIDUE_USE_HELPER", "1")]);
     assert_eq!((code, said.as_str()), (0, ""));
     gone_soon(&f.portable);
+    assert_eq!(names_in(&data), ["Residue 20261227-101500-7f3a"]);
+    assert_eq!(std::fs::read(copy.join("letter.txt")).unwrap(), b"keep me");
+    std::fs::remove_dir_all(&data).unwrap();
     no_data();
 }
 

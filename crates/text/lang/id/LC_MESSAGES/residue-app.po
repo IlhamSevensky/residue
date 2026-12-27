@@ -1720,6 +1720,10 @@ msgid "Finishing an earlier deletion…"
 msgstr "Menyelesaikan penghapusan sebelumnya…"
 
 #: app/src/removal/quarantine.rs
+msgid "Choose where to save the copy"
+msgstr "Pilih tempat menyimpan salinan"
+
+#: app/src/removal/quarantine.rs
 msgid "Saving a copy…"
 msgstr "Menyimpan salinan…"
 
@@ -2007,8 +2011,16 @@ msgid "The last file goes when you close this window."
 msgstr "File terakhir terhapus saat jendela ini ditutup."
 
 #: app/src/setup.rs
+msgid "Files that you saved in {0} are still there."
+msgstr "File yang Anda simpan di {0} tetap ada."
+
+#: app/src/setup.rs
 msgid "Residue is also installed in {0}, but that drive isn't connected. Setup installs a new copy here and can't remove that one."
 msgstr "Residue juga terinstal di {0}, tetapi drive itu tidak tersambung. Setup menginstal salinan baru di sini dan tidak bisa menghapus yang di sana."
+
+#: app/src/setup.rs
+msgid "Choose where to install Residue"
+msgstr "Pilih tempat menginstal Residue"
 
 #: app/src/tape.rs
 #: scan/src/apps/record.rs
@@ -2063,10 +2075,6 @@ msgstr "Pilih file setup"
 #: app/src/win.rs
 msgid "Setup files (*.exe, *.msi)"
 msgstr "File setup (*.exe, *.msi)"
-
-#: app/src/win.rs
-msgid "Choose where to install Residue"
-msgstr "Pilih tempat menginstal Residue"
 
 #: core/src/caches.rs
 msgid "Downloaded packages. npm downloads them again when a project needs them."
@@ -2908,12 +2916,12 @@ msgid "The drive is full."
 msgstr "Drive penuh."
 
 #: quarantine/src/recheck.rs
-msgid "The new scan no longer lists it, so an app may use it again."
-msgstr "Tidak muncul lagi di pemindaian baru, jadi mungkin sudah dipakai aplikasi lagi."
+msgid "Residue is less sure now that nothing uses it. Scan again to see why."
+msgstr "Sekarang Residue kurang yakin item ini tidak dipakai lagi. Pindai lagi untuk melihat alasannya."
 
 #: quarantine/src/recheck.rs
-msgid "The evidence is weaker than before. Scan again."
-msgstr "Buktinya lebih lemah dari sebelumnya. Pindai lagi."
+msgid "The new scan no longer lists it, so an app may use it again."
+msgstr "Tidak muncul lagi di pemindaian baru, jadi mungkin sudah dipakai aplikasi lagi."
 
 #: quarantine/src/recheck.rs
 msgid "It no longer looks like a cache. Scan again."
@@ -3002,6 +3010,10 @@ msgstr "Ini milik Karantina yang satunya."
 #: removal/src/engine.rs
 msgid "the removal"
 msgstr "proses penghapusan"
+
+#: removal/src/engine.rs
+msgid "This folder belongs to Residue. Choose another one, such as Documents."
+msgstr "Folder ini milik Residue. Pilih folder lain, misalnya Documents."
 
 #: removal/src/engine.rs
 #: removal/src/uninstall.rs

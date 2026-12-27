@@ -27,7 +27,8 @@ use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE,
+    EnumWindows, GetWindowTextLengthW, GetWindowThreadProcessId, IsWindowVisible, PostMessageW,
+    WM_CLOSE,
 };
 
 use crate::account::{folder, with_usual_rights};
@@ -739,6 +740,9 @@ pub fn is_running_in(dir: &str) -> bool {
     !inuse::processes_inside(dir).is_empty()
 }
 
+/// Asks each window a person can close, which has a title. The one that the window
+/// library keeps for itself counts as visible too: without it, a program never hears that
+/// its last window has gone, and runs on.
 fn ask_to_close(programs: &[u32]) {
     unsafe extern "system" fn each(w: HWND, programs: LPARAM) -> BOOL {
         // SAFETY: the pointer is to the slice below, which outlives the call.
@@ -746,7 +750,8 @@ fn ask_to_close(programs: &[u32]) {
             let programs = &*(programs.0 as *const &[u32]);
             let mut pid = 0;
             GetWindowThreadProcessId(w, Some(&mut pid));
-            if programs.contains(&pid) && IsWindowVisible(w).as_bool() {
+            let shown = IsWindowVisible(w).as_bool() && GetWindowTextLengthW(w) > 0;
+            if programs.contains(&pid) && shown {
                 let _ = PostMessageW(Some(w), WM_CLOSE, WPARAM(0), LPARAM(0));
             }
         }

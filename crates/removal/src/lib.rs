@@ -27,8 +27,8 @@ pub mod session;
 mod uninstaller;
 #[cfg(windows)]
 pub use engine::{
-    clear_owner_history, data_dir, fresh_scan, full_scan, owner_history, recordings, Engine,
-    NoScan, Problem,
+    clear_owner_history, data_dir, documents, fresh_scan, full_scan, owner_history, recordings,
+    Engine, NoScan, Problem,
 };
 #[cfg(windows)]
 pub use helper::{run_if_helper, HELPER_ARG};
