@@ -2448,6 +2448,18 @@ msgstr "Windows menyimpan data aplikasi ini di dalamnya"
 msgid "Part of {0}, which is installed"
 msgstr "Bagian dari {0}, yang masih terinstal"
 
+#: scan/src/apps/sharing.rs
+msgid "a component that is registered in it"
+msgstr "komponen yang terdaftar di dalamnya"
+
+#: scan/src/apps/sharing.rs
+msgid "an app that shares files in it"
+msgstr "aplikasi yang berbagi file di dalamnya"
+
+#: scan/src/apps/sharing.rs
+msgid "{0} is installed too. It has the same maker, and apps share this folder"
+msgstr "{0} juga terinstal. Pembuatnya sama, dan folder ini dipakai bersama"
+
 #. translate {0}
 #: scan/src/apps/sharing.rs
 msgid "{0}, which has the same maker"
@@ -2861,6 +2873,10 @@ msgstr "{0} dulu terinstal di folder ini."
 #: scan/src/review.rs
 msgid "{0} was installed in this folder. It holds files that may be your own."
 msgstr "{0} dulu terinstal di folder ini. Di dalamnya ada file yang mungkin milik Anda."
+
+#: scan/src/review.rs
+msgid "Temporary files of {0}."
+msgstr "File sementara {0}."
 
 #: scan/src/review.rs
 msgid "Settings and data of {0}. Keep it if you plan to reinstall the app."

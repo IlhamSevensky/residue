@@ -193,6 +193,7 @@ pub fn record_app(view: &dyn SystemView, config: &ScanConfig, app: &InstalledApp
         rec.names.dedup();
         let vendor = key(&clean_publisher(&app.identity.publisher));
         data_folders(&s, &mut rec, &names, &vendor);
+        shared_places(&s, &mut rec, &names, &vendor);
         settings_keys(&s, &mut rec, &names, &vendor);
     }
 
@@ -258,6 +259,7 @@ pub fn look_again(view: &dyn SystemView, config: &ScanConfig, rec: &mut AppRecor
     let vendor = key(&clean_publisher(&rec.app.publisher));
     let names = names_of(rec);
     data_folders(&s, &mut new, &names, &vendor);
+    shared_places(&s, &mut new, &names, &vendor);
     settings_keys(&s, &mut new, &names, &vendor);
     other_halves(&s, rec, &mut new);
     settings_for_everyone(&s, rec, &names, &mut new);
@@ -422,6 +424,55 @@ fn data_folders(s: &Scan, rec: &mut AppRecord, names: &[String], vendor: &str) {
                 }
             }
         }
+    }
+}
+
+/// `Common Files`, for 64-bit and 32-bit programs.
+pub(super) fn common_files(s: &Scan) -> Vec<String> {
+    let names = ["CommonProgramFiles", "CommonProgramFiles(x86)"];
+    names.iter().filter_map(|n| s.view.env(n)).collect()
+}
+
+/// Folders with exactly one of the app's names in places that many apps share: Common
+/// Files, the folder for temporary files, and `.zephyrnote` in the user's own folder.
+fn shared_places(s: &Scan, rec: &mut AppRecord, names: &[String], vendor: &str) {
+    let names: Vec<Name> = names.iter().map(|n| Name::of(n)).collect();
+    let same = |n: &str| {
+        let n = Name::of(n);
+        n.key().len() >= 4 && names.iter().any(|o| o.likeness(&n) == Likeness::Same)
+    };
+    let dirs = |p: &str| {
+        let mut all = s.view.list_dirs(p).unwrap_or_default();
+        all.retain(|d| {
+            !d.is_link && !is_system_dir(&d.name) && left_alone_by_name(&d.name).is_none()
+        });
+        all
+    };
+    let mut found = Vec::new();
+    if let Some(p) = s.view.env("USERPROFILE") {
+        let dots = dirs(&p)
+            .into_iter()
+            .filter(|d| protect::is_apps_dot_folder(&d.name));
+        found.extend(dots.filter(|d| same(&d.name)));
+    }
+    if let Some(p) = s.view.env("LOCALAPPDATA") {
+        let temp = dirs(&format!(r"{p}\Temp"));
+        found.extend(temp.into_iter().filter(|d| same(&d.name)));
+    }
+    for d in common_files(s).iter().flat_map(|p| dirs(p)) {
+        if same(&d.name) {
+            found.push(d);
+        } else if vendor.len() >= 3 && key(&d.name) == vendor {
+            found.extend(dirs(&d.path).into_iter().filter(|d| same(&d.name)));
+        }
+    }
+    for d in found {
+        rec.add(RecordItem {
+            contents: s.view.folder_facts(&d.path),
+            target: Target::Folder { path: d.path },
+            evidence: named_evidence(),
+            used_by: vec![],
+        });
     }
 }
 

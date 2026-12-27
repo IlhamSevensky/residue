@@ -30,8 +30,36 @@ pub struct AllowList {
     pub menu_roots: Vec<String>,
     /// Folders that hold shortcuts: Start menu, desktop, Startup.
     pub shortcut_roots: Vec<String>,
+    /// Places that many apps share, whose folders may only go when the record of a removed
+    /// app names them.
+    pub shared: SharedPlaces,
     /// How far this one job may reach.
     pub reach: Reach,
+}
+
+/// See [`AllowList::shared`]. An empty text is a place that isn't there.
+#[derive(Debug, Clone, Default)]
+pub struct SharedPlaces {
+    /// `Common Files`: a folder in it, or in a maker's folder there.
+    pub common_files: Vec<String>,
+    /// The user's folder for temporary files.
+    pub temp: String,
+    /// The user's own folder: only names that begin with a dot.
+    pub profile: String,
+}
+
+impl SharedPlaces {
+    fn holds(&self, path: &str) -> bool {
+        let Some(up) = parent(path).filter(|_| is_judgeable(path)) else {
+            return false;
+        };
+        let same = |a: &str, b: &str| !a.is_empty() && normalize(a) == normalize(b);
+        let common = |p: &str| self.common_files.iter().any(|c| same(c, p));
+        common(&up)
+            || parent(&up).is_some_and(|p| common(&p))
+            || same(&self.temp, &up)
+            || (same(&self.profile, &up) && protect::is_apps_dot_folder(file_name(path)))
+    }
 }
 
 /// What the allow-list adds for one job.
@@ -112,7 +140,13 @@ impl AllowList {
                     is_judgeable(path)
                         && up.any(|p| self.check(&Target::Folder { path: p }).is_ok())
                 };
-                if direct || (named && deeper) || (!app && (game || cache() || known())) || part() {
+                let shared = || named && self.shared.holds(path);
+                if direct
+                    || (named && deeper)
+                    || shared()
+                    || (!app && (game || cache() || known()))
+                    || part()
+                {
                     Ok(())
                 } else {
                     no("Folders in this place can only be viewed.")

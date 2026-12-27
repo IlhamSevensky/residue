@@ -294,6 +294,11 @@ impl Seal for Seals {
 
 fn allow() -> AllowList {
     AllowList {
+        shared: SharedPlaces {
+            common_files: vec![r"C:\Program Files\Common Files".into()],
+            temp: r"C:\Users\ann\AppData\Local\Temp".into(),
+            profile: r"C:\Users\ann".into(),
+        },
         reach: Default::default(),
         protected: ProtectedRoots {
             never_inside: vec![r"C:\Windows".into()],
@@ -1147,6 +1152,40 @@ fn what_windows_keeps_about_an_app_goes_only_with_that_app() {
     ] {
         assert!(!ok(Reach::App(vec![t.clone()]), &t), "{t:?}");
         assert!(!ok(Reach::Restore, &t), "{t:?}");
+    }
+}
+
+#[test]
+fn folders_among_those_of_other_apps_go_only_when_the_record_names_them() {
+    let ok = |reach: Reach, p: &str| {
+        let a = AllowList { reach, ..allow() };
+        a.check(&Target::Folder { path: p.into() }).is_ok()
+    };
+    let named = |p: &str| Reach::App(vec![Target::Folder { path: p.into() }]);
+    for p in [
+        r"C:\Program Files\Common Files\Zephyrnote",
+        r"C:\Program Files\Common Files\Quillmark\Zephyrnote",
+        r"C:\Users\ann\AppData\Local\Temp\Zephyrnote",
+        r"C:\Users\ann\.zephyrnote",
+    ] {
+        assert!(ok(named(p), p), "{p}");
+        assert!(ok(Reach::Restore, p), "{p}");
+        assert!(!ok(Reach::App(vec![]), p), "{p}");
+        assert!(!ok(Reach::Scan, p), "{p}");
+    }
+    for p in [
+        r"C:\Program Files\Common Files",
+        r"C:\Program Files\Common Files\Quillmark\Zephyrnote\Deeper",
+        r"C:\Users\ann\AppData\Local\Temp",
+        r"C:\Users\ann\AppData\Local\Temp\Zephyrnote\Deeper",
+        r"C:\Users\ann\Zephyrnote",
+        r"C:\Users\ann\.ssh",
+        r"C:\Users\ann\.gnupg",
+        r"C:\Users\ann\.zephyrnote\Deeper",
+        r"C:\Users\bob\.zephyrnote",
+    ] {
+        assert!(!ok(named(p), p), "{p}");
+        assert!(!ok(Reach::Restore, p), "{p}");
     }
 }
 

@@ -3,11 +3,12 @@
 use std::collections::HashSet;
 
 use residue_core::app::*;
+use residue_core::cmdline::CmdTarget;
 use residue_core::names::{clean_app_name, clean_publisher, Likeness, Name};
 use residue_core::paths::{file_name, is_within, normalize, parent};
 use residue_core::*;
 
-use super::record::{is_settings, names_of};
+use super::record::{common_files, is_settings, names_of};
 use super::{entry_id, local_dir, uninstall_target, way_of};
 use crate::unclaimed::{is_system_dir, key, left_alone_by_name, roots, Claim, Left, User};
 use crate::{surely_missing, Scan};
@@ -146,6 +147,11 @@ pub(crate) fn user_of(
     let base = me.base().filter(|b| own.iter().any(|n| n.key() == b.key()));
     let me = base.unwrap_or(me);
     let maker = key(&clean_publisher(&rec.app.publisher));
+    if let Some(path) = path.filter(|p| common_files(s).iter().any(|c| is_within(p, c))) {
+        if let Some(user) = user_of_common_files(s, others, path, &maker) {
+            return user;
+        }
+    }
     let up = parent(full).unwrap_or_default();
     others.user_of(
         s,
@@ -162,6 +168,35 @@ pub(crate) fn user_of(
             name: me,
         },
     )
+}
+
+/// Common Files is there to be shared. What is registered in one of its folders is used,
+/// and another app of the maker may use the rest.
+fn user_of_common_files(
+    s: &Scan,
+    others: &crate::unclaimed::Alive,
+    dir: &str,
+    maker: &str,
+) -> Option<User> {
+    let there = |p: &str| is_within(p, dir) && !surely_missing(s.view, p);
+    let classes = s.classes().iter().flat_map(|r| &r.items);
+    let mut starts = classes.flat_map(|c| &c.commands);
+    if starts.any(|c| matches!(s.resolve(c), CmdTarget::Path(p) if there(&p))) {
+        let what = "a component that is registered in it";
+        return Some(User::Is(Claim::Thing(what.into())));
+    }
+    if s.inv
+        .shared
+        .iter()
+        .flat_map(|r| &r.items)
+        .any(|d| there(&d.path))
+    {
+        let what = "an app that shares files in it";
+        return Some(User::Is(Claim::Thing(what.into())));
+    }
+    let app = others.app_of_maker(maker)?;
+    let why = format!("{app} is installed too. It has the same maker, and apps share this folder");
+    Some(User::May(Evidence::new(EvidenceKind::SimilarName, why)))
 }
 
 /// Who else uses something on a record, for people.

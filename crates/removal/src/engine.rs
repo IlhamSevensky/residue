@@ -12,7 +12,7 @@ use residue_core::paths::is_within;
 use residue_core::{Finding, Report, Target};
 use residue_quarantine::{
     same_folder, scope_of, still_found, valid_batch, AllowList, Ended, Hooks, Manifest, NoSeal,
-    OpError, Picked, Reach, Scope, Seal, Step, Store, LESS_SURE,
+    OpError, Picked, Reach, Scope, Seal, SharedPlaces, Step, Store, LESS_SURE,
 };
 use residue_winops::account::{self, folder};
 use residue_winops::machine::{lock_down, RegistrySeal};
@@ -253,6 +253,13 @@ fn allow_list() -> AllowList {
     );
     AllowList {
         reach: Reach::Scan,
+        shared: SharedPlaces {
+            common_files: pick(&["CommonProgramFiles", "CommonProgramFiles(x86)"]),
+            temp: folder("LOCALAPPDATA")
+                .map(|l| format!(r"{l}\Temp"))
+                .unwrap_or_default(),
+            profile: folder("USERPROFILE").unwrap_or_default(),
+        },
         protected,
         folder_parents: parents,
         known_nested: known_nested(),

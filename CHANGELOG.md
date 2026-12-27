@@ -78,6 +78,8 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   log sources and default apps whose files or settings are gone. New evidence kinds
   `points_to_app` and `named_after_program`; coverage sources `names_of_programs` and
   `default_apps`.
+- After an uninstall, folders with the app's name in Common Files, in the folder for
+  temporary files and in the user's own folder (`.app`) are listed too.
 - An app with a similar name no longer hides what a removed app left when it can't be what
   uses it. When it may, the leftover is "Possible" and says why.
 - Settings lists the folders Residue remembers for each app, and can forget them.

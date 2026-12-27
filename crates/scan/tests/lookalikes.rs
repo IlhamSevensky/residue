@@ -483,3 +483,71 @@ fn who_else_may_use_a_folder_with_the_name_of_the_app() {
     assert_eq!(portable(Some("Quillmark Labs")).0, held);
     assert_eq!(portable(Some("Mossgate Tools")), (!held, possible));
 }
+
+const COMMON: &str = r"C:\Program Files\Common Files";
+
+/// "Zephyrnote" with a folder in each place that many apps share.
+fn in_shared_places() -> Pc {
+    let mut pc = Pc::new();
+    let common = ("CommonProgramFiles".to_string(), COMMON.to_string());
+    pc.f.env_list.push(common);
+    pc.installed("Zephyrnote", "Quillmark Labs", "zephyrnote.exe");
+    for path in [
+        format!(r"{COMMON}\Zephyrnote"),
+        format!(r"{COMMON}\Quillmark Labs"),
+        format!(r"{COMMON}\Quillmark Labs\Zephyrnote"),
+        format!(r"{LOCAL}\Temp\Zephyrnote"),
+        r"C:\Users\Ann\.zephyrnote".to_string(),
+    ] {
+        pc.folder(&path);
+    }
+    for trap in [
+        format!(r"{COMMON}\Quillmark Labs\Shared"),
+        format!(r"{COMMON}\Zephyrnote Reader"),
+        format!(r"{LOCAL}\Temp\Zephyrnote Reader"),
+        r"C:\Users\Ann\.zephyrnote-reader".to_string(),
+        r"C:\Users\Ann\Zephyrnote".to_string(),
+        r"C:\Users\Ann\.ssh".to_string(),
+    ] {
+        pc.folder(&trap).trap(&trap);
+    }
+    pc
+}
+
+#[test]
+fn folders_in_places_that_many_apps_share() {
+    let mut pc = in_shared_places();
+    let [(offered, all), _] = after(&mut pc, "Zephyrnote", "zephyrnote.exe");
+    let likely = |t: &str| (t.to_string(), false, EvidenceClass::Strong);
+    for t in [
+        format!(r"{COMMON}\Zephyrnote"),
+        format!(r"{COMMON}\Quillmark Labs\Zephyrnote"),
+        format!(r"{LOCAL}\Temp\Zephyrnote"),
+        r"C:\Users\Ann\.zephyrnote".to_string(),
+    ] {
+        assert!(offered.contains(&likely(&t)), "{t}: {all:#?}");
+    }
+}
+
+#[test]
+fn common_files_can_be_used_by_others() {
+    let ours = format!(r"{COMMON}\Zephyrnote");
+    // Another app of the maker is here, so it may use it.
+    let mut pc = in_shared_places();
+    pc.installed("Quillmark Sync", "Quillmark Labs", "qsync.exe");
+    let [(_, all), _] = after(&mut pc, "Zephyrnote", "zephyrnote.exe");
+    let f = all.iter().find(|f| f.target.display() == ours).unwrap();
+    assert_eq!(f.class, EvidenceClass::Weak, "{f:#?}");
+    let says = |e: &Evidence| e.detail.starts_with("Quillmark Sync is installed too");
+    assert!(f.evidence.iter().any(says), "{f:#?}");
+    // Something is registered in it that other programs load.
+    let dll = format!(r"{ours}\codec.dll");
+    pc = in_shared_places();
+    pc.program(&dll)
+        .class(r"CLSID\{5B0D8C52-6C1E-4E1B-9B5F-3C7A2F1E9D02}", &dll)
+        .trap(&ours);
+    let [(_, all), _] = after(&mut pc, "Zephyrnote", "zephyrnote.exe");
+    let f = all.iter().find(|f| f.target.display() == ours).unwrap();
+    let why = "Used by a component that is registered in it";
+    assert_eq!(f.protected.as_deref(), Some(why), "{f:#?}");
+}

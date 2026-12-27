@@ -198,6 +198,19 @@ fn is_guid(s: &str) -> bool {
         })
 }
 
+/// Folders such as `.ssh` in the user's own folder that many programs read, or that hold
+/// keys and sign-ins.
+const SHARED_DOTS: [&str; 14] = [
+    ".aws", ".azure", ".cache", ".config", ".docker", ".git", ".gnupg", ".kube", ".local", ".ssh",
+    ".vscode", ".dotnet", ".nuget", ".m2",
+];
+
+/// Whether a folder in the user's own folder can be one app's: `.zephyrnote`.
+pub fn is_apps_dot_folder(name: &str) -> bool {
+    let n = name.to_lowercase();
+    n.len() > 3 && n.starts_with('.') && !n.starts_with("..") && !SHARED_DOTS.contains(&n.as_str())
+}
+
 /// Start menu folders Windows itself keeps, even when empty.
 const START_MENU_KEEP: [&str; 7] = [
     "startup",

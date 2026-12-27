@@ -95,6 +95,14 @@ impl Alive {
         User::Nobody(self.similar_to(std::slice::from_ref(me)))
     }
 
+    /// An installed app of this maker, as [`key`] writes it.
+    pub(crate) fn app_of_maker(&self, maker: &str) -> Option<&str> {
+        let all = self.makers.iter().filter(|(_, m)| *m == maker);
+        all.map(|(app, _)| app.as_str())
+            .min()
+            .filter(|_| maker.len() >= 3)
+    }
+
     /// What has its own things in this folder: an app, when there is one.
     fn inside(&self, path: &str) -> Option<&Holder> {
         let path = normalize(path);

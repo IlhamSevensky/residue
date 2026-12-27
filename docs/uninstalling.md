@@ -130,6 +130,17 @@ view only.
 A record can be changed by any program of the user. So the administrator helper reads all
 of this from Windows again, and takes no folder from a record that many apps are in.
 
+### Places that many apps share
+
+A folder with exactly one of the app's names is also listed in `Common Files` (or in the
+maker's folder there), in the user's folder for temporary files, and as `.zephyrnote` in
+the user's own folder. Only a review lists them, never a normal scan. Folders such as `.ssh`
+and `.config` are nobody's leftovers.
+
+What is in `Common Files` stays when a component or a shared file counter of something else
+names a file in it. While another app of the same maker is installed, it is a **Possible
+leftover**.
+
 A settings key under `HKCU\Software` can be moved to Quarantine here, and only here: in a
 normal scan it stays view-only. Folders one level deeper than a scan would touch
 (`AppData\<maker>\<app>`) are allowed too, and only when the record names them. The

@@ -350,6 +350,7 @@ fn finding(
                 (true, _) => format!(
                     "{app} was installed in this folder. It holds files that may be your own."
                 ),
+                (false, 0) if in_temp(s, &i.target) => format!("Temporary files of {app}."),
                 (false, 0) => {
                     format!("Settings and data of {app}. Keep it if you plan to reinstall the app.")
                 }
@@ -506,6 +507,11 @@ fn finding(
         f.view_only = Some("Only its name says whose it is, so it can only be viewed.".into());
     }
     Some(f.settle())
+}
+
+fn in_temp(s: &Scan, t: &Target) -> bool {
+    let temp = s.view.env("LOCALAPPDATA").map(|l| format!(r"{l}\Temp"));
+    matches!((t, temp), (Target::Folder { path }, Some(temp)) if paths::is_within(path, &temp))
 }
 
 /// The folders of a record, for a check that measures nothing else.

@@ -74,7 +74,8 @@ alone, without a way to delete it, and an older setup doesn't install while ther
    knows; services; tasks. Everything else is refused, whatever the scan says, and is
    marked "View only": settings keys, single files and folders elsewhere. For an app that
    was just uninstalled its record adds to the list, but only things of a fixed shape: the
-   app's folder in its maker's folder, its settings keys, and what Windows keeps about its
+   app's folder in its maker's folder, in Common Files, in the folder for temporary files
+   or as `.app` in the user's own folder, its settings keys, and what Windows keeps about its
    programs (`protect::Trace`, and crash reports).
 3. A folder must hold exactly what the scan saw (bytes, files, last change at any
    depth), be readable in full and hold no files that are only in the cloud.
