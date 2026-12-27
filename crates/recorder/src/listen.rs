@@ -2,16 +2,14 @@
 
 use std::io;
 use std::path::PathBuf;
-use std::sync::mpsc::{channel, Receiver};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use residue_core::channel::Channel;
-use residue_core::trace::Event;
 use residue_watch::folder::Folder;
 use residue_watch::note::{Health, Note};
 use residue_watch::watcher::{Boot, Do, Now, Watcher};
 use residue_winsys::service::Stop;
-use residue_winsys::trace::Trace;
+use residue_winsys::trace::{queue, Inbox, Trace};
 
 /// How often it looks whether an installation has ended.
 const LOOK: Duration = Duration::from_secs(1);
@@ -51,7 +49,7 @@ pub fn until_asked(stop: &Stop) -> io::Result<()> {
 
 struct Recorder {
     trace: Trace,
-    news: Receiver<Event>,
+    news: Inbox,
     folder: Folder,
     watcher: Watcher,
     /// It listens to everything, not only to programs that start.
@@ -64,7 +62,7 @@ struct Recorder {
 }
 
 fn watch(folder: &Folder, health: &mut Health, stop: &Stop) -> io::Result<()> {
-    let (out, news) = channel();
+    let (out, news) = queue();
     let name = format!("{} recorder", Channel::current().app_name());
     // It listens first, so that nothing can start unseen before the list is made.
     let trace = Trace::watch(&name, out)?;

@@ -435,3 +435,30 @@ fn not_more_at_once_than_makes_sense() {
     }
     assert_eq!(pc.w.so_far().len(), 8);
 }
+
+/// A program can start and make things without end. The service follows only so many of
+/// them, says so, and is as small as before when the installation is over.
+#[test]
+fn a_program_that_never_stops_making_things() {
+    let mut pc = Pc::new();
+    pc.starts(10, DESKTOP, SETUP);
+    pc.key(10, LINE);
+    for i in 0..200_000 {
+        pc.folder(10, &format!(r"D:\Files\{i}"));
+    }
+    pc.folder(10, &format!(r"D:\{}", "x".repeat(30_000)));
+    pc.ends(10);
+    for _ in 0..13 {
+        pc.time += 59;
+        pc.wait(1);
+    }
+    let n = &pc.notes[0];
+    assert!(n.ledger.overflow);
+    assert!(paths(n).len() <= 150_000);
+    let unopened = pc.w.unopened().unwrap();
+    assert_eq!(unopened[0].folders.len(), 50);
+    // The next one is followed as always.
+    pc.installs_orbit();
+    pc.wait(11 * 60);
+    assert!(!pc.notes[1].ledger.overflow);
+}

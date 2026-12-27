@@ -1,16 +1,14 @@
 //! Whose account this program runs in, and Windows' own folders.
 
 use residue_quarantine::OpError;
-use windows::core::{GUID, PWSTR};
+use windows::core::PWSTR;
 use windows::Win32::Foundation::{
     GetLastError, LocalFree, ERROR_NOT_ALL_ASSIGNED, ERROR_NO_TOKEN, HLOCAL,
 };
 use windows::Win32::Security::Authorization::ConvertSidToStringSidW;
 use windows::Win32::Security::*;
-use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::SystemServices::SE_GROUP_INTEGRITY;
 use windows::Win32::System::Threading::*;
-use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::{GetShellWindow, GetWindowThreadProcessId};
 
 use crate::{code, from_win, Handle};
@@ -300,37 +298,7 @@ pub fn is_desktop_user() -> bool {
 
 /// Folders asked from Windows itself. Environment variables can be changed by
 /// the user's own programs, so the administrator step never goes by them.
-pub fn folder(name: &str) -> Option<String> {
-    let id: &GUID = match name.to_ascii_uppercase().as_str() {
-        "SYSTEMROOT" | "WINDIR" => &FOLDERID_Windows,
-        "PROGRAMFILES" | "PROGRAMW6432" => &FOLDERID_ProgramFiles,
-        "PROGRAMFILES(X86)" => &FOLDERID_ProgramFilesX86,
-        "COMMONPROGRAMFILES" | "COMMONPROGRAMW6432" => &FOLDERID_ProgramFilesCommon,
-        "COMMONPROGRAMFILES(X86)" => &FOLDERID_ProgramFilesCommonX86,
-        "PROGRAMDATA" | "ALLUSERSPROFILE" => &FOLDERID_ProgramData,
-        "PUBLIC" => &FOLDERID_Public,
-        "USERPROFILE" => &FOLDERID_Profile,
-        "APPDATA" => &FOLDERID_RoamingAppData,
-        "LOCALAPPDATA" => &FOLDERID_LocalAppData,
-        "LOCALLOW" => &FOLDERID_LocalAppDataLow,
-        "PROGRAMS" => &FOLDERID_Programs,
-        "COMMONPROGRAMS" => &FOLDERID_CommonPrograms,
-        "STARTUP" => &FOLDERID_Startup,
-        "COMMONSTARTUP" => &FOLDERID_CommonStartup,
-        "DESKTOP" => &FOLDERID_Desktop,
-        "PUBLICDESKTOP" => &FOLDERID_PublicDesktop,
-        "DOCUMENTS" => &FOLDERID_Documents,
-        "SAVEDGAMES" => &FOLDERID_SavedGames,
-        _ => return None,
-    };
-    // SAFETY: Windows allocates the text; it is freed once.
-    unsafe {
-        let p = SHGetKnownFolderPath(id, KF_FLAG_DONT_VERIFY, None).ok()?;
-        let s = String::from_utf16_lossy(p.as_wide());
-        CoTaskMemFree(Some(p.0.cast()));
-        (!s.is_empty()).then_some(s)
-    }
-}
+pub use residue_winsys::places::folder;
 
 #[cfg(test)]
 mod tests {

@@ -19,6 +19,7 @@ windows = { workspace = true, features = [
     "Foundation_Collections",
     "Management_Deployment",
     "Wdk_Storage_FileSystem",
+    "Wdk_System_Registry",
     "Win32_Foundation",
     "Win32_NetworkManagement_WindowsFirewall",
     "Win32_Networking_WinHttp",

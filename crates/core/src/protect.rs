@@ -103,10 +103,25 @@ const SHARED_KINDS: [&str; 17] = [
     "vcd",
 ];
 
-/// Why the key of a link type or of one of Windows' own kinds is left alone, or `None`
-/// for any other key. Not part of [`check`], which also decides what may be put back.
+/// Keys directly under SOFTWARE, for everyone, that are Windows' own or a list that drivers
+/// and many apps write to.
+const SHARED_TOPS: [&str; 9] = [
+    "cvsm",
+    "defaultuserenvironment",
+    "khronos",
+    "mozillaplugins",
+    "odbc",
+    "oem",
+    "openssh",
+    "partner",
+    "setup",
+];
+
+/// Why the key of a link type, of one of Windows' own kinds or of a list that many apps
+/// write to is left alone, or `None` for any other key. Not part of [`check`], which also
+/// decides what may be put back.
 pub fn shared_link(target: &Target) -> Option<String> {
-    let Target::RegKey { key, .. } = target else {
+    let Target::RegKey { hive, key, .. } = target else {
         return None;
     };
     let k = normalize(key);
@@ -116,6 +131,12 @@ pub fn shared_link(target: &Target) -> Option<String> {
             Some(format!("Every app that opens {name} links uses this key"))
         }
         ["software", "classes", name] if SHARED_KINDS.contains(name) => {
+            Some("Windows or other apps may use it".into())
+        }
+        ["software", top, ..] if *hive == Hive::LocalMachine && SHARED_TOPS.contains(top) => {
+            Some("Windows or other apps may use it".into())
+        }
+        ["software", "mozilla", "nativemessaginghosts", ..] => {
             Some("Windows or other apps may use it".into())
         }
         _ => None,
@@ -618,6 +639,15 @@ mod tests {
         assert!(shared_link(&key(r"Software\Classes\tel")).is_some());
         assert!(shared_link(&key(r"Software\Classes\HarborCall")).is_none());
         assert!(shared_link(&key(r"Software\Tel")).is_none());
+        // Lists for everyone, and an app of someone that is called the same.
+        assert!(shared_link(&key(r"Software\ODBC\Harbor")).is_none());
+        let list = Target::RegKey {
+            hive: Hive::LocalMachine,
+            view: RegView::Wow32,
+            key: r"SOFTWARE\WOW6432Node\ODBC\ODBCINST.INI".into(),
+        };
+        assert!(shared_link(&list).is_some());
+        assert!(check_named(&list, &roots()).is_none(), "it can come back");
         // One that was moved before this rule can still come back.
         assert!(check(&key(r"Software\Classes\mailto"), &roots()).is_none());
     }

@@ -15,6 +15,11 @@ use crate::note::{valid_id, Health, Note, Unopened, KEPT_DAYS, MAX_NOTE};
 /// More files than this are nobody's installations.
 const MOST_FILES: usize = 1000;
 
+/// More installations than anyone leaves for Residue to pick up, and the room that they may
+/// take on the disk. The oldest go first.
+const MOST_NOTES: usize = 200;
+const MOST_BYTES: u64 = 512 * 1024 * 1024;
+
 #[derive(Debug, Clone)]
 pub struct Folder(PathBuf);
 
@@ -66,8 +71,32 @@ impl Folder {
         out
     }
 
+    /// One that is bigger than Residue would read isn't written: nobody misses it later.
     pub fn write_note(&self, n: &Note) -> io::Result<()> {
-        self.write(&n.id, n)
+        let text = serde_json::to_vec(n)?;
+        if text.len() as u64 > MAX_NOTE {
+            return self.drop_note(&n.id);
+        }
+        self.make_room(&n.id, text.len() as u64, MOST_BYTES);
+        keep::replace(&self.file(&n.id), &text)
+    }
+
+    /// Deletes the oldest notes when there are too many of them. `id` is about to be
+    /// written.
+    fn make_room(&self, id: &str, size: u64, most: u64) {
+        let mut all = self.ids();
+        all.retain(|x| x != id);
+        let size_of = |id: &String| fs::metadata(self.file(id)).map_or(0, |m| m.len());
+        let mut bytes = size + all.iter().map(size_of).sum::<u64>();
+        let mut left = all.len() + 1;
+        for old in &all {
+            if left <= MOST_NOTES && bytes <= most {
+                break;
+            }
+            bytes -= size_of(old).min(bytes);
+            left -= 1;
+            let _ = self.drop_note(old);
+        }
     }
 
     pub fn drop_note(&self, id: &str) -> io::Result<()> {
@@ -154,6 +183,27 @@ mod tests {
         f.drop_note(&id(1095 * day)).unwrap();
         f.drop_note(&id(1095 * day)).unwrap();
         assert!(f.path().join("health.json").exists());
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn the_oldest_notes_go_when_there_are_too_many() {
+        let base = std::env::temp_dir().join(format!("residue-room-{}", std::process::id()));
+        let f = Folder::inside(&base);
+        fs::create_dir_all(f.path()).unwrap();
+        let id = |t: usize| format!("{t:012x}0001");
+        for t in 1..=MOST_NOTES {
+            fs::write(f.path().join(format!("{}.json", id(t))), b"12345").unwrap();
+        }
+        // One that is there already takes no new place.
+        f.make_room(&id(7), 5, MOST_BYTES);
+        assert_eq!(f.ids().len(), MOST_NOTES);
+        f.make_room(&id(900), 5, MOST_BYTES);
+        assert_eq!(f.ids()[0], id(2));
+        assert_eq!(f.ids().len(), MOST_NOTES - 1);
+        // Three of five bytes each fit into twenty next to the new one.
+        f.make_room(&id(901), 5, 20);
+        assert_eq!(f.ids(), [id(198), id(199), id(200)]);
         fs::remove_dir_all(&base).unwrap();
     }
 }

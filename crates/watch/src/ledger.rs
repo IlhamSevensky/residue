@@ -19,6 +19,14 @@ pub use crew::{is_msiexec, Crew, Trail};
 /// that it is incomplete.
 const MAX_THINGS: usize = 200_000;
 
+/// The same for programs that started, and for lines of Installed apps that a setup asked
+/// for again. Even the biggest installations stay far below.
+const MAX_PROCS: usize = 10_000;
+const MAX_REOPENED: usize = 500;
+
+/// Longer names than any setup makes. They would only take up memory.
+const MAX_NAME: usize = 1024;
+
 /// One process, from its start to its end. Windows uses process numbers again,
 /// so everything refers to the place in this list instead.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -109,6 +117,16 @@ pub fn entry_in(path: &str) -> Option<&str> {
     None
 }
 
+/// What is below a folder in a path that is inside it. By parts and not by length: some
+/// letters take more room in small than in capital.
+fn after<'a>(path: &'a str, folder: &str) -> &'a str {
+    let mut rest = path;
+    for _ in folder.split('\\') {
+        rest = rest.split_once('\\').map_or("", |(_, below)| below);
+    }
+    &path[path.len() - rest.len()..]
+}
+
 /// Whether the key is an app's line itself and not something in it.
 fn is_entry(path: &str) -> bool {
     entry_in(path).is_some_and(|e| e.len() == path.len())
@@ -186,9 +204,16 @@ impl Ledger {
         })
     }
 
-    fn who(&mut self, pid: u32) -> usize {
+    /// The process with this number. `None` when no more of them fit.
+    fn who(&mut self, pid: u32) -> Option<usize> {
+        if let Some(i) = self.live.get(&pid) {
+            return Some(*i);
+        }
+        if self.is_full() {
+            return None;
+        }
         if let Some(i) = self.find(pid) {
-            return i;
+            return Some(i);
         }
         // Its start was missed, so nothing is known about it.
         self.live.insert(pid, self.procs.len());
@@ -200,10 +225,26 @@ impl Ledger {
             ended: false,
             at: 0,
         });
-        self.procs.len() - 1
+        Some(self.procs.len() - 1)
+    }
+
+    fn is_full(&mut self) -> bool {
+        let full = self.procs.len() >= MAX_PROCS;
+        self.overflow |= full;
+        full
     }
 
     pub fn take(&mut self, e: Event) {
+        let too_long = match &e.change {
+            Change::Created { path, .. } | Change::Renamed { to: path, .. } => path,
+            Change::KeyCreated { key } | Change::KeyReopened { key } => &key.path,
+            Change::KeyEnd { end, .. } => end,
+            _ => "",
+        };
+        if too_long.len() > MAX_NAME {
+            self.overflow = true;
+            return;
+        }
         match e.change {
             Change::Started { parent, image } => {
                 // The same start can be reported and be in the first list.
@@ -212,6 +253,11 @@ impl Ledger {
                     if p.before && p.image.eq_ignore_ascii_case(&image) && !p.ended {
                         return;
                     }
+                }
+                if self.is_full() {
+                    // Its number may have been another program's.
+                    self.live.remove(&e.pid);
+                    return;
                 }
                 let parent = self.live.get(&parent).copied();
                 self.live.insert(e.pid, self.procs.len());
@@ -230,7 +276,7 @@ impl Ledger {
                 }
             }
             Change::Created { path, folder } => {
-                let by = self.who(e.pid);
+                let Some(by) = self.who(e.pid) else { return };
                 self.made(Made {
                     path,
                     folder,
@@ -239,7 +285,7 @@ impl Ledger {
                 });
             }
             Change::Renamed { from, to } => {
-                let by = self.who(e.pid);
+                let Some(by) = self.who(e.pid) else { return };
                 self.renamed(from.as_deref(), &to, by);
             }
             Change::Deleted { path } => {
@@ -248,7 +294,7 @@ impl Ledger {
                 }
             }
             Change::KeyCreated { key } => {
-                let by = self.who(e.pid);
+                let Some(by) = self.who(e.pid) else { return };
                 let k = lower_key(&key);
                 // An app's line counts for itself, also when the list is new as well.
                 if self.key_above(&k).is_none() || is_entry(&k.path) {
@@ -266,8 +312,12 @@ impl Ledger {
                 self.reopened.retain(|x| !gone(&x.key));
             }
             Change::KeyReopened { key } => {
-                if entry_in(&key.path).is_some() && !self.reopened.iter().any(|m| m.key == key) {
-                    let by = self.who(e.pid);
+                if self.reopened.len() >= MAX_REOPENED {
+                    self.overflow = true;
+                } else if entry_in(&key.path).is_some()
+                    && !self.reopened.iter().any(|m| m.key == key)
+                {
+                    let Some(by) = self.who(e.pid) else { return };
                     self.reopened.push(MadeKey { key, by });
                 }
             }
@@ -291,17 +341,20 @@ impl Ledger {
             KeyChange::Created if above(&self.ends) && !is_entry(&n) => {}
             KeyChange::Created if self.ends.len() >= MAX_THINGS => self.overflow = true,
             KeyChange::Created => {
-                let by = self.who(pid);
+                let Some(by) = self.who(pid) else { return };
                 self.ends.insert(n, MadeEnd { end, by });
             }
             KeyChange::Deleted => {
                 self.ends.retain(|x, _| !is_within(x, &n));
                 self.reopened_ends.retain(|x| !is_within(&x.end, &n));
             }
+            KeyChange::Reopened if self.reopened_ends.len() >= MAX_REOPENED => {
+                self.overflow = true;
+            }
             KeyChange::Reopened => {
                 let known = self.reopened_ends.iter().any(|m| m.end == end);
                 if entry_in(&end).is_some() && !known {
-                    let by = self.who(pid);
+                    let Some(by) = self.who(pid) else { return };
                     self.reopened_ends.push(MadeEnd { end, by });
                 }
             }
@@ -359,7 +412,7 @@ impl Ledger {
                 let old = self.paths.remove(&k);
                 // Parts of an older folder that were made now move along with it.
                 if let (Some(mut m), None) = (old, &known) {
-                    m.path = format!("{to}{}", &m.path[f.len().min(m.path.len())..]);
+                    m.path = format!(r"{to}\{}", after(&m.path, f));
                     self.made(m);
                 }
             }

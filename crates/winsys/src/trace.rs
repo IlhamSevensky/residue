@@ -12,16 +12,15 @@
 
 mod decode;
 mod names;
+mod queue;
 
 use std::io;
 use std::mem::size_of;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 use residue_core::channel::Channel;
-use residue_core::trace::Event;
 use windows::core::{GUID, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, WIN32_ERROR};
 use windows::Win32::System::Diagnostics::Etw::*;
@@ -29,6 +28,7 @@ use windows::Win32::System::Diagnostics::Etw::*;
 use decode::Decoder;
 pub use names::key_written;
 use names::Whose;
+pub use queue::{queue, Inbox, Outbox};
 
 /// Windows' own reports, which this program listens to.
 pub const PROVIDERS: [u128; 3] = [PROCESS.to_u128(), FILE.to_u128(), REGISTRY.to_u128()];
@@ -122,13 +122,15 @@ pub struct Trace {
     reader: Option<JoinHandle<()>>,
     /// Set when the names of open files and keys are no longer needed.
     forget: Arc<AtomicBool>,
+    /// How many reports didn't fit into the queue.
+    no_room: Box<dyn Fn() -> u32 + Send + Sync>,
 }
 
 impl Trace {
     /// Starts listening and sends every change to `out`. `user` is the SID of
     /// the person whose `HKCU` is meant; keys of other people are left out.
     /// Fails with "access denied" without administrator permission.
-    pub fn start(name: &str, user: &str, ask: Ask, out: Sender<Event>) -> io::Result<Self> {
+    pub fn start(name: &str, user: &str, ask: Ask, out: Outbox) -> io::Result<Self> {
         let trace = Self::begin(
             name,
             None,
@@ -147,7 +149,7 @@ impl Trace {
     /// Starts to listen for programs that start, for the service. Keys come with the
     /// person they belong to, and nothing is looked up, because the service may not read
     /// anyone's settings.
-    pub fn watch(name: &str, out: Sender<Event>) -> io::Result<Self> {
+    pub fn watch(name: &str, out: Outbox) -> io::Result<Self> {
         let number = Some(GUID::from_u128(own_session()));
         let trace = Self::begin(name, number, Decoder::new(Whose::Everyone, out))?;
         trace.ask(PROCESS, Ask::default().process)?;
@@ -194,6 +196,7 @@ impl Trace {
             number,
             reader: None,
             forget: decoder.forget.clone(),
+            no_room: Box::new(decoder.out.lost()),
         };
         trace.reader = Some(read(&trace.name, decoder)?);
         Ok(trace)
@@ -239,15 +242,15 @@ impl Trace {
         }
     }
 
-    /// How many events Windows had to drop because they came too fast.
+    /// How many events were dropped because they came too fast, by Windows or here.
     pub fn lost(&self) -> u32 {
-        control(
+        let by_windows = control(
             self.handle,
             &self.name,
             self.number,
             EVENT_TRACE_CONTROL_QUERY,
-        )
-        .unwrap_or(0)
+        );
+        by_windows.unwrap_or(0).saturating_add((self.no_room)())
     }
 
     /// Hands over now what Windows would hold for up to a second.

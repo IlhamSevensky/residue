@@ -1,18 +1,26 @@
 //! Reading, removing and restoring registry keys and values, as raw types and
 //! bytes, so even values with odd types come back exactly.
+//!
+//! Some keys for everyone lie where any program may write, such as `Microsoft\Tracing`.
+//! There a key can turn into a link to another one between two steps. So a key is removed
+//! through the very handle that it was compared through, and a new one is made in its opened
+//! parent, never through a link, and nobody else may change it until it is whole.
 
 use residue_core::{Hive, RegView};
 use residue_quarantine::{KeySnapshot, OpError, ValueSnapshot};
 use windows::core::{PCWSTR, PWSTR};
-use windows::Win32::Foundation::{ERROR_MORE_DATA, ERROR_NO_MORE_ITEMS};
+use windows::Wdk::System::Registry::NtDeleteKey;
+use windows::Win32::Foundation::{
+    RtlNtStatusToDosError, ERROR_MORE_DATA, ERROR_NO_MORE_ITEMS, HANDLE,
+};
 use windows::Win32::Security::{
     DACL_SECURITY_INFORMATION, GROUP_SECURITY_INFORMATION, OWNER_SECURITY_INFORMATION,
-    PSECURITY_DESCRIPTOR,
+    PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES,
 };
 use windows::Win32::System::Registry::*;
 
 use crate::machine::{sddl_of, Descriptor};
-use crate::{check, from_wide, wide};
+use crate::{check, from_code, from_wide, wide};
 
 /// Bigger or deeper than any app's own entry; refused instead of half read.
 const MAX_DEPTH: usize = 64;
@@ -67,13 +75,6 @@ pub(crate) fn open(
     open_at(root(hive), path, sam | view_flag(view))
 }
 
-fn split(path: &str) -> Result<(&str, &str), OpError> {
-    match path.rsplit_once('\\') {
-        Some((up, leaf)) if !up.is_empty() && !leaf.is_empty() => Ok((up, leaf)),
-        _ => Err(OpError::Refused("Not a key an app would own.".into())),
-    }
-}
-
 pub fn key_exists(hive: Hive, view: RegView, path: &str) -> Result<bool, OpError> {
     match open(hive, view, path, KEY_QUERY_VALUE) {
         Ok(_) => Ok(true),
@@ -96,9 +97,7 @@ fn read(k: &Key, name: &str, depth: usize, left: &mut usize) -> Result<KeySnapsh
     let (values, class) = values(k, left)?;
     // SymbolicLinkValue: this key only points to another one.
     if values.iter().any(|v| v.vtype == REG_LINK.0) {
-        return Err(OpError::Refused(
-            "This is a registry link, so it is left alone.".into(),
-        ));
+        return Err(a_link());
     }
     let mut keys = Vec::new();
     for n in subkeys(k)? {
@@ -112,6 +111,16 @@ fn read(k: &Key, name: &str, depth: usize, left: &mut usize) -> Result<KeySnapsh
         values,
         keys,
     })
+}
+
+fn a_link() -> OpError {
+    OpError::Refused("This is a registry link, so it is left alone.".into())
+}
+
+/// Whether a key, opened itself, only points to another one.
+fn is_link(k: &Key) -> Result<bool, OpError> {
+    let v = get(k, "SymbolicLinkValue")?;
+    Ok(v.is_some_and(|v| v.vtype == REG_LINK.0))
 }
 
 fn subkeys(k: &Key) -> Result<Vec<String>, OpError> {
@@ -233,14 +242,32 @@ pub fn remove_key(
     path: &str,
     saved: &KeySnapshot,
 ) -> Result<(), OpError> {
-    if !snapshot(hive, view, path)?.same_content(saved) {
+    // Never the top of a hive or `Software` itself.
+    if !path.contains('\\') {
+        return Err(OpError::Refused("Not a key an app would own.".into()));
+    }
+    let k = open(hive, view, path, KEY_READ | delete_right())?;
+    let leaf = path.rsplit('\\').next().unwrap_or(path);
+    if !read(&k, leaf, 0, &mut MAX_BYTES.clone())?.same_content(saved) {
         return Err(changed());
     }
-    let (up, leaf) = split(path)?;
-    let parent = open(hive, view, up, KEY_READ | KEY_WRITE | delete_right())?;
-    let w = wide(leaf);
-    // SAFETY: `w` is zero-terminated and outlives the call.
-    check(unsafe { RegDeleteTreeW(parent.0, PCWSTR(w.as_ptr())) })
+    delete(k)
+}
+
+/// Deletes a key and what is in it. A link in it goes, and not what it leads to.
+fn delete(k: Key) -> Result<(), OpError> {
+    if !is_link(&k)? {
+        for n in subkeys(&k)? {
+            delete(open_at(k.0, &n, KEY_READ | delete_right())?)?;
+        }
+    }
+    // SAFETY: a live key that was opened with the right to delete it.
+    let status = unsafe { NtDeleteKey(HANDLE(k.0 .0)) };
+    if status.is_ok() {
+        return Ok(());
+    }
+    // SAFETY: only turns one number into another.
+    Err(from_code(unsafe { RtlNtStatusToDosError(status) }))
 }
 
 fn delete_right() -> REG_SAM_FLAGS {
@@ -266,7 +293,12 @@ pub fn restore_key(
         Err(OpError::Missing) => {}
         Err(e) => return Err(e),
     }
-    write(root(hive), path, view_flag(view), saved)?;
+    let (k, new) = create(root(hive), path, view_flag(view), saved)?;
+    if !new && !fill {
+        // Something was quicker.
+        return Err(OpError::Exists);
+    }
+    fill_key(&k, view_flag(view), saved)?;
     if snapshot(hive, view, path)?.same_content(saved) {
         Ok(())
     } else {
@@ -274,38 +306,88 @@ pub fn restore_key(
     }
 }
 
-/// Creates `path` under `base` with the saved content; keeps what is there.
-fn write(base: HKEY, path: &str, view: REG_SAM_FLAGS, saved: &KeySnapshot) -> Result<(), OpError> {
-    let k = create(base, path, view, saved.class.as_deref())?;
-    fill_key(&k, view, saved)
-}
-
+/// Opens `path` under `base` to write to it, and makes it when it is missing. Returns
+/// whether it is new. What `like` holds is for the caller to fill in.
 fn create(
     base: HKEY,
     path: &str,
     view: REG_SAM_FLAGS,
-    class: Option<&str>,
-) -> Result<Key, OpError> {
-    let w = wide(path);
-    let class = class.map(wide);
+    like: &KeySnapshot,
+) -> Result<(Key, bool), OpError> {
+    let Some((up, leaf)) = path.rsplit_once('\\') else {
+        return create_in(base, path, view, like);
+    };
+    let w = wide(up);
+    let mut parent = HKEY::default();
+    // The way to it may lead through links of Windows' own, such as `CurrentControlSet`.
+    // SAFETY: `w` is zero-terminated and outlives the call.
+    let opened = check(unsafe {
+        RegOpenKeyExW(
+            base,
+            PCWSTR(w.as_ptr()),
+            None,
+            KEY_CREATE_SUB_KEY | view,
+            &mut parent,
+        )
+    });
+    let parent = match opened {
+        Ok(()) => Key(parent),
+        Err(OpError::Missing) => create(base, up, view, &KeySnapshot::default())?.0,
+        Err(e) => return Err(e),
+    };
+    create_in(parent.0, leaf, view, like)
+}
+
+/// Until a key has its content and its own permissions: whoever makes it, administrators and
+/// Windows, and nobody who may write to the key above it.
+const NOBODY_ELSE: &str = "D:P(A;CI;KA;;;OW)(A;CI;KA;;;SY)(A;CI;KA;;;BA)";
+
+/// The same for a key directly in `parent`. A link in its place isn't followed.
+fn create_in(
+    parent: HKEY,
+    name: &str,
+    view: REG_SAM_FLAGS,
+    like: &KeySnapshot,
+) -> Result<(Key, bool), OpError> {
+    let w = wide(name);
+    let class = like.class.as_deref().map(wide);
+    let private = match like.sddl {
+        Some(_) => Some(Descriptor::parse(NOBODY_ELSE)?),
+        None => None,
+    };
+    let security = private.as_ref().map(|d| SECURITY_ATTRIBUTES {
+        nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: d.as_ptr().0,
+        bInheritHandle: false.into(),
+    });
     let mut k = HKEY::default();
+    let mut how = REG_CREATE_KEY_DISPOSITION::default();
     // SAFETY: all strings are zero-terminated and outlive the call.
     check(unsafe {
         RegCreateKeyExW(
-            base,
+            parent,
             PCWSTR(w.as_ptr()),
             None,
             class
                 .as_ref()
                 .map_or(PCWSTR::null(), |c| PCWSTR(c.as_ptr())),
-            REG_OPTION_NON_VOLATILE,
+            REG_OPTION_NON_VOLATILE | REG_OPTION_OPEN_LINK,
             KEY_READ | KEY_WRITE | view,
-            None,
+            security.as_ref().map(std::ptr::from_ref),
             &mut k,
-            None,
+            Some(&mut how),
         )
     })?;
-    Ok(Key(k))
+    let k = Key(k);
+    if is_link(&k)? {
+        return Err(a_link());
+    }
+    Ok((k, how == REG_CREATED_NEW_KEY))
+}
+
+/// [`create`] for a key that is only a place for values.
+fn create_plain(base: HKEY, path: &str, view: REG_SAM_FLAGS) -> Result<Key, OpError> {
+    create(base, path, view, &KeySnapshot::default()).map(|(k, _)| k)
 }
 
 fn fill_key(k: &Key, view: REG_SAM_FLAGS, saved: &KeySnapshot) -> Result<(), OpError> {
@@ -315,7 +397,8 @@ fn fill_key(k: &Key, view: REG_SAM_FLAGS, saved: &KeySnapshot) -> Result<(), OpE
         }
     }
     for sub in &saved.keys {
-        write(k.0, &sub.name, view, sub)?;
+        let (below, _) = create_in(k.0, &sub.name, view, sub)?;
+        fill_key(&below, view, sub)?;
     }
     // Permissions last: they may take away our own right to write.
     if let Some(sddl) = &saved.sddl {
@@ -461,7 +544,7 @@ pub fn restore_value(
     key: &str,
     saved: &ValueSnapshot,
 ) -> Result<(), OpError> {
-    let k = create(root(hive), key, view_flag(view), None)?;
+    let k = create_plain(root(hive), key, view_flag(view))?;
     if get(&k, &saved.name)?.is_some() {
         return Err(OpError::Exists);
     }
@@ -500,7 +583,7 @@ pub(crate) fn complete_key(
 
 /// A plain text value, for the seals.
 pub(crate) fn write_text(path: &str, name: &str, value: &str) -> Result<(), OpError> {
-    let k = create(HKEY_LOCAL_MACHINE, path, view_flag(RegView::Native64), None)?;
+    let k = create_plain(HKEY_LOCAL_MACHINE, path, view_flag(RegView::Native64))?;
     let data = wide(value).iter().flat_map(|c| c.to_le_bytes()).collect();
     set(
         &k,
@@ -514,7 +597,7 @@ pub(crate) fn write_text(path: &str, name: &str, value: &str) -> Result<(), OpEr
 
 /// A plain number, for Residue's line in Installed apps.
 pub(crate) fn write_number(path: &str, name: &str, value: u32) -> Result<(), OpError> {
-    let k = create(HKEY_LOCAL_MACHINE, path, view_flag(RegView::Native64), None)?;
+    let k = create_plain(HKEY_LOCAL_MACHINE, path, view_flag(RegView::Native64))?;
     set(
         &k,
         &ValueSnapshot {
@@ -535,4 +618,159 @@ pub(crate) fn read_text(path: &str, name: &str) -> Result<String, OpError> {
         .map(|b| u16::from_le_bytes(*b))
         .collect();
     Ok(from_wide(&w))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const UP: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+    const HIVE: Hive = Hive::LocalMachine;
+    const VIEW: RegView = RegView::Native64;
+
+    /// Two keys of this test: one to work on, and one that must stay as it is.
+    struct Two(String, String);
+
+    impl Two {
+        fn new(name: &str) -> Option<Self> {
+            std::env::var_os("RESIDUE_PLANT_TESTS")?;
+            let at = |n: &str| format!(r"{UP}\ResidueTest-{name}-{n}-{}", std::process::id());
+            let two = Two(at("own"), at("other"));
+            for path in [&two.0, &two.1] {
+                restore_key(HIVE, VIEW, path, &some_key(), false).unwrap();
+            }
+            Some(two)
+        }
+
+        fn other_is_whole(&self) {
+            let now = snapshot(HIVE, VIEW, &self.1).unwrap();
+            assert!(now.same_content(&some_key()), "{now:#?}");
+        }
+    }
+
+    impl Drop for Two {
+        fn drop(&mut self) {
+            for path in [&self.0, &self.1] {
+                if let Ok(k) = open(HIVE, VIEW, path, KEY_READ | delete_right()) {
+                    let _ = delete(k);
+                }
+            }
+        }
+    }
+
+    fn some_key() -> KeySnapshot {
+        let mode = ValueSnapshot {
+            name: "Mode".into(),
+            vtype: REG_SZ.0,
+            data: vec![0x41, 0, 0, 0],
+        };
+        KeySnapshot {
+            values: vec![mode.clone()],
+            keys: vec![KeySnapshot {
+                name: "Part".into(),
+                values: vec![mode],
+                ..Default::default()
+            }],
+            ..Default::default()
+        }
+    }
+
+    /// Puts a link at `path` that leads to `to`, as another program could.
+    fn link(path: &str, to: &str) {
+        let w = wide(path);
+        let mut k = HKEY::default();
+        // SAFETY: a zero-terminated path and a live out pointer.
+        check(unsafe {
+            RegCreateKeyExW(
+                HKEY_LOCAL_MACHINE,
+                PCWSTR(w.as_ptr()),
+                None,
+                PCWSTR::null(),
+                REG_OPTION_CREATE_LINK | REG_OPTION_VOLATILE,
+                KEY_WRITE | KEY_CREATE_LINK | KEY_WOW64_64KEY,
+                None,
+                &mut k,
+                None,
+            )
+        })
+        .unwrap();
+        let k = Key(k);
+        let to = format!(r"\Registry\Machine\{to}");
+        let data: Vec<u8> = to.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        // SAFETY: a zero-terminated name, and the data with its own length.
+        check(unsafe {
+            RegSetValueExW(
+                k.0,
+                windows::core::w!("SymbolicLinkValue"),
+                None,
+                REG_LINK,
+                Some(&data),
+            )
+        })
+        .unwrap();
+        // The test itself has to work: the way through it leads there.
+        let there = format!(r"{path}\Part");
+        assert_eq!(key_exists(HIVE, VIEW, &there), Ok(true));
+    }
+
+    #[test]
+    fn a_key_that_turns_into_a_link_leads_nowhere() {
+        let Some(two) = Two::new("turn") else { return };
+        let saved = snapshot(HIVE, VIEW, &two.0).unwrap();
+        // After the last look, right before it goes.
+        let k = open(HIVE, VIEW, &two.0, KEY_READ | delete_right()).unwrap();
+        delete(open(HIVE, VIEW, &two.0, KEY_READ | delete_right()).unwrap()).unwrap();
+        link(&two.0, &two.1);
+        assert!(delete(k).is_err());
+        two.other_is_whole();
+        // It was one all along.
+        let refused = |r| assert!(matches!(r, Err(OpError::Refused(_))), "{r:?}");
+        refused(remove_key(HIVE, VIEW, &two.0, &saved));
+        refused(restore_key(HIVE, VIEW, &two.0, &saved, false));
+        refused(restore_key(HIVE, VIEW, &two.0, &saved, true));
+        // Or it became one after the look that found nothing there.
+        let made = create(
+            HKEY_LOCAL_MACHINE,
+            &two.0,
+            view_flag(VIEW),
+            &KeySnapshot::default(),
+        );
+        refused(made.map(|_| ()));
+        two.other_is_whole();
+    }
+
+    #[test]
+    fn a_link_in_a_key_goes_alone() {
+        let Some(two) = Two::new("inside") else {
+            return;
+        };
+        link(&format!(r"{}\Way", two.0), &two.1);
+        let k = open(HIVE, VIEW, &two.0, KEY_READ | delete_right()).unwrap();
+        delete(k).unwrap();
+        assert_eq!(key_exists(HIVE, VIEW, &two.0), Ok(false));
+        two.other_is_whole();
+    }
+
+    #[test]
+    fn nobody_else_may_change_a_key_until_it_is_whole() {
+        let Some(two) = Two::new("closed") else {
+            return;
+        };
+        let like = KeySnapshot {
+            sddl: Some(String::new()),
+            ..Default::default()
+        };
+        let path = format!(r"{}\New", two.0);
+        let (k, new) = create(HKEY_LOCAL_MACHINE, &path, view_flag(VIEW), &like).unwrap();
+        assert!(new);
+        let sddl = key_sddl(&k).unwrap();
+        let (_, list) = sddl.split_once("D:").unwrap();
+        assert!(list.starts_with("P"), "{sddl}");
+        for entry in list.split('(').skip(1) {
+            let who = entry.trim_end_matches(')').rsplit(';').next().unwrap();
+            assert!(["OW", "SY", "BA"].contains(&who), "{sddl}");
+        }
+        let again = create(HKEY_LOCAL_MACHINE, &path, view_flag(VIEW), &like).unwrap();
+        assert!(!again.1);
+    }
 }

@@ -326,7 +326,7 @@ impl Walk {
 pub fn facts(path: &str) -> Option<FolderFacts> {
     // A folder that can't be opened at all has no facts.
     let first = std::fs::read_dir(path).ok()?;
-    let cache = residue_core::caches::at(path, &|n| std::env::var(n).ok()).is_some();
+    let cache = residue_core::caches::at(path, &crate::places::variable).is_some();
     let walk = Walk {
         cache,
         limit: if cache {

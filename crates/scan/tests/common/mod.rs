@@ -60,6 +60,8 @@ pub struct Fake {
     pub extensions: Vec<ExtensionEntry>,
     /// The texts in a key, by its path as in `keys`.
     pub key_texts: HashMap<String, Vec<String>>,
+    /// The keys directly in a key without values.
+    pub only_keys: HashMap<String, Vec<String>>,
 }
 
 impl Fake {
@@ -145,6 +147,10 @@ impl SystemView for Fake {
     fn key_texts(&self, hive: Hive, key: &str) -> Option<Vec<String>> {
         let k = format!(r"{}\{key}", hive.short()).to_lowercase();
         self.key_texts.get(&k).cloned()
+    }
+    fn only_keys_in(&self, hive: Hive, key: &str) -> Option<Vec<String>> {
+        let k = format!(r"{}\{key}", hive.short()).to_lowercase();
+        self.only_keys.get(&k).cloned()
     }
     fn value_exists(&self, hive: Hive, key: &str, name: &str) -> Option<bool> {
         let is = |t: &Target| {

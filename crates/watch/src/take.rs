@@ -11,6 +11,10 @@ use crate::note::{Entry, Gap, Kind, Note, Stage, NOTE_VERSION};
 use crate::sign::{self, Sign};
 use crate::watcher::Now;
 
+/// An app's programs are in one or two folders. Every program that starts is compared
+/// with them, so there must not be thousands.
+const MOST_FOLDERS: usize = 50;
+
 pub struct Take {
     pub id: String,
     pub kind: Kind,
@@ -123,12 +127,13 @@ impl Take {
         out
     }
 
-    /// The outermost new folders that hold a program of the app which is still there.
+    /// The outermost new folders, where the app's programs will be.
     pub fn folders(&self, crew: &Crew) -> Vec<String> {
         let mine = |by: usize| crew.ours.contains(&by) || crew.shared.contains(&by);
         let made = self.ledger.paths().filter(|m| m.folder && mine(m.by));
         made.map(|m| m.path.clone())
             .filter(|p| !sign::in_temp(p) && p.split('\\').count() > 2)
+            .take(MOST_FOLDERS)
             .collect()
     }
 

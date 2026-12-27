@@ -429,6 +429,11 @@ pub trait SystemView {
     fn registered_apps(&self) -> Result<Read<RegisteredApp>, SourceError> {
         Ok(Read::default())
     }
+    /// The names of the keys directly in a key. `None` when it holds values as well, or can't
+    /// be read.
+    fn only_keys_in(&self, _hive: Hive, _key: &str) -> Option<Vec<String>> {
+        None
+    }
     /// Every text in a key and in the keys below it. `None` when not all of it can be
     /// read, or when there is too much for the settings of one app.
     fn key_texts(&self, _hive: Hive, _key: &str) -> Option<Vec<String>> {

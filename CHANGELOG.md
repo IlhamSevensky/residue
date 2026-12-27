@@ -300,3 +300,17 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
 - What starts a program of an installed app is protected, whatever the record of an
   uninstalled app says: any program of the person can write such a record.
 - A release comes with the license texts of everything in it (`third-party-licenses.txt`).
+- A registry key is moved, saved and restored through one open handle and never through a
+  link, however quickly another program changes it. Nobody but administrators can change a
+  restored key until it is whole.
+- The recording service keeps no more than fits: programs, things of one installation,
+  waiting reports and notes all have a limit (`docs/install-recording.md`). A renamed folder
+  with letters that change their length in lower case no longer ends it.
+- What a variable in a path stands for is asked from Windows. A path with a variable that
+  a program changed isn't judged.
+- A key for everyone that names files of Windows as well can only be viewed, and lists that
+  drivers and apps share are nobody's own.
+- Settings for everyone in a maker's key stay when another installed app of the maker keeps
+  something in it, whatever a recording says.
+- Crash reports go to Quarantine from the person's own folder only.
+- The `.reg` file next to a moved key leaves out names with a line break.

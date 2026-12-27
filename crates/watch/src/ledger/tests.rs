@@ -247,3 +247,49 @@ fn keys_keep_only_the_outermost() {
     assert_eq!(all, [r"SOFTWARE\Vendor"]);
     assert!(l.key_maker(&key(r"Software\vendor\App\Deep")).is_some());
 }
+
+/// Some letters take more or less room in small than in capital, such as `İ` and the sign
+/// for kelvin.
+#[test]
+fn a_renamed_folder_with_letters_that_change_their_length() {
+    for letter in ["\u{212a}", "\u{130}"] {
+        for many in 1..6 {
+            let old = format!(r"C:\{}", letter.repeat(many));
+            let l = run(vec![
+                started(10, 900, r"C:\Downloads\Setup.exe"),
+                file(10, &format!("{old}\\\u{130}\u{130}\\a.txt")),
+                renamed(10, Some(&old), r"C:\Orbit"),
+            ]);
+            let paths: Vec<_> = l.paths().map(|m| m.path.as_str()).collect();
+            assert!(
+                paths.contains(&"C:\\Orbit\\\u{130}\u{130}\\a.txt"),
+                "{paths:?}"
+            );
+        }
+    }
+}
+
+/// A program that starts others without end must not use up the memory, and asking whose
+/// work it is stays quick.
+#[test]
+fn more_programs_than_any_setup_starts() {
+    let setup_of = |n: u32| {
+        let mut all = vec![started(10, 900, r"C:\Downloads\Setup.exe")];
+        for pid in 1000..1000 + n {
+            all.push(started(pid, 10, r"C:\Downloads\part.exe"));
+            let key = key(&format!(
+                r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{pid}"
+            ));
+            all.push(ev(pid, Change::KeyReopened { key }));
+        }
+        run(all)
+    };
+    let l = setup_of(400);
+    assert!(!l.overflow);
+    let l = setup_of(30_000);
+    assert!(l.overflow);
+    assert!(l.procs.len() <= MAX_PROCS && l.reopened.len() <= MAX_REOPENED);
+    // What came later than that is nobody's.
+    assert_eq!(l.find(30_500), None);
+    assert!(l.crew(&setup(&l, 10)).ours.len() > MAX_PROCS / 2);
+}
