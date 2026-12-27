@@ -359,3 +359,47 @@ fn a_scan_lists_what_windows_keeps_about_programs_that_are_gone() {
         ]
     );
 }
+
+/// The key of the maker, or of something that many apps write to, holds more than what the
+/// removed app wrote.
+#[test]
+fn settings_for_everyone_stay_when_others_are_in_them() {
+    let own = format!(r"{PF}\Zephyrnote\zephyrnote.exe");
+    let answer_for = |made: &str, texts: &[&str], more: fn(&mut Pc)| {
+        let mut pc = Pc::new();
+        pc.installed("Zephyrnote", "Quillmark Labs", "zephyrnote.exe")
+            .key(made, texts);
+        pc.program(r"C:\Windows\System32\inkwell.dll");
+        pc.made.push(key(made));
+        more(&mut pc);
+        let [(_, all), _] = after(&mut pc, "Zephyrnote", "zephyrnote.exe");
+        let shown = format!(r"HKLM\{made}");
+        let f = all.iter().find(|f| f.target.display() == shown).cloned();
+        f.map(|f| f.protected.is_none() && f.view_only.is_none())
+    };
+    let maker = r"SOFTWARE\Quillmark Labs";
+    assert_eq!(answer_for(maker, &["Path", &own], |_| {}), Some(true));
+    // Another app of the maker is there. Its settings may be in it, and name nothing.
+    let sync = |pc: &mut Pc| {
+        pc.installed("Quillmark Sync", "Quillmark Labs", "qsync.exe");
+    };
+    assert_ne!(answer_for(maker, &["Path", &own], sync), Some(true));
+    // A list that parts of Windows are in as well.
+    let list = r"SOFTWARE\Inkwell\Drivers";
+    assert_eq!(answer_for(list, &["Zephyrnote", &own], |_| {}), Some(true));
+    let texts = [
+        "Zephyrnote",
+        &own,
+        "Standard",
+        r"C:\Windows\System32\inkwell.dll",
+    ];
+    assert_ne!(answer_for(list, &texts, |_| {}), Some(true));
+    // Names that Windows and drivers use themselves.
+    for shared in [r"SOFTWARE\ODBC\ODBCINST.INI", r"SOFTWARE\Khronos\Vulkan"] {
+        assert_ne!(
+            answer_for(shared, &["x", &own], |_| {}),
+            Some(true),
+            "{shared}"
+        );
+    }
+}

@@ -56,6 +56,8 @@ pub struct SharedPlaces {
     pub temp: String,
     /// The user's own folder: only names that begin with a dot.
     pub profile: String,
+    /// The user's folder that Windows writes crash reports to.
+    pub crash_reports: String,
 }
 
 impl SharedPlaces {
@@ -71,6 +73,22 @@ impl SharedPlaces {
         // Local, the other app, a folder in it, and the plugin.
         let shared = ["microsoft", "packages", "temp"];
         matches!(parts.as_slice(), [_, app, _, _, ..] if !shared.contains(app))
+    }
+
+    /// `zephyrnote.exe.4312.dmp`, as Windows names them: after the program and the number it
+    /// ran under. Only this user's, not those that another person has.
+    fn is_crash_report(&self, path: &str) -> bool {
+        let p = normalize(path);
+        let folder = normalize(&self.crash_reports);
+        let name = file_name(&p).strip_suffix(".dmp");
+        let parts = name.and_then(|n| n.rsplit_once('.'));
+        is_judgeable(path)
+            && !folder.is_empty()
+            && parent(&p).is_some_and(|d| d == folder)
+            && parts.is_some_and(|(program, number)| {
+                let digits = !number.is_empty() && number.chars().all(|c| c.is_ascii_digit());
+                digits && program.ends_with(".exe") && program.len() > 4
+            })
     }
 
     fn holds(&self, path: &str) -> bool {
@@ -119,7 +137,7 @@ impl AllowList {
         let is_later = protect::trace(target).is_some()
             || match target {
                 Target::RegKey { hive, key, .. } => is_settings(*hive, key),
-                Target::File { path } => is_crash_report(path),
+                Target::File { path } => self.shared.is_crash_report(path),
                 _ => false,
             };
         if matches!(self.reach, Reach::Scan)
@@ -210,7 +228,7 @@ impl AllowList {
                     no("Not a Start menu, desktop or Startup shortcut.")
                 }
             }
-            Target::File { path } if named && is_crash_report(path) => Ok(()),
+            Target::File { path } if named && self.shared.is_crash_report(path) => Ok(()),
             Target::File { .. } => no("Single files can only be viewed."),
             Target::RegKey { hive, key, .. } => {
                 if key_allowed(*hive, key) || (named && is_settings(*hive, key)) {
@@ -260,21 +278,6 @@ impl AllowList {
             }
         }
     }
-}
-
-/// `...\AppData\Local\CrashDumps\zephyrnote.exe.4312.dmp`, as Windows names them: after the
-/// program and the number it ran under.
-fn is_crash_report(path: &str) -> bool {
-    let p = normalize(path);
-    let folder = parent(&p).is_some_and(|d| d.ends_with(r"\appdata\local\crashdumps"));
-    let name = file_name(&p).strip_suffix(".dmp");
-    let parts = name.and_then(|n| n.rsplit_once('.'));
-    is_judgeable(path)
-        && folder
-        && parts.is_some_and(|(program, number)| {
-            let digits = !number.is_empty() && number.chars().all(|c| c.is_ascii_digit());
-            digits && program.ends_with(".exe") && program.len() > 4
-        })
 }
 
 /// An app's own settings: directly in HKCU\Software, or in its maker's key.

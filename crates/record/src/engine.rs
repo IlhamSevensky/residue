@@ -20,7 +20,7 @@ use residue_winops::life::Mark;
 use residue_winops::pipe::{Helper, Pipe};
 use residue_winops::rights;
 use residue_winops::setup::Program;
-use residue_winsys::trace::{Ask, Trace};
+use residue_winsys::trace::{queue, Ask, Trace};
 use residue_winsys::WindowsView;
 use serde::{Deserialize, Serialize};
 
@@ -100,7 +100,7 @@ fn listen(
             "Residue is recording already. Finish that recording first.".into(),
         ));
     };
-    let (tx, rx) = channel();
+    let (tx, rx) = queue();
     let trace = Trace::start(&name, user, Ask::default(), tx).map_err(io_error)?;
     let mut ledger = Ledger::new(&residue_winsys::processes());
     if !tell(FromRecorder::Ready) {

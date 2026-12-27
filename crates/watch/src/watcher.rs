@@ -38,6 +38,9 @@ const AFTER_RESTART: u64 = 10 * MINUTE;
 /// More at the same time than anyone installs.
 const MOST: usize = 8;
 const MOST_UNOPENED: usize = 60;
+/// Separate things in all installations that are followed, so that the service stays small
+/// whatever a program does. Each of them is a few hundred bytes.
+const MOST_THINGS: usize = 150_000;
 const UNOPENED_DAYS: u64 = 90;
 
 /// The time, in milliseconds.
@@ -69,6 +72,8 @@ pub struct Watcher {
     /// Who sits at which session.
     people: BTreeMap<u32, String>,
     lost: u32,
+    /// How many things are known in all of `takes`.
+    things: usize,
     counter: u64,
     now: Now,
     boot: Boot,
@@ -90,6 +95,7 @@ impl Watcher {
             running,
             people: BTreeMap::new(),
             lost: 0,
+            things: 0,
             counter: 0,
             now: Now::default(),
             boot,
@@ -192,10 +198,24 @@ impl Watcher {
             }
             _ => {}
         }
+        let adds = matches!(
+            e.change,
+            Change::Created { .. }
+                | Change::Renamed { .. }
+                | Change::KeyCreated { .. }
+                | Change::KeyEnd { .. }
+        );
         for t in &mut self.takes {
-            if t.accepts(&e) {
-                t.ledger.take(e.clone());
+            if !t.accepts(&e) {
+                continue;
             }
+            if adds && self.things >= MOST_THINGS {
+                t.ledger.overflow = true;
+                continue;
+            }
+            let before = t.ledger.count();
+            t.ledger.take(e.clone());
+            self.things = (self.things + t.ledger.count()).saturating_sub(before);
         }
         if let Change::Started { image, .. } = &e.change {
             self.started(&e, image, up, &by);
@@ -217,6 +237,8 @@ impl Watcher {
             let known = |t: &Take| {
                 t.kind == Kind::Setup
                     && (from_service
+                        // Quick to tell, for a setup that starts hundreds of parts.
+                        || t.descends(e.pid)
                         || t.ledger
                             .find(e.pid)
                             .is_some_and(|i| t.crew(&self.windows).ours.contains(&i)))
@@ -311,6 +333,7 @@ impl Watcher {
                 }
             }
         }
+        self.things = self.takes.iter().map(|t| t.ledger.count()).sum();
         out
     }
 

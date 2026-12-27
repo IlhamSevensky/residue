@@ -3,7 +3,6 @@
 use std::collections::HashMap;
 use std::mem::size_of;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-use std::sync::mpsc::Sender;
 use std::sync::Arc;
 
 use residue_core::trace::{Change, Event, KeyChange};
@@ -11,6 +10,7 @@ use windows::core::GUID;
 use windows::Win32::System::Diagnostics::Etw::*;
 
 use super::names::{since_1970, Names, Whose};
+use super::queue::Outbox;
 use super::{FILE, PROCESS, REGISTRY};
 
 /// One field of an event.
@@ -30,7 +30,7 @@ const MAX_NAMES: usize = 300_000;
 const UNKNOWN: &str = r"?\";
 
 pub(super) struct Decoder {
-    out: Sender<Event>,
+    pub(super) out: Outbox,
     pub(super) forget: Arc<AtomicBool>,
     names: Names,
     layouts: HashMap<(GUID, u16, u8), Option<Layout>>,
@@ -40,7 +40,7 @@ pub(super) struct Decoder {
 }
 
 impl Decoder {
-    pub(super) fn new(whose: Whose, out: Sender<Event>) -> Self {
+    pub(super) fn new(whose: Whose, out: Outbox) -> Self {
         Decoder {
             out,
             forget: Arc::default(),
@@ -90,7 +90,7 @@ impl Decoder {
             },
         };
         e.at = since_1970(h.TimeStamp);
-        let _ = self.out.send(e);
+        self.out.send(e);
     }
 
     fn fields(&mut self, r: &EVENT_RECORD) -> Option<Fields> {

@@ -118,7 +118,7 @@ impl SystemView for WindowsView {
     }
 
     fn env(&self, name: &str) -> Option<String> {
-        std::env::var(name).ok()
+        crate::places::variable(name)
     }
 
     fn env_vars(&self) -> Vec<(String, String)> {

@@ -13,12 +13,18 @@ pub fn reg_file(full_path: &str, key: &KeySnapshot) -> String {
     out
 }
 
+/// Such a name would go on as a line of its own, which could say anything. What has one is
+/// left out here; Residue itself puts it back all the same.
+fn fits_in_a_line(name: &str) -> bool {
+    !name.chars().any(char::is_control)
+}
+
 fn section(out: &mut String, path: &str, key: &KeySnapshot) {
     let _ = write!(out, "\r\n[{path}]\r\n");
-    for v in &key.values {
+    for v in key.values.iter().filter(|v| fits_in_a_line(&v.name)) {
         value(out, v);
     }
-    for k in &key.keys {
+    for k in key.keys.iter().filter(|k| fits_in_a_line(&k.name)) {
         section(out, &format!("{path}\\{}", k.name), k);
     }
 }
@@ -66,5 +72,26 @@ mod tests {
         assert!(t.contains("[HKEY_CURRENT_USER\\Software\\Tool]\r\n@=hex(1):41,00,00,00\r\n"));
         assert!(t.contains("\"a\\\\\\\"b\"=hex(0):\r\n"), "{t}");
         assert!(t.contains("[HKEY_CURRENT_USER\\Software\\Tool\\Sub]"));
+    }
+
+    #[test]
+    fn a_name_is_never_a_line_of_its_own() {
+        let odd = "x\"=\"\"\r\n[HKEY_CURRENT_USER\\Software\\Orbit]\r\n\"y";
+        let value = |name: &str| ValueSnapshot {
+            name: name.into(),
+            vtype: 1,
+            data: vec![],
+        };
+        let key = KeySnapshot {
+            values: vec![value(odd), value("Mode")],
+            keys: vec![KeySnapshot {
+                name: "a]\r\n[HKEY_CURRENT_USER".into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let t = reg_file(r"HKEY_CURRENT_USER\Software\Tool", &key);
+        assert_eq!(t.matches('[').count(), 1, "{t}");
+        assert!(t.contains("\"Mode\"="));
     }
 }

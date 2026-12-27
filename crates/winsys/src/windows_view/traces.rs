@@ -10,6 +10,8 @@ use winreg::enums::*;
 use winreg::types::FromRegValue;
 use winreg::RegKey;
 
+use crate::places::variable;
+
 use super::registry::{open, places, root, shown_path, text_value};
 
 const LAYERS: &str = r"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers";
@@ -19,10 +21,6 @@ const DEFAULTS: &str = r"Software\RegisteredApplications";
 
 /// More texts than this aren't the settings of one app.
 const MANY: usize = 5000;
-
-fn env(name: &str) -> Option<String> {
-    std::env::var(name).ok()
-}
 
 pub(super) fn named_files() -> Read<NamedFiles> {
     let mut out = Read::default();
@@ -77,7 +75,7 @@ fn event_sources(out: &mut Read<NamedFiles>) {
         let texts = lists.iter().map(|n| text_value(&k, n));
         let files: Vec<String> = texts
             .flat_map(|t| t.split(';').map(str::to_string).collect::<Vec<_>>())
-            .map(|f| expand_env(f.trim().trim_matches('"'), &env))
+            .map(|f| expand_env(f.trim().trim_matches('"'), &variable))
             .filter(|f| !f.is_empty())
             .collect();
         if !files.is_empty() {
@@ -190,7 +188,10 @@ fn collect(k: &RegKey, deep: u8, out: &mut Vec<String>) -> Option<()> {
         out.push(name);
         if matches!(value.vtype, REG_SZ | REG_EXPAND_SZ | REG_MULTI_SZ) {
             let text = String::from_reg_value(&value).unwrap_or_default();
-            out.extend(text.split(['\n', ';']).map(|t| expand_env(t.trim(), &env)));
+            out.extend(
+                text.split(['\n', ';'])
+                    .map(|t| expand_env(t.trim(), &variable)),
+            );
         }
         if out.len() > MANY {
             return None;

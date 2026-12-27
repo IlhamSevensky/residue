@@ -50,6 +50,9 @@ impl Ledger {
             }
         }
         let service = self.windows_installer();
+        // The programs that ours are, for a setup that starts itself again as administrator.
+        let small = |i: usize| self.procs[i].image.to_ascii_lowercase();
+        let mut images: BTreeSet<String> = ours.iter().map(|&i| small(i)).collect();
         loop {
             let n = ours.len();
             for (i, p) in self.procs.iter().enumerate() {
@@ -59,22 +62,21 @@ impl Ledger {
                 let started_by_us = p.parent.is_some_and(|q| ours.contains(&q))
                     && !trail.other_apps.iter().any(|a| is_within(&p.image, a));
                 // An app opened for the first time makes its own folders.
-                let just_installed = !p.image.is_empty()
+                let just_installed = !started_by_us
+                    && !p.image.is_empty()
                     && self
                         .maker_of(&p.image)
                         .is_some_and(|m| ours.contains(&m.by));
-                // A setup that starts itself again as administrator.
-                let same_program = !self.is_windows(p, trail)
-                    && ours
-                        .iter()
-                        .any(|&o| self.procs[o].image.eq_ignore_ascii_case(&p.image));
-                if started_by_us || just_installed || same_program {
+                let same_program = || images.contains(&small(i)) && !self.is_windows(p, trail);
+                if started_by_us || just_installed || same_program() {
                     ours.insert(i);
+                    images.insert(small(i));
                 }
             }
             // Whose work Windows Installer does: ours, unless someone else asked too.
             if !ours.is_empty() && !self.other_msi_client(&ours, &service) {
                 ours.extend(service.iter().copied());
+                images.extend(service.iter().map(|&i| small(i)));
             }
             if ours.len() == n {
                 break;

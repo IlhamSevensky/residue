@@ -29,7 +29,9 @@ pub(crate) use programs::programs_of;
 pub(crate) use record::is_settings;
 pub use record::{is_named_after, look_again, record_app};
 pub use sharing::only_begins_like;
-pub(crate) use sharing::{guests, only_recorded_here, shared_by_name, user_of, why_used, Guest};
+pub(crate) use sharing::{
+    guests, has_apps_name, only_recorded_here, shared_by_name, user_of, why_used, Guest,
+};
 pub(crate) use traces::{settings_behind, words as words_for_trace, Points, Traces};
 
 /// The apps Residue knows of, and what it could not read.

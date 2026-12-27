@@ -106,7 +106,10 @@ pub(crate) fn shared_by_name(s: &Scan, i: &RecordItem) -> Option<String> {
             }
             file_name(path)
         }
-        t @ Target::RegKey { key, .. } if is_settings_key(t) => file_name(key),
+        t @ Target::RegKey { key, .. } if is_settings_key(t) => match protect::shared_link(t) {
+            None => file_name(key),
+            why => return why,
+        },
         t => return protect::shared_link(t),
     };
     left_alone_by_name(name)
@@ -195,6 +198,19 @@ pub(crate) fn user_of(
     )
 }
 
+/// Whether a settings key is called what the app or one of its programs is, and not only what
+/// its maker is.
+pub(crate) fn has_apps_name(rec: &AppRecord, key_path: &str) -> bool {
+    let last = Name::of(file_name(key_path));
+    let base = last.base();
+    let maker = key(&clean_publisher(&rec.app.publisher));
+    let own = names_of(rec);
+    let own = own.iter().map(|n| Name::of(n));
+    let mut own =
+        own.filter(|n| n.key() != maker || n.key() == key(&clean_app_name(&rec.app.name)));
+    own.any(|n| n.key() == last.key() || base.as_ref().is_some_and(|b| b.key() == n.key()))
+}
+
 /// Whether only a recording tells that a folder or settings key is the app's: neither the
 /// app's name nor its maker's is in the path, at most that of a tool that came with it.
 /// The setup or the app can have been the first to make something that other tools use
@@ -224,7 +240,8 @@ pub(crate) fn only_recorded_here(s: &Scan, rec: &AppRecord, i: &RecordItem) -> b
                 .iter()
                 .filter(|r| is_within(path, r))
                 .max_by_key(|r| r.len());
-            top.map_or(path.as_str(), |r| &path[r.trim_end_matches('\\').len()..])
+            top.and_then(|r| path.get(r.trim_end_matches('\\').len()..))
+                .unwrap_or(path)
         }
         Target::RegKey { key, .. } if is_settings(key) => {
             key.split_once('\\').map_or(key.as_str(), |(_, k)| k)

@@ -298,6 +298,8 @@ pub(crate) enum Points {
     Own(String),
     /// That of this installed app.
     Other(String),
+    /// A file of Windows' own as well.
+    Windows,
     Nowhere,
 }
 
@@ -333,6 +335,7 @@ impl Traces {
             return Points::Nowhere;
         };
         let mut own = None;
+        let mut of_windows = false;
         for path in texts.iter().map(|t| t.trim().trim_matches('"')) {
             if let Some(app) = others.app_of(path) {
                 return Points::Other(app.to_string());
@@ -340,8 +343,15 @@ impl Traces {
             if own.is_none() && self.homes.iter().any(|h| is_within(path, h)) {
                 own = Some(path.to_string());
             }
+            // A list of drivers, for example, that Windows' own are in too.
+            of_windows |= s.in_windows_dir(path)
+                && s.view.path_state(path) != residue_core::system::PathState::Missing;
         }
-        own.map_or(Points::Nowhere, Points::Own)
+        match own {
+            Some(_) if of_windows => Points::Windows,
+            Some(path) => Points::Own(path),
+            None => Points::Nowhere,
+        }
     }
 
     /// Why what the record says of something doesn't hold any more. `None` when it does.

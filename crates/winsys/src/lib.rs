@@ -8,6 +8,8 @@ use residue_core::protect::ProtectedRoots;
 #[cfg(windows)]
 mod open_files;
 #[cfg(windows)]
+pub mod places;
+#[cfg(windows)]
 mod programs;
 #[cfg(windows)]
 pub mod service;

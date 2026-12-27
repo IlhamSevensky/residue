@@ -259,6 +259,9 @@ fn allow_list() -> AllowList {
                 .map(|l| format!(r"{l}\Temp"))
                 .unwrap_or_default(),
             profile: folder("USERPROFILE").unwrap_or_default(),
+            crash_reports: folder("LOCALAPPDATA")
+                .map(|l| format!(r"{l}\CrashDumps"))
+                .unwrap_or_default(),
         },
         protected,
         folder_parents: parents,

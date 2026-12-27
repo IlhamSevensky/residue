@@ -2973,6 +2973,10 @@ msgid "Made while {0} was installed or opened. Its name doesn't say whose it is,
 msgstr "Dibuat saat {0} diinstal atau dibuka. Namanya tidak menunjukkan pemiliknya, jadi aplikasi lain mungkin ikut memakainya. Simpan kalau Anda tidak yakin."
 
 #: scan/src/review.rs
+msgid "It names files of Windows too, so it can only be viewed."
+msgstr "Isinya juga menyebut file milik Windows, jadi hanya bisa dilihat."
+
+#: scan/src/review.rs
 msgid "Only its name says whose it is, so it can only be viewed."
 msgstr "Hanya namanya yang menunjukkan ini milik siapa, jadi hanya bisa dilihat."
 
@@ -3911,10 +3915,6 @@ msgid "The recorder can't listen. {0}"
 msgstr "Perekam tidak bisa memantau. {0}"
 
 #: winops/src/regops.rs
-msgid "Not a key an app would own."
-msgstr "Bukan kunci yang biasa dimiliki aplikasi."
-
-#: winops/src/regops.rs
 msgid "The key is too deep to save."
 msgstr "Kunci ini terlalu dalam untuk disimpan."
 
@@ -3937,6 +3937,10 @@ msgstr "Ada nilai di dalamnya yang tidak bisa disimpan persis."
 #: winops/src/regops.rs
 msgid "The key is too big to save."
 msgstr "Kunci ini terlalu besar untuk disimpan."
+
+#: winops/src/regops.rs
+msgid "Not a key an app would own."
+msgstr "Bukan kunci yang biasa dimiliki aplikasi."
 
 #: winops/src/regops.rs
 msgid "The restored key is not the same."

@@ -298,6 +298,7 @@ fn allow() -> AllowList {
             common_files: vec![r"C:\Program Files\Common Files".into()],
             temp: r"C:\Users\ann\AppData\Local\Temp".into(),
             profile: r"C:\Users\ann".into(),
+            crash_reports: r"C:\Users\ann\AppData\Local\CrashDumps".into(),
         },
         reach: Default::default(),
         protected: ProtectedRoots {
@@ -1155,6 +1156,10 @@ fn what_windows_keeps_about_an_app_goes_only_with_that_app() {
         key(r"SYSTEM\CurrentControlSet\Services\Zephyrnote"),
         dump("zephyrnote.exe.dmp"),
         dump("notes.4312.dmp"),
+        // Another person's.
+        Target::File {
+            path: r"C:\Users\bo\AppData\Local\CrashDumps\zephyrnote.exe.4312.dmp".into(),
+        },
         Target::File {
             path: r"C:\Users\ann\Documents\zephyrnote.exe.4312.dmp".into(),
         },

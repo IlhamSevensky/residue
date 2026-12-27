@@ -9,9 +9,9 @@ use residue_core::system::*;
 use residue_core::*;
 
 use crate::apps::{
-    any_installed, empty_menu_folders, empty_parents, guests, is_settings, list, only_begins_like,
-    only_recorded_here, programs_of, settings_behind, shared_by_name, user_of, why_used,
-    words_for_trace, Points, Traces,
+    any_installed, empty_menu_folders, empty_parents, guests, has_apps_name, is_settings, list,
+    only_begins_like, only_recorded_here, programs_of, settings_behind, shared_by_name, user_of,
+    why_used, words_for_trace, Points, Traces,
 };
 use crate::unclaimed::{alive, doubt, still_used, User};
 use crate::{Inventory, Scan, ScanConfig};
@@ -413,10 +413,12 @@ fn finding(
             ),
         );
     }
+    let mut in_apps_key = true;
     let settings = match &i.target {
         t @ Target::RegKey { hive, key, .. }
             if protect::trace(t) == Some(Trace::SettingsForAll) =>
         {
+            in_apps_key = has_apps_name(rec, key);
             Some((*hive, key.clone()))
         }
         t => settings_behind(s, t),
@@ -425,13 +427,17 @@ fn finding(
         traces.points(s, others, hive, &key)
     });
     let names_app = matches!(points, Points::Own(_));
-    let (used, similar, class, verdict) = match (points, user_of(s, others, rec, i)) {
+    let with_windows = points == Points::Windows;
+    let user = user_of(s, others, rec, i);
+    // Under the name of its maker or of something else, others can have added theirs.
+    let is_apps = in_apps_key || matches!(user, User::Nobody(_));
+    let (used, similar, class, verdict) = match (points, user) {
         (Points::Other(other), _) => {
             let why = format!("Points to the folder of {other}");
             (Some(why), None, class, verdict)
         }
         // What names the app's own folder is the app's, whatever has a name like it.
-        (Points::Own(path), _) => {
+        (Points::Own(path), _) if is_apps => {
             let why = format!("Names {path}, where {app} was");
             let e = Evidence::new(EvidenceKind::PointsToApp, why);
             (None, Some(e), class, verdict)
@@ -512,7 +518,10 @@ fn finding(
         && protect::trace(&f.target) == Some(Trace::SettingsForAll)
         && !names_app
     {
-        f.view_only = Some("Only its name says whose it is, so it can only be viewed.".into());
+        f.view_only = Some(match with_windows {
+            true => "It names files of Windows too, so it can only be viewed.".into(),
+            false => "Only its name says whose it is, so it can only be viewed.".into(),
+        });
     }
     Some(f.settle())
 }
