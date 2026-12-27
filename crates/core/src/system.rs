@@ -388,6 +388,10 @@ pub trait SystemView {
     }
     /// Product codes registered with Windows Installer, upper case with braces.
     fn msi_product_codes(&self) -> Result<Vec<String>, SourceError>;
+    /// The maker that a program names in its own file.
+    fn program_maker(&self, _path: &str) -> Option<String> {
+        None
+    }
     fn os_description(&self) -> String;
     fn is_elevated(&self) -> bool;
 }

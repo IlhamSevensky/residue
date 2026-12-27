@@ -63,6 +63,8 @@ pub(crate) struct Alive {
     downloads: Vec<(Name, String)>,
     /// Programs that were started before and are gone now: name and full path.
     ran: Vec<(String, String)>,
+    /// Programs that something here starts, by full path, and whose they are.
+    programs: Vec<(String, Holder)>,
 }
 
 /// Who a name or a folder in the inventory comes from.
@@ -107,6 +109,8 @@ impl Alive {
         }
     }
     fn file(&mut self, p: &str, by: &Holder) {
+        let full = normalize(p.trim().trim_matches('"'));
+        self.programs.push((full, by.clone()));
         if let Some(dir) = parent(p.trim().trim_matches('"')) {
             self.path(&dir, by);
         }
@@ -158,7 +162,10 @@ impl Alive {
             return Some(Claim::Short);
         }
         let me = Name::of(name);
-        let named = self.names.iter().filter(|(n, _)| holds(n, &me));
+        // What holds "Zephyrnote" holds "zephyrnote-updater".
+        let base = me.base().filter(|b| b.key().len() >= 4);
+        let held = |n: &Name| holds(n, &me) || base.as_ref().is_some_and(|b| holds(n, b));
+        let named = self.names.iter().filter(|(n, _)| held(n));
         for by in self
             .exact
             .get(&k)
@@ -238,7 +245,9 @@ impl Alive {
         let path = normalize(path);
         self.known_to_be(
             name,
-            &|a| is_within(a, &path) || is_within(&path, a),
+            // An app around this folder may use what is in it. Program Files, which
+            // variables name, is around all of them.
+            &|a, by| is_within(a, &path) || (matches!(by, Holder::App(_)) && is_within(&path, a)),
             &|_| true,
         )
     }
@@ -248,7 +257,7 @@ impl Alive {
     pub(super) fn named_next_to(&self, path: &str, name: &str) -> Option<Evidence> {
         let path = normalize(path);
         let up = parent(&path)?;
-        self.known_to_be(name, &|a| is_within(a, &path), &|a| {
+        self.known_to_be(name, &|a, _| is_within(a, &path), &|a| {
             parent(a).is_some_and(|p| p == up)
         })
     }
@@ -258,14 +267,14 @@ impl Alive {
     fn known_to_be(
         &self,
         name: &str,
-        near: &dyn Fn(&str) -> bool,
+        near: &dyn Fn(&str, &Holder) -> bool,
         place: &dyn Fn(&str) -> bool,
     ) -> Option<Evidence> {
         let (k, me) = (key(name), Name::of(name));
         if k.len() < 3
             || self.exact.contains_key(&k)
             || self.recorded.iter().any(|(n, _)| *n == k)
-            || self.paths.iter().any(|(a, _)| near(a))
+            || self.paths.iter().any(|(a, by)| near(a, by))
         {
             return None;
         }
@@ -645,6 +654,7 @@ pub(crate) fn alive(s: &Scan) -> Alive {
             a.path(&path, &by);
         }
     }
+    loose_makers(s, &mut a);
     let env_names: Vec<(String, String)> = s
         .view
         .env_vars()
@@ -668,6 +678,24 @@ pub(crate) fn alive(s: &Scan) -> Alive {
         }
     }
     a
+}
+
+/// The makers of programs that no installer brought, such as a portable app: the folder
+/// with a maker's name can hold what that program keeps.
+fn loose_makers(s: &Scan, a: &mut Alive) {
+    let loose: HashSet<String> = a
+        .programs
+        .iter()
+        .filter(|(p, by)| matches!(by, Holder::Thing(_)) && !s.in_windows_dir(p))
+        .filter(|(p, _)| a.app_of(p).is_none())
+        .map(|(p, _)| p.clone())
+        .collect();
+    for p in loose {
+        if let Some(maker) = s.view.program_maker(&p) {
+            let by = Holder::Thing(residue_core::paths::file_name(&p).to_string());
+            a.name(&clean_publisher(&maker), &by);
+        }
+    }
 }
 
 /// Apps that Scoop and Chocolatey installed. Neither lists all of them in Installed

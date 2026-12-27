@@ -49,6 +49,8 @@ pub struct Fake {
     pub refs: Option<Vec<String>>,
     /// Registry keys that exist, as `HKCU\\...`, lower case.
     pub keys: Vec<String>,
+    /// The maker that a program names in its file, by lower-case path.
+    pub makers: HashMap<String, String>,
     /// The installed apps list can't be read.
     pub no_list: bool,
 }
@@ -211,6 +213,9 @@ impl SystemView for Fake {
         self.msi
             .clone()
             .ok_or_else(|| SourceError::new("not readable"))
+    }
+    fn program_maker(&self, path: &str) -> Option<String> {
+        self.makers.get(&path.to_lowercase()).cloned()
     }
     fn os_description(&self) -> String {
         "Fake".into()

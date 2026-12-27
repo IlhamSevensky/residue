@@ -106,6 +106,18 @@ impl Name {
         }
     }
 
+    /// The name without a last word such as "updater", which says nothing about the app.
+    pub fn base(&self) -> Option<Name> {
+        let mut ends = self.ends.clone();
+        ends.retain(|e| *e < self.key.len());
+        let at = *ends.last()?;
+        GENERIC.contains(&&self.key[at..]).then(|| Name {
+            key: self.key[..at].to_string(),
+            ends,
+            plain: self.plain,
+        })
+    }
+
     /// Whether this is `short` with more after it that can name something else:
     /// "Orbit Networks" for "Orbit". "orbit-updater" still says no more than "Orbit".
     pub fn says_more_than(&self, short: &Name) -> bool {
@@ -332,6 +344,16 @@ mod tests {
         ] {
             let (long, short) = (Name::of(long), Name::of(short));
             assert_eq!(long.says_more_than(&short), more);
+        }
+        for (name, base) in [
+            ("zephyrnote-updater", Some("zephyrnote")),
+            ("ZephyrnoteUpdater", Some("zephyrnote")),
+            ("Zephyrnote", None),
+            ("Zephyrnote Reader", None),
+            ("updater", None),
+        ] {
+            let found = Name::of(name).base();
+            assert_eq!(found.as_ref().map(Name::key), base, "{name}");
         }
         assert!(Name::of("zephyrnote").is_plain());
         assert!(!Name::of("Zephyrnote").is_plain());

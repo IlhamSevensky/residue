@@ -3,6 +3,7 @@
 mod classes;
 mod com;
 mod folders;
+mod maker;
 mod packages;
 mod registry;
 mod shortcuts;
@@ -685,6 +686,9 @@ impl SystemView for WindowsView {
         Ok(out)
     }
 
+    fn program_maker(&self, path: &str) -> Option<String> {
+        maker::of_program(path)
+    }
     fn os_description(&self) -> String {
         let k = RegKey::predef(HKEY_LOCAL_MACHINE)
             .open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion");

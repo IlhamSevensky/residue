@@ -92,6 +92,7 @@ pub(crate) fn left_by<'a>(
         }
         out.push(f);
     }
+    let mut out = one_line_each(out);
     for (path, contents) in empty_menu_folders(&s, rec) {
         let mut f = Finding::new(
             Target::Folder { path },
@@ -132,6 +133,60 @@ pub(crate) fn left_by<'a>(
             .then(b.size_bytes.cmp(&a.size_bytes))
     });
     out
+}
+
+/// A folder or key that holds others of the list, such as the maker's with the app's in it,
+/// is what they are together: it stays when one of them stays, and it is only possible when
+/// one of them is. What goes with it has no line of its own.
+fn one_line_each(mut all: Vec<Finding>) -> Vec<Finding> {
+    let inside: Vec<Vec<usize>> = all
+        .iter()
+        .map(|f| {
+            let others = all.iter().enumerate();
+            others
+                .filter(|(_, o)| is_inside(&o.target, &f.target))
+                .map(|(n, _)| n)
+                .collect()
+        })
+        .collect();
+    let mut gone = vec![false; all.len()];
+    for (n, held) in inside.iter().enumerate() {
+        if held.is_empty() {
+            continue;
+        }
+        let why = held.iter().find_map(|o| all[*o].protected.clone());
+        let doubtful = held.iter().any(|o| all[*o].class == EvidenceClass::Weak);
+        let f = &mut all[n];
+        f.protected = f.protected.take().or(why);
+        if doubtful {
+            f.class = EvidenceClass::Weak;
+        }
+        *f = f.clone().settle();
+        if f.protected.is_none() && f.view_only.is_none() {
+            held.iter().for_each(|o| gone[*o] = true);
+        }
+    }
+    let mut gone = gone.into_iter();
+    all.retain(|_| !gone.next().unwrap_or(false));
+    all
+}
+
+/// Whether moving `outer` takes `inner` along.
+fn is_inside(inner: &Target, outer: &Target) -> bool {
+    let below =
+        |i: &str, o: &str| paths::normalize(i) != paths::normalize(o) && paths::is_within(i, o);
+    match (inner, outer) {
+        (Target::Folder { path: i }, Target::Folder { path: o }) => below(i, o),
+        (
+            Target::RegKey { hive, view, key: i },
+            Target::RegKey {
+                hive: h,
+                view: v,
+                key: o,
+            },
+        ) => hive == h && view == v && below(i, o),
+        _ => false,
+    }
 }
 
 /// [`leftovers`] as a report, for the check right before a removal.

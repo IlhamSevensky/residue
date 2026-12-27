@@ -6,7 +6,7 @@
 mod common;
 
 use common::*;
-use residue_core::app::{RecordOrigin, RecordState};
+use residue_core::app::{RecordItem, RecordOrigin, RecordState};
 use residue_core::history::OwnerHistory;
 use residue_core::system::*;
 use residue_core::*;
@@ -22,13 +22,20 @@ struct Pc {
     f: Fake,
     /// What must never be offered.
     traps: Vec<String>,
+    /// What a recording of the app's setup saw it make.
+    made: Vec<Target>,
 }
 
 impl Pc {
     fn new() -> Self {
+        let mut f = Fake::new();
+        // As on every PC, a variable names the folder that all programs are in.
+        f.env_list = vec![("ProgramFiles".into(), PF.into())];
+        f.files.insert(PF.to_lowercase(), PathState::Exists);
         Pc {
-            f: Fake::new(),
+            f,
             traps: Vec::new(),
+            made: Vec::new(),
         }
     }
 
@@ -143,6 +150,15 @@ fn after(pc: &mut Pc, app: &str, exe: &str) -> [Offered; 2] {
         .expect("listed");
     let mut record = apps::record_app(&pc.f, &config, me);
     assert!(matches!(record.origin, RecordOrigin::BeforeUninstall));
+    for target in &pc.made {
+        let why = "Created by the installer on 2026-12-20";
+        record.add(RecordItem {
+            target: target.clone(),
+            evidence: vec![Evidence::new(EvidenceKind::CreatedDuringInstall, why)],
+            used_by: vec![],
+            contents: None,
+        });
+    }
     // An earlier scan saw which app used which folder.
     let (_, history) = scan_with_history(&pc.f, &config);
     pc.uninstall(app, exe);
@@ -501,4 +517,62 @@ fn a_name_that_many_things_have() {
     let run = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run : Orbit";
     assert!(has(&scan, run), "{scan:#?}");
     assert!(!has(&scan, &format!(r"{ROAMING}\Orbit")));
+}
+
+/// The app is uninstalled, and a portable copy of it goes on using what it made. The
+/// recording of its setup knows whose all of that was, and not who uses it now.
+#[test]
+fn a_portable_copy_of_the_app_is_still_used() {
+    for recorded in [false, true] {
+        let mut pc = Pc::new();
+        let data = [
+            format!(r"{ROAMING}\Quillmark Labs"),
+            format!(r"{ROAMING}\Quillmark Labs\Zephyrnote"),
+            format!(r"{ROAMING}\Zephyrnote"),
+            format!(r"{LOCAL}\zephyrnote-updater"),
+        ];
+        pc.installed("Zephyrnote", "Quillmark Labs", "zephyrnote.exe")
+            .settings("Zephyrnote")
+            .settings(r"Quillmark Labs\Zephyrnote")
+            .trap(r"HKCU\Software\Zephyrnote")
+            .trap(r"HKCU\Software\Quillmark Labs")
+            .trap(r"HKCU\Software\Quillmark Labs\Zephyrnote");
+        for d in &data {
+            pc.folder(d).trap(d);
+        }
+        let copy = r"C:\Portable\Notes\zephyrnote.exe";
+        pc.program(copy).trap(r"C:\Portable\Notes");
+        pc.f.remembered = vec![copy.into()];
+        pc.f.makers
+            .insert(copy.to_lowercase(), "Quillmark Labs".into());
+        if recorded {
+            pc.made = vec![
+                Target::Folder {
+                    path: data[0].clone(),
+                },
+                Target::RegKey {
+                    hive: Hive::CurrentUser,
+                    view: RegView::Native64,
+                    key: r"Software\Quillmark Labs".into(),
+                },
+            ];
+        }
+        after(&mut pc, "Zephyrnote", "zephyrnote.exe");
+    }
+}
+
+/// A recorded setup made the maker's folder and the app's in it. One line says it, and
+/// moving that one takes both.
+#[test]
+fn a_folder_and_what_is_in_it_are_one_line() {
+    let mut pc = Pc::new();
+    let up = format!(r"{ROAMING}\Quillmark Labs");
+    let app = format!(r"{up}\Zephyrnote");
+    pc.installed("Zephyrnote", "Quillmark Labs", "zephyrnote.exe")
+        .folder(&up)
+        .folder(&app);
+    pc.made = vec![Target::Folder { path: up.clone() }];
+    let [(review, _), _] = after(&mut pc, "Zephyrnote", "zephyrnote.exe");
+    assert!(has(&review, &up), "{review:#?}");
+    assert!(!has(&review, &app));
 }
