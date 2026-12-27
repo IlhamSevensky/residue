@@ -20,14 +20,14 @@ public static class Pf {
 "@
 function Look($title) {
   $all = @(Get-ChildItem C:\Windows\Prefetch\*.pf -ErrorAction SilentlyContinue); "P $title`: $($all.Count) files"
-  foreach ($f in $all | Where-Object Name -match '^(VLC|KEEPASSXC|NOTEPAD\+\+|WIPAPP)') {
-    try { $n = [Pf]::Names([Pf]::Read($f.FullName)); "P $($f.Name) $($f.Length) bytes, $($n.Count) names; in the user's folders or ProgramData:"; $n | Where-Object { $_ -match '\\USERS\\|\\PROGRAMDATA\\' } | Select-Object -First 14 | ForEach-Object { "P    $_" } } catch { "P $($f.Name) $_" }
+  foreach ($f in $all | Where-Object Name -match '^(VLC|KEEPASS|NOTEPAD\+|WINMERGE|7ZFM)') {
+    try { $n = [Pf]::Names([Pf]::Read($f.FullName)); "P $($f.Name) $($f.Length) bytes, $($n.Count) names; in the user's folders or ProgramData:"; $n | Where-Object { $_ -match '\\USERS\\|\\PROGRAMDATA\\' } | Where-Object { $_ -notmatch 'MICROSOFT' } | Select-Object -First 10 | ForEach-Object { "P    $_" } } catch { "P $($f.Name) $_" }
   }
 }
 if ((Get-ItemProperty $k -ErrorAction SilentlyContinue).EnablePrefetcher -ne 3) { Set-ItemProperty $k EnablePrefetcher 3 -Type DWord; "P switched EnablePrefetcher on" }
 Set-Service SysMain -StartupType Automatic; Start-Service SysMain; "P SysMain now $((Get-Service SysMain).Status)"
 $began = Get-Date
-$apps = (Get-Content tests/cloud/apps.json -Raw | ConvertFrom-Json).apps | Where-Object id -in 'vlc', 'keepassxc', 'notepadpp'
+$apps = (Get-Content tests/cloud/apps.json -Raw | ConvertFrom-Json).apps | Where-Object id -in 'keepassxc', 'notepadpp', 'winmerge', '7zip'
 foreach ($a in $apps) {
   $ext = $a.args -eq 'msi' ? 'msi' : 'exe'; $f = "$env:RUNNER_TEMP\$($a.id).$ext"
   curl.exe -fsSL --retry 3 -o $f $a.url
