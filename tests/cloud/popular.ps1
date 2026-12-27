@@ -2,11 +2,14 @@
 # once, uninstall it with Residue, and compare what is really left with what Residue
 # shows. The main question is whether Residue ever claims something wrong.
 # See docs/cloud-tests.md. Never run this on a PC you care about.
-param([Parameter(Mandatory)][string]$App, [string]$Dist = 'dist', [string]$Out = 'cloud-out', [switch]$Automatic)
+param([Parameter(Mandatory)][string]$App, [string]$Dist = 'dist', [string]$Out = 'cloud-out',
+  # hand: with Record an installation. none: Residue only comes to uninstall it. service: only the
+  # service that records on its own. automatic: the service and by hand, compared with each other.
+  [ValidateSet('hand', 'none', 'service', 'automatic')][string]$Recording = 'hand')
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'This test installs and removes apps. It only runs on a GitHub runner.' }
 $here = $PSScriptRoot
-. "$here\lib.ps1"
+. "$here\lib.ps1"; . "$here\every.ps1"
 $Out = (New-Item -ItemType Directory -Force $Out).FullName
 $shots = (New-Item -ItemType Directory -Force "$Out\shots").FullName
 $tmp = (New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\cloud").FullName
@@ -14,7 +17,9 @@ $cli = (Resolve-Path "$Dist\residue-cli-staging.exe").Path
 $data = "$env:LOCALAPPDATA\Residue Staging"
 $a = (Get-Content "$here\popular.json" -Raw | ConvertFrom-Json).apps | Where-Object id -eq $App
 if (!$a) { throw "no app '$App' in popular.json" }
-$row = [ordered]@{ id = $a.id; name = $a.name; residue = "$(& $cli --version)"; version = ''; type = ''; recorded = $null; automatic = ''; asked = 0; result = 'not run'; left = @(); shown = @(); missed = @(); held = @(); wrong = @(); restored = $null; notes = @() }
+$Automatic = $Recording -in 'service', 'automatic'
+$plain = $Recording -in 'none', 'service' -or $a.record -eq $false   # installed without Record an installation
+$row = [ordered]@{ id = $a.id; name = $a.name; residue = "$(& $cli --version)"; version = ''; type = ''; recorded = $null; automatic = ''; asked = 0; result = 'not run'; recording = $Recording; left = @(); shown = @(); missed = @(); held = @(); wrong = @(); restored = $null; notes = @(); all_left = @(); all_missed = @() }
 
 function Mine($text) { $text -match $a.match }
 # Listed as something that is or may be a leftover, also when it can only be viewed.
@@ -150,6 +155,7 @@ try {
   $scan0 = Scan 'scan-0-before'
   $snap0 = Snap
   $classes0 = Class-Keys
+  $every0 = Read-Everything
 
   # ---- Install, recorded ----------------------------------------------------------
   $store = $setup.file -match '\.(msix|appx)(bundle)?$'
@@ -161,7 +167,7 @@ try {
     runas.exe /trustlevel:0x20000 "`"$($setup.file)`" $($setup.args)" | Out-Null
     for ($i = 0; $i -lt 90 -and !(Get-Entries | Where-Object { $_.DisplayName -match $a.main }); $i++) { Start-Sleep 2 }
     $row.notes += 'installed without a recording: its setup refuses administrator rights'
-  } elseif ($a.record -eq $false) {
+  } elseif ($plain) {
     if ($setup.file -match '\.msi$') { Run-Setup msiexec.exe "/i `"$($setup.file)`" $($setup.args)" } else {
       Run-Setup $setup.file $setup.args
       # Windows remembers a program that was double-clicked here, but not one started by
@@ -170,7 +176,7 @@ try {
       if (!(Test-Path $mui)) { New-Item $mui -Force | Out-Null }
       New-ItemProperty $mui "$($setup.file).FriendlyAppName" -Value $a.name -Force | Out-Null
     }
-    $row.notes += 'installed without a recording, as before Residue was there'
+    $row.notes += $Recording -eq 'service' ? 'installed like a person does; only the service saw it' : 'installed without a recording, as before Residue was there'
   } else {
     $code = Run-Residue "record `"$($setup.file)`" --args `"$($setup.args)`" --until-done" 'record' 900
     Check 'The installation was recorded' ($code -eq 0) (Get-Content "$Out\record-errors.txt" -Raw)
@@ -183,7 +189,7 @@ try {
   if (!$main) { $row.result = 'not installed'; throw "$($a.name) is not on the list after its setup" }
   if ($fresh.Count -gt 1) { $row.notes += "its setup added $($fresh.Count) lines: $(($fresh | ForEach-Object { $_.identity.name }) -join ', ')" }
   $rec = @(Get-ChildItem "$data\apps\*.json" -ErrorAction SilentlyContinue | ForEach-Object { Read-Report $_.FullName } | Where-Object { $_.app.id -eq $main.identity.id })[0]
-  if (!$store -and !$a.limited -and $a.record -ne $false) {
+  if (!$store -and !$a.limited -and !$plain) {
     Check 'The recording belongs to this app' ([bool]$rec) $($rec ? "$($rec.items.Count) items" : '')
     if ($rec) {
       $row.recorded = $rec.items.Count
@@ -202,6 +208,7 @@ try {
   } elseif ($a.run) { $row.notes += "its program was not at $($a.run -join ' or ')" }
   Close-App
   if ($Automatic) { Compare-Automatic }
+  $knows = $row.automatic -and $row.automatic -ne 'none'   # so Residue knows the setup file
 
   # ---- While it is installed, for someone who never used Residue before ----------------
   if (Test-Path $data) { Move-Item $data "$tmp\residue-data" }
@@ -255,7 +262,7 @@ try {
   $foreign = { param($report) @($report.findings | Where-Object { $_.protected -match '^(Used|May be used) by ' -and (Mine (Show-Target $_.target)) }) }
   $held = & $foreign $L
   $leaf = Split-Path $setup.file -Leaf
-  if ($a.record -eq $false) {
+  if ($plain -and !$knows) {
     $dumb = @($held | Where-Object { $_.protected -match 'by another app' })
     Check 'What is held back because of the setup file names that file' (!$dumb.Count) (($held | ForEach-Object { "$(Show-Target $_.target): $($_.protected)" }) -join '; ')
   } else {
@@ -276,14 +283,15 @@ try {
     $again = Test-Path "$Out\left-2.json"
     $L2 = $again ? (Read-Report "$Out\left-2.json") : $L
     $row.notes += "held back: $(($held | ForEach-Object { Show-Target $_.target }) -join '; '). After deleting the setup file $leaf`: $($again ? (& $foreign $L2).Count : 'not checked') held back"
-    if ($a.record -eq $false) { Check 'After deleting the setup file it holds nothing back' ($again -and !@(& $foreign $L2 | Where-Object { $_.protected -like "*$leaf*" }).Count) ((& $foreign $L2 | ForEach-Object { Show-Target $_.target }) -join '; ') }
+    if ($plain -and !$knows) { Check 'After deleting the setup file it holds nothing back' ($again -and !@(& $foreign $L2 | Where-Object { $_.protected -like "*$leaf*" }).Count) ((& $foreign $L2 | ForEach-Object { Show-Target $_.target }) -join '; ') }
     if ($again) { $review = "$Out\left-2.json"; $L = $L2 }
   }
   $offer = @(Offered $L)
+  Save-Offers $L.findings $every0 "$Out\offers.json"
   $row.shown = @($offer | ForEach-Object { "$($_.class): $(Show-Target $_.target)" })
   # What the machine's own copy of this app left is the app's too.
   $itsOwn = { param($f) $cameWith -and (Mine "$(Show-Target $f.target) $($f.app_guess)") }
-  $wrong = @($offer | Where-Object { ((Is-In $snap0 $_.target) -or (Was-Class $classes0 $_.target)) -and !(& $itsOwn $_) })
+  $wrong = @($offer | Where-Object { ((Is-In $snap0 $_.target) -or (Was-Class $classes0 $_.target) -or (Was-There $every0 $_.target)) -and !(& $itsOwn $_) })
   Check 'Nothing is shown that was there before the app' (!$wrong.Count) (($wrong | ForEach-Object { Show-Target $_.target }) -join '; ')
   $row.wrong += @($wrong | ForEach-Object { "was there before: $(Show-Target $_.target)" })
   # Something its setup installed as an app of its own, such as a runtime other apps use too.
@@ -310,6 +318,14 @@ try {
   }
   $row.missed = $missed
   Check 'Everything it left is shown' (!$missed.Count) ($missed -join '; ')
+
+  # The same question for every key and value, also those only Windows writes: for the
+  # comparison with and without a recording, not a check.
+  $new = [Every]::New((Read-Everything), $every0)
+  $about = @($new | Where-Object { $_ -notmatch 'Residue' -and ((Mine $_) -or ($_ -like 'HKEY*' -and $_ -like '* > *' -and (Mine (Says $_)))) })
+  $row.all_left = @([Every]::Outer([string[]]$about) | Sort-Object)
+  $at = @($offer | ForEach-Object { Places-Of $_.target })
+  $row.all_missed = @($row.all_left | Where-Object { $p = $_; !($at | Where-Object { $_ -eq $p -or $_.StartsWith("$p\", 'OrdinalIgnoreCase') -or $p.StartsWith("$_\", 'OrdinalIgnoreCase') -or $p.StartsWith("$_ > ", 'OrdinalIgnoreCase') }) })
 
   # ---- To Quarantine and back ------------------------------------------------------------------
   if ($offer.Count) {
@@ -340,7 +356,8 @@ try {
 
   # ---- A normal scan afterwards, and everything that is not this app ---------------------------
   $scan2 = Scan 'scan-2-after'
-  $bad = @(Shown $scan2 | Where-Object { (Show-Target $_.target) -notin $was -and ((Is-In $snap0 $_.target) -or (Was-Class $classes0 $_.target)) -and !(& $itsOwn $_) })
+  Save-Offers @(Shown $scan2 | Where-Object { (Show-Target $_.target) -notin $was }) $every0 "$Out\offers-later.json"
+  $bad = @(Shown $scan2 | Where-Object { (Show-Target $_.target) -notin $was -and ((Is-In $snap0 $_.target) -or (Was-Class $classes0 $_.target) -or (Was-There $every0 $_.target)) -and !(& $itsOwn $_) })
   Check 'A scan afterwards blames nothing that was there before' (!$bad.Count) (($bad | ForEach-Object { "$($_.class): $(Show-Target $_.target)" }) -join '; ')
   $row.wrong += @($bad | ForEach-Object { "a later scan offers: $(Show-Target $_.target)" })
   # ---- What its updater left, with its folder deleted by hand: each item must either go

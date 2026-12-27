@@ -13,10 +13,10 @@ on:
       part:
         description: 'What to test'
         type: choice
-        options: [all, remove, uninstall, record, popular, automatic, features]
+        options: [all, remove, uninstall, record, popular, unrecorded, service, automatic, features]
         default: all
       apps:
-        description: 'For popular and automatic: ids from tests/cloud/popular.json; for features: cases. With commas (empty: all)'
+        description: 'For popular, unrecorded, service and automatic: ids from tests/cloud/popular.json; for features: cases. With commas (empty: all)'
         required: false
       old_run:
         description: 'For features: CI run of an older build to compare the scans with'
@@ -31,7 +31,7 @@ permissions:
   contents: read
   actions: read
 
-concurrency: cloud-test-${{ (inputs.part == 'popular' || inputs.part == 'automatic' || inputs.part == 'features') && inputs.part || 'main' }}
+concurrency: cloud-test-${{ (contains(fromJSON('["popular", "unrecorded", "service", "automatic"]'), inputs.part) || inputs.part == 'features') && format('{0}-{1}', inputs.part, inputs.apps) || 'main' }}
 
 jobs:
   # Cheap Linux minutes, so a typing mistake never costs a Windows run.
@@ -58,12 +58,12 @@ jobs:
           WANTED: ${{ inputs.apps }}
         run: |
           jq -c --arg w "$WANTED" '[.apps[].id] | if $w == "" then . else map(select(. as $i | $w | split(",") | map(gsub(" "; "")) | index($i))) end' tests/cloud/popular.json | sed 's/^/apps=/' >> "$GITHUB_OUTPUT"
-          jq -c --arg w "$WANTED" '((.groups | keys) + ["finds", "steam", "packages", "caches", "inside", "setup", "limited", "interrupted", "shared", "updated", "language", "window", "open"]) | if $w == "" then . else map(select(. as $i | $w | split(",") | map(gsub(" "; "")) | index($i))) end' tests/cloud/names.json | sed 's/^/cases=/' >> "$GITHUB_OUTPUT"
+          jq -c --arg w "$WANTED" '((.groups | keys) + (.groups | keys | map(sub("^names"; "review"))) + ["finds", "steam", "packages", "caches", "inside", "setup", "limited", "interrupted", "shared", "updated", "language", "window", "open", "kinds", "recorder", "speed"]) | if $w == "" then . else map(select(. as $i | $w | split(",") | map(gsub(" "; "")) | index($i))) end' tests/cloud/names.json | sed 's/^/cases=/' >> "$GITHUB_OUTPUT"
 
   windows:
     name: Real apps (Windows)
     needs: scripts
-    if: inputs.part != 'popular' && inputs.part != 'automatic' && inputs.part != 'features'
+    if: ${{ !contains(fromJSON('["popular", "unrecorded", "service", "automatic"]'), inputs.part) && inputs.part != 'features' }}
     runs-on: windows-latest
     timeout-minutes: 32
     steps:
@@ -123,7 +123,7 @@ jobs:
   popular:
     name: ${{ matrix.app }}
     needs: scripts
-    if: inputs.part == 'popular' || inputs.part == 'automatic'
+    if: contains(fromJSON('["popular", "unrecorded", "service", "automatic"]'), inputs.part)
     runs-on: windows-latest
     timeout-minutes: 35
     strategy:
@@ -149,7 +149,7 @@ jobs:
         env:
           APP: ${{ matrix.app }}
           PART: ${{ inputs.part }}
-        run: ./tests/cloud/popular.ps1 -App $env:APP -Dist dist -Out cloud-out -Automatic:($env:PART -eq 'automatic')
+        run: ./tests/cloud/popular.ps1 -App $env:APP -Dist dist -Out cloud-out -Recording (@{ popular = 'hand'; unrecorded = 'none'; service = 'service'; automatic = 'automatic' }[$env:PART])
       # Reports and pictures only; the apps' own files never leave the machine.
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -196,7 +196,7 @@ jobs:
     needs: scripts
     if: inputs.part == 'features'
     runs-on: windows-latest
-    timeout-minutes: 48
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -211,7 +211,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CI_RUN: ${{ inputs.ci_run }}
           OLD_RUN: ${{ inputs.old_run }}
-          OLDER_RUN: ${{ matrix.case == 'updated' && inputs.older_run || '' }}
+          OLDER_RUN: ${{ (matrix.case == 'updated' || matrix.case == 'recorder') && inputs.older_run || '' }}
         run: |
           $run = $env:CI_RUN
           if (!$run) { $run = gh run list --workflow ci.yml --branch staging --status success --limit 1 --json databaseId --jq '.[0].databaseId' }
@@ -220,7 +220,7 @@ jobs:
           if ($env:OLDER_RUN) { gh run download $env:OLDER_RUN --name residue-staging-windows --dir dist-older }
       - name: Test
         shell: pwsh
-        timeout-minutes: 42
+        timeout-minutes: 68
         env:
           CASE: ${{ matrix.case }}
         run: ./tests/cloud/features.ps1 -Case $env:CASE -Dist dist -OldDist dist-old -Out cloud-out
