@@ -1,48 +1,43 @@
-name: Measure
-# Builds two versions and measures both on the same machine. Only for this branch.
+name: Size
+# The size of the app with different build settings. Only for this branch.
 on:
   push:
-    branches: [wip/performance]
+    branches: [wip/size]
 permissions:
   contents: read
 jobs:
   build:
     runs-on: windows-latest
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - { name: before, ref: da54dfcff8fe02b59e1702d23207ba26bd448c53 }
-          - { name: now, ref: '' }
+          - { name: usual, features: 'all', opt: '3' }
+          - { name: no-tray, features: 'few', opt: '3' }
+          - { name: no-tray-s, features: 'few', opt: 's' }
+          - { name: no-tray-2, features: 'few', opt: '2' }
+          - { name: own-s, features: 'few', opt: '3', own: 's' }
+    env:
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: ${{ matrix.opt }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ matrix.ref || github.sha }}
-          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.name }}
-      - run: cargo build --release --locked -p residue-cli -p residue-app
-      - if: matrix.name == 'now'
-        run: cargo build --release --locked -p residue-removal --example scan_times
-      - shell: pwsh
+          components: llvm-tools
+      - if: matrix.features == 'few'
+        shell: bash
         run: |
-          mkdir out | Out-Null
-          copy target/release/residue-app.exe, target/release/residue.exe out/
-          if (Test-Path target/release/examples/scan_times.exe) { copy target/release/examples/scan_times.exe out/ }
-          Get-ChildItem out | Select-Object Name, Length
+          sed -i 's/^slint = .*/slint = { version = "=1.19.1", default-features = false, features = ["std", "backend-winit", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2", "raw-window-handle-06", "unstable-winit-030"] }/' crates/app/Cargo.toml
+          grep '^slint' crates/app/Cargo.toml
+      - if: matrix.own
+        shell: bash
+        run: printf '\n[profile.release.package.residue-app]\nopt-level = "s"\n' >> Cargo.toml
+      - run: cargo build --release -p residue-app
+      - shell: bash
+        run: |
+          ls -l target/release/residue-app.exe
+          "$(rustc --print sysroot)/lib/rustlib/x86_64-pc-windows-msvc/bin/llvm-size.exe" -A target/release/residue-app.exe
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}
-          path: out
-  measure:
-    needs: build
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: exe
-      - shell: pwsh
-        run: ./perf/measure.ps1
+          path: target/release/residue-app.exe
