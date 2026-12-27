@@ -1,5 +1,5 @@
 # The service that records apps, over updates and at the end: switched on while an older
-# Residue without one is updated, kept when a build that has it is updated, also in the middle
+# Residue without one was updated, kept when a build that has it is updated, also in the middle
 # of an installation, and gone with everything it was given when Residue is removed.
 $oldSetup = (Resolve-Path "$OldDist\Residue-Staging-Setup.exe").Path          # a build without the service
 $withSetup = (Resolve-Path 'dist-older\Residue-Staging-Setup.exe').Path       # the first build with it
@@ -52,21 +52,29 @@ function Ours($list) { @($list | Where-Object { $_ -match "Residue|$sid|who may 
 $was = Given
 Note "Its account: $sid"
 
-# ---- An older Residue without the service is updated, and the box is ticked -------------------
+# ---- An older Residue without the service is updated, and it is switched on -------------------
 Note "The build before, installed: $(Quietly $oldSetup '--quiet')"
 Check 'The build before has no such service' (!(Recorder) -and (Test-Path $installed))
 Open-Video 'residue-automatic-recording'
 Say 'Update' 'An older Residue is installed. The new one can record apps on its own.' 500
 Start-Process $setupExe; Find-Window 'Residue Staging Setup'; Wait 1000; Shot '1-update'
-Check 'The update offers it, and the box is empty' ((Switch-It 'Record new apps automatically') -eq 'On'); Wait 800; Shot '2-ticked'
+# An update keeps the choice, and the build before had none to keep.
+Note "The update asks about recording apps: $(Has 'Record new apps')"
 Press-Fixed (@('Install again', 'Update') | Where-Object { (All $_).Count } | Select-Object -First 1)
 Await 'Open Residue Staging' 90 | Out-Null; Wait 800; Shot '3-updated'
-Check 'After the update the service runs, with the new programs' ((Recorder) -eq 'Running' -and (Get-FileHash $installed).Hash -eq (Get-FileHash $gui).Hash) (Recorder)
+Check 'After the update there is no service that nobody asked for' (!(Recorder) -and (Get-FileHash $installed).Hash -eq (Get-FileHash $gui).Hash) (Recorder)
+Say 'Switch it on' 'After an update the choice is in Settings.' 300
+Press-Fixed 'Open Residue Staging'; Start-Sleep 4; Find-Window 'Residue Staging' 40
+[W]::SetWindowPos($hwnd, [IntPtr]::Zero, -7, $CAP, $W0 + 14, $H0 - $CAP + 7, 0x0040) | Out-Null; Wait 1200
+Press-Fixed 'Settings'; Wait 1000; Switch-It 'Record new apps automatically' | Out-Null
+for ($i = 0; $i -lt 60 -and (Recorder) -ne 'Running'; $i++) { Wait 500 }
+Wait 1500; Shot '2-switched-on'
+Check 'Switched on in Settings, the service runs' ((Recorder) -eq 'Running') (Recorder)
 $s = Get-CimInstance Win32_Service -Filter "Name='$service'"
 Note "The service: $($s.PathName), as $($s.StartName), $($s.StartMode), $(sc.exe qprivs $service | Out-String | ForEach-Object { $_ -replace '\s+', ' ' }), $(sc.exe qsidtype $service | Out-String | ForEach-Object { $_ -replace '\s+', ' ' })"
 $on = Given
 Note "What it was given: $((Ours (Differences $on $was)) -join ' || ')"
-Press-Fixed 'Close'
+Get-Process | Where-Object Path -eq $installed | Stop-Process -Force; Wait 500
 
 # ---- An app installed like a person does, and the record in the window -------------------------
 Say 'Install an app' 'Nothing is pressed in Residue. The service notices the setup by itself.' 500
@@ -89,7 +97,7 @@ $rec = @(Records | Where-Object { $_.app.name -match 'WinMerge' })[0]
 Check 'There is a record of it, made automatically' ($rec -and @($rec.installs).automatic -contains $true) "$(@($rec.items).Count) items"
 
 # ---- Updated again while the service runs, and in the middle of an installation -------------------
-$pid0 = $s = (Get-CimInstance Win32_Service -Filter "Name='$service'").ProcessId
+$pid0 = (Get-CimInstance Win32_Service -Filter "Name='$service'").ProcessId
 $said = Quietly $setupExe '--quiet'
 $pid1 = (Get-CimInstance Win32_Service -Filter "Name='$service'").ProcessId
 Check 'A quiet installation over it keeps the service on' ($said -match 'code 0' -and (Recorder) -eq 'Running' -and $pid1 -ne $pid0) "$said; $(Recorder)"
