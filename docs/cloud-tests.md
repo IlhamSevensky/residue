@@ -21,6 +21,8 @@ is compiled. Add `-f ci_run=<id>` to test the build of another CI run, and
 
 `-f part=automatic` does what popular does, with an installed Residue whose service records
 new apps on its own. The recording by hand runs next to it, and the two records are compared.
+`-f part=service` leaves that recording by hand out, so the service alone has seen the apps, and
+`-f part=unrecorded` runs without any recording. The three side by side show what a recording is worth.
 
 Each part takes about 5 minutes on a Windows machine. That is free for a public
 repository, but run it when it answers a question, not on every change.
@@ -110,6 +112,11 @@ the maintainer adds one.
 | `updated` | The builds of `old_run` and `older_run` move items to Quarantine, one is ended by force, and this build is installed over them, on video. All of it has to come back the same |
 | `open` | Setup and Installed apps have to close a Residue that is open. Nothing reads its window meanwhile |
 | `window` | Starts and closes the app many times next to the older build and compares the pictures |
+| `review-…` | Many real apps side by side. Residue uninstalls every second one and moves everything it offers; for each item the test knows which app made it. The apps that stay have to start, and everything has to come back the same |
+| `kinds` | A made-up app with every kind of item Residue can find, and GIMP. Ends Residue by force in the middle of moving and restoring them, and an ordinary account signs out in between |
+| `recorder` | The service: an update from a build without it, its rights, a real setup with an update of Residue in the middle, switching it off, and removal. Nothing of it may be left |
+| `speed` | Time and memory of a scan next to the older build, and what the service uses |
+| `together` | Folders that an app makes when it is first opened and that other programs use too. None may be more than possible |
 | `language` | Setup and the app in Indonesian, on video. No English text may show. Then dark, small and without the graphics card. Look at the pictures yourself for text that is cut off |
 
 ## Results

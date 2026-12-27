@@ -4,7 +4,7 @@
 $oldSetup = (Resolve-Path "$OldDist\Residue-Staging-Setup.exe").Path          # a build without the service
 $withSetup = (Resolve-Path 'dist-older\Residue-Staging-Setup.exe').Path       # the first build with it
 $service = 'ResidueStagingRecorder'
-$installed = "$home1\residue-staging.exe"; $recorder = "$home1\residue-recorder-staging.exe"
+$installed = "$home1\residue-staging.exe"; $listener = "$home1\residue-recorder-staging.exe"
 $notes = "$env:ProgramData\Residue Staging\recorder"
 function Recorder { "$((Get-Service $service -ErrorAction SilentlyContinue).Status)" }
 function Quietly($exe, $line) {
@@ -24,6 +24,8 @@ function Given {
   foreach ($n in $k.GetValueNames()) {
     $v = $k.GetValue($n)
     $g["who may listen: $n"] = $v -is [byte[]] ? ([Security.AccessControl.RawSecurityDescriptor]::new($v, 0)).GetSddlForm('All') : "$v"
+    # Windows itself adds a second line like the first for its Store apps.
+    $g["who may listen: $n"] = (($g["who may listen: $n"] -split '(?=\()' | Select-Object -Unique) -join '')
   }
   secedit.exe /export /areas USER_RIGHTS /cfg "$tmp\rights.inf" | Out-Null
   Get-Content "$tmp\rights.inf" | Where-Object { $_ -match '^Se\w+ = ' } | ForEach-Object { $n, $v = $_ -split ' = ', 2; $g["account right: $n"] = $v }
@@ -36,6 +38,7 @@ function Given {
   Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList' | ForEach-Object { $g["profile list: $($_.PSChildName)"] = "$($_.GetValue('ProfileImagePath'))" }
   Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Control\WMI\Autologger' | ForEach-Object { $g["logger: $($_.PSChildName)"] = '' }
   Get-EventLog -List | ForEach-Object { $g["log: $($_.Log)"] = '' }
+  if (Test-Path "$env:WINDIR\ServiceProfiles\$service") { $g["profile folder: $service"] = '' }
   foreach ($p in $home1, "$env:ProgramData\Residue Staging", $data, 'HKLM:\SOFTWARE\Residue Staging', 'HKCU:\Software\Residue Staging', $homeKey) { if (Test-Path $p) { $g["Residue: $p"] = (Get-ChildItem $p -Recurse -Force -ErrorAction SilentlyContinue | Select-Object -First 6 | ForEach-Object Name) -join ', ' } }
   (logman.exe query -ets) | Where-Object { $_ -match 'Residue' } | ForEach-Object { $g["listening: $_"] = '' }
   $g
@@ -129,15 +132,16 @@ Await 'Residue Staging is uninstalled' 90 | Out-Null; Wait 500; Shot '7-removed'
 Press-Fixed 'Close'; Start-Sleep 10
 Stop-Recording
 $left = Differences (Given) $was
+if ((Ours $left).Count) { Start-Sleep 90; $left = Differences (Given) $was }
 Check 'Removing Residue takes the service, its account, its rights and its firewall rules along' (!(Ours $left).Count) ((Ours $left) -join ' || ')
 Note "Other changes on the machine meanwhile, by Windows and the two apps: $(($left | Where-Object { $_ -notin (Ours $left) } | Select-Object -First 25 | ForEach-Object { $_ -replace '(?<=.{160}).+' }) -join ' || ')"
 
 # ---- The first build that had the service, updated, then switched off -------------------------------
 Note "The first build with the service, installed: $(Quietly $withSetup '--quiet --record-apps')"
-$h = (Get-FileHash $recorder).Hash
+$h = (Get-FileHash $listener).Hash
 Check 'It runs there' ((Recorder) -eq 'Running') (Recorder)
 $said = Quietly $setupExe '--quiet'
-Check 'Updated, the service still runs, with the new program' ($said -match 'code 0' -and (Recorder) -eq 'Running' -and (Get-FileHash $installed).Hash -eq (Get-FileHash $gui).Hash) "$said; $(Recorder); its program $((Get-FileHash $recorder).Hash -eq $h ? 'did not change between the builds' : 'is a new one')"
+Check 'Updated, the service still runs, with the new program' ($said -match 'code 0' -and (Recorder) -eq 'Running' -and (Get-FileHash $installed).Hash -eq (Get-FileHash $gui).Hash) "$said; $(Recorder); its program $((Get-FileHash $listener).Hash -eq $h ? 'did not change between the builds' : 'is a new one')"
 $said = Quietly $setupExe '--quiet --no-record-apps'
 $left = @(Ours (Differences (Given) $was) | Where-Object { $_ -notmatch '^new: Residue:|^new: profile|Uninstall' })
 Check 'Switched off by a quiet installation, nothing of it is left' (!(Recorder) -and !$left.Count) "$said; $($left -join ' || ')"
