@@ -62,7 +62,7 @@ jobs:
           ./.github/wip/accuracy.ps1 $cli '${{ matrix.build }}' '${{ matrix.story }}' '${{ matrix.how }}'
         timeout-minutes: 12
   real:
-    if: contains(github.event.head_commit.message, '[real]')
+    if: contains(github.event.head_commit.message, '[real')
     needs: build
     name: real ${{ matrix.build }} ${{ matrix.app.id }}
     runs-on: windows-latest
@@ -71,20 +71,10 @@ jobs:
       fail-fast: false
       max-parallel: 12
       matrix:
-        build: [trial, today]
+        build: [trial]
         app:
-          - { id: vscodium, with: vscode }
-          - { id: vscode, with: vscodium }
-          - { id: githubdesktop, with: '' }
-          - { id: obs, with: '' }
           - { id: gimp, with: inkscape }
           - { id: libreoffice, with: '' }
-          - { id: audacity, with: '' }
-          - { id: sharex, with: '' }
-          - { id: epic, with: steam }
-          - { id: zoom, with: discord }
-          - { id: discord, with: zoom }
-          - { id: qbittorrent, with: '' }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

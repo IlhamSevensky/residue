@@ -102,7 +102,8 @@ pub(super) fn extensions() -> Vec<ExtensionEntry> {
             for (n, v) in k.enum_values().flatten() {
                 match n.to_lowercase().as_str() {
                     "" => types.extend(String::from_reg_value(&v).ok().filter(|t| !t.is_empty())),
-                    "content type" | "perceivedtype" => {}
+                    // `Content Type` too: Windows knows kinds of files that an app only
+                    // made its own for a while.
                     _ => more = true,
                 }
             }
