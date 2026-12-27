@@ -33,7 +33,7 @@ has branches, format versions, changelog and releases.
 
 ```sh
 cargo fmt --all --check
-cargo test -p residue-core -p residue-scan -p residue-quarantine -p residue-removal -p residue-record -p residue-text --locked
+cargo test -p residue-core -p residue-scan -p residue-quarantine -p residue-removal -p residue-record -p residue-watch -p residue-text --locked
 ```
 
 Those crates run anywhere. For the rest:
