@@ -23,7 +23,7 @@ $pub = (New-Item -ItemType Directory -Force "$env:PUBLIC\cloud").FullName
 icacls $pub /grant 'tester:(OI)(CI)M' | Out-Null
 Copy-Item $cli "$pub\residue.exe"
 function As-Tester($line, $name, $seconds = 180) {
-  $p = Start-Process "$pub\residue.exe" $line -Credential $cred -LoadUserProfile -WorkingDirectory $pub -PassThru -RedirectStandardOutput "$pub\$name.txt" -RedirectStandardError "$pub\$name-errors.txt"
+  $p = Start-Process "$pub\residue.exe" $line -Credential $cred -LoadUserProfile -UseNewEnvironment -WorkingDirectory $pub -PassThru -RedirectStandardOutput "$pub\$name.txt" -RedirectStandardError "$pub\$name-errors.txt"
   $null = $p.Handle
   $ended = $p.WaitForExit($seconds * 1000)
   if (!$ended) { taskkill.exe /t /f /pid $p.Id | Out-Null }
@@ -59,7 +59,7 @@ function Take-Window($exe) {
   $script:win = $AE::FromHandle($hwnd)
 }
 $copy = "$pub\Residue-Staging-Portable.exe"; Copy-Item $gui $copy
-Start-Process $copy -Credential $cred -LoadUserProfile -WorkingDirectory $pub
+Start-Process $copy -Credential $cred -LoadUserProfile -UseNewEnvironment -WorkingDirectory $pub
 Take-Window $copy; Shot '1-limited'
 Check 'Without the rights it says Limited mode and offers to ask' ((All 'Limited mode').Count -and (All 'Run as administrator').Count)
 Press-Scan; Shot '2-limited-results'
