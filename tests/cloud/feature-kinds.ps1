@@ -7,8 +7,14 @@ $tmp = "$env:RUNNER_TEMP\cloud"   # stories.ps1 has a folder of its own
 $base = @(Shown (Scan 'scan-0-before') | ForEach-Object { Show-Target $_.target })
 Around-Personal
 Part 'Zephyrnote' 'Setup'; Part 'Zephyrnote' 'First'; Part 'Zephyrnote' 'Later'
-$gimp = Installs 'GIMP.GIMP.3'
-if ($gimp) { Get-ChildItem "$env:ProgramFiles\GIMP*\bin\gimp-3*.exe", "$env:LOCALAPPDATA\Programs\GIMP*\bin\gimp-3*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 | ForEach-Object { Use $_.FullName 25 | Out-Null } }
+# Recorded, so its file extensions are known to be its own work.
+winget download --id GIMP.GIMP.3 -e --source winget -d "$tmp\gimp" --disable-interactivity --accept-source-agreements | Out-Null
+$setupOf = @(Get-ChildItem "$tmp\gimp" -Filter *.exe)[0].FullName
+if ($setupOf) {
+  $p = Start-Process $cli "record `"$setupOf`" --args `"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /ALLUSERS`" --until-done" -PassThru -NoNewWindow -RedirectStandardOutput "$Out\record.txt"; $null = $p.Handle
+  if (!$p.WaitForExit(600000)) { taskkill.exe /t /f /pid $p.Id | Out-Null }
+  Get-ChildItem "$env:ProgramFiles\GIMP*\bin\gimp-3*.exe", "$env:LOCALAPPDATA\Programs\GIMP*\bin\gimp-3*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 | ForEach-Object { Use $_.FullName 25 | Out-Null }
+}
 $apps = @(& $cli apps --json | ConvertFrom-Json -Depth 20)
 $quiet = @((Get-Process).Id)
 foreach ($set in @(@('Zephyrnote', '^Zephyrnote$', 40, 30), @('GIMP', '^GIMP', 25, 20))) {
@@ -54,14 +60,19 @@ function As-Person($step) {
   Copy-Item "$pub\$step*.txt", "$pub\*.json" $Out -ErrorAction SilentlyContinue
   for ($i = 0; $i -lt 60 -and (Test-Path "Registry::HKEY_USERS\$sid"); $i++) { Start-Sleep 1 }
   Get-Content "$pub\$step.txt", "$pub\$step-errors.txt" | Where-Object { $_ } | ForEach-Object { Write-Host "  person: $_" }
-  $script:out = !(Test-Path "Registry::HKEY_USERS\$sid")
+  $script:signedOut = !(Test-Path "Registry::HKEY_USERS\$sid")
   (Get-Content "$pub\$step.txt" -Raw)
 }
+# Residue leaves a person's things alone while someone else is at the desktop, as it should.
+# So nobody is, for as long as this takes.
+$logon = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+Set-ItemProperty $logon AutoRestartShell 0 -Type DWord; Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep 2
 As-Person 'plant' | Out-Null
 $said = As-Person 'remove'
 $moved = $said -match 'MOVED (\d+) of (\d+)' ? "$($Matches[1]) of $($Matches[2])" : 'nothing'
 Check 'In an ordinary account the leftovers of its own app go to Quarantine' ($Matches -and $Matches[1] -eq $Matches[2] -and [int]$Matches[1] -gt 6) "$moved. $(($said -split "`n" | Where-Object { $_ -match '^(Skipped|KIND)' }) -join '; ')"
-Check 'That person is signed out: Windows has put the settings away' $out
+Check 'That person is signed out: Windows has put the settings away' $signedOut
 $said = As-Person 'restore'
 Check 'Signed in again, all of it comes back the same' ($said -match 'SAME (\d+) of (\d+)' -and $Matches[1] -eq $Matches[2] -and [int]$Matches[1] -gt 6) (($said -split "`n" | Where-Object { $_ -match '^(SAME|DIFFERENT|Not )' }) -join '; ')
 Remove-LocalUser tester -ErrorAction SilentlyContinue
+Set-ItemProperty $logon AutoRestartShell 1 -Type DWord; Start-Process explorer.exe
