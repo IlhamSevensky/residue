@@ -15,6 +15,18 @@ const MENUS: [&str; 6] = [
     "Folder",
 ];
 
+/// Whether a file type's icon or name comes out of a file of Windows, given as text such as
+/// `%SystemRoot%\system32\shell32.dll,-40`. Then the type is Windows' own, and an app only
+/// added an entry to it.
+fn is_from_windows(place: &str) -> bool {
+    let p = place.trim_start_matches(['@', '"']).to_lowercase();
+    let file = p.split(',').next().unwrap_or_default().trim_end();
+    let bare = !file.contains('\\') && file.ends_with(".dll");
+    bare || ["%systemroot%", "%windir%", r"c:\windows\"]
+        .iter()
+        .any(|w| file.starts_with(w))
+}
+
 /// The programs that components, file types and menu entries of one Classes key start,
 /// with the key's place below it. Those that start none are left out.
 pub(super) fn classes_in(classes: &RegKey, flag: u32) -> Vec<(String, Vec<String>)> {
@@ -61,6 +73,11 @@ pub(super) fn classes_in(classes: &RegKey, flag: u32) -> Vec<(String, Vec<String
         if name.starts_with('.') || residue_core::protect::CLASSES_NEVER.contains(&lower.as_str()) {
             continue;
         }
+        let icon = open(classes, &format!(r"{name}\DefaultIcon")).map(|k| text_value(&k, ""));
+        let title = open(classes, &name).map(|k| text_value(&k, "FriendlyTypeName"));
+        if [icon, title].iter().flatten().any(|t| is_from_windows(t)) {
+            continue;
+        }
         let all = open(classes, &format!(r"{name}\shell")).map_or(Vec::new(), |s| verbs(&s));
         if !all.is_empty() {
             out.push((name, all));
@@ -92,4 +109,30 @@ pub(super) fn classes_in(classes: &RegKey, flag: u32) -> Vec<(String, Vec<String
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_from_windows;
+
+    #[test]
+    fn a_type_with_a_picture_of_windows_is_windows_own() {
+        for t in [
+            r"%SystemRoot%\system32\shell32.dll,-40",
+            r"@%SystemRoot%\System32\shell32.dll,-10157",
+            r"C:\Windows\System32\imageres.dll,-5",
+            "shell32.dll,8",
+        ] {
+            assert!(is_from_windows(t), "{t}");
+        }
+        for t in [
+            "",
+            "%1",
+            r"C:\Program Files\Harbor\Harbor.exe,0",
+            r#""C:\Program Files\Harbor\types.dll",3"#,
+            r"D:\Windows tools\Harbor.dll,1",
+        ] {
+            assert!(!is_from_windows(t), "{t}");
+        }
+    }
 }

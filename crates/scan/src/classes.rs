@@ -117,9 +117,10 @@ pub(crate) fn detect(s: &mut Scan) {
             )],
             words(e.hive, &e.key, app),
         );
+        let why = protect::shared_link(&f.target);
         let had = |h: &Finding| residue_core::app::same_target(&h.target, &f.target);
         if !s.findings.iter().any(had) {
-            s.add_with(f, None);
+            s.add_with(f, why);
         }
     }
 }

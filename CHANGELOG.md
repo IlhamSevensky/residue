@@ -214,6 +214,10 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
 - The Review button moves to a bar under the list once it has scrolled out of view,
   and a total under 1 MB is shown in KB.
 
+### Fixed
+- Windows' own kinds of things, such as `HKLM\SOFTWARE\Classes\DVD`, are no longer offered
+  as an app's file type when that app was the only one with an entry in it (found with VLC).
+
 ### Performance
 - A scan takes about half the time: scheduled tasks, shortcuts and Store packages are read
   side by side, large folders are read by several workers, and files aren't opened for what

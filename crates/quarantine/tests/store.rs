@@ -964,6 +964,7 @@ fn only_listed_places_are_allowed() {
         "Directory",
         r"Directory\shell",
         "mailto",
+        "DVD",
         r"CLSID\{0}",
     ] {
         assert!(
