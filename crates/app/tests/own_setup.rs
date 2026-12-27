@@ -311,6 +311,7 @@ fn installs_updates_goes_back_and_leaves_nothing() {
     going_back(&f, &usual);
     updating(&f, &usual);
     closing_an_open_one(&f, &usual);
+    with_the_recorder(&f, &usual);
     keeping_and_removing(&f, &usual);
     a_portable_one(&f);
     another_drive(&f, &temp, &usual);
