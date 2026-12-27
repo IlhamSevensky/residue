@@ -82,10 +82,10 @@ Say 'The app' 'The same language as in setup.' 500
 Screen '10-home'; Wait 1200
 Press (T 'Scan') -pick { param($a) $a | Sort-Object { $_.Current.BoundingRectangle.X } | Select-Object -Last 1 }
 Await (T 'Export report') 180 | Out-Null; Screen '11-results'; Wait 1500
-foreach ($b in 1..6) { $s = @(All (T 'Show')); if (!$s.Count) { break }; Click-At (Into-View { @(All (T 'Show'))[0] }) }
+foreach ($b in 1..2) { Click-At (Into-View { @(All (T 'Show'))[0] } 'a closed group') }
 To-Top; Screens '12-all-groups'
-Click-At (Into-View { @(All (T 'Show details'))[0] }); Screen '13-items'
-Click-At (Into-View { @(All (T 'View details'))[0] }); Screen '14-details'; Wait 1200
+Press-Near 'VSCodium' (T 'Show details'); Screen '13-items'
+Click-At (Into-View { @(All (T 'View details'))[0] } 'the details of a folder'); Screen '14-details'; Wait 1200
 if ((All (T 'Select for removal')).Count) { Press-Fixed (T 'Select for removal') }
 $review = { @(Names | Where-Object { $_ -match ('^' + (T 'Review {0}' '\d+ .+') + '$') })[-1] }
 if (!(& $review)) { Shot 'no-review'; throw "no button to review; there is: $((Names) -join ' | ')" }
@@ -101,7 +101,7 @@ if ($held) { New-Item -ItemType Directory -Force $held.target.path | Out-Null }
 Press (T 'Restore all'); Wait 1500
 for ($i = 0; $i -lt 60 -and !(All (T 'Save a copy…')).Count -and $held; $i++) { Wait 250 }
 Screen '19-refused'; Wait 1500
-if ($held) { Remove-Item $held.target.path -Recurse -Force; if ((All (T 'Close')).Count) { Press-Fixed (T 'Close') }; Press (T 'Restore all'); Wait 2500 }
+if ($held) { Remove-Item $held.target.path -Recurse -Force; Close-Dialog (T 'Close'); Press (T 'Restore all'); Wait 2500 }
 Screen '20-restored'
 Check 'Everything that was moved is back' (!@(Quarantined | Where-Object state -in 'moved', 'restoring', 'moving').Count)
 Press-Fixed (T 'Apps'); Wait 1800; Screen '21-apps'; Wait 800
@@ -121,7 +121,7 @@ Click-At $rec; Screen '26-record-start'
 if ((All (T 'Cancel')).Count) { Press-Fixed (T 'Cancel') }
 Press-Fixed (T 'About'); Wait 600; Screen '27-about'; Wheel -20; Screen '27-about-end'; Wheel 20
 Press-Fixed (T "What's new"); Wait 600; Screen '28-news'; Wait 1200; Wheel -30; Screen '28-news-end'
-[System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Wait 600; if ((All (T 'Close')).Count) { try { Press-Fixed (T 'Close') } catch {} }
+[System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Wait 600; Close-Dialog (T 'Close')
 
 # ---- Small, dark, and without the graphics card --------------------------------------------------------
 function Open-Installed {
@@ -137,9 +137,9 @@ function Walk($tag, $lang) {
   Screen "$tag-home"
   Press (& $t 'Scan') -pick { param($a) $a | Sort-Object { $_.Current.BoundingRectangle.X } | Select-Object -Last 1 }
   Await (& $t 'Export report') 180 | Out-Null; Screen "$tag-results"
-  Click-At (Into-View { @(All (& $t 'View details') + @(All (& $t 'Show details')))[0] }); Screen "$tag-details"
+  Press-Near 'VSCodium' (& $t 'Show details'); Click-At (Into-View { @(All (& $t 'View details'))[0] } 'the details'); Screen "$tag-details"
   [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Wait 500
-  if ((All (& $t 'Cancel')).Count) { Press-Fixed (& $t 'Cancel') } elseif ((All (& $t 'Close')).Count) { try { Press-Fixed (& $t 'Close') } catch {} }
+  if ((All (& $t 'Cancel')).Count) { Press-Fixed (& $t 'Cancel') } else { Close-Dialog (& $t 'Close') }
   foreach ($s in 'Apps', 'Record', 'Quarantine', 'About') { Press-Fixed (& $t $s); Wait 900; Screen "$tag-$($s.ToLower())" }
 }
 Say 'Dark' 'Windows is set to dark.' 300

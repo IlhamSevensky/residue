@@ -320,6 +320,11 @@ function Press($name, $hold = 60, $pick = { param($a) $a[0] }) {
 }
 # For dialogs, the side bar and the strip at the bottom, which never scroll.
 function Press-Fixed($name) { Click-At (Await $name)[0] }
+# A dialog's own Close button, not the X in the title bar, which has the same name.
+function Close-Dialog($name = 'Close') {
+  $e = @(All $name | Where-Object { $_.Current.BoundingRectangle.Top -gt $CAP + 45 } | Sort-Object { $_.Current.BoundingRectangle.Top })[-1]
+  if ($e) { Click-At $e }
+}
 # The button called $button in the row or card that shows the text $near, at most
 # $below px under it, and next to the label $pill when several cards share a name.
 function Press-Near($near, $button, $below = 100, $pill = $null) {

@@ -63,25 +63,28 @@ if ($mine.Count) {
   Await 'Save a copy…' 60 | Out-Null; Wait 800; Shot '2-refused'; Wait 2500
   Note "Residue says: $((Names | Where-Object { $_ -match 'restore|overwrite|exists|copy' }) -join ' | ')"
   Check 'The new folder is untouched by the refused restore' ((Get-Print @{ kind = 'folder'; path = $roam }) -ceq $new)
+  # Windows' own window to choose a folder. Without a folder, what it starts with is taken.
+  function Save-Copy($to, $shot) {
+    Press-Fixed 'Save a copy…'
+    $dlg = $null
+    $c = New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition $AE::ClassNameProperty, '#32770'), (New-Object System.Windows.Automation.PropertyCondition $AE::ProcessIdProperty, $app.Id)
+    for ($i = 0; $i -lt 60 -and !$dlg; $i++) { Wait 250; $dlg = $AE::RootElement.FindFirst($TS::Descendants, $c) }
+    if (!$dlg) { Shot 'no-folder-window'; throw 'the window to choose a folder did not open' }
+    [W]::SetWindowPos([IntPtr]$dlg.Current.NativeWindowHandle, [IntPtr]::new(-1), 20, 240, 0, 0, 0x0041) | Out-Null
+    Wait 800; Shot "$shot-choose"
+    Note "The window to choose a folder is called: $($dlg.Current.Name)"
+    $edit = $dlg.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition $AE::AutomationIdProperty, '1152'), (New-Object System.Windows.Automation.PropertyCondition $AE::ClassNameProperty, 'Edit')))
+    if ($to) { Click-At $edit; [System.Windows.Forms.SendKeys]::SendWait('^a'); [System.Windows.Forms.SendKeys]::SendWait($to) }
+    Wait 900; Shot "$shot-chosen"
+    $ok = $dlg.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition $AE::AutomationIdProperty, '1'), (New-Object System.Windows.Automation.PropertyCondition $AE::ClassNameProperty, 'Button')))
+    Click-At $ok
+    for ($i = 0; $i -lt 120 -and !(Names | Where-Object { $_ -match 'copied to|Couldn.t save' }); $i++) { Wait 250 }
+    Wait ($to ? 1000 : 4000); Shot "$shot-saved"
+    Note "Residue says: $((Names | Where-Object { $_ -match 'cop' }) -join ' | ')"
+  }
   $to = "$env:USERPROFILE\Documents\Old mail"; New-Item -ItemType Directory -Force $to | Out-Null
   Say 'Save a copy' 'The old files go to a folder of your choice, next to what is there now.' 400
-  Press-Fixed 'Save a copy…'
-  $dlg = $null
-  $c = New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition $AE::ClassNameProperty, '#32770'), (New-Object System.Windows.Automation.PropertyCondition $AE::ProcessIdProperty, $app.Id)
-  for ($i = 0; $i -lt 60 -and !$dlg; $i++) { Wait 250; $dlg = $AE::RootElement.FindFirst($TS::Descendants, $c) }
-  if (!$dlg) { Shot 'no-folder-window'; throw 'the window to choose a folder did not open' }
-  [W]::SetWindowPos([IntPtr]$dlg.Current.NativeWindowHandle, [IntPtr]::new(-1), 20, 240, 0, 0, 0x0041) | Out-Null
-  Wait 800; Shot '3-choose-folder'
-  Note "The window to choose a folder is called: $($dlg.Current.Name)"
-  $edit = $dlg.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition $AE::AutomationIdProperty, '1152'), (New-Object System.Windows.Automation.PropertyCondition $AE::ClassNameProperty, 'Edit')))
-  Click-At $edit
-  [System.Windows.Forms.SendKeys]::SendWait('^a'); [System.Windows.Forms.SendKeys]::SendWait($to)
-  Wait 900; Shot '3-folder-chosen'
-  $ok = $dlg.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.AndCondition (New-Object System.Windows.Automation.PropertyCondition $AE::AutomationIdProperty, '1'), (New-Object System.Windows.Automation.PropertyCondition $AE::ClassNameProperty, 'Button')))
-  Click-At $ok
-  for ($i = 0; $i -lt 120 -and !(Names | Where-Object { $_ -match 'copied to|Couldn.t save' }); $i++) { Wait 250 }
-  Wait 1000; Shot '4-saved'
-  Note "Residue says: $((Names | Where-Object { $_ -match 'cop' }) -join ' | ')"
+  Save-Copy $to '3'
   # Every old file is in the copy with the same contents, by the paths inside the folder.
   $lines = { param($p) @($p -split "`n" | Where-Object { $_ -match '^F ' } | ForEach-Object { ($_ -replace '^F (.*) (\d+) \d+ .* ([0-9A-F]{64})$', '$1 $2 $3') } | Sort-Object) }
   $want = @($mine | ForEach-Object { & $lines $prints[$_.id] } | Sort-Object)
@@ -91,9 +94,16 @@ if ($mine.Count) {
   Check 'The made-up mail is in the copy' ([bool](Get-ChildItem $to -Recurse -File -Filter Inbox | Where-Object { (Get-Content $_.FullName -Raw) -match 'made-up mail' }))
   Check 'The new folder of Betterbird is still untouched' ((Get-Print @{ kind = 'folder'; path = $roam }) -ceq $new)
   Check 'The old files are still in Quarantine too' (@(Quarantined | Where-Object state -eq 'moved').Count -ge 1) "$(@(Quarantined | Group-Object state | ForEach-Object { "$($_.Count) $($_.Name)" }) -join ', ')"
+  # Once more, in the folder that the window starts with.
+  Close-Dialog
+  $had = @(Get-ChildItem "$env:USERPROFILE", $data -Directory -Recurse -Force -Filter 'Residue 2*' -ErrorAction SilentlyContinue | ForEach-Object FullName)
+  Press-Fixed 'Quarantine'; Press 'Restore all'; Await 'Save a copy…' 60 | Out-Null
+  Save-Copy $null '4'
+  $second = @(Get-ChildItem "$env:USERPROFILE" -Directory -Recurse -Force -Filter 'Residue 2*' -ErrorAction SilentlyContinue | ForEach-Object FullName | Where-Object { $_ -notin $had })[0]
+  Note "Without choosing a folder the copy goes to: $second"
   # Out of the way, the restore works after all.
   Rename-Item $roam 'Thunderbird new'; if (Test-Path $local) { Rename-Item $local 'Thunderbird new' }
-  if (All 'Close') { Press-Fixed 'Close' }
+  Close-Dialog
   Say 'Restore again' 'With the new folder renamed, everything goes back where it was.' 400
   Press-Fixed 'Quarantine'; Press 'Restore all'
   for ($i = 0; $i -lt 160 -and @(Quarantined | Where-Object state -in 'moved', 'restoring').Count; $i++) { Wait 250 }
@@ -102,6 +112,16 @@ if ($mine.Count) {
   Check 'With the new folder out of the way, all of it comes back the same' (!$diff.Count) (List $diff)
   Say 'Done' 'The old mail is back.' 1500
   Stop-Recording; Stop-Process -Id $app.Id -Force
+  if ($second) {
+    # Residue is removed now. What the person saved has to stay.
+    $copy = "$env:USERPROFILE\Downloads\Residue-Staging-Portable.exe"
+    New-Item -ItemType Directory -Force (Split-Path $copy) | Out-Null; Copy-Item $gui $copy; Copy-Item $data "$tmp\data" -Recurse
+    Start-App $copy; Press-Fixed 'About'; Press-Fixed 'Remove…'; Await 'Remove' | Out-Null; Shot '6-remove'
+    Press-Fixed 'Remove'; Await 'Residue Staging is removed' 60 | Out-Null; Shot '7-removed'; Press-Fixed 'Close'; Start-Sleep 5
+    Check 'A copy that the person saved is still there after Residue is removed' (Test-Path $second) $second
+    Check 'and so is the one in Documents' ([bool](Get-ChildItem $to -Recurse -File -Filter Inbox))
+    New-Item -ItemType Directory -Force $data | Out-Null; Copy-Item "$tmp\data\history.json" $data -ErrorAction SilentlyContinue
+  }
   Remove-Item "$env:APPDATA\Thunderbird new", "$env:LOCALAPPDATA\Thunderbird new" -Recurse -Force -ErrorAction SilentlyContinue
 }
 # Both gone: nobody holds the folder any more.

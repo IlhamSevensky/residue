@@ -52,7 +52,7 @@ $had = @(Get-ChildItem "$data\quarantine", "$env:ProgramData\Residue Staging\qua
 $p = Start-Process $old "remove `"$Out\scan-3-old.json`" $($ids -join ' ')" -PassThru -NoNewWindow -RedirectStandardOutput "$tmp\cut.txt"; $null = $p.Handle
 while (!$p.HasExited -and @(Get-ChildItem "$data\quarantine", "$env:ProgramData\Residue Staging\quarantine" -Filter manifest.json -Recurse -Depth 1 -ErrorAction SilentlyContinue).Count -le $had) { }
 $some = @($a3 | Where-Object { $_.target.kind -eq 'reg_key' }); $some = $some[[int]($some.Count / 3)].target
-while (!$p.HasExited -and $null -ne (Get-Print $some)) { }
+while (!$p.HasExited) { try { if ($null -eq (Get-Print $some)) { break } } catch { break } }
 $cut = !$p.HasExited; if ($cut) { $p.Kill() }; $p.WaitForExit()
 Note "The same build, ended by force $($cut ? 'in the middle' : 'too late') of $($a3.Count) items. Quarantine: $(& $states)"
 $away = @($target.Keys | Where-Object { $null -eq (Get-Print $target[$_]) })
