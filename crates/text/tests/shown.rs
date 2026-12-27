@@ -58,6 +58,18 @@ fn sentences_of_other_crates_are_translated() {
             "Dilindungi: Dipakai Zephyr, dari pembuat yang sama.",
         ),
         (
+            "Firewall rule for Zephyr. It has no use unless you install the app again.",
+            "Aturan firewall untuk Zephyr. Tidak berguna, kecuali aplikasinya diinstal lagi.",
+        ),
+        (
+            r"Names C:\Program Files\Zephyr, where Zephyr was",
+            r"Menyebut C:\Program Files\Zephyr, tempat Zephyr dulu berada",
+        ),
+        (
+            "Protected: Points to the folder of Zephyr Reader.",
+            "Dilindungi: Menunjuk ke folder Zephyr Reader.",
+        ),
+        (
             "Used by zephyr.exe, which is running",
             "Dipakai zephyr.exe, yang sedang berjalan",
         ),

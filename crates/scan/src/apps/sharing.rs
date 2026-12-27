@@ -104,11 +104,18 @@ pub(crate) fn shared_by_name(s: &Scan, i: &RecordItem) -> Option<String> {
             }
             file_name(path)
         }
-        Target::RegKey { key, .. } if is_settings(key) => file_name(key),
+        t @ Target::RegKey { key, .. } if is_settings_key(t) => file_name(key),
         t => return protect::shared_link(t),
     };
     left_alone_by_name(name)
         .or_else(|| is_system_dir(name).then(|| "Windows or other apps may use it".to_string()))
+}
+
+/// Settings of an app, the user's or those for everyone: `SOFTWARE\<app>` or
+/// `SOFTWARE\<maker>\<app>`.
+fn is_settings_key(t: &Target) -> bool {
+    protect::trace(t) == Some(protect::Trace::SettingsForAll)
+        || matches!(t, Target::RegKey { key, .. } if is_settings(key))
 }
 
 /// Who else may use something on the record of a removed app. Only folders and settings are
@@ -119,6 +126,7 @@ pub(crate) fn user_of(
     rec: &AppRecord,
     i: &RecordItem,
 ) -> User {
+    let app = clean_app_name(&rec.app.name);
     let (path, full) = match &i.target {
         // Windows gives each Store app a data folder that is only its own.
         Target::Folder { path }
@@ -127,8 +135,9 @@ pub(crate) fn user_of(
             return User::Nobody(None)
         }
         Target::Folder { path } => (Some(path.as_str()), path),
-        // Settings: software\vendor\app or software\app.
-        Target::RegKey { key, .. } if is_settings(key) => (None, key),
+        t @ Target::RegKey { key, .. } if is_settings_key(t) => (None, key),
+        // It leads to the settings with the app's name.
+        t if protect::trace(t) == Some(protect::Trace::DefaultApp) => (None, &app),
         _ => return User::Nobody(None),
     };
     let me = Name::of(file_name(full));
@@ -148,7 +157,7 @@ pub(crate) fn user_of(
                 .iter()
                 .any(|e| e.kind == EvidenceKind::InstallFolder),
             in_makers: maker.len() >= 3 && key(file_name(&up)) == maker,
-            apps_name: key(&clean_app_name(&rec.app.name)) == me.key(),
+            apps_name: key(&app) == me.key(),
             exact: own.iter().any(|n| n.key() == me.key()),
             name: me,
         },

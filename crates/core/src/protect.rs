@@ -220,6 +220,9 @@ const HKCU_NEVER_KEYS: [&str; 1] = ["appdatalow"];
 
 /// Returns the reason the target is protected, or `None`.
 pub fn check(target: &Target, roots: &ProtectedRoots) -> Option<String> {
+    if is_told_by_scan(target) {
+        return None;
+    }
     match target {
         Target::File { path } | Target::Folder { path } | Target::Shortcut { path } => {
             check_path(path, roots)
@@ -281,6 +284,97 @@ pub fn is_event_sound(hive: Hive, key: &str, name: &str) -> bool {
         && name.is_empty()
         && matches!(parts.as_slice(), ["appevents", "schemes", "apps", app, event, ".current"]
             if !app.is_empty() && !event.is_empty())
+}
+
+/// What Windows keeps about one program or one app, in places that are otherwise its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Trace {
+    /// The compatibility settings of one program.
+    Compatibility,
+    /// The name that Explorer remembers for one program.
+    ShownName,
+    /// What lets an app write to the event log.
+    EventSource,
+    /// Where crash reports of one program go.
+    CrashReports,
+    /// The network tracing settings of one program.
+    NetworkTrace,
+    /// The app's line in the list for default apps.
+    DefaultApp,
+    /// An app's settings for everyone: `SOFTWARE\<app>` or `SOFTWARE\<maker>\<app>`.
+    SettingsForAll,
+}
+
+/// Which of them exactly this key or value is. Never one of the keys they are kept in.
+pub fn trace(target: &Target) -> Option<Trace> {
+    let (hive, key, value) = match target {
+        Target::RegKey { hive, key, .. } => (*hive, key, None),
+        Target::RegValue {
+            hive, key, name, ..
+        } => (*hive, key, Some(name.as_str())),
+        _ => return None,
+    };
+    let k = normalize(key);
+    let parts: Vec<&str> = k
+        .split('\\')
+        .filter(|p| !p.is_empty() && *p != "wow6432node")
+        .collect();
+    let machine = hive == Hive::LocalMachine;
+    if let Some(name) = value {
+        return match parts.as_slice() {
+            ["software", "microsoft", "windows nt", "currentversion", "appcompatflags", "layers"]
+                if is_judgeable(name) =>
+            {
+                Some(Trace::Compatibility)
+            }
+            ["software", "classes", "local settings", "software", "microsoft", "windows", "shell", "muicache"]
+                if !machine && is_judgeable(name) =>
+            {
+                Some(Trace::ShownName)
+            }
+            ["software", "registeredapplications"] if !name.is_empty() => Some(Trace::DefaultApp),
+            _ => None,
+        };
+    }
+    if !machine {
+        return None;
+    }
+    match parts.as_slice() {
+        ["system", "currentcontrolset", "services", "eventlog", "application", _] => {
+            Some(Trace::EventSource)
+        }
+        ["software", "microsoft", "windows", "windows error reporting", "localdumps", exe]
+            if exe.ends_with(".exe") =>
+        {
+            Some(Trace::CrashReports)
+        }
+        ["software", "microsoft", "tracing", name]
+            if name.ends_with("_rasapi32") || name.ends_with("_rasmancs") =>
+        {
+            Some(Trace::NetworkTrace)
+        }
+        ["software", top] | ["software", top, _]
+            if !NEVER_KEYS.contains(top) && !top.starts_with("windows") =>
+        {
+            Some(Trace::SettingsForAll)
+        }
+        _ => None,
+    }
+}
+
+/// [`check`] for what the record of a removed app names. That may also be what Windows
+/// keeps about the app.
+pub fn check_named(target: &Target, roots: &ProtectedRoots) -> Option<String> {
+    match trace(target) {
+        Some(_) => None,
+        None => check(target, roots),
+    }
+}
+
+/// Whether a normal scan can tell by itself that one of these leads to nothing any more.
+pub fn is_told_by_scan(target: &Target) -> bool {
+    let kinds = [Trace::Compatibility, Trace::EventSource, Trace::DefaultApp];
+    trace(target).is_some_and(|t| kinds.contains(&t))
 }
 
 fn check_key(hive: Hive, key: &str, value: Option<&str>) -> Option<String> {
@@ -393,6 +487,92 @@ mod tests {
         // The user's own file types have a rule of their own.
         let mine = r"Software\Classes\Zephyrnote.Document";
         assert_eq!(class_part(Hive::CurrentUser, mine), None);
+    }
+
+    #[test]
+    fn what_windows_keeps_about_a_program() {
+        let key = |hive, key: &str| Target::RegKey {
+            hive,
+            view: RegView::Native64,
+            key: key.into(),
+        };
+        let value = |hive, key: &str, name: &str| Target::RegValue {
+            hive,
+            view: RegView::Native64,
+            key: key.into(),
+            name: name.into(),
+        };
+        let (all, me) = (Hive::LocalMachine, Hive::CurrentUser);
+        let layers = r"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers";
+        let names = r"Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache";
+        let sources = r"SYSTEM\CurrentControlSet\Services\EventLog\Application";
+        let dumps = r"SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps";
+        let exe = r"C:\Zephyrnote\zephyrnote.exe";
+        for (t, kind, told) in [
+            (value(me, layers, exe), Trace::Compatibility, true),
+            (
+                value(me, names, &format!("{exe}.FriendlyAppName")),
+                Trace::ShownName,
+                false,
+            ),
+            (
+                key(all, &format!(r"{sources}\Zephyrnote")),
+                Trace::EventSource,
+                true,
+            ),
+            (
+                key(all, &format!(r"{dumps}\zephyrnote.exe")),
+                Trace::CrashReports,
+                false,
+            ),
+            (
+                key(all, r"SOFTWARE\Microsoft\Tracing\zephyrnote_RASAPI32"),
+                Trace::NetworkTrace,
+                false,
+            ),
+            (
+                value(all, r"SOFTWARE\RegisteredApplications", "Zephyrnote"),
+                Trace::DefaultApp,
+                true,
+            ),
+            (
+                key(all, r"SOFTWARE\WOW6432Node\Quillmark\Zephyrnote"),
+                Trace::SettingsForAll,
+                false,
+            ),
+        ] {
+            assert_eq!(trace(&t), Some(kind), "{t:?}");
+            assert_eq!(check_named(&t, &roots()), None, "{t:?}");
+            // Without a record, only what a scan can tell by itself.
+            assert_eq!(is_told_by_scan(&t), told, "{t:?}");
+            assert!(!told || check(&t, &roots()).is_none(), "{t:?}");
+        }
+        for t in [
+            value(me, layers, ""),
+            value(me, layers, "zephyrnote.exe"),
+            value(me, names, "LangID"),
+            key(me, layers),
+            key(all, sources),
+            key(
+                all,
+                r"SYSTEM\CurrentControlSet\Services\EventLog\System\Zephyrnote",
+            ),
+            key(all, &format!(r"{sources}\Zephyrnote\Deeper")),
+            key(all, dumps),
+            key(all, r"SOFTWARE\Microsoft\Tracing"),
+            key(all, r"SOFTWARE\Microsoft\Tracing\Zephyrnote"),
+            key(all, r"SOFTWARE\RegisteredApplications"),
+            value(all, r"SOFTWARE\RegisteredApplications", ""),
+            key(all, r"SOFTWARE\Microsoft\Zephyrnote"),
+            key(all, r"SOFTWARE\Policies\Zephyrnote"),
+            key(all, r"SOFTWARE\WOW6432Node"),
+            key(all, r"SOFTWARE\Windows Extras\Zephyrnote"),
+            key(all, r"SOFTWARE\Quillmark\Zephyrnote\Deeper"),
+            key(all, "SOFTWARE"),
+        ] {
+            assert_eq!(trace(&t), None, "{t:?}");
+            assert_eq!(check_named(&t, &roots()), check(&t, &roots()), "{t:?}");
+        }
     }
 
     #[test]

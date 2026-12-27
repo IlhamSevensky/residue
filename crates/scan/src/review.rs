@@ -4,12 +4,14 @@
 //! and something another installed app uses is shown as protected.
 
 use residue_core::app::*;
+use residue_core::protect::Trace;
 use residue_core::system::*;
 use residue_core::*;
 
 use crate::apps::{
     any_installed, empty_menu_folders, empty_parents, guests, is_settings, list, only_begins_like,
-    programs_of, shared_by_name, user_of, why_used,
+    programs_of, settings_behind, shared_by_name, user_of, why_used, words_for_trace, Points,
+    Traces,
 };
 use crate::unclaimed::{alive, doubt, still_used, User};
 use crate::{Inventory, Scan, ScanConfig};
@@ -51,9 +53,10 @@ pub(crate) fn left_by<'a>(
     s.inv.forget(rec, &guests);
     s.without = Some(rec);
     let others = alive(&s);
+    let traces = Traces::read(&s, &others, rec);
     let mut found: Vec<(Finding, Vec<String>)> = Vec::new();
     for (i, starts) in there.into_iter().zip(starts) {
-        let Some(mut f) = finding(&s, rec, i, &others, without_uninstaller) else {
+        let Some(mut f) = finding(&s, rec, i, &others, &traces, without_uninstaller) else {
             continue;
         };
         let guest = guests.iter().find_map(|g| g.claims(&i.target, &starts));
@@ -281,6 +284,11 @@ fn present(s: &Scan, i: &RecordItem) -> bool {
             s.view.path_state(path) == PathState::Exists
         }
         Target::RegKey { hive, view, key } => key_there(*hive, *view, key),
+        t @ Target::RegValue {
+            hive, key, name, ..
+        } if protect::trace(t).is_some() || protect::is_firewall_rule(*hive, key, name) => {
+            s.view.value_exists(*hive, key, name) == Some(true)
+        }
         t @ Target::RegValue { .. } => {
             let same = |hive, view, key: &str, name: &str| {
                 let (key, name) = (key.to_string(), name.to_string());
@@ -321,6 +329,7 @@ fn finding(
     rec: &AppRecord,
     i: &RecordItem,
     others: &crate::unclaimed::Alive,
+    traces: &Traces,
     without_uninstaller: bool,
 ) -> Option<Finding> {
     let app = &rec.app.name;
@@ -330,6 +339,8 @@ fn finding(
         _ => None,
     };
     let personal = contents.as_ref().map_or(0, |c| c.personal);
+    let is_trace = has(EvidenceKind::PointsToApp) || has(EvidenceKind::NamedAfterProgram);
+    let starts = has(EvidenceKind::StartsAppProgram);
     let (class, verdict) = match &i.target {
         Target::Folder { .. } => {
             // A recording alone can be wrong, so it is never enough.
@@ -355,6 +366,9 @@ fn finding(
                 text,
             )
         }
+        t if protect::trace(t) == Some(Trace::SettingsForAll) || (is_trace && !starts) => {
+            (EvidenceClass::Strong, words_for_trace(t, app))
+        }
         Target::RegKey { key, .. } if is_settings(key) => (
             EvidenceClass::Strong,
             format!("Settings of {app}. Keep them if you plan to reinstall the app."),
@@ -376,7 +390,7 @@ fn finding(
         }
         Target::File { .. } => (EvidenceClass::Strong, format!("Installed with {app}.")),
         // Only a recording says so.
-        _ if !has(EvidenceKind::StartsAppProgram) => (
+        _ if !starts => (
             EvidenceClass::Strong,
             format!("Added while {app} was installed."),
         ),
@@ -398,19 +412,41 @@ fn finding(
             ),
         );
     }
-    let (used, similar, class, verdict) = match user_of(s, others, rec, i) {
-        User::Is(claim) => (Some(why_used(&claim)), None, class, verdict),
-        User::May(e) => {
+    let settings = match &i.target {
+        t @ Target::RegKey { hive, key, .. }
+            if protect::trace(t) == Some(Trace::SettingsForAll) =>
+        {
+            Some((*hive, key.clone()))
+        }
+        t => settings_behind(s, t),
+    };
+    let points = settings.map_or(Points::Nowhere, |(hive, key)| {
+        traces.points(s, others, hive, &key)
+    });
+    let names_app = matches!(points, Points::Own(_));
+    let (used, similar, class, verdict) = match (points, user_of(s, others, rec, i)) {
+        (Points::Other(other), _) => {
+            let why = format!("Points to the folder of {other}");
+            (Some(why), None, class, verdict)
+        }
+        // What names the app's own folder is the app's, whatever has a name like it.
+        (Points::Own(path), _) => {
+            let why = format!("Names {path}, where {app} was");
+            let e = Evidence::new(EvidenceKind::PointsToApp, why);
+            (None, Some(e), class, verdict)
+        }
+        (_, User::Is(claim)) => (Some(why_used(&claim)), None, class, verdict),
+        (_, User::May(e)) => {
             let verdict = format!(
                 "Settings and data of {app}, which another app may use too. Keep it if you aren't sure."
             );
             (None, Some(e), EvidenceClass::Weak, verdict)
         }
         // Told apart by its name alone, so the person decides.
-        User::Nobody(Some(e)) if class == EvidenceClass::Proof => {
+        (_, User::Nobody(Some(e))) if class == EvidenceClass::Proof => {
             (None, Some(e), EvidenceClass::Strong, verdict)
         }
-        User::Nobody(e) => (None, e, class, verdict),
+        (_, User::Nobody(e)) => (None, e, class, verdict),
     };
     evidence.extend(similar);
     let (class, verdict) = if only_begins_like(rec, i) {
@@ -459,9 +495,16 @@ fn finding(
     f.size_bytes = contents.as_ref().filter(|c| c.complete).map(|c| c.bytes);
     f.contents = contents;
     // Who uses it now counts, not who did when the record was made.
-    f.protected = protect::check(&f.target, &s.config.roots)
+    f.protected = protect::check_named(&f.target, &s.config.roots)
         .or_else(|| crate::classes::only_recorded(i))
-        .or(used);
+        .or(used)
+        .or_else(|| traces.outdated(s, others, i));
+    if f.protected.is_none()
+        && protect::trace(&f.target) == Some(Trace::SettingsForAll)
+        && !names_app
+    {
+        f.view_only = Some("Only its name says whose it is, so it can only be viewed.".into());
+    }
     Some(f.settle())
 }
 

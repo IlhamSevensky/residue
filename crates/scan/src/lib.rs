@@ -103,6 +103,8 @@ pub fn scan_with_progress(
     s.fonts();
     links::sounds(&mut s);
     links::firewall(&mut s);
+    links::names_of_programs(&mut s);
+    links::default_apps(&mut s);
     progress(0.55, "Checking folders…");
     unclaimed::detect(&mut s, progress);
     recorded::detect(&mut s);
@@ -193,6 +195,8 @@ pub(crate) struct Inventory {
     /// Only read when a removed app is known: there are many of them.
     classes: std::cell::OnceCell<Source<residue_core::system::ClassEntry>>,
     pub fonts: Source<residue_core::system::FontEntry>,
+    named: std::cell::OnceCell<Source<residue_core::system::NamedFiles>>,
+    firewall: std::cell::OnceCell<Source<residue_core::system::FirewallRule>>,
 }
 
 impl Inventory {
@@ -221,6 +225,8 @@ impl Inventory {
             file_types: view.user_file_types(),
             classes: Default::default(),
             fonts: view.fonts(),
+            named: Default::default(),
+            firewall: Default::default(),
         }
     }
 }
@@ -295,6 +301,15 @@ impl Scan<'_> {
     pub(crate) fn classes(&self) -> &Source<residue_core::system::ClassEntry> {
         let read = || self.view.class_entries();
         self.inv.classes.get_or_init(read)
+    }
+
+    /// What Windows keeps about programs, with the files it names.
+    pub(crate) fn named_files(&self) -> &Source<residue_core::system::NamedFiles> {
+        self.inv.named.get_or_init(|| self.view.named_files())
+    }
+
+    pub(crate) fn firewall_rules(&self) -> &Source<residue_core::system::FirewallRule> {
+        self.inv.firewall.get_or_init(|| self.view.firewall_rules())
     }
 
     pub(crate) fn cover<T>(

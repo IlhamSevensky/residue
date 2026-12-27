@@ -45,6 +45,8 @@ or started through a script is never **Safe to remove**.
 | File types in `HKCU\Software\Classes` | Every command starts a program that is missing |
 | [Known apps](#known-apps) | The list says whose folder it is, and what shows that this app is installed is gone |
 | Components, file types and Explorer menu entries for everyone | Every program or DLL they start is gone, and it was in the folder of an app that is known to be removed: from an earlier scan or a removal with Residue |
+| Compatibility settings and event log sources | Every file that one names is gone |
+| The list for default apps (`RegisteredApplications`) | The settings key that a line leads to is gone, for 64-bit and 32-bit programs |
 | Steam libraries | A folder in `steamapps\common` that none of Steam's own records names, in a library whose records could all be read. The name of an installed game doesn't hold it, because Steam knows that game's folder |
 | Package Cache | Setup files whose app is no longer registered with Windows. When an installed app has the same version, they are protected, because it may need them to repair or update itself |
 

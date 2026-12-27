@@ -72,7 +72,10 @@ alone, without a way to delete it, and an older setup doesn't install while ther
    inside an allowed folder; game folders in Steam's libraries;
    empty folders directly in the Start menu; shortcuts; the registry entries the scan
    knows; services; tasks. Everything else is refused, whatever the scan says, and is
-   marked "View only": settings keys, single files and folders elsewhere.
+   marked "View only": settings keys, single files and folders elsewhere. For an app that
+   was just uninstalled its record adds to the list, but only things of a fixed shape: the
+   app's folder in its maker's folder, its settings keys, and what Windows keeps about its
+   programs (`protect::Trace`, and crash reports).
 3. A folder must hold exactly what the scan saw (bytes, files, last change at any
    depth), be readable in full and hold no files that are only in the cloud.
 4. No program may run from inside it, and no file inside it may be open. Windows

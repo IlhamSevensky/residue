@@ -72,7 +72,8 @@ rules, the check that no installed app uses it, and the allow-list again.
 | `app.source` | `classic`, `windows_installer`, `store`, `steam` or `epic` |
 | `state` | `installed`; `uninstalling` (started, its end not seen yet); `awaiting_restart` with `booted_at`; `gone` with `without_uninstaller` |
 | `items[].target` | The same `Target` as in a scan report: `file`, `folder`, `shortcut`, `reg_key`, `reg_value`, `service` or `task` |
-| `items[].evidence` | Why it is the app's. Kinds for records: `uninstall_entry`, `install_folder`, `starts_app_program`, `named_after_app`, `created_during_install`, `linked_during_install` (uses something that the installer made), `appeared_during_install` (new, but nobody saw who made it) |
+| `items[].evidence` | Why it is the app's. Kinds for records: `uninstall_entry`, `install_folder`, `starts_app_program`, `named_after_app`, `points_to_app` and `named_after_program` are only true as long as Windows says the same,
+so they are read again before anything is offered. `created_during_install`, `linked_during_install` (uses something that the installer made), `appeared_during_install` (new, but nobody saw who made it), `points_to_app` (names files in its install folder), `named_after_program` |
 | `items[].used_by` | Other installed apps that use it as well |
 | `items[].contents` | What a folder held when the record was made |
 | `not_read` | Sources that could not be read, in plain words |

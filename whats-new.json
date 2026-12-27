@@ -39,8 +39,8 @@
           "id": "Uninstal aplikasi dari layar Aplikasi yang baru, lalu tinjau apa yang ditinggalkannya."
         },
         {
-          "en": "Residue also finds the file types and Explorer menu entries that a removed app left, and tells apps with similar names apart.",
-          "id": "Residue juga menemukan jenis file dan menu Explorer yang ditinggalkan aplikasi, dan bisa membedakan aplikasi yang namanya mirip."
+          "en": "Residue also finds what Windows keeps about a removed app, such as file types, Explorer menu entries, firewall rules and crash reports, and tells apps with similar names apart.",
+          "id": "Residue juga menemukan catatan Windows tentang aplikasi yang sudah dihapus, seperti jenis file, menu Explorer, aturan firewall, dan laporan crash, dan bisa membedakan aplikasi yang namanya mirip."
         },
         {
           "en": "Record an installation: Residue writes down what an installer adds to your PC, so it knows what belongs to the app when you remove it later.",

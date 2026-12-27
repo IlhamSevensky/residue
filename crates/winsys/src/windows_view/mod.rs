@@ -8,6 +8,7 @@ mod packages;
 mod registry;
 mod shortcuts;
 mod tasks;
+mod traces;
 
 use std::cell::RefCell;
 use std::io;
@@ -585,6 +586,22 @@ impl SystemView for WindowsView {
             Err(e) if e.kind() == io::ErrorKind::NotFound => Some(false),
             Err(_) => None,
         }
+    }
+
+    fn named_files(&self) -> Result<Read<NamedFiles>, SourceError> {
+        Ok(traces::named_files())
+    }
+
+    fn registered_apps(&self) -> Result<Read<RegisteredApp>, SourceError> {
+        Ok(traces::registered_apps())
+    }
+
+    fn key_texts(&self, hive: Hive, key: &str) -> Option<Vec<String>> {
+        traces::key_texts(hive, key)
+    }
+
+    fn value_exists(&self, hive: Hive, key: &str, name: &str) -> Option<bool> {
+        traces::value_exists(hive, key, name)
     }
 
     fn store_families(&self) -> Result<Vec<String>, SourceError> {

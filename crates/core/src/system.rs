@@ -275,6 +275,25 @@ pub struct DirEntry {
     pub is_link: bool,
 }
 
+/// Something that Windows keeps about programs and that names their files by full path:
+/// compatibility settings, the names Explorer remembers, sources of the event log.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NamedFiles {
+    pub target: crate::model::Target,
+    pub files: Vec<String>,
+}
+
+/// One value under `Software\RegisteredApplications`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RegisteredApp {
+    pub hive: Hive,
+    pub view: RegView,
+    pub key: String,
+    pub name: String,
+    /// The key with what the app can open, below the same hive.
+    pub points: String,
+}
+
 /// Everything the scan needs from the machine. All methods are read-only.
 pub trait SystemView {
     fn path_state(&self, path: &str) -> PathState;
@@ -384,6 +403,23 @@ pub trait SystemView {
     /// Whether a key exists, by its path as Registry Editor shows it. `None`
     /// when that can't be told.
     fn key_exists(&self, _hive: Hive, _key: &str) -> Option<bool> {
+        None
+    }
+    /// What Windows keeps about programs, with the files it names.
+    fn named_files(&self) -> Result<Read<NamedFiles>, SourceError> {
+        Ok(Read::default())
+    }
+    /// The apps in the list for default apps.
+    fn registered_apps(&self) -> Result<Read<RegisteredApp>, SourceError> {
+        Ok(Read::default())
+    }
+    /// Every text in a key and in the keys below it. `None` when not all of it can be
+    /// read, or when there is too much for the settings of one app.
+    fn key_texts(&self, _hive: Hive, _key: &str) -> Option<Vec<String>> {
+        None
+    }
+    /// Whether a registry value exists, with the path as in [`SystemView::key_exists`].
+    fn value_exists(&self, _hive: Hive, _key: &str, _name: &str) -> Option<bool> {
         None
     }
     /// Product codes registered with Windows Installer, upper case with braces.

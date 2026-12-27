@@ -1,6 +1,8 @@
 //! A made-up machine for the scan's tests.
 #![allow(dead_code)]
 
+pub mod pc;
+
 use std::collections::HashMap;
 
 use residue_core::protect::ProtectedRoots;
@@ -53,6 +55,10 @@ pub struct Fake {
     pub makers: HashMap<String, String>,
     /// The installed apps list can't be read.
     pub no_list: bool,
+    pub named: Vec<NamedFiles>,
+    pub default_apps: Vec<RegisteredApp>,
+    /// The texts in a key, by its path as in `keys`.
+    pub key_texts: HashMap<String, Vec<String>>,
 }
 
 impl Fake {
@@ -125,6 +131,27 @@ impl SystemView for Fake {
     fn key_exists(&self, hive: Hive, key: &str) -> Option<bool> {
         let k = format!(r"{}\{key}", hive.short()).to_lowercase();
         Some(self.keys.contains(&k))
+    }
+    fn named_files(&self) -> Result<Read<NamedFiles>, SourceError> {
+        Ok(Read::ok(self.named.clone()))
+    }
+    fn registered_apps(&self) -> Result<Read<RegisteredApp>, SourceError> {
+        Ok(Read::ok(self.default_apps.clone()))
+    }
+    fn key_texts(&self, hive: Hive, key: &str) -> Option<Vec<String>> {
+        let k = format!(r"{}\{key}", hive.short()).to_lowercase();
+        self.key_texts.get(&k).cloned()
+    }
+    fn value_exists(&self, hive: Hive, key: &str, name: &str) -> Option<bool> {
+        let is = |t: &Target| {
+            let it = matches!(t, Target::RegValue { hive: h, key: k, name: n, .. }
+                if *h == hive && k.eq_ignore_ascii_case(key) && n.eq_ignore_ascii_case(name));
+            it
+        };
+        let rule = key.ends_with("FirewallRules") && self.firewall.iter().any(|r| r.id == name);
+        let listed = |r: &RegisteredApp| r.hive == hive && r.key == key && r.name == name;
+        let default = self.default_apps.iter().any(listed);
+        Some(rule || default || self.named.iter().any(|n| is(&n.target)))
     }
     fn run_values(&self) -> Result<Read<RunValue>, SourceError> {
         Ok(Read::ok(self.run.clone()))

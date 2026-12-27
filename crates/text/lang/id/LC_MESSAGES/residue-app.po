@@ -2383,6 +2383,12 @@ msgid "Folder name \"{0}\" is never removed"
 msgstr "Folder bernama \"{0}\" tidak pernah dihapus"
 
 #: core/src/protect.rs
+#: scan/src/proofs.rs
+#: record/src/baseline.rs
+msgid "services"
+msgstr "layanan"
+
+#: core/src/protect.rs
 msgid "Outside the SOFTWARE key"
 msgstr "Di luar kunci SOFTWARE"
 
@@ -2465,6 +2471,74 @@ msgstr "Mungkin dipakai {0}"
 #: scan/src/apps/sharing.rs
 msgid "Used by {0}"
 msgstr "Dipakai {0}"
+
+#: scan/src/apps/traces.rs
+msgid "Windows keeps it, and nothing in it names the app's folder"
+msgstr "Ini milik Windows, dan isinya tidak menyebut folder aplikasinya"
+
+#: scan/src/apps/traces.rs
+msgid "Names {0}, which belongs to the app"
+msgstr "Menyebut {0}, bagian dari aplikasinya"
+
+#: scan/src/apps/traces.rs
+msgid "Is named after {0}, a program of the app"
+msgstr "Dinamai menurut {0}, program dari aplikasinya"
+
+#: scan/src/apps/traces.rs
+msgid "Points to {0}, the settings of the app"
+msgstr "Menunjuk ke {0}, pengaturan aplikasinya"
+
+#: scan/src/apps/traces.rs
+msgid "It doesn't name only the app's folder any more"
+msgstr "Isinya sekarang bukan hanya menyebut folder aplikasi ini"
+
+#: scan/src/apps/traces.rs
+msgid "Another program on this PC is called {0} too"
+msgstr "Ada program lain di PC ini yang juga bernama {0}"
+
+#: scan/src/apps/traces.rs
+msgid "Compatibility settings of {0}."
+msgstr "Pengaturan kompatibilitas {0}."
+
+#: scan/src/apps/traces.rs
+msgid "The name that Windows shows for {0}."
+msgstr "Nama yang ditampilkan Windows untuk {0}."
+
+#: scan/src/apps/traces.rs
+msgid "Lets {0} write to the Windows event log."
+msgstr "Supaya {0} bisa mencatat di log peristiwa Windows."
+
+#: scan/src/apps/traces.rs
+msgid "Where Windows keeps crash reports of {0}."
+msgstr "Tempat Windows menyimpan laporan crash {0}."
+
+#: scan/src/apps/traces.rs
+msgid "Settings that Windows made to trace the network use of {0}."
+msgstr "Pengaturan yang dibuat Windows untuk melacak pemakaian jaringan {0}."
+
+#: scan/src/apps/traces.rs
+msgid "Lists {0} as a choice in Default apps."
+msgstr "Mencantumkan {0} sebagai pilihan di Aplikasi default."
+
+#: scan/src/apps/traces.rs
+msgid "Settings of {0} for all users. Keep them if you plan to reinstall the app."
+msgstr "Pengaturan {0} untuk semua pengguna. Simpan kalau aplikasinya mau diinstal lagi."
+
+#: scan/src/apps/traces.rs
+msgid "Crash report of {0}."
+msgstr "Laporan crash {0}."
+
+#: scan/src/apps/traces.rs
+msgid "\"Open with\" option for {0}."
+msgstr "Pilihan \"Buka dengan\" untuk {0}."
+
+#: scan/src/apps/traces.rs
+msgid "Firewall rule for {0}. It has no use unless you install the app again."
+msgstr "Aturan firewall untuk {0}. Tidak berguna, kecuali aplikasinya diinstal lagi."
+
+#: scan/src/apps/traces.rs
+msgid "Counts which apps use a file of {0}."
+msgstr "Hitungan aplikasi yang memakai file {0}."
 
 #: scan/src/apps.rs
 msgid "Other apps may need this shared part."
@@ -2605,6 +2679,27 @@ msgid "A sound in the Windows folder; left to Windows"
 msgstr "Suara di folder Windows; diserahkan ke Windows"
 
 #: scan/src/links.rs
+msgid "Compatibility settings for a program that no longer exists."
+msgstr "Pengaturan kompatibilitas untuk program yang sudah tidak ada."
+
+#: scan/src/links.rs
+msgid "Lets a program that no longer exists write to the Windows event log."
+msgstr "Supaya program yang sudah tidak ada bisa mencatat di log peristiwa Windows."
+
+#: scan/src/links.rs
+msgid "Is about {0}, which no longer exists"
+msgstr "Tentang {0}, yang sudah tidak ada"
+
+#: scan/src/links.rs
+#: scan/src/proofs.rs
+msgid "Points to {0}, which no longer exists"
+msgstr "Mengarah ke {0}, yang sudah tidak ada"
+
+#: scan/src/links.rs
+msgid "Listed for Default apps, but its settings no longer exist."
+msgstr "Tercantum di Aplikasi default, padahal pengaturannya sudah tidak ada."
+
+#: scan/src/links.rs
 msgid "Blocks {0}, which no longer exists"
 msgstr "Memblokir {0}, yang sudah tidak ada"
 
@@ -2657,11 +2752,6 @@ msgid "Listed in Installed apps, but the app is no longer on this PC."
 msgstr "Tercantum di Aplikasi terinstal, tetapi aplikasinya sudah tidak ada di PC ini."
 
 #: scan/src/proofs.rs
-#: record/src/baseline.rs
-msgid "services"
-msgstr "layanan"
-
-#: scan/src/proofs.rs
 msgid "The program {0} no longer exists"
 msgstr "Program {0} sudah tidak ada"
 
@@ -2693,10 +2783,6 @@ msgstr "Pintasan menu Start ke program yang sudah tidak ada."
 #: scan/src/proofs.rs
 msgid "Scheduled task for a program that no longer exists. It fails each time it runs."
 msgstr "Tugas terjadwal untuk program yang sudah tidak ada. Selalu gagal setiap kali dijalankan."
-
-#: scan/src/proofs.rs
-msgid "Points to {0}, which no longer exists"
-msgstr "Mengarah ke {0}, yang sudah tidak ada"
 
 #: scan/src/proofs.rs
 msgid "Tells Windows where to find a program that no longer exists."
@@ -2813,6 +2899,14 @@ msgid "Still here after {0} was uninstalled"
 msgstr "Masih ada setelah {0} di-uninstal"
 
 #: scan/src/review.rs
+msgid "Points to the folder of {0}"
+msgstr "Menunjuk ke folder {0}"
+
+#: scan/src/review.rs
+msgid "Names {0}, where {1} was"
+msgstr "Menyebut {0}, tempat {1} dulu berada"
+
+#: scan/src/review.rs
 msgid "Settings and data of {0}, which another app may use too. Keep it if you aren't sure."
 msgstr "Pengaturan dan data {0}, yang mungkin dipakai aplikasi lain juga. Simpan saja kalau tidak yakin."
 
@@ -2823,6 +2917,30 @@ msgstr "Namanya diawali nama aplikasi atau salah satu programnya"
 #: scan/src/review.rs
 msgid "It has a longer name than {0}, so it may belong to another app."
 msgstr "Namanya lebih panjang dari {0}, jadi mungkin milik aplikasi lain."
+
+#: scan/src/review.rs
+msgid "Only its name says whose it is, so it can only be viewed."
+msgstr "Hanya namanya yang menunjukkan ini milik siapa, jadi hanya bisa dilihat."
+
+#: scan/src/summary.rs
+msgid "Compatibility settings"
+msgstr "Pengaturan kompatibilitas"
+
+#: scan/src/summary.rs
+msgid "Program name"
+msgstr "Nama program"
+
+#: scan/src/summary.rs
+msgid "Event log source"
+msgstr "Sumber log peristiwa"
+
+#: scan/src/summary.rs
+msgid "Default apps entry"
+msgstr "Entri aplikasi default"
+
+#: scan/src/summary.rs
+msgid "Windows settings"
+msgstr "Pengaturan Windows"
 
 #: scan/src/summary.rs
 msgid "Folder"

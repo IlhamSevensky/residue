@@ -69,6 +69,8 @@ pub(crate) struct Alive {
     ran: Vec<(String, String)>,
     /// Programs that something here starts, by full path, and whose they are.
     programs: Vec<(String, Holder)>,
+    /// The file names of all programs that are here, in small letters.
+    files: HashSet<String>,
     /// The maker of each installed app, as [`key`] writes it.
     makers: HashMap<String, String>,
 }
@@ -116,6 +118,8 @@ impl Alive {
     }
     fn file(&mut self, p: &str, by: &Holder) {
         let full = normalize(p.trim().trim_matches('"'));
+        let name = residue_core::paths::file_name(&full);
+        self.files.insert(name.to_string());
         self.programs.push((full, by.clone()));
         if let Some(dir) = parent(p.trim().trim_matches('"')) {
             self.path(&dir, by);
@@ -272,6 +276,16 @@ impl Alive {
             .first()
             .filter(|_| all.iter().all(|by| is_next_to(by)))?;
         Some(similar_name(&who::is_here(first)))
+    }
+
+    /// Whether something here has its files in this folder.
+    pub(crate) fn is_used_inside(&self, folder: &str) -> bool {
+        self.paths.iter().any(|(p, _)| is_within(p, folder))
+    }
+
+    /// Whether a program with this file name is here, in small letters.
+    pub(crate) fn has_program(&self, file: &str) -> bool {
+        self.files.contains(file)
     }
 
     /// The installed app whose folder this program is in.
@@ -628,6 +642,7 @@ pub(crate) fn alive(s: &Scan) -> Alive {
         }
         let by = Holder::App(app);
         for program in program_names(s, &dir) {
+            a.files.insert(format!("{}.exe", program.to_lowercase()));
             a.program(&program, &by);
         }
         for path in profile_folders(s, &dir) {

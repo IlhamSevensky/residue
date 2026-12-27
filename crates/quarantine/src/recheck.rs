@@ -23,6 +23,9 @@ pub fn still_found(fresh: &Report, p: &Picked) -> Result<(), OpError> {
     if let Some(why) = &f.protected {
         return Err(OpError::Refused(format!("Protected: {why}.")));
     }
+    if let Some(why) = &f.view_only {
+        return no(why);
+    }
     // Ordered from strongest to weakest.
     if f.class > p.class {
         return no(LESS_SURE);
@@ -111,6 +114,10 @@ mod tests {
         assert!(!check(vec![finding(r"C:\P\Other", Proof)]));
         let mut f = finding(r"C:\P\Old", Proof);
         f.protected = Some("no".into());
+        assert!(!check(vec![f]));
+        // Settings for everyone that no longer name the app's folder.
+        let mut f = finding(r"C:\P\Old", Proof);
+        f.view_only = Some("no".into());
         assert!(!check(vec![f]));
     }
 

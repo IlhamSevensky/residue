@@ -196,6 +196,9 @@ pub fn record_app(view: &dyn SystemView, config: &ScanConfig, app: &InstalledApp
         settings_keys(&s, &mut rec, &names, &vendor);
     }
 
+    super::traces::record(&s, &mut rec);
+    super::traces::default_app(&s, &mut rec);
+
     // Who else uses any of it: everyone but this app.
     let look_past = rec.clone();
     s.inv.forget(&look_past, &[]);
@@ -258,6 +261,7 @@ pub fn look_again(view: &dyn SystemView, config: &ScanConfig, rec: &mut AppRecor
     settings_keys(&s, &mut new, &names, &vendor);
     other_halves(&s, rec, &mut new);
     settings_for_everyone(&s, rec, &names, &mut new);
+    super::traces::default_app(&s, &mut new);
     let covered = |t: &Target| {
         rec.items.iter().any(|i| match (&i.target, t) {
             (Target::Folder { path: have }, Target::Folder { path }) => {

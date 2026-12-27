@@ -1111,6 +1111,46 @@ fn only_listed_places_are_allowed() {
 }
 
 #[test]
+fn what_windows_keeps_about_an_app_goes_only_with_that_app() {
+    let key = |key: &str| Target::RegKey {
+        hive: Hive::LocalMachine,
+        view: RegView::Native64,
+        key: key.into(),
+    };
+    let ok = |reach: Reach, t: &Target| AllowList { reach, ..allow() }.check(t).is_ok();
+    let dump = |name: &str| Target::File {
+        path: format!(r"C:\Users\ann\AppData\Local\CrashDumps\{name}"),
+    };
+    for t in [
+        key(r"SOFTWARE\Quillmark\Zephyrnote"),
+        key(r"SOFTWARE\Microsoft\Tracing\zephyrnote_RASAPI32"),
+        key(r"SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\zephyrnote.exe"),
+        dump("zephyrnote.exe.4312.dmp"),
+    ] {
+        assert!(ok(Reach::App(vec![t.clone()]), &t), "{t:?}");
+        assert!(ok(Reach::Restore, &t), "{t:?}");
+        // Not on this record, or no record at all.
+        assert!(!ok(Reach::App(vec![key(r"SOFTWARE\Orbit")]), &t), "{t:?}");
+        assert!(!ok(Reach::Scan, &t), "{t:?}");
+    }
+    // A record can say anything. These are never one app's.
+    for t in [
+        key(r"SOFTWARE\Microsoft\Tracing"),
+        key(r"SOFTWARE\Microsoft\Windows Defender"),
+        key(r"SOFTWARE\Policies\Zephyrnote"),
+        key(r"SYSTEM\CurrentControlSet\Services\Zephyrnote"),
+        dump("zephyrnote.exe.dmp"),
+        dump("notes.4312.dmp"),
+        Target::File {
+            path: r"C:\Users\ann\Documents\zephyrnote.exe.4312.dmp".into(),
+        },
+    ] {
+        assert!(!ok(Reach::App(vec![t.clone()]), &t), "{t:?}");
+        assert!(!ok(Reach::Restore, &t), "{t:?}");
+    }
+}
+
+#[test]
 fn places_with_one_exact_shape() {
     let folder = |reach: Reach, p: &str| {
         let a = AllowList { reach, ..allow() };

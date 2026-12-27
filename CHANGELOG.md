@@ -70,6 +70,16 @@ commit `vX.Y.Z`. The version is not bumped for staging-only changes. See
   is an installed app's with more small letters after it ("Zephyrdata") is left out, and one
   with a longer name than the removed app's ("Orbit Networks") is at most a "Possible
   leftover".
+- After an uninstall, more is listed when Windows itself shows whose it is ("Likely
+  leftovers"): what names files in the app's own folder (compatibility settings, names
+  Explorer remembers, event log sources, `SharedDLLs`, firewall rules, settings for
+  everyone, the list for default apps) and what is named after its programs ("Open with",
+  crash reports, `LocalDumps`, network tracing). A scan lists compatibility settings, event
+  log sources and default apps whose files or settings are gone. New evidence kinds
+  `points_to_app` and `named_after_program`; coverage sources `names_of_programs` and
+  `default_apps`.
+- An app with a similar name no longer hides what a removed app left when it can't be what
+  uses it. When it may, the leftover is "Possible" and says why.
 - Settings lists the folders Residue remembers for each app, and can forget them.
 - Workspace with `residue-core`, `residue-scan`, `residue-winsys` and `residue-cli`.
 - Report model (schema version 1) with three evidence classes: proof, strong, weak.

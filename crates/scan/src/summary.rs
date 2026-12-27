@@ -1,7 +1,9 @@
 //! Groups a report's findings by app for the Results screen, and words for
 //! sizes and item kinds. Pure Rust, so it is tested on any OS.
 
-use residue_core::protect::{class_part, is_event_sound, is_firewall_rule, ClassPart};
+use residue_core::protect::{
+    class_part, is_event_sound, is_firewall_rule, trace, ClassPart, Trace,
+};
 use residue_core::{EvidenceClass, Finding, Report, Target};
 
 /// One card on the Results screen.
@@ -163,6 +165,14 @@ pub fn format_size(bytes: u64) -> String {
 
 /// Short name for what a finding is, for the item's tag.
 pub fn kind_label(f: &Finding) -> &'static str {
+    match trace(&f.target) {
+        Some(Trace::Compatibility) => return "Compatibility settings",
+        Some(Trace::ShownName) => return "Program name",
+        Some(Trace::EventSource) => return "Event log source",
+        Some(Trace::DefaultApp) => return "Default apps entry",
+        Some(Trace::CrashReports | Trace::NetworkTrace) => return "Windows settings",
+        Some(Trace::SettingsForAll) | None => {}
+    }
     match &f.target {
         Target::Folder { .. } if f.is_cache() => "Cache",
         Target::Folder { .. } => "Folder",

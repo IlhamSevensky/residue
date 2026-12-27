@@ -70,7 +70,8 @@ share is protected.
 | Data folders, an install folder with personal files, settings keys | Likely leftovers | No |
 | What only an [install recording](install-recording.md) names | Likely leftovers | No |
 | The empty Start menu folder that its shortcuts were in | Safe to remove | Yes |
-| Single files, settings for everyone (`HKLM`), folders outside the usual places | View only | Never |
+| What [names the app's folder or its program](#what-names-the-app), settings for everyone among it | Likely leftovers | No |
+| Other single files, other settings for everyone (`HKLM`), folders outside the usual places | View only | Never |
 | Anything another installed app uses | Protected, with that app's name | Never |
 | Folders and settings that an app or program with a similar name may use too | Possible leftovers, with that name | Never |
 | The folder or settings key with the maker's own name, while another app of that maker is installed | Protected, with that app's name | Never |
@@ -108,8 +109,26 @@ The review also lists components, file types and Explorer menu entries that star
 or DLL in the app's own folder, once that is gone. They are **Likely leftovers**, never
 selected at first, and go to Quarantine as a whole. The name alone is never a reason.
 
-Settings for everyone are looked up by name after the uninstall, also without a
-recording: `SOFTWARE\<app>` and `SOFTWARE\<maker>\<app>`, for 64-bit and 32-bit programs.
+### What names the app
+
+Windows keeps things about each app in keys of its own. Two things show that one of them is
+only the removed app's, and both are asked again when the review opens and right before
+anything is moved:
+
+| Proof | What it is asked of |
+|---|---|
+| Every file it names is in the folder that the app's own entry said it was installed in, and nothing else here uses that folder | Compatibility settings, names that Explorer remembers (`MuiCache`), event log sources, shared file counters (`SharedDLLs`), firewall rules |
+| Its texts name that folder and no folder of an installed app | Settings for everyone: `SOFTWARE\<app>` and `SOFTWARE\<maker>\<app>`, 64-bit and 32-bit |
+| It is named after a program in that folder, and no other program here has that file name | "Open with" (`Classes\Applications`), `LocalDumps`, network tracing, crash reports (`CrashDumps\<program>.<number>.dmp`) |
+| It leads to the settings with the app's and its maker's name | The app's line in the list for default apps (`RegisteredApplications`) |
+
+The programs are those with the app's name or whose file names the app's maker, so what
+comes with an app, such as a `python.exe`, proves nothing. Settings for everyone are looked
+up by name after the uninstall, also without a recording. When only the name fits, they are
+view only.
+
+A record can be changed by any program of the user. So the administrator helper reads all
+of this from Windows again, and takes no folder from a record that many apps are in.
 
 A settings key under `HKCU\Software` can be moved to Quarantine here, and only here: in a
 normal scan it stays view-only. Folders one level deeper than a scan would touch

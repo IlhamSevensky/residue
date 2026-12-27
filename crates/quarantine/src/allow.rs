@@ -59,20 +59,28 @@ impl AllowList {
 
     pub fn check(&self, target: &Target) -> Result<(), OpError> {
         let no = |why: &str| Err(OpError::Refused(why.to_string()));
-        if let Some(why) = protect::check(target, &self.protected) {
-            return Err(OpError::Refused(format!("Protected: {why}.")));
-        }
         let named = match &self.reach {
             Reach::Scan => false,
             Reach::App(own) => own.iter().any(|t| same_target(t, target)),
             Reach::Restore => true,
         };
+        let forbidden = match named {
+            true => protect::check_named(target, &self.protected),
+            false => protect::check(target, &self.protected),
+        };
+        if let Some(why) = forbidden {
+            return Err(OpError::Refused(format!("Protected: {why}.")));
+        }
         // What was moved before this rule may still go back.
         if let (Some(why), false) = (
             protect::shared_link(target),
             matches!(self.reach, Reach::Restore),
         ) {
             return Err(OpError::Refused(format!("Protected: {why}.")));
+        }
+        // What Windows keeps about one program or app goes with the app it is about.
+        if protect::is_told_by_scan(target) || (named && protect::trace(target).is_some()) {
+            return Ok(());
         }
         match target {
             Target::Folder { path } if self.is_menu_folder(path) => {
@@ -121,6 +129,7 @@ impl AllowList {
                     no("Not a Start menu, desktop or Startup shortcut.")
                 }
             }
+            Target::File { path } if named && is_crash_report(path) => Ok(()),
             Target::File { .. } => no("Single files can only be viewed."),
             Target::RegKey { hive, key, .. } => {
                 if key_allowed(*hive, key) || (named && is_settings(*hive, key)) {
@@ -170,6 +179,21 @@ impl AllowList {
             }
         }
     }
+}
+
+/// `...\AppData\Local\CrashDumps\zephyrnote.exe.4312.dmp`, as Windows names them: after the
+/// program and the number it ran under.
+fn is_crash_report(path: &str) -> bool {
+    let p = normalize(path);
+    let folder = parent(&p).is_some_and(|d| d.ends_with(r"\appdata\local\crashdumps"));
+    let name = file_name(&p).strip_suffix(".dmp");
+    let parts = name.and_then(|n| n.rsplit_once('.'));
+    is_judgeable(path)
+        && folder
+        && parts.is_some_and(|(program, number)| {
+            let digits = !number.is_empty() && number.chars().all(|c| c.is_ascii_digit());
+            digits && program.ends_with(".exe") && program.len() > 4
+        })
 }
 
 /// An app's own settings: directly in HKCU\Software, or in its maker's key.

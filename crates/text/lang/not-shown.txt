@@ -145,3 +145,4 @@ A {0} folder could not be located
 No shortcut folders could be located
 Task Scheduler: {0}
 Harbor Mail
+windows error reporting
