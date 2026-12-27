@@ -92,7 +92,8 @@ impl Note {
     /// Reads a file of the service. It runs with few rights, but still: whatever could
     /// write there could write anything, so nothing in it is taken on trust.
     pub fn parse(bytes: &[u8]) -> Option<Self> {
-        let n: Note = serde_json::from_slice(bytes).ok()?;
+        let mut n: Note = serde_json::from_slice(bytes).ok()?;
+        n.ledger.keep_local();
         n.makes_sense().then_some(n)
     }
 

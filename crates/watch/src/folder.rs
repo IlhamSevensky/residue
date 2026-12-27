@@ -43,9 +43,7 @@ impl Folder {
 
     /// The installations it has written down, the oldest first.
     pub fn notes(&self) -> Vec<Note> {
-        let mut out: Vec<Note> = self.ids().iter().filter_map(|id| self.note(id)).collect();
-        out.sort_by(|a, b| (a.started, &a.id).cmp(&(b.started, &b.id)));
-        out
+        self.ids().iter().filter_map(|id| self.note(id)).collect()
     }
 
     pub fn note(&self, id: &str) -> Option<Note> {
@@ -53,16 +51,19 @@ impl Folder {
         (n.id == id).then_some(n)
     }
 
-    fn ids(&self) -> Vec<String> {
+    /// The names of its notes, the oldest first: they begin with the time.
+    pub fn ids(&self) -> Vec<String> {
         let files = fs::read_dir(&self.0).into_iter().flatten().flatten();
-        files
+        let mut out: Vec<String> = files
             .filter_map(|f| {
                 let name = f.file_name().into_string().ok()?;
                 let id = name.strip_suffix(".json")?;
                 valid_id(id).then(|| id.to_string())
             })
             .take(MOST_FILES)
-            .collect()
+            .collect();
+        out.sort();
+        out
     }
 
     pub fn write_note(&self, n: &Note) -> io::Result<()> {

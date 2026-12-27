@@ -1,0 +1,186 @@
+// Recording new apps on its own: the bar with the switch, and what the service writes down.
+
+import { Ui, P, GhostButton, PrimaryButton, Bar, Switch } from "theme.slint";
+import { Dialog, Title, Body } from "removal.slint";
+
+export enum Recorder {
+    off,
+    on,
+    // A setup runs now.
+    busy,
+    // It is switched on, but doesn't run.
+    trouble,
+    // Only the installed Residue has it.
+    portable,
+}
+
+export global Auto {
+    in property <Recorder> state;
+    // The setup that runs now, and since when.
+    in property <string> setup;
+    in property <string> since;
+    // The switch was pressed and Windows is at work.
+    in property <bool> changing;
+    // Why the last press didn't work.
+    in property <string> trouble;
+    in-out property <bool> sees-open;
+    callback set(bool);
+    callback get-installed();
+}
+
+// A line of text to press.
+export component SeesLink inherits Text {
+    callback clicked();
+    text: @tr("What it writes down");
+    font-size: 12px;
+    color: P.act;
+    horizontal-stretch: 0;
+    accessible-role: button;
+    accessible-label: self.text;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        x: 0;
+        y: parent.height - 1px;
+        width: root.preferred-width;
+        height: 1px;
+        background: P.act;
+    }
+    TouchArea {
+        width: root.preferred-width;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component Column inherits VerticalLayout {
+    in property <string> title;
+    in property <[string]> lines;
+    in property <color> dot;
+    horizontal-stretch: 1;
+    // Both columns get the same width whatever they say.
+    preferred-width: 100px;
+    spacing: 10px;
+    alignment: start;
+    Text { text: root.title; font-size: 15px; font-weight: 600; color: P.tx; }
+    for l in root.lines: HorizontalLayout {
+        spacing: 10px;
+        VerticalLayout {
+            padding-top: 6px;
+            alignment: start;
+            Rectangle { width: 8px; height: 8px; border-radius: 4px; background: root.dot; }
+        }
+        Body { horizontal-stretch: 1; text: l; color: P.tx; }
+    }
+}
+
+export component Sees inherits VerticalLayout {
+    spacing: 16px;
+    Title { text: @tr("What automatic recording writes down"); }
+    HorizontalLayout {
+        spacing: 20px;
+        Column {
+            title: @tr("Written down");
+            dot: P.ac;
+            lines: [
+                @tr("Names of new files, folders and settings while a setup runs"),
+                @tr("Which program made them, and when"),
+                @tr("What a new app makes when it is first opened"),
+            ];
+        }
+        Column {
+            title: @tr("Never");
+            dot: P.tx2;
+            lines: [
+                @tr("What is in your files, or what you type"),
+                @tr("Which programs you open day to day"),
+                @tr("Anything sent over the internet"),
+            ];
+        }
+    }
+    Body {
+        font-size: 12px;
+        text: @tr("To notice a setup, the service sees the names of programs as they start. It keeps no list of them. Recordings stay on this PC, where other people who use it can't read yours. Administrators can.");
+    }
+}
+
+component Dot inherits Rectangle {
+    in property <bool> filled: true;
+    in property <bool> pulses;
+    in property <color> tint: P.ac;
+    property <bool> up;
+    width: 12px;
+    height: 12px;
+    border-radius: 6px;
+    background: root.filled ? root.tint : transparent;
+    border-width: root.filled ? 0px : 2px;
+    border-color: P.tx2;
+    opacity: root.up ? 0.35 : 1;
+    animate opacity { duration: 800ms; easing: ease-in-out; enabled: Ui.motion; }
+    Timer {
+        interval: 800ms;
+        running: root.pulses && Ui.motion;
+        triggered => { root.up = !root.up; }
+    }
+}
+
+export component AutoBar inherits Bar {
+    callback run-as-admin();
+    // Without an administrator's permission it can only be looked at.
+    property <bool> limited: !Ui.elevated;
+    property <bool> is-on: Auto.state == Recorder.on || Auto.state == Recorder.busy;
+    warn: Auto.state == Recorder.trouble;
+    VerticalLayout {
+        alignment: center;
+        Dot {
+            filled: Auto.state != Recorder.off && Auto.state != Recorder.portable;
+            pulses: Auto.state == Recorder.busy;
+            tint: Auto.state == Recorder.trouble ? P.mdt : P.ac;
+        }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        spacing: 2px;
+        Text {
+            text: Auto.state == Recorder.portable ? @tr("Automatic recording needs the installed version") : Auto.state == Recorder.trouble ? @tr("Automatic recording has stopped") : Auto.state == Recorder.busy ? @tr("Recording {0}", Auto.setup) : Auto.state == Recorder.on ? @tr("Recording new apps automatically") : @tr("Record new apps automatically");
+            font-size: 15px;
+            font-weight: 600;
+            color: P.tx;
+            wrap: word-wrap;
+            min-width: 0px;
+        }
+        Text {
+            text: Auto.trouble != "" ? Auto.trouble : Auto.state == Recorder.portable ? @tr("Its service has to run from a folder that only administrators can change.") : Auto.state == Recorder.trouble ? @tr("Residue's service isn't running, so new apps aren't recorded.") : Auto.state == Recorder.busy ? @tr("Started at {0}. It is saved when the setup has finished.", Auto.since) : root.limited ? @tr("Residue needs administrator permission to change this.") : Auto.state == Recorder.on ? @tr("Also when Residue is closed.") : @tr("Off. Residue records only what you start yourself.");
+            font-size: 13px;
+            color: root.warn ? P.tx : P.tx2;
+            wrap: word-wrap;
+            min-width: 0px;
+        }
+        if Auto.state != Recorder.portable: SeesLink { clicked => { Auto.sees-open = true; } }
+    }
+    VerticalLayout {
+        alignment: center;
+        if Auto.state == Recorder.portable: GhostButton { text: @tr("Open download page"); clicked => { Auto.get-installed(); } }
+        if Auto.state != Recorder.portable && root.limited: GhostButton { text: @tr("Run as administrator"); clicked => { root.run-as-admin(); } }
+        if Auto.state == Recorder.trouble && !root.limited: GhostButton { text: @tr("Turn on again"); enabled: !Auto.changing; clicked => { Auto.set(true); } }
+        if Auto.state != Recorder.portable && Auto.state != Recorder.trouble && !root.limited: Switch {
+            on: root.is-on;
+            enabled: !Auto.changing;
+            label: @tr("Record new apps automatically");
+            toggled => { Auto.set(!root.is-on); }
+        }
+    }
+}
+
+export component SeesDialog inherits Rectangle {
+    if Auto.sees-open: Dialog {
+        label: @tr("What automatic recording writes down");
+        wanted: 620px;
+        dismiss => { Auto.sees-open = false; }
+        Sees { }
+        HorizontalLayout {
+            alignment: end;
+            PrimaryButton { text: @tr("Close"); clicked => { Auto.sees-open = false; } }
+        }
+    }
+}

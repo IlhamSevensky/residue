@@ -1,7 +1,8 @@
-// About, What's new and the folders Residue remembers: dialogs over the window.
+// Settings, What's new and the folders Residue remembers: dialogs over the window.
 
 import { AboutSlint, ScrollView } from "std-widgets.slint";
-import { Ui, P, Pill, GhostButton, PrimaryButton, Bar } from "theme.slint";
+import { Ui, P, Pill, GhostButton, PrimaryButton, Bar, Switch } from "theme.slint";
+import { Auto, Recorder, SeesLink } from "automatic.slint";
 import { LanguageBox } from "language.slint";
 import { Dialog, Title, Body, PathText } from "removal.slint";
 
@@ -26,7 +27,7 @@ export struct Remembered {
 }
 
 export global About {
-    // 0 closed, 1 About, 2 What's new, 3 remembered folders, 4 what the new version has
+    // 0 closed, 1 Settings, 2 What's new, 3 remembered folders, 4 what the new version has
     in-out property <int> open;
     in property <[News]> news;
     // Something new since this person last looked.
@@ -74,39 +75,6 @@ component Bullet inherits HorizontalLayout {
     Body { horizontal-stretch: 1; text: root.text; color: P.tx; }
 }
 
-export component Switch inherits Rectangle {
-    in property <bool> on;
-    in property <string> label;
-    in property <bool> enabled: true;
-    callback toggled();
-    accessible-role: switch;
-    accessible-label: root.label;
-    accessible-checkable: true;
-    accessible-checked: root.on;
-    accessible-enabled: root.enabled;
-    accessible-action-default => { if root.enabled { root.toggled(); } }
-    width: 42px;
-    height: 22px;
-    border-radius: 11px;
-    opacity: root.enabled ? 1 : 0.5;
-    background: root.on ? P.ac : P.lob;
-    border-width: root.on ? 0px : 1px;
-    border-color: P.tx2;
-    animate background { duration: 150ms; enabled: Ui.motion; }
-    Rectangle {
-        x: root.on ? 23px : 3px;
-        animate x { duration: 150ms; easing: ease-out; enabled: Ui.motion; }
-        width: 16px;
-        height: 16px;
-        border-radius: 8px;
-        background: root.on ? P.onac : P.tx2;
-    }
-    TouchArea {
-        enabled: root.enabled;
-        clicked => { root.toggled(); }
-    }
-}
-
 // A choice with a line about what it does, and a switch.
 component Setting inherits HorizontalLayout {
     in property <string> title;
@@ -120,6 +88,7 @@ component Setting inherits HorizontalLayout {
         spacing: 2px;
         Text { text: root.title; font-size: 14px; font-weight: 600; color: P.tx; wrap: word-wrap; min-width: 0px; }
         Text { text: root.text; font-size: 12px; color: P.tx2; wrap: word-wrap; min-width: 0px; }
+        @children
     }
     VerticalLayout {
         alignment: center;
@@ -129,8 +98,9 @@ component Setting inherits HorizontalLayout {
 
 component Line inherits Rectangle { height: 1px; background: P.ln; }
 
-component AboutBox inherits Dialog {
-    label: @tr("About {0}", Ui.app-name);
+component SettingsBox inherits Dialog {
+    label: @tr("Settings");
+    property <bool> records: Auto.state != Recorder.off && Auto.state != Recorder.portable;
     wanted: 600px;
     HorizontalLayout {
         spacing: 14px;
@@ -142,8 +112,8 @@ component AboutBox inherits Dialog {
         VerticalLayout {
             alignment: center;
             horizontal-stretch: 1;
-            Title { text: Ui.app-name; }
-            Body { text: @tr("Version {0}", Ui.version) + (About.kind == "" ? "" : " · " + About.kind); font-size: 13px; }
+            Title { text: @tr("Settings"); }
+            Body { text: Ui.app-name + " " + Ui.version + (About.kind == "" ? "" : " · " + About.kind); font-size: 13px; }
         }
         if About.news.length > 0: VerticalLayout {
             alignment: center;
@@ -188,6 +158,22 @@ component AboutBox inherits Dialog {
                     }
                     Line { }
                     Setting {
+                        title: @tr("Record new apps automatically");
+                        text: Auto.trouble != "" ? Auto.trouble : Auto.state == Recorder.portable ? @tr("Automatic recording needs the installed version.") : Auto.state == Recorder.trouble ? @tr("Residue's service isn't running, so new apps aren't recorded.") : root.records ? @tr("A small Windows service waits for setups, also when Residue is closed.") : @tr("Off. There is no service on this PC. Your recordings stay.");
+                        on: root.records;
+                        enabled: Auto.state != Recorder.portable && !Auto.changing;
+                        toggled => { Auto.set(!root.records); }
+                        SeesLink { clicked => { Auto.sees-open = true; } }
+                    }
+                    Line { }
+                    Setting {
+                        title: @tr("Always start as administrator");
+                        text: @tr("Windows asks once when Residue opens. Without it, some places can't be scanned.");
+                        on: About.as-admin;
+                        toggled => { About.set-as-admin(!About.as-admin); }
+                    }
+                    Line { }
+                    Setting {
                         title: @tr("Check for updates automatically");
                         text: About.can-update ? @tr("At most once a day. Only asks GitHub for the newest version; nothing about this PC is sent.") : @tr("Test builds don't look for updates, because they have no releases.");
                         on: About.auto-check && About.can-update;
@@ -199,13 +185,6 @@ component AboutBox inherits Dialog {
                         alignment: start;
                         GhostButton { text: @tr("Check now"); enabled: !About.checking; clicked => { About.check-now(); } }
                         Text { text: About.checking ? @tr("Asking GitHub…") : About.check-note; font-size: 13px; color: P.tx2; vertical-alignment: center; wrap: word-wrap; }
-                    }
-                    Line { }
-                    Setting {
-                        title: @tr("Always start as administrator");
-                        text: @tr("Windows asks once when Residue opens. Without it, some places can't be scanned.");
-                        on: About.as-admin;
-                        toggled => { About.set-as-admin(!About.as-admin); }
                     }
                 }
             }
@@ -229,7 +208,7 @@ component AboutBox inherits Dialog {
                     horizontal-stretch: 1;
                     spacing: 2px;
                     Text { text: @tr("Remove Residue from this PC"); font-size: 14px; font-weight: 600; color: P.tx; }
-                    Text { text: @tr("Deletes this program and everything it keeps. Asks first when Quarantine isn't empty."); font-size: 12px; color: P.tx2; wrap: word-wrap; min-width: 0px; }
+                    Text { text: Auto.state == Recorder.portable ? @tr("Deletes this program and everything it keeps. Asks first when Quarantine isn't empty.") : @tr("Deletes this program, its service and everything it keeps. Asks first when Quarantine isn't empty."); font-size: 12px; color: P.tx2; wrap: word-wrap; min-width: 0px; }
                 }
                 VerticalLayout {
                     alignment: center;
@@ -352,7 +331,7 @@ component RememberedBox inherits Dialog {
 }
 
 export component AboutDialogs inherits Rectangle {
-    if About.open == 1: AboutBox { width: root.width; height: root.height; dismiss => { About.open = 0; } }
+    if About.open == 1: SettingsBox { width: root.width; height: root.height; dismiss => { About.open = 0; } }
     if About.open == 2: NewsBox { news: About.news; width: root.width; height: root.height; dismiss => { About.open = 0; } }
     if About.open == 4: NewsBox { news: About.coming; heading: @tr("What's new in Residue {0}", About.new-version); note: About.coming-note; width: root.width; height: root.height; dismiss => { About.open = 0; } }
     if About.open == 3: RememberedBox { width: root.width; height: root.height; dismiss => { About.open = 0; } }

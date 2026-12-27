@@ -9,6 +9,8 @@ use std::time::Duration;
 
 use slint::{ComponentHandle, Timer};
 
+use residue_record::Automatic;
+
 use crate::{About, MainWindow, Pick, Rec, Screen, Setup, SetupWindow};
 
 /// Does something, gives it time, and takes a picture unless the name is empty.
@@ -79,6 +81,16 @@ fn next<T: ComponentHandle + 'static>(
 /// Every screen of the main window. Starts with a report from `RESIDUE_PREVIEW_REPORT`.
 pub fn main_window(app: &MainWindow) {
     let view = |i: i32| move |a: &MainWindow| a.global::<Pick>().invoke_view(i);
+    let recorder = |now: Automatic| {
+        move |a: &MainWindow| {
+            crate::tape::pretend(now.clone());
+            crate::automatic::look(a);
+        }
+    };
+    let setup_runs = Automatic::Busy {
+        setup: "Lumen Racing Setup.exe".into(),
+        since: 1_798_000_000_000,
+    };
     let about = |n: i32| move |a: &MainWindow| a.global::<About>().set_open(n);
     let steps = vec![
         main("home", 400, |a| a.set_screen(Screen::Home)),
@@ -126,7 +138,23 @@ pub fn main_window(app: &MainWindow) {
         main("", 900, |a| a.invoke_back_to_apps()),
         main("uninstall-forced", 900, |a| a.invoke_ask_uninstall(0)),
         main("", 100, |a| a.invoke_ask_dismiss()),
-        main("record", 900, |a| a.invoke_show_record()),
+        main("record-limited", 900, |a| a.invoke_show_record()),
+        main("record", 300, |a| {
+            a.global::<crate::Ui>().set_elevated(true)
+        }),
+        main("record-now", 500, recorder(setup_runs)),
+        main("record-trouble", 500, recorder(Automatic::Trouble)),
+        main("record-portable", 500, recorder(Automatic::Off)),
+        main("record-off", 300, |a| {
+            a.global::<crate::Auto>().set_state(crate::Recorder::Off)
+        }),
+        main("record-sees", 300, |a| {
+            a.global::<crate::Auto>().set_sees_open(true)
+        }),
+        main("", 500, |a| {
+            a.global::<crate::Auto>().set_sees_open(false);
+            recorder(Automatic::On)(a)
+        }),
         main("record-items", 300, |a| {
             a.global::<Rec>().invoke_view_items(1)
         }),
@@ -142,7 +170,7 @@ pub fn main_window(app: &MainWindow) {
             a.global::<Rec>().set_leaving_open(false);
             a.global::<Rec>().invoke_finish()
         }),
-        main("about", 300, about(1)),
+        main("settings", 300, about(1)),
         main("news", 300, about(2)),
         main("remembered", 300, |a| {
             a.global::<About>().invoke_show_remembered()
@@ -188,6 +216,11 @@ pub fn setup_window(window: &SetupWindow) {
     };
     let steps = vec![
         setup("setup-install", 300, |_| {}),
+        setup("setup-record", 300, |w| {
+            w.global::<Setup>().set_record(true)
+        }),
+        setup("setup-sees", 300, show(9, 0, false)),
+        setup("", 100, show(1, 0, false)),
         setup("setup-folder", 300, |w| {
             w.global::<Setup>().invoke_change_dir()
         }),
@@ -195,6 +228,10 @@ pub fn setup_window(window: &SetupWindow) {
             w.global::<Setup>().invoke_install()
         }),
         setup("setup-installed", 2500, |_| {}),
+        setup("setup-not-recording", 200, |w| {
+            let why = residue_text::show("The recorder doesn't start.");
+            w.global::<Setup>().set_aside(why.into())
+        }),
         setup("setup-update", 200, |w| {
             w.global::<Setup>().set_older("0.0.1".into());
             w.global::<Setup>().set_is_open(true);

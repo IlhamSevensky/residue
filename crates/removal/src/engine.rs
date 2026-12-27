@@ -182,12 +182,12 @@ pub fn data_dir() -> Option<PathBuf> {
     Some(PathBuf::from(folder("LOCALAPPDATA")?).join(Channel::current().data_dir_name()))
 }
 
-/// `%ProgramData%\Residue`, or `Residue Staging`; only administrators write there.
 /// Where a person keeps files of their own.
 pub fn documents() -> PathBuf {
     folder("Documents").map(PathBuf::from).unwrap_or_default()
 }
 
+/// `%ProgramData%\Residue`, or `Residue Staging`; only administrators write there.
 fn machine_dir() -> Option<PathBuf> {
     Some(PathBuf::from(folder("ProgramData")?).join(Channel::current().data_dir_name()))
 }

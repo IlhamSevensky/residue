@@ -51,13 +51,14 @@ jobs:
           RESIDUE_CHANNEL: prod
         run: |
           cargo test --workspace --locked
-          cargo build --release --locked -p residue-cli -p residue-app
+          cargo build --release --locked -p residue-cli -p residue-app -p residue-recorder
           # A prod build must call itself Residue with the plain version.
           [ "$(./target/release/residue.exe --version | tr -d '\r')" = "residue $VERSION" ]
           mkdir -p dist
           cp target/release/residue-app.exe "dist/Residue-Portable-$VERSION.exe"
           cargo run -q --locked -p residue-core --example make_setup -- \
-            "dist/Residue-Portable-$VERSION.exe" "dist/Residue-Setup-$VERSION.exe"
+            "dist/Residue-Portable-$VERSION.exe" target/release/residue-recorder.exe \
+            "dist/Residue-Setup-$VERSION.exe"
           cp target/release/residue.exe dist/residue-cli.exe
           cp whats-new.json dist/
           sh .github/scripts/licenses.sh > dist/third-party-licenses.txt

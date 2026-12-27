@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, staging]
+    branches: [main, staging, wip/auto-record]
     tags: ['v*']
     # Text-only changes need no build.
     paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**', 'LICENSE']
@@ -35,8 +35,15 @@ jobs:
           ! grep '^License: ' /tmp/licenses.txt | grep -vE 'MIT|Apache-2.0|BSD-[23]-Clause|Zlib|ISC|BSL-1.0|CC0-1.0|Unicode-3.0|Slint-Royalty-free'
       - run: cargo fmt --all --check
       - run: sh .claude/hooks/test.sh
-      - run: cargo clippy -p residue-core -p residue-scan -p residue-quarantine -p residue-removal -p residue-record -p residue-text --all-targets --locked -- -D warnings
-      - run: cargo test -p residue-core -p residue-scan -p residue-quarantine -p residue-removal -p residue-record -p residue-text --locked
+      - run: cargo clippy -p residue-core -p residue-scan -p residue-quarantine -p residue-removal -p residue-record -p residue-watch -p residue-recorder -p residue-text --all-targets --locked -- -D warnings
+      # What the service can do is what it is linked to.
+      - name: The recorder has no code that changes the PC
+        run: |
+          cargo tree -p residue-recorder --target all -e normal --locked --prefix none | cut -d' ' -f1 | sort -u > /tmp/recorder.txt
+          cat /tmp/recorder.txt
+          grep -qx residue-winsys /tmp/recorder.txt
+          ! grep -E '^residue-(winops|quarantine|removal|record)$' /tmp/recorder.txt
+      - run: cargo test -p residue-core -p residue-scan -p residue-quarantine -p residue-removal -p residue-record -p residue-watch -p residue-recorder -p residue-text --locked
 
   windows:
     name: Tests of the ${{ matrix.name }} (Windows)
@@ -79,18 +86,18 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - run: cargo build --release --locked -p residue-cli -p residue-app
+      - run: cargo build --release --locked -p residue-cli -p residue-app -p residue-recorder
       - name: Scan the runner
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target/release/residue-app.exe dist/Residue-Staging-Portable.exe
-          cargo run -q --locked -p residue-core --example make_setup -- dist/Residue-Staging-Portable.exe dist/Residue-Staging-Setup.exe
+          cargo run -q --locked -p residue-core --example make_setup -- dist/Residue-Staging-Portable.exe target/release/residue-recorder.exe dist/Residue-Staging-Setup.exe
           if ($LASTEXITCODE) { throw 'No setup file' }
           Copy-Item target/release/residue.exe dist/residue-cli-staging.exe
           ./dist/residue-cli-staging.exe --version
           ./dist/residue-cli-staging.exe scan --out dist/scan-report.json
-          foreach ($f in Get-ChildItem dist/*.exe) {
+          foreach ($f in Get-ChildItem dist/*.exe, target/release/residue-recorder.exe) {
             "{0}: {1:N2} MB" -f $f.Name, ($f.Length / 1MB) | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
           }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

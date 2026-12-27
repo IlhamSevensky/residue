@@ -5,7 +5,7 @@ use std::path::Path;
 
 use residue_core::app::AppRecord;
 use residue_record::recording::Output;
-use residue_record::{Status, Step};
+use residue_record::{Automatic, Status, Step};
 use residue_removal::OpError;
 
 /// The recorded apps, and whether each is still installed, if that can be told.
@@ -51,6 +51,16 @@ mod here {
     pub fn forget(id: &str) -> Result<(), OpError> {
         residue_record::forget(id)
     }
+    pub fn automatic() -> Automatic {
+        residue_record::automatic()
+    }
+    /// Saves what the service has recorded, and returns how many apps that are.
+    pub fn pick_up() -> usize {
+        residue_record::pick_up().len()
+    }
+    pub fn seen(id: &str) {
+        residue_record::seen(id);
+    }
     pub fn unfinished() -> Option<Unfinished> {
         Recorder::interrupted().map(|a| Unfinished {
             setup: a.setup,
@@ -79,6 +89,7 @@ mod here {
 
     static KEPT: Mutex<Option<Recorded>> = Mutex::new(None);
     static CUT: Mutex<Option<bool>> = Mutex::new(None);
+    static AUTOMATIC: Mutex<Automatic> = Mutex::new(Automatic::On);
 
     fn wants(word: &str) -> bool {
         std::env::var("RESIDUE_PREVIEW_RECORD").is_ok_and(|v| v.split(',').any(|w| w == word))
@@ -90,6 +101,11 @@ mod here {
             .and_then(|v| v.parse().ok())
             .unwrap_or(400);
         std::thread::sleep(Duration::from_millis(ms));
+    }
+
+    /// What the recorder is doing from now on.
+    pub fn pretend(now: Automatic) {
+        *AUTOMATIC.lock().unwrap() = now;
     }
 
     fn made_up(name: &str, version: &str, heard: bool) -> AppRecord {
@@ -175,7 +191,11 @@ mod here {
             if wants("none") {
                 return Vec::new();
             }
+            let mut on_its_own = made_up("Orbit Player", "5.1", true);
+            on_its_own.installs[0].automatic = true;
+            on_its_own.unseen = true;
             vec![
+                (on_its_own, Some(true)),
                 (made_up("Harbor Sketch", "4.2", true), Some(true)),
                 (made_up("Quillmark", "1.9", false), Some(true)),
                 (made_up("Tideline Player", "3.0.1", true), Some(false)),
@@ -234,6 +254,19 @@ mod here {
     pub fn forget(id: &str) -> Result<(), OpError> {
         with(|k| k.retain(|(r, _)| r.app.id != id));
         Ok(())
+    }
+    pub fn automatic() -> Automatic {
+        AUTOMATIC.lock().unwrap().clone()
+    }
+    pub fn pick_up() -> usize {
+        0
+    }
+    pub fn seen(id: &str) {
+        with(|k| {
+            for (r, _) in k.iter_mut().filter(|(r, _)| r.app.id == id) {
+                r.unseen = false;
+            }
+        });
     }
     pub fn unfinished() -> Option<Unfinished> {
         let mut cut = CUT.lock().unwrap();

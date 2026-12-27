@@ -25,6 +25,9 @@ Tideline Player
 Harbor Sketch Setup.exe
 looking for updates
 reading what is new
+looking at the recorder
+switching the recorder
+Orbit Player
 
 # core
 Epic Games
@@ -101,6 +104,7 @@ Residue {0}
 Residue {0} ({1})
 
 # removal
+Choose one: record apps or not.
 A test can only ask this PC itself.
 --quiet goes with a setup file, --update or --uninstall.
 Choose one: restore or delete.
@@ -116,6 +120,8 @@ System Volume Information
 RECORDED:{0}
 
 # winops
+Writes down what setups add, so that Residue can remove apps completely later. It removes nothing and never uses the internet.
+O:BAG:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200ab;;;{0})(A;OIIO;0x1301bf;;;{1})
 the thread gets its own rights back
 msiexec.exe /x {0} /norestart
 D:(A;;GA;;;{0})(A;;GA;;;BA)(A;;GA;;;SY)S:(ML;;NW;;;ME)

@@ -15,7 +15,7 @@ sh .claude/skills/take-screenshots/take.sh /tmp/pictures light
 
 About a minute after the build, `/tmp/pictures/en` and `/tmp/pictures/id` hold one picture
 for each screen: `home`, `results`, `details-1`, `review`, `quarantine`, `apps`, `record`,
-`about`, `setup-install` and so on. The ones that begin with `switched-` were taken after
+`settings`, `setup-install` and so on. The ones that begin with `switched-` were taken after
 the language was changed with the app open.
 
 1. Open the pictures that your change touches, in both languages. Look for texts that are

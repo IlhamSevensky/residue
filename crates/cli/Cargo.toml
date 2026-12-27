@@ -23,6 +23,8 @@ residue-removal.workspace = true
 residue-record.workspace = true
 
 [target.'cfg(windows)'.dev-dependencies]
+residue-watch.workspace = true
+residue-winops.workspace = true
 winreg.workspace = true
 windows = { workspace = true, features = [
     "Win32_Foundation",

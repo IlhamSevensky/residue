@@ -3,6 +3,7 @@
 
 import { ScrollView } from "std-widgets.slint";
 import { Ui, P, Pill, GhostButton, PrimaryButton, Bar } from "theme.slint";
+import { AutoBar } from "automatic.slint";
 import { Badge, Title, Body, PathText, Dialog, Middle, Eyebrow, Big } from "removal.slint";
 
 export struct RecordedApp {
@@ -14,6 +15,8 @@ export struct RecordedApp {
     // Set when the recording could not see everything.
     note: string,
     state: int, // 0 installed, 1 no longer installed, 2 can't tell
+    // Recorded on its own, and not looked at yet.
+    fresh: bool,
 }
 
 export struct RecordedItem {
@@ -30,6 +33,11 @@ export global Rec {
     in-out property <int> view;
     in property <[RecordedApp]> apps;
     in property <string> notice;
+    // Recordings that are there since the last look.
+    in property <int> fresh;
+    // Another screen is shown.
+    callback left();
+    callback run-as-admin();
 
     in-out property <bool> start-open;
     // Asked after Windows' administrator question was answered with no.
@@ -103,6 +111,10 @@ component RecordedCard inherits Rectangle {
                 Text { text: root.data.title; font-size: 17px; font-weight: 600; color: P.tx; overflow: elide; }
                 Text { text: root.data.when; font-size: 12px; color: P.tx2; overflow: elide; }
             }
+            if root.data.fresh: VerticalLayout {
+                alignment: center;
+                Pill { level: 0; text: @tr("New"); }
+            }
         }
         if root.data.note != "": Text {
             text: root.data.note;
@@ -157,6 +169,11 @@ component FirstTime inherits Rectangle {
             padding-left: 24px;
             padding-right: 16px;
             UnfinishedBar { }
+        }
+        HorizontalLayout {
+            padding-left: 24px;
+            padding-right: 16px;
+            AutoBar { run-as-admin => { Rec.run-as-admin(); } }
         }
         VerticalLayout {
             spacing: 10px;
@@ -243,6 +260,7 @@ component RecordedList inherits VerticalLayout {
                     PrimaryButton { text: @tr("Record an installation"); clicked => { Rec.start-open = true; } }
                 }
             }
+            AutoBar { run-as-admin => { Rec.run-as-admin(); } }
             // Cards are dealt left to right into the columns.
             HorizontalLayout {
                 spacing: 14px;

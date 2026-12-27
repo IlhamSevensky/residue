@@ -22,6 +22,9 @@ fn show(r: &AppRecord) {
         r.app.version,
         r.app.id
     );
+    if r.installs.last().is_some_and(|n| n.automatic) {
+        println!("  Recorded automatically");
+    }
     for i in &r.items {
         println!("  {}", i.target.display());
         for e in &i.evidence {
@@ -94,6 +97,8 @@ pub fn finish() -> Result<()> {
 }
 
 pub fn list() -> Result<()> {
+    // What the recorder wrote down since the last time.
+    residue_record::pick_up();
     let all = recorded();
     if all.is_empty() {
         println!("No recorded apps.");

@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use residue_core::paths::{file_name, is_within, normalize, parent};
+use residue_core::paths::{file_name, is_judgeable, is_within, normalize, parent};
 use residue_core::trace::{Change, Event, Key, KeyChange};
 use serde::{Deserialize, Serialize};
 
@@ -447,6 +447,12 @@ impl Ledger {
             by,
             moved: false,
         });
+    }
+
+    /// Forgets what lies outside this PC's own drives, such as a shared folder. For a
+    /// ledger that comes from a file, whose paths will be looked at.
+    pub fn keep_local(&mut self) {
+        self.paths.retain(|_, m| is_judgeable(&m.path));
     }
 
     /// Whether every place that is named in it exists, and no program is its own ancestor.
