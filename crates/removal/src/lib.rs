@@ -30,9 +30,21 @@ pub use engine::{
     clear_owner_history, data_dir, documents, fresh_scan, full_scan, owner_history, recordings,
     Engine, NoScan, Problem,
 };
+/// Writes a file where the person wants it, in one step. Any program can lead its name elsewhere,
+/// so it is done with the rights that those have. An account can also be without such.
+pub fn save(file: &std::path::Path, what: &[u8]) -> std::io::Result<()> {
+    #[cfg(windows)]
+    if residue_winsys::rights::is_elevated().unwrap_or(true)
+        && !residue_winops::account::has_usual_rights()
+    {
+        return residue_winops::fsops::write_new(file, what);
+    }
+    residue_core::keep::replace(file, what)
+}
+
 #[cfg(windows)]
 pub use helper::{run_if_helper, HELPER_ARG};
 #[cfg(windows)]
 pub use uninstaller::Uninstaller;
 
-pub use residue_quarantine::{Ended, Item, Manifest, OpError, Picked, Scope, State};
+pub use residue_quarantine::{Ended, Fault, Item, Manifest, OpError, Picked, Scope, State};

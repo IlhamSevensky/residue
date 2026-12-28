@@ -154,6 +154,10 @@ pub struct ShortcutEntry {
     /// Product code of a Windows Installer advertised shortcut, which has no
     /// plain target.
     pub msi_product: Option<String>,
+    /// Programs and scripts that it gives to its target: `cmd.exe /c C:\Orbit\go.bat`.
+    pub given: Vec<String>,
+    /// The folder that the target starts in.
+    pub folder: String,
 }
 
 /// One scheduled task.
@@ -164,6 +168,10 @@ pub struct TaskEntry {
     /// Program of each "start a program" action, as stored (may be quoted or
     /// hold environment variables).
     pub programs: Vec<String>,
+    /// Whether it runs as the person whose Residue this is, and nobody else.
+    pub mine: bool,
+    /// Whether it runs as another person, and not as Windows or a group.
+    pub theirs: bool,
     /// Number of actions of other kinds (COM handlers, mail, message).
     pub other_actions: usize,
 }
@@ -384,6 +392,10 @@ pub trait SystemView {
     fn store_packages(&self) -> Result<Vec<StorePackage>, SourceError> {
         Ok(Vec::new())
     }
+    /// The files that Windows loads into every program that uses the network.
+    fn network_parts(&self) -> Vec<String> {
+        Vec::new()
+    }
     /// Names of the keys directly under `HKCU\Software\<vendor>`.
     fn user_vendor_keys(&self, _vendor: &str) -> Vec<String> {
         Vec::new()
@@ -391,6 +403,11 @@ pub trait SystemView {
     /// Files Windows Installer placed for a product, as far as it keeps track.
     /// Slow: only asked for one app at a time.
     fn msi_product_files(&self, _code: &str) -> Vec<String> {
+        Vec::new()
+    }
+    /// Files that Windows Installer placed in these folders, each with the code of its
+    /// product. Slow as well, whatever the number of folders.
+    fn msi_files_in(&self, _folders: &[String]) -> Vec<(String, String)> {
         Vec::new()
     }
     /// Paths that Windows moves or deletes at the next restart.
@@ -415,6 +432,10 @@ pub trait SystemView {
     /// Whether a key exists, by its path as Registry Editor shows it. `None`
     /// when that can't be told.
     fn key_exists(&self, _hive: Hive, _key: &str) -> Option<bool> {
+        None
+    }
+    /// When something was last written right in this key, in milliseconds since 1970.
+    fn key_written(&self, _hive: Hive, _key: &str) -> Option<u64> {
         None
     }
     /// What Windows keeps about programs, with the files it names.

@@ -1,5 +1,6 @@
 //! Small helpers for talking to the window that Slint generates.
 
+use residue_core::shown::shown;
 use residue_core::Target;
 use residue_text::tr;
 use slint::{ModelRc, SharedString, VecModel};
@@ -30,14 +31,15 @@ pub fn lines<T: Into<SharedString>>(lines: impl IntoIterator<Item = T>) -> Model
 
 /// What went wrong, in the language of the app.
 pub fn said(why: &impl std::fmt::Display) -> String {
-    residue_text::show(&why.to_string())
+    residue_text::show(&residue_core::shown::printed(&why.to_string()))
 }
 
 /// Where something is, as the lists show it. A path is the same in every language.
 pub fn place(target: &Target) -> String {
-    match target {
+    let place = match target {
         Target::Service { name } => tr!("Service {0}", name),
         Target::Task { path } => tr!("Task {0}", path),
         _ => target.display(),
-    }
+    };
+    shown(&place)
 }

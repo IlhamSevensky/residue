@@ -7,12 +7,14 @@
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
+use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use residue_core::release;
+use residue_core::system::{DriveKind, SystemView};
 use residue_removal::own::State;
 use residue_removal::{own, Engine, Entry, Picked, Quiet, Scope};
 use winreg::enums::*;
@@ -309,6 +311,7 @@ fn installs_updates_goes_back_and_leaves_nothing() {
     no_data();
     std::fs::write(&f.portable, &f.program).unwrap();
 
+    beside_another_one(&f, &usual);
     installing(&f, &usual);
     going_back(&f, &usual);
     updating(&f, &usual);
@@ -318,6 +321,52 @@ fn installs_updates_goes_back_and_leaves_nothing() {
     a_portable_one(&f);
     another_drive(&f, &temp, &usual);
     let _ = std::fs::remove_dir_all(&temp);
+}
+
+/// Another app can have the same name.
+fn beside_another_one(f: &Files, usual: &Path) {
+    let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+    let line = format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{NAME}");
+    let (theirs, _) = hklm.create_subkey(&line).unwrap();
+    theirs
+        .set_value("UninstallString", &r"C:\Windows\System32\notepad.exe")
+        .unwrap();
+    let (code, said) = run(&f.first, &["--quiet"], &[]);
+    assert_ne!(code, 0);
+    assert!(said.contains("Another app called Residue"), "{said}");
+    assert!(!usual.exists());
+    assert_eq!(
+        said_there("UninstallString"),
+        r"C:\Windows\System32\notepad.exe"
+    );
+    hklm.delete_subkey_all(&line).unwrap();
+
+    let (settings, _) = hklm
+        .create_subkey(format!(r"SOFTWARE\{NAME}\Other"))
+        .unwrap();
+    settings.set_value("theirs", &"1").unwrap();
+    for link in [start_menu(), desktop()] {
+        powershell(&format!(
+            "$l = (New-Object -ComObject WScript.Shell).CreateShortcut('{}'); $l.TargetPath = 'C:\\Windows\\System32\\notepad.exe'; $l.Save()",
+            link.display()
+        ));
+    }
+    let links = || [start_menu(), desktop()].map(|l| std::fs::read(l).unwrap());
+    let before = links();
+    assert_eq!(run(&f.first, &["--quiet", "--desktop-shortcut"], &[]).0, 0);
+    assert_eq!(links(), before);
+    let exe = usual.join(EXE);
+    let args = ["--uninstall", "--quiet", "--remove-data"];
+    assert_eq!(run(&exe, &args, &[]).0, 0);
+    gone_soon(usual);
+    assert!(entry().is_none());
+    assert_eq!(links(), before);
+    assert_eq!(settings.get_value::<String, _>("theirs").unwrap(), "1");
+    for link in [start_menu(), desktop()] {
+        std::fs::remove_file(link).unwrap();
+    }
+    hklm.delete_subkey_all(format!(r"SOFTWARE\{NAME}")).unwrap();
+    no_data();
 }
 
 fn installing(f: &Files, usual: &Path) {
@@ -453,6 +502,21 @@ fn going_back(f: &Files, usual: &Path) {
         assert_eq!(code, 1, "{step}");
         no_program(usual);
     }
+    // Another program makes a link of the empty folder above, right after setup looked at it.
+    let above = var("ProgramData").join("ResidueTest-above");
+    let (dir, to) = (above.join(NAME), var("TEMP").join("residue-led-to"));
+    for d in [&above, &to] {
+        std::fs::create_dir_all(d).unwrap();
+    }
+    let args = ["--quiet", "--dir", dir.to_str().unwrap()];
+    let swap = [("RESIDUE_SWAP_ABOVE", to.to_str().unwrap())];
+    let (code, said) = run(&f.first, &args, &swap);
+    let is_link = std::fs::symlink_metadata(&above).unwrap().is_symlink();
+    assert!(code == 1 && is_link, "{code}: {said}");
+    assert!(names_in(&to).is_empty());
+    no_program(usual);
+    std::fs::remove_dir(&above).unwrap();
+    std::fs::remove_dir(&to).unwrap();
 }
 
 fn updating(f: &Files, usual: &Path) {
@@ -623,10 +687,10 @@ fn keeping_and_removing(f: &Files, usual: &Path) {
     assert_eq!(code, 1);
     assert!(said.contains("couldn't be restored"), "{said}");
     assert!(exe.exists() && entry().is_some());
-    assert_eq!(held(), 1);
-    assert!(folders[0].join("notes.dat").exists());
+    // The person's own items wait for those for everyone, which they can need.
+    assert_eq!(held(), 2);
+    assert!(!folders[0].exists());
     std::fs::remove_dir_all(&folders[1]).unwrap();
-    std::fs::remove_dir_all(&folders[0]).unwrap();
     let args = [
         "--uninstall",
         "--quiet",
@@ -637,6 +701,44 @@ fn keeping_and_removing(f: &Files, usual: &Path) {
     no_program(usual);
     no_data();
     assert!(!folders[1].exists());
+    // What tells Residue's own records of apps from others is data too.
+    let seals = format!(r"SOFTWARE\{NAME}\Records");
+    let seals = || RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(&seals);
+    assert_eq!(run(&f.first, &["--quiet"], &[]).0, 0);
+    let key = format!(r"SOFTWARE\{NAME}\Records");
+    let (key, _) = RegKey::predef(HKEY_LOCAL_MACHINE)
+        .create_subkey(key)
+        .unwrap();
+    key.set_value("S-1-5-21-1 orbit.json", &"00").unwrap();
+    drop(key);
+    assert_eq!(run(&exe, &["--uninstall", "--quiet"], &[]).0, 0);
+    no_program(usual);
+    assert!(seals().is_ok());
+    // Only one at a time changes the program's folder.
+    assert_eq!(run(&f.first, &["--quiet"], &[]).0, 0);
+    let busy = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(true)
+        .write(true)
+        .share_mode(0)
+        .open(usual.join("setup.lock"))
+        .unwrap();
+    for (program, args) in [
+        (&f.first, &["--quiet"][..]),
+        (&exe, &["--uninstall", "--quiet"]),
+    ] {
+        let (code, said) = run(program, args, &[]);
+        assert_eq!(code, 1);
+        assert!(said.contains("already"), "{said}");
+        assert!(exe.exists() && entry().is_some());
+    }
+    drop(busy);
+    assert_eq!(run(&f.first, &["--quiet"], &[]).0, 0);
+    let args = ["--uninstall", "--quiet", "--remove-data"];
+    assert_eq!(run(&exe, &args, &[]).0, 0);
+    no_program(usual);
+    no_data();
+    assert!(seals().is_err());
 }
 
 fn a_portable_one(f: &Files) {
@@ -683,6 +785,11 @@ fn another_drive(f: &Files, temp: &Path, usual: &Path) {
     ));
     let second = PathBuf::from(format!(r"R:\{NAME}"));
     let place = |chosen: &str| own::place_in(chosen);
+    // Windows calls both fixed. A file that is opened as a disk can be closed again.
+    let view = residue_winsys::WindowsView::new();
+    let kind = |path: &str| SystemView::drive_kind(&view, path);
+    assert_eq!(kind(r"R:\Orbit"), DriveKind::Removable);
+    assert_eq!(kind(&f.first.to_string_lossy()), DriveKind::Fixed);
     println!("R: {:?}\nS: {:?}", place(r"R:\"), place(r"S:\"));
     assert!(place(r"S:\").unwrap_err().to_string().contains("exFAT"));
     assert!(place(r"Q:\Apps")

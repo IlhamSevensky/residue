@@ -38,6 +38,13 @@ pub(crate) fn only_recorded(i: &RecordItem) -> Option<String> {
 /// The own folders of apps that are surely removed, and whose they were.
 fn folders_of_removed(s: &Scan) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
+    let mut lines = std::collections::HashMap::new();
+    for e in s.inv.uninstall.iter().flat_map(|r| &r.items) {
+        // Any program can make a line of the person's with the name of one for everyone.
+        if let (Some(hive), Some(view)) = (e.hive, e.view) {
+            lines.insert((hive, view, normalize(&e.key)), e);
+        }
+    }
     for f in s.findings.iter().filter(|f| f.protected.is_none()) {
         let sure = f.evidence.iter().any(|e| {
             matches!(
@@ -50,10 +57,8 @@ fn folders_of_removed(s: &Scan) -> Vec<(String, String)> {
         match &f.target {
             Target::Folder { path } if sure => out.push((path.clone(), f.app_guess.clone())),
             // An entry in Installed apps whose uninstaller and folder are gone.
-            Target::RegKey { key, .. } => {
-                let lines = s.inv.uninstall.iter().flat_map(|r| &r.items);
-                let mut mine = lines.filter(|e| normalize(&e.key) == normalize(key));
-                if let Some(e) = mine.next() {
+            Target::RegKey { hive, view, key } => {
+                if let Some(e) = lines.get(&(*hive, *view, normalize(key))) {
                     let dir = e.install_location.trim().trim_matches('"').to_string();
                     out.push((dir, clean_app_name(&e.display_name)));
                 }
@@ -72,7 +77,8 @@ fn folders_of_removed(s: &Scan) -> Vec<(String, String)> {
         .iter()
         .flat_map(|r| &r.items)
         .map(|e| normalize(e.install_location.trim().trim_matches('"')))
-        .filter(|d| d.len() > 3 && s.view.path_state(d) == residue_core::system::PathState::Exists)
+        // One on a drive that isn't there now counts too.
+        .filter(|d| d.len() > 3 && s.view.path_state(d) != residue_core::system::PathState::Missing)
         .collect();
     out.retain(|(dir, _)| !there.iter().any(|t| is_within(t, dir) || is_within(dir, t)));
     out

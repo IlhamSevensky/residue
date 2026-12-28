@@ -41,6 +41,8 @@ struct State {
     role: Role,
     again: Again,
     stop: Arc<AtomicBool>,
+    /// What Quarantine held when the page asked about it.
+    shown: own::Holding,
 }
 
 thread_local! {
@@ -48,6 +50,7 @@ thread_local! {
         role: Role::Portable,
         again: Again::Install,
         stop: Arc::default(),
+        shown: own::Holding::default(),
     });
 }
 
@@ -200,14 +203,15 @@ fn install<T: Pages>(w: &T) {
     );
 }
 
-fn uninstall<T: Pages>(w: &T, held: Held) {
+/// `shown` is what the page said about Quarantine.
+fn uninstall<T: Pages>(w: &T, held: Held, shown: own::Holding) {
     let role = STATE.with(|s| s.borrow().role);
     let keep = w.setup().get_keep();
     work(
         w,
         Work::Uninstall,
         Again::Uninstall,
-        move |watch| own::uninstall(role, held, keep, watch),
+        move |watch| own::uninstall(role, held, Some(shown), keep, watch),
         move |w, ()| {
             let s = w.setup();
             let mut note = if keep && !s.get_shared() {
@@ -217,10 +221,7 @@ fn uninstall<T: Pages>(w: &T, held: Held) {
             };
             if let Some(dir) = own::stays().filter(|_| !keep && !s.get_shared()) {
                 note += " ";
-                note += &tr!(
-                    "Files that you saved in {0} are still there.",
-                    dir.display()
-                );
+                note += &tr!("Files that you saved in {0} are still there.", dir);
             }
             s.set_last_note(note.into());
             s.set_page(REMOVED);
@@ -336,7 +337,7 @@ pub fn connect<T: Pages>(w: &T) {
     on!(w, s.on_uninstall, |w| {
         let h = own::holding();
         if h.items == 0 || w.setup().get_shared() {
-            uninstall(w, Held::Empty)
+            uninstall(w, Held::Empty, h)
         } else {
             w.setup().set_held(
                 [
@@ -347,6 +348,7 @@ pub fn connect<T: Pages>(w: &T) {
                 .join(" · ")
                 .into(),
             );
+            STATE.with(|s| s.borrow_mut().shown = h);
             w.setup().set_page(HELD)
         }
     });
@@ -356,7 +358,7 @@ pub fn connect<T: Pages>(w: &T) {
         } else {
             Held::Restore
         };
-        uninstall(w, held)
+        uninstall(w, held, STATE.with(|s| s.borrow().shown.clone()))
     });
     on!(w, s.on_close, |w| {
         if w.setup().get_page() == REMOVED {
@@ -442,8 +444,11 @@ pub fn run(removing: bool, shown: &Cell<bool>) -> Result<(), slint::PlatformErro
         let s = w.setup();
         let from = s.get_dir().to_string();
         let title = tr!("Choose where to install Residue");
-        if let Some(dir) = win::ask_folder(&w, &title, Path::new(&from)) {
-            show_place(&s, &dir.to_string_lossy());
+        match win::Ask::folder(&title, Path::new(&from)).show(&w) {
+            Ok(Some(dir)) => show_place(&s, &dir.to_string_lossy()),
+            Ok(None) => {}
+            // The folder that was chosen before is still a good one.
+            Err(e) => s.set_dir_note(e.into()),
         }
     });
     let weak = w.as_weak();

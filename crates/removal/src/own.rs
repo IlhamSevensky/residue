@@ -10,16 +10,18 @@ use std::path::{Path, PathBuf};
 
 use residue_core::channel::{self, Channel};
 use residue_core::release::{self, Newest, Version};
-use residue_quarantine::{valid_batch, OpError, Scope};
+use residue_quarantine::{valid_batch, Fault, OpError, Scope};
 use residue_winops::account::with_usual_rights;
+pub use residue_winops::asking::{ask, run_if_asking};
 use residue_winops::own::{self, delete_when_free, Held as HeldFile};
 pub use residue_winops::own::{
-    another_is_open, free_space, has_machine_part, has_stray_graphics, installed, is_running_in,
-    load_from_windows, mark_open, place_in, start_safely, usual_place, Installed, Open, Place,
+    another_is_open, free_space, has_machine_part, installed, is_running_in, load_from_windows,
+    mark_open, no_stray_graphics, place_in, start_safely, usual_place, Installed, Open, Place,
 };
 pub use residue_winops::recorder::State;
 pub use residue_winops::rights::{
-    can_ask, open, open_program, restart_as_admin, run_if_opening, start_again,
+    can_ask, open, open_program, restart_as_admin, run_if_opening, show_file, start_again,
+    start_this_again,
 };
 use residue_winops::{fsops, net, recorder};
 
@@ -49,7 +51,10 @@ pub enum Role {
 }
 
 pub fn role() -> Role {
-    if HeldFile::own().is_ok_and(|mut f| f.is_setup()) {
+    let me = HeldFile::own().ok();
+    if let Some(me) = me.and_then(|mut f| f.is_setup().then_some(f)) {
+        // What the person agreed to is what gets installed, however long setup is open.
+        me.forever();
         Role::Setup
     } else if installed().is_some_and(|i| i.is_this()) {
         Role::Installed
@@ -86,7 +91,15 @@ pub fn install(wanted: &Wanted, watch: &dyn Watch) -> Result<Option<OpError>, Op
 
 /// Quarantine outlives the program, so an older setup can meet records of a newer one.
 fn knows_quarantine(held: &[Entry]) -> Result<(), OpError> {
-    let newer = |e: &Entry| matches!(e, Entry::Damaged { newer: true, .. });
+    let newer = |e: &Entry| {
+        matches!(
+            e,
+            Entry::Damaged {
+                fault: Fault::Newer,
+                ..
+            }
+        )
+    };
     if held.iter().any(newer) {
         return refuse(
             "Quarantine holds items from a newer version of Residue. Install that version, so they can be restored.",
@@ -111,9 +124,12 @@ pub(crate) fn install_here(
     knows_quarantine(&Engine::new().list())?;
     let programs = own::programs_of(&setup)?;
     let there = installed().filter(Installed::is_there);
-    if let Some(i) = &there {
-        no_older(&i.version)?;
-    }
+    // Asked again once no other setup is at work.
+    let may_replace = || match installed().filter(Installed::is_there) {
+        Some(i) => no_older(&i.version),
+        None => Ok(()),
+    };
+    may_replace()?;
     // An installed Residue stays where it is.
     let dir = match there {
         Some(i) => i.dir,
@@ -131,6 +147,7 @@ pub(crate) fn install_here(
             record: wanted.record,
             spare,
             stop: &|| watch.stop(),
+            may_replace: &may_replace,
         },
         &|done, what| watch.share(done, what),
     )
@@ -171,13 +188,18 @@ pub fn no_older(installed: &str) -> Result<(), OpError> {
 }
 
 /// Whether this build looks for new versions at all. Staging builds have no releases;
-/// a test gives them an address of its own.
+/// a test gives a debug build an address of its own.
 pub fn can_update() -> bool {
     Channel::current() == Channel::Prod || test_feed().is_some()
 }
 
+/// Never a build that people get: what the address says is installed as administrator.
+fn takes_test_feed() -> bool {
+    cfg!(debug_assertions) && Channel::current() == Channel::Staging
+}
+
 fn test_feed() -> Option<String> {
-    (Channel::current() == Channel::Staging)
+    takes_test_feed()
         .then(|| std::env::var("RESIDUE_TEST_FEED").ok())
         .flatten()
 }
@@ -189,7 +211,7 @@ fn is_this_pc(feed: &str) -> bool {
 }
 
 fn look_at(feed: Option<&str>) -> Result<Option<Newest>, OpError> {
-    let feed = feed.filter(|_| Channel::current() == Channel::Staging);
+    let feed = feed.filter(|_| takes_test_feed());
     if feed.is_some_and(|f| !is_this_pc(f)) {
         return refuse("A test can only ask this PC itself.");
     }
@@ -216,7 +238,8 @@ pub fn look() -> Result<Option<Newest>, OpError> {
 
 /// What a new version says is new, as its `whats-new.json`.
 pub fn news_of(n: &Newest) -> Result<String, OpError> {
-    let Some(d) = &n.news else {
+    let feed = test_feed().filter(|f| takes_test_feed() && is_this_pc(f));
+    let Some(d) = n.news_from(feed.as_deref().unwrap_or(release::PROJECT)) else {
         return refuse("This version doesn't say what is new.");
     };
     let bytes = net::get(&d.url, "application/octet-stream", 256 * 1024, &|_| true)?;
@@ -243,6 +266,11 @@ pub(crate) fn update_here(feed: Option<&str>, from: u32, watch: &dyn Watch) -> R
     let Some(here) = installed().filter(|i| i.is_this() && i.is_there()) else {
         return refuse("Only an installed Residue can update itself.");
     };
+    // The new setup starts from there, with this program's rights.
+    let dir = Path::new(&here.dir);
+    if !residue_winops::machine::is_known(dir) || !own::is_safe_above(&here.dir)? {
+        return refuse("Residue's own folder was changed by something else.");
+    }
     watch.share(0.02, "Looking for the newest version…");
     let newest = look_at(feed)?.filter(|n| n.version > Version::current());
     let Some(newest) = newest else {
@@ -312,11 +340,13 @@ fn run_setup(
 }
 
 /// What Quarantine holds, for the question before Residue goes.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Holding {
     pub items: usize,
     pub removals: usize,
     pub bytes: u64,
+    /// The removals themselves. Only these are deleted for good.
+    batches: Vec<String>,
 }
 
 pub fn holding() -> Holding {
@@ -327,8 +357,12 @@ pub fn holding() -> Holding {
             Entry::Removal(r) => {
                 h.items += r.held().count();
                 h.bytes += r.records.iter().map(|m| m.held_bytes()).sum::<u64>();
+                h.batches.extend(r.records.into_iter().map(|m| m.batch));
             }
-            Entry::Damaged { .. } => h.items += 1,
+            Entry::Damaged { batch, .. } => {
+                h.items += 1;
+                h.batches.push(batch);
+            }
         }
     }
     h
@@ -336,7 +370,14 @@ pub fn holding() -> Holding {
 
 /// Removes Residue: its program when it is installed, and what it keeps unless `keep`.
 /// The program file of a portable Residue is left to the caller, because it runs.
-pub fn uninstall(role: Role, held: Held, keep: bool, watch: &dyn Watch) -> Result<(), OpError> {
+/// `shown` is what the person saw of Quarantine before choosing what becomes of it.
+pub fn uninstall(
+    role: Role,
+    held: Held,
+    shown: Option<Holding>,
+    keep: bool,
+    watch: &dyn Watch,
+) -> Result<(), OpError> {
     let engine = Engine::new();
     // A portable copy next to an installed Residue shares everything with it.
     if role == Role::Portable && installed().is_some() {
@@ -345,22 +386,30 @@ pub fn uninstall(role: Role, held: Held, keep: bool, watch: &dyn Watch) -> Resul
     if !engine.is_own_account() {
         return refuse("Residue runs as another account now, so it can't reach what it keeps for you. Open it from your own account.");
     }
-    if held == Held::Empty && holding() != Holding::default() {
+    let now = holding();
+    if held == Held::Empty && now != Holding::default() {
         return refuse("Quarantine isn't empty any more. Try again.");
     }
-    if held == Held::Restore {
-        watch.share(0.05, "Restoring your items…");
-        settle_store(&engine, Scope::User, Held::Restore, watch)?;
+    if shown.is_some_and(|s| s != now) {
+        return refuse(CHANGED);
     }
+    // Before anything is deleted. The installed one is closed on the way.
+    let closes = installed().is_some_and(|i| own::is_another_running_in(&i.dir));
+    if another_is_open() && !(role == Role::Installed && closes) {
+        return refuse(ANOTHER);
+    }
+    let batches = now.batches;
     // Data first and the program last, so that an uninstall that was cut off can be
     // started again from where it is.
-    let ours = || forget_own_part(&engine, held, keep, watch);
+    let ours = || forget_own_part(&engine, held, &batches, keep, watch);
     if role != Role::Installed && !has_machine_part() {
         return ours();
     }
     let job = Job::Uninstall {
         held,
+        batches: batches.clone(),
         program: role == Role::Installed,
+        keep,
         from: std::process::id(),
     };
     engine
@@ -386,36 +435,66 @@ impl Watch for WithOwnPart<'_> {
     }
 }
 
+const ANOTHER: &str = "Another Residue is open. Close it, then try again.";
+
 /// Removes what Residue keeps in this account's own folders.
 fn forget_own_part(
     engine: &Engine,
     held: Held,
+    batches: &[String],
     keep: bool,
     watch: &dyn Watch,
 ) -> Result<(), OpError> {
     if another_is_open() {
-        return refuse("Another Residue is open. Close it, then try again.");
+        return refuse(ANOTHER);
     }
-    if held == Held::Delete {
-        settle_store(engine, Scope::User, Held::Delete, watch)?;
+    // What is for everyone is back by now: the person's own entries can start it.
+    if held == Held::Restore {
+        watch.share(0.5, "Restoring your items…");
+    }
+    if matches!(held, Held::Delete | Held::Restore) {
+        settle_store(engine, Scope::User, held, batches, watch)?;
     }
     if held == Held::Stay {
         return Ok(());
     }
     watch.share(0.6, "Removing what Residue keeps…");
     let Some(dir) = data_dir() else { return Ok(()) };
-    if !entries(engine, Scope::User).is_empty() {
+    let is_empty = || entries(engine, Scope::User).is_empty();
+    if !is_empty() {
         return refuse("Something is still in Quarantine, so Residue keeps it.");
     }
     if !keep {
         // This window's own file is in there.
         crate::session::end();
     }
+    forget_batches(&dir, Scope::User, &is_empty)?;
     with_usual_rights(|| forget_data(&dir, keep))
 }
 
-/// Files that Residue keeps in its folder. Those next to them, such as `.bak`, begin the
-/// same.
+/// Deletes what is left of old removals. No other Residue can begin one between the look and
+/// the deletion.
+fn forget_batches(dir: &Path, scope: Scope, is_empty: &dyn Fn() -> bool) -> Result<(), OpError> {
+    let root = dir.join(QUARANTINE);
+    if !root.is_dir() {
+        return Ok(());
+    }
+    let as_owner = |f: &dyn Fn() -> Result<(), OpError>| match scope {
+        Scope::User => with_usual_rights(f),
+        Scope::Machine => f(),
+    };
+    let held = std::cell::Cell::new(None);
+    as_owner(&|| {
+        held.set(Some(crate::engine::lock(&root, scope)?));
+        Ok(())
+    })?;
+    if !is_empty() {
+        return refuse("Quarantine isn't empty any more. Try again.");
+    }
+    as_owner(&|| clear(&root, |name, is_dir| is_dir && valid_batch(name)))
+}
+
+/// Files that Residue keeps in its folder.
 const OWN_FILES: [&str; 5] = [
     "history.json",
     "ignored.json",
@@ -424,27 +503,63 @@ const OWN_FILES: [&str; 5] = [
     residue_core::settings::FILE,
 ];
 
-/// Folders that hold nothing but Residue's own files.
-const OWN_FOLDERS: [&str; 3] = ["reports", "apps", "recording"];
+/// What [`residue_core::keep`] puts next to a file.
+const NEXT_TO: [&str; 4] = ["", ".bak", ".damaged", ".tmp"];
+
+/// Whether Residue itself makes a file with this name in this folder of its own. An export
+/// has another name, because the person chose to keep it.
+fn is_own_file(folder: &str, name: &str) -> bool {
+    let all_of = |text: &str, is: &dyn Fn(char) -> bool| !text.is_empty() && text.chars().all(is);
+    let one = |name: &str| match folder {
+        "reports" => [("scan-", ".json"), ("error-", ".txt")]
+            .iter()
+            .any(|(start, end)| {
+                let stamp = name.strip_prefix(start).and_then(|n| n.strip_suffix(end));
+                stamp.is_some_and(|s| all_of(s, &|c| c.is_ascii_digit() || c == '-'))
+            }),
+        // See `AppRecord::file_name`.
+        "apps" => name.strip_suffix(".json").is_some_and(|n| {
+            let hash = n.rsplit('-').next().unwrap_or(n);
+            hash.len() == 16 && all_of(hash, &|c| c.is_ascii_hexdigit())
+        }),
+        "recording" => ["active.json", "seen.json"].contains(&name),
+        _ => OWN_FILES.contains(&name),
+    };
+    NEXT_TO
+        .iter()
+        .any(|end| name.strip_suffix(end).is_some_and(one))
+}
 
 const QUARANTINE: &str = "quarantine";
 
-/// Deletes what Residue made in `dir`, or only the quarantine. Anything else, such as a
+/// Deletes what Residue made in `dir`, or only the quarantine, once [`forget_batches`] has
+/// emptied it. Anything else, such as a
 /// copy that the person saved there, stays with the folders around it.
 fn forget_data(dir: &Path, only_quarantine: bool) -> Result<(), OpError> {
-    clear(&dir.join(QUARANTINE), |name, is_dir| match is_dir {
-        true => valid_batch(name),
-        false => name == "spare" || name == "busy.lock",
+    clear(&dir.join(QUARANTINE), |name, is_dir| {
+        !is_dir && (name == "spare" || name == "busy.lock")
     })?;
     if only_quarantine {
         return Ok(());
     }
-    for folder in OWN_FOLDERS {
-        clear(&dir.join(folder), |_, is_dir| !is_dir)?;
+    for folder in ["reports", "apps", "recording"] {
+        clear(&dir.join(folder), |name, is_dir| {
+            !is_dir && is_own_file(folder, name)
+        })?;
     }
-    clear(dir, |name, is_dir| {
-        !is_dir && OWN_FILES.iter().any(|f| name.starts_with(f))
-    })
+    clear(dir, |name, is_dir| !is_dir && is_own_file("", name))
+}
+
+/// The same for the administrators' folder.
+fn forget_machine_data(dir: &Path) -> Result<(), OpError> {
+    clear(&dir.join(QUARANTINE), |name, is_dir| match is_dir {
+        true => name == "lock",
+        false => name == "spare" || name == "busy.lock",
+    })?;
+    // Only the recording service writes there.
+    fsops::delete_tree(&dir.join("recorder"))?;
+    fsops::delete_tree(&dir.join(residue_winops::machine::UNINSTALLERS))?;
+    clear(dir, |_, _| false)
 }
 
 /// Deletes what `ours` says yes to in a folder, and the folder when nothing else is in it.
@@ -480,9 +595,12 @@ fn clear(dir: &Path, ours: impl Fn(&str, bool) -> bool) -> Result<(), OpError> {
     }
 }
 
-/// The folder in which files stay that aren't Residue's own, once it has been removed.
-pub fn stays() -> Option<PathBuf> {
-    data_dir().filter(|d| d.exists())
+/// The folders in which files stay that aren't Residue's own, once it has been removed.
+pub fn stays() -> Option<String> {
+    let all = [data_dir(), crate::engine::machine_dir()];
+    let there = all.into_iter().flatten().filter(|d| d.exists());
+    let there: Vec<_> = there.map(|d| d.display().to_string()).collect();
+    (!there.is_empty()).then(|| there.join(", "))
 }
 
 /// A portable Residue deletes its own file once it has ended. An installed one is
@@ -491,8 +609,9 @@ pub fn delete_own_file(role: Role) -> Result<(), OpError> {
     if role != Role::Portable {
         return Ok(());
     }
-    let me = std::env::current_exe().map_err(|e| OpError::Io(e.to_string()))?;
-    delete_when_free(&me, None)
+    // Not another program that has its name by now.
+    let me = HeldFile::own()?.path().to_path_buf();
+    delete_when_free(&me)
 }
 
 fn entries(engine: &Engine, scope: Scope) -> Vec<Entry> {
@@ -509,15 +628,25 @@ fn entries(engine: &Engine, scope: Scope) -> Vec<Entry> {
         .collect()
 }
 
-/// Empties one of the two stores, in this very process, the way the person chose.
+/// Empties one of the two stores, in this very process, the way the person chose. Nothing is
+/// deleted when there is a removal that isn't among those they saw (`batches`).
 fn settle_store(
     engine: &Engine,
     scope: Scope,
     held: Held,
+    batches: &[String],
     watch: &dyn Watch,
 ) -> Result<(), OpError> {
     let mut stuck: Vec<String> = Vec::new();
-    for e in entries(engine, scope) {
+    let all = entries(engine, scope);
+    let was_seen = |e: &Entry| match e {
+        Entry::Removal(r) => r.records.iter().all(|m| batches.contains(&m.batch)),
+        Entry::Damaged { batch, .. } => batches.contains(batch),
+    };
+    if held == Held::Delete && !all.iter().all(was_seen) {
+        return refuse(CHANGED);
+    }
+    for e in all {
         match (e, held) {
             (Entry::Removal(r), Held::Restore) => {
                 for m in &r.records {
@@ -543,6 +672,9 @@ fn settle_store(
                     engine.run_here(scope, Job::Delete { batch }, watch)?;
                 }
             }
+            (Entry::Damaged { fault, why, .. }, Held::Delete) if fault != Fault::Lost => {
+                return refuse(why);
+            }
             (Entry::Damaged { batch, .. }, Held::Delete) => {
                 engine.run_here(scope, Job::Discard { batch }, watch)?;
             }
@@ -565,11 +697,14 @@ fn settle_store(
     }
 }
 
+const CHANGED: &str = "What is in Quarantine has changed. Look at it again first.";
+
 /// The administrator's part of [`uninstall`].
 pub(crate) fn uninstall_here(
     engine: &Engine,
-    held: Held,
+    (held, batches): (Held, &[String]),
     program: bool,
+    keep: bool,
     from: u32,
     watch: &dyn Watch,
 ) -> Result<(), OpError> {
@@ -578,36 +713,43 @@ pub(crate) fn uninstall_here(
         (true, there) => there,
         (false, _) => None,
     };
+    let busy = match &program {
+        Some(i) if i.is_there() => Some(own::only_one(Path::new(&i.dir))?),
+        _ => None,
+    };
     if let Some(i) = &program {
         watch.share(0.1, "Closing Residue…");
         own::close_installed(i, &[from, std::process::id()])?;
     }
-    settle_store(engine, Scope::Machine, held, watch)?;
-    let Some(i) = program else {
-        if entries(engine, Scope::Machine).is_empty() {
-            own::forget_machine_part()?;
+    settle_store(engine, Scope::Machine, held, batches, watch)?;
+    let forget = || match entries(engine, Scope::Machine).is_empty() {
+        true if !(keep && own::has_things_to_keep()) => {
+            own::forget_machine_part(held == Held::Stay, &|dir| {
+                let is_empty = || entries(engine, Scope::Machine).is_empty();
+                forget_batches(dir, Scope::Machine, &is_empty)?;
+                forget_machine_data(dir)
+            })
         }
+        _ => Ok(()),
+    };
+    let Some(i) = program else {
+        forget()?;
         return watch.before_last();
     };
     let records = recorder::state() != State::Off;
     if records {
-        recorder::turn_off(true)?;
+        recorder::turn_off(!keep)?;
     } else {
         recorder::sweep(&i.dir);
     }
-    let ready = if entries(engine, Scope::Machine).is_empty() {
-        own::forget_machine_part()
-    } else {
-        Ok(())
-    };
-    if let Err(e) = ready.and_then(|()| watch.before_last()) {
+    if let Err(e) = forget().and_then(|()| watch.before_last()) {
         // Residue stays after all.
         if records && i.is_there() {
             let _ = recorder::turn_on(&i.dir);
         }
         return Err(e);
     }
-    own::uninstall(&i, &|done, what| watch.share(done, what))
+    own::uninstall(&i, busy, &|done, what| watch.share(done, what))
 }
 
 /// The command lines without a window, for tools that manage many PCs.
@@ -658,16 +800,40 @@ pub fn quiet_job(role: Role, args: &[String]) -> Result<Option<(Quiet, Option<Pa
     if role == Role::Setup || !has("--uninstall") {
         return Err("--quiet goes with a setup file, --update or --uninstall.".into());
     }
+    let keep = !has("--remove-data");
     let held = match (has("--restore-quarantine"), has("--delete-quarantine")) {
         (true, true) => return Err("Choose one: restore or delete.".into()),
+        // Without it Residue's data stays, and Quarantine is a part of it.
+        (true, _) | (_, true) if keep => {
+            return Err(
+                "--restore-quarantine and --delete-quarantine go with --remove-data.".into(),
+            )
+        }
         (true, false) => Held::Restore,
         (false, true) => Held::Delete,
         // Removing data is never silent: without being told, everything stays.
-        (false, false) if has("--remove-data") => Held::Empty,
+        (false, false) if !keep => Held::Empty,
         (false, false) => Held::Stay,
     };
-    let keep = !has("--remove-data");
     Ok(Some((Quiet::Uninstall { held, keep }, result)))
+}
+
+/// Whoever starts this names the file, and can lead its name elsewhere. So it is written with
+/// the rights of the person's programs, and with more only in a folder that others can't change.
+/// An account without lesser rights has only the second.
+fn write_reason(file: &Path, why: &str) {
+    // The folder for temporary files often has a short name, which says nothing of a link.
+    let whole = residue_winsys::short::with_long_names(file.to_string_lossy().into_owned());
+    let file = Path::new(&whole);
+    let dir = file.parent();
+    let full = Engine::new().is_elevated() && !residue_winops::account::has_usual_rights();
+    if dir.is_some_and(|dir| own::is_filled_by_admins_only(dir).unwrap_or(false))
+        || full && dir.is_some_and(own::is_filled_by_us_only)
+    {
+        let _ = fs::write(file, why);
+    } else if !full {
+        let _ = residue_core::keep::replace(file, why.as_bytes());
+    }
 }
 
 /// Does it, and returns the program's exit code.
@@ -699,14 +865,14 @@ pub fn run_quiet(role: Role, job: Quiet, result: Option<PathBuf>) -> i32 {
         }
         Quiet::Update => update(&Silent),
         Quiet::Uninstall { held, keep } => {
-            uninstall(role, held, keep, &Silent).and_then(|()| delete_own_file(role))
+            uninstall(role, held, None, keep, &Silent).and_then(|()| delete_own_file(role))
         }
     };
     match done {
         Ok(()) => 0,
         Err(e) => {
             if let Some(r) = result {
-                let _ = fs::write(r, e.to_string());
+                write_reason(&r, &e.to_string());
             }
             1
         }
@@ -716,6 +882,81 @@ pub fn run_quiet(role: Role, job: Quiet, result: Option<PathBuf>) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The folder can lead somewhere else, where only Residue's rights can write.
+    #[test]
+    fn the_reason_goes_nowhere_with_the_rights_of_residue() {
+        if std::env::var("RESIDUE_PLANT_TESTS").as_deref() != Ok("1") {
+            return;
+        }
+        let name = format!("ResidueTest-reason-{}", std::process::id());
+        let closed = PathBuf::from(std::env::var("ProgramFiles").unwrap()).join(&name);
+        let link = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap()).join(&name);
+        fs::create_dir(&closed).unwrap();
+        let made = std::process::Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .args([&link, &closed])
+            .status();
+        // As the whole program does it for its files.
+        let led = with_usual_rights(|| {
+            write_reason(&link.join("led.txt"), "x");
+            Ok(())
+        });
+        write_reason(&closed.join("own.txt"), "x");
+        let there = [closed.join("led.txt"), closed.join("own.txt")].map(|p| p.exists());
+        fs::remove_dir(&link).unwrap();
+        fs::remove_dir_all(&closed).unwrap();
+        assert!(made.unwrap().success());
+        led.unwrap();
+        assert_eq!(there, [false, true]);
+    }
+
+    #[test]
+    fn what_an_administrator_saved_stays() {
+        let dir = std::env::temp_dir().join(format!("residue-machine-{}", std::process::id()));
+        let ours = [
+            "quarantine/20261227-101500-7f3a/manifest.json",
+            "quarantine/lock/busy.lock",
+            "quarantine/spare",
+            "recorder/health.json",
+        ];
+        for theirs in [None, Some("Old PC/letter.txt")] {
+            for p in ours.iter().chain(&theirs) {
+                let path = dir.join(p);
+                fs::create_dir_all(path.parent().unwrap()).unwrap();
+                fs::write(path, b"x").unwrap();
+            }
+            forget_batches(&dir, Scope::Machine, &|| true).unwrap();
+            forget_machine_data(&dir).unwrap();
+            assert!(ours.iter().all(|p| !dir.join(p).exists()));
+            assert_eq!(dir.exists(), theirs.is_some());
+        }
+        assert!(dir.join("Old PC/letter.txt").exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Another Residue can begin a removal after the look at what is in Quarantine.
+    #[test]
+    fn what_goes_to_quarantine_meanwhile_stays() {
+        let dir = std::env::temp_dir().join(format!("residue-late-{}", std::process::id()));
+        let root = dir.join(QUARANTINE);
+        let batch = root.join("20261227-101500-7f3a");
+        fs::create_dir_all(&batch).unwrap();
+        for scope in [Scope::User, Scope::Machine] {
+            let forget = |is_empty: bool| forget_batches(&dir, scope, &|| is_empty);
+            let busy = crate::engine::lock(&root, scope).unwrap();
+            assert!(forget(true).is_err());
+            drop(busy);
+            assert!(forget(false).is_err());
+            assert!(batch.exists());
+            // Nobody can begin one between the look and the deletion.
+            let looks = || crate::engine::lock(&root, scope).is_err();
+            forget_batches(&dir, scope, &looks).unwrap();
+            assert!(!batch.exists());
+            fs::create_dir_all(&batch).unwrap();
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn what_the_person_saved_stays() {
@@ -733,27 +974,42 @@ mod tests {
             "ignored.json",
             "news-seen.txt",
             "open.lock",
-            r"reports\scan-1.json",
-            r"apps\zephyr.json",
+            r"reports\scan-20261227-101500.json",
+            r"reports\error-20261227-101500.txt",
+            r"apps\hklm-64-zephyr-00ff00ff00ff00ff.json",
+            r"apps\hklm-64-zephyr-00ff00ff00ff00ff.json.bak",
             r"recording\seen.json",
             r"quarantine\spare",
             r"quarantine\20261227-101500-7f3a\manifest.json",
         ];
         ours.iter().for_each(|p| put(p));
+        let batches = || forget_batches(&dir, Scope::User, &|| true).unwrap();
+        batches();
         forget_data(&dir, true).unwrap();
         assert!(!dir.join("quarantine").exists() && dir.join("history.json").exists());
         // Nothing but its own: everything goes.
         forget_data(&dir, false).unwrap();
         assert!(!dir.exists());
+        // The names are made elsewhere.
+        let app = residue_core::app::AppRecord::file_name("HKLM:64:Zephyr");
+        assert!(is_own_file("apps", &app), "{app}");
+        let stamp = residue_core::time::file_stamp(std::time::SystemTime::now());
+        assert!(is_own_file("reports", &format!("scan-{stamp}.json")));
 
         let theirs = [
             format!(r"Residue {batch}\Mail\inbox.db"),
             format!(r"reports\Residue {batch}\letter.txt"),
             format!(r"quarantine\Residue {batch}\letter.txt"),
             "Trip.pdf".to_string(),
+            "settings.json - my copy.txt".to_string(),
+            r"reports\before-cleaning.json".to_string(),
+            r"reports\residue-report-20261227-101500.json".to_string(),
+            r"apps\list.xlsx".to_string(),
+            r"recording\holiday.mp4".to_string(),
         ];
         ours.iter().for_each(|p| put(p));
         theirs.iter().for_each(|p| put(p));
+        batches();
         forget_data(&dir, false).unwrap();
         for p in &theirs {
             assert_eq!(fs::read(dir.join(p)).unwrap(), b"x", "{p}");
@@ -798,9 +1054,13 @@ mod tests {
             (Held::Delete, false)
         );
         assert_eq!(
-            uninstall("--uninstall --quiet --restore-quarantine"),
-            (Held::Restore, true)
+            uninstall("--uninstall --quiet --remove-data --restore-quarantine"),
+            (Held::Restore, false)
         );
+        for alone in ["--restore-quarantine", "--delete-quarantine"] {
+            let line = format!("--uninstall --quiet {alone}");
+            assert!(read(Role::Installed, &line).is_err(), "{alone}");
+        }
         let both = "--uninstall --quiet --restore-quarantine --delete-quarantine";
         assert!(read(Role::Installed, both).is_err());
         assert!(matches!(read(Role::Installed, "--uninstall"), Ok(None)));

@@ -58,6 +58,11 @@ windows mail
 windows media player
 uninstall information
 reference assemblies
+edge beta
+edge dev
+skype for desktop
+sql server management studio
+visual studio
 installshield installation information
 package cache
 local settings
@@ -120,17 +125,27 @@ System Volume Information
 RECORDED:{0}
 
 # winops
+The shortcut is too long.
 Writes down what setups add, so that Residue can remove apps completely later. It removes nothing and never uses the internet.
 O:BAG:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200ab;;;{0})(A;OIIO;0x1301bf;;;{1})
-the thread gets its own rights back
 msiexec.exe /x {0} /norestart
 D:(A;;GA;;;{0})(A;;GA;;;BA)(A;;GA;;;SY)S:(ML;;NW;;;ME)
+D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;{0})
 Accept: {0}
 Test: failed at {0}.
 "{0}" --uninstall --quiet
 Finds files and settings left behind by removed apps
-del /f /q "%RESIDUE_FILE%" >nul 2>nul & if not exist "%RESIDUE_FILE%" (rmdir "%RESIDUE_DIR%" >nul 2>nul & exit) & {0} -n 2 127.0.0.1 >nul
-/d /v:off /s /c "for /l %i in (0,0,1) do @({0})"
+RESIDUE_FILE{0}
+del /f /q "!{0}!" >nul 2>nul &
+if not exist "!{0}!"
+{0}({1}(rmdir "!RESIDUE_DIR!" >nul 2>nul & exit)) & {2} -n 2 127.0.0.1 >nul
+file mru
+place mru
+recent files
+user mru
+Remove-Item -LiteralPath $env:RESIDUE_FILE -Force -ErrorAction Stop; break
+-NoLogo -NoProfile -NonInteractive -Command "for ($n = 0; $n -lt 600; $n++) {0} }} catch {1}} Start-Sleep 1 }} }}"
+/d /e:on /v:on /s /c "for /l %i in (1,1,600) do @({0})"
 {0} is open {1}
 
 # winsys
@@ -147,3 +162,18 @@ Task Scheduler: {0}
 Harbor Mail
 windows error reporting
 microsoft shared
+all users
+application data
+documents and settings
+{0}Documents and Settings
+local settings
+screen shot
+screen recording
+read me
+what's new
+save games
+user data
+{0}: too many folders in each other
+the thread gets its rights back
+reading the registry doesn't stop
+O:BAG:BAD:P(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KR;;;{0})

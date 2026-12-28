@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::fs::{DirEntry, ReadDir};
 use std::os::windows::fs::MetadataExt;
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -12,6 +13,9 @@ use std::time::SystemTime;
 use residue_core::inside::{self, CacheFolder, Kind};
 use residue_core::system::{self, SourceError};
 use residue_core::FolderFacts;
+use windows::Win32::Foundation::{ERROR_NO_TOKEN, HANDLE};
+use windows::Win32::Security::{TOKEN_IMPERSONATE, TOKEN_QUERY};
+use windows::Win32::System::Threading::{GetCurrentThread, OpenThreadToken, SetThreadToken};
 
 const REPARSE_POINT: u32 = 0x400;
 const OFFLINE: u32 = 0x1000;
@@ -324,6 +328,10 @@ impl Walk {
 
 /// What is inside a folder right now.
 pub fn facts(path: &str) -> Option<FolderFacts> {
+    // What is behind a link is somewhere else, and can be another person's.
+    if std::fs::symlink_metadata(path).ok()?.is_symlink() {
+        return None;
+    }
     // A folder that can't be opened at all has no facts.
     let first = std::fs::read_dir(path).ok()?;
     let cache = residue_core::caches::at(path, &crate::places::variable).is_some();
@@ -344,9 +352,18 @@ pub fn facts(path: &str) -> Option<FolderFacts> {
     all.add(walk.work(ALONE));
     if !walk.jobs().waiting.is_empty() {
         let workers = std::thread::available_parallelism().map_or(1, |n| n.get().min(MAX_WORKERS));
+        // They read with the rights that this thread has now, which can be less than the
+        // program's own.
+        let rights = &Rights::now();
+        let walk = &walk;
         std::thread::scope(|s| {
             let others: Vec<_> = (1..workers)
-                .map(|_| s.spawn(|| walk.work(usize::MAX)))
+                .map(|_| {
+                    s.spawn(move || match rights.take() {
+                        true => walk.work(usize::MAX),
+                        false => Seen::default(),
+                    })
+                })
                 .collect();
             all.add(walk.work(usize::MAX));
             for other in others {
@@ -358,6 +375,41 @@ pub fn facts(path: &str) -> Option<FolderFacts> {
         });
     }
     Some(sum_up(path, all, walk.is_over_limit()))
+}
+
+/// The rights that a thread has for now instead of the program's own, for another thread.
+enum Rights {
+    Own,
+    Borrowed(OwnedHandle),
+    /// Windows didn't say.
+    Unknown,
+}
+
+impl Rights {
+    fn now() -> Self {
+        let mut token = HANDLE::default();
+        // SAFETY: a live out pointer, and a handle that Windows made for us.
+        unsafe {
+            let access = TOKEN_QUERY | TOKEN_IMPERSONATE;
+            match OpenThreadToken(GetCurrentThread(), access, true, &mut token) {
+                Ok(()) => Rights::Borrowed(OwnedHandle::from_raw_handle(token.0)),
+                Err(e) if e.code() == ERROR_NO_TOKEN.to_hresult() => Rights::Own,
+                Err(_) => Rights::Unknown,
+            }
+        }
+    }
+
+    /// Whether this thread has them now.
+    fn take(&self) -> bool {
+        match self {
+            Rights::Own => true,
+            // SAFETY: a live token; it ends with the thread.
+            Rights::Borrowed(t) => unsafe {
+                SetThreadToken(None, Some(HANDLE(t.as_raw_handle()))).is_ok()
+            },
+            Rights::Unknown => false,
+        }
+    }
 }
 
 fn sum_up(path: &str, all: Seen, over_limit: bool) -> FolderFacts {

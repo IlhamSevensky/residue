@@ -224,6 +224,13 @@ fn windows_installer_alone_and_together_with_another_one() {
     let msi = dir.join("vale.msi").display().to_string();
     let folder = r"Program Files\Residue Test Vale";
     for busy in [false, true] {
+        // What could be another setup, should this one not be told apart.
+        for (pid, up, image) in residue_winsys::processes() {
+            let sign = residue_watch::sign::of(&image, "", r"C:\Windows");
+            if let Some(sign) = sign {
+                println!("{pid} of {up}: {image} ({sign:?})");
+            }
+        }
         let r = Running::start(&[&msi, "--args", "/qn"]);
         if busy {
             // Another program uses Windows Installer at the same time.

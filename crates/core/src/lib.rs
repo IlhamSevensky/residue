@@ -21,6 +21,8 @@ pub mod protect;
 pub mod release;
 pub mod run;
 pub mod settings;
+pub mod shown;
+pub mod started;
 pub mod system;
 pub mod time;
 pub mod trace;

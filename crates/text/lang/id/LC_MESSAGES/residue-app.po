@@ -1871,6 +1871,10 @@ msgid "Can't be restored automatically"
 msgstr "Tidak bisa dikembalikan otomatis"
 
 #: app/src/removal/quarantine.rs
+msgid "Can't be read right now"
+msgstr "Sedang tidak bisa dibaca"
+
+#: app/src/removal/quarantine.rs
 msgid "{0}, so Residue can't tell where everything belongs. The files are still here. Save a copy before you delete them."
 msgstr "{0}, jadi Residue tidak tahu tempat asal semuanya. File-filenya masih ada di sini. Simpan salinannya sebelum menghapus."
 
@@ -1936,6 +1940,10 @@ msgstr "Pilih tempat menyimpan salinan"
 #: app/src/removal/quarantine.rs
 msgid "There were no files to copy."
 msgstr "Tidak ada file untuk disalin."
+
+#: app/src/removal/quarantine.rs
+msgid "Couldn't save a copy. {0} couldn't be read. Run Residue as administrator, then try again."
+msgstr "Salinan tidak bisa disimpan. {0} tidak bisa dibaca. Buka Residue sebagai administrator, lalu coba lagi."
 
 #: app/src/removal/quarantine.rs
 msgid "{0} copied to {1}."
@@ -2368,6 +2376,10 @@ msgid "Windows or other apps may use it"
 msgstr "Mungkin dipakai Windows atau aplikasi lain"
 
 #: core/src/protect.rs
+msgid "Part of Residue itself"
+msgstr "Bagian dari Residue sendiri"
+
+#: core/src/protect.rs
 msgid "Service has no name"
 msgstr "Layanan ini tidak punya nama"
 
@@ -2397,7 +2409,6 @@ msgstr "Folder bernama \"{0}\" tidak pernah dihapus"
 
 #: core/src/protect.rs
 #: scan/src/proofs.rs
-#: quarantine/src/allow.rs
 #: record/src/baseline.rs
 msgid "services"
 msgstr "layanan"
@@ -2459,6 +2470,7 @@ msgid "Windows keeps the app's data in it"
 msgstr "Windows menyimpan data aplikasi ini di dalamnya"
 
 #: scan/src/apps/sharing.rs
+#: scan/src/review.rs
 msgid "Part of {0}, which is installed"
 msgstr "Bagian dari {0}, yang masih terinstal"
 
@@ -2484,6 +2496,7 @@ msgid "{0}, which has the same maker"
 msgstr "{0}, dari pembuat yang sama"
 
 #: scan/src/apps/sharing.rs
+#: scan/src/review.rs
 msgid "another app"
 msgstr "aplikasi lain"
 
@@ -2499,6 +2512,7 @@ msgstr "Mungkin dipakai {0}"
 
 #. translate {0}
 #: scan/src/apps/sharing.rs
+#: scan/src/review.rs
 msgid "Used by {0}"
 msgstr "Dipakai {0}"
 
@@ -2666,6 +2680,10 @@ msgstr "Catatan Windows Installer tentang sebuah aplikasi."
 msgid "Windows Installer keeps this itself, so Residue leaves it alone"
 msgstr "Ini dikelola Windows Installer sendiri, jadi Residue membiarkannya"
 
+#: scan/src/launchers.rs
+msgid "Steam's list of its libraries can't be read"
+msgstr "Daftar pustaka Steam tidak bisa dibaca"
+
 #: scan/src/lib.rs
 msgid "Checking Windows Installer…"
 msgstr "Memeriksa Windows Installer…"
@@ -2766,8 +2784,8 @@ msgid "Firewall rule \"{0}\" for a program that no longer exists."
 msgstr "Aturan firewall \"{0}\" untuk program yang sudah tidak ada."
 
 #: scan/src/proofs.rs
-msgid "Points into the Windows folder; may be a Windows feature"
-msgstr "Mengarah ke folder Windows; mungkin fitur Windows"
+msgid "Points into one of Windows' own folders; may be a Windows feature"
+msgstr "Mengarah ke salah satu folder milik Windows; mungkin fitur Windows"
 
 #: scan/src/proofs.rs
 msgid "Starts {0}, which no longer exists"
@@ -2780,18 +2798,6 @@ msgstr "Menjalankan program yang sudah tidak ada saat Anda masuk ke Windows."
 #: scan/src/proofs.rs
 msgid "Points into the Windows folder"
 msgstr "Mengarah ke folder Windows"
-
-#: scan/src/proofs.rs
-msgid "The uninstaller {0} no longer exists"
-msgstr "Program uninstal {0} sudah tidak ada"
-
-#: scan/src/proofs.rs
-msgid "Windows Installer product {0} is no longer registered"
-msgstr "Produk Windows Installer {0} sudah tidak terdaftar"
-
-#: scan/src/proofs.rs
-msgid "The install folder {0} no longer exists"
-msgstr "Folder instalasi {0} sudah tidak ada"
 
 #: scan/src/proofs.rs
 msgid "Listed in Installed apps, but the app is no longer on this PC."
@@ -2809,6 +2815,10 @@ msgstr "Layanan untuk program yang sudah tidak ada. Selalu gagal setiap kali men
 #: record/src/baseline.rs
 msgid "shortcuts"
 msgstr "pintasan"
+
+#: scan/src/proofs.rs
+msgid "Windows Installer product {0} is no longer registered"
+msgstr "Produk Windows Installer {0} sudah tidak terdaftar"
 
 #: scan/src/proofs.rs
 msgid "Opens {0}, which no longer exists"
@@ -2875,7 +2885,24 @@ msgstr "Entri font untuk file font yang sudah tidak ada."
 msgid "A font in the Windows folder; left to Windows"
 msgstr "Font di folder Windows; diserahkan ke Windows"
 
+#: scan/src/proofs.rs
+msgid "The uninstaller {0} no longer exists"
+msgstr "Program uninstal {0} sudah tidak ada"
+
+#: scan/src/proofs.rs
+msgid "The install folder {0} no longer exists"
+msgstr "Folder instalasi {0} sudah tidak ada"
+
 #: scan/src/review.rs
+msgid "{0} was installed in this folder. {1} in it may belong to another app."
+msgstr "{0} terpasang di folder ini. {1} di dalamnya mungkin milik aplikasi lain."
+
+#: scan/src/review.rs
+msgid "In another person's folder"
+msgstr "Ada di folder pengguna lain"
+
+#: scan/src/review.rs
+#: removal/src/engine.rs
 msgid "Starts a program in {0}, which stays"
 msgstr "Menjalankan program di {0}, yang tetap ada"
 
@@ -2899,6 +2926,26 @@ msgstr "Kosong, dan dulu berisi folder {0}"
 #: scan/src/review.rs
 msgid "Empty folder that {0} was installed in or kept its data in."
 msgstr "Folder kosong yang dulu jadi tempat instalasi atau data {0}."
+
+#: scan/src/review.rs
+msgid "It may be part of {0}, which the same setup installed"
+msgstr "Mungkin bagian dari {0}, yang dipasang oleh setup yang sama"
+
+#: scan/src/review.rs
+msgid "Residue can't tell what it starts now"
+msgstr "Residue tidak bisa memastikan apa yang dijalankannya sekarang"
+
+#: scan/src/review.rs
+msgid "It starts {0} now, which isn't the app's"
+msgstr "Sekarang ini menjalankan {0}, yang bukan milik aplikasi ini"
+
+#: scan/src/review.rs
+msgid "{0} was installed in this folder. Its name doesn't say so, so other apps may use it too."
+msgstr "{0} terpasang di folder ini. Nama foldernya tidak menunjukkan itu, jadi aplikasi lain mungkin juga memakainya."
+
+#: scan/src/review.rs
+msgid "{0} was installed in this folder. What its uninstaller left in it may be your own data."
+msgstr "{0} terpasang di folder ini. Yang ditinggalkan program uninstalnya di dalamnya mungkin datamu sendiri."
 
 #: scan/src/review.rs
 msgid "{0} was installed in this folder."
@@ -3125,6 +3172,10 @@ msgstr "tugas terjadwal {0}"
 msgid "{0}, a command on this PC"
 msgstr "{0}, perintah di PC ini"
 
+#: scan/src/unclaimed/alive.rs
+msgid "Windows, which needs it to reach the network"
+msgstr "Windows, yang memerlukannya untuk terhubung ke jaringan"
+
 #. translate {0}
 #: scan/src/unclaimed/alive.rs
 msgid "{0}, which is running"
@@ -3260,6 +3311,10 @@ msgid "A scan can only show this. Right after an uninstall, Residue can move it 
 msgstr "Pemindaian hanya bisa menampilkannya. Tepat setelah uninstal, Residue bisa memindahkannya kalau hanya aplikasi itu yang memakainya."
 
 #: quarantine/src/allow.rs
+msgid "Its name holds characters that can't be shown."
+msgstr "Namanya berisi karakter yang tidak bisa ditampilkan."
+
+#: quarantine/src/allow.rs
 msgid "Windows keeps this Start menu folder."
 msgstr "Folder menu Start ini milik Windows."
 
@@ -3384,6 +3439,34 @@ msgstr "Salinannya tidak cocok dengan item ini."
 msgid "Could not make a new quarantine folder."
 msgstr "Folder Karantina baru tidak bisa dibuat."
 
+#: quarantine/src/store/records.rs
+msgid "Another program has its record open, or Windows doesn't let Residue read it. Nothing is wrong with it. Try again in a moment."
+msgstr "Catatannya sedang dibuka program lain, atau Windows tidak mengizinkan Residue membacanya. Tidak ada yang rusak. Coba lagi sebentar lagi."
+
+#: quarantine/src/store.rs
+msgid "It can't be saved in a way that brings it back."
+msgstr "Item ini tidak bisa disimpan dengan cara yang bisa mengembalikannya."
+
+#: quarantine/src/store.rs
+msgid "Others can change one of the app's folders by now, so they could decide what this starts. It stays in Quarantine."
+msgstr "Salah satu folder aplikasi ini sekarang bisa diubah pihak lain, jadi mereka bisa menentukan apa yang dijalankan item ini. Item ini tetap di Karantina."
+
+#: quarantine/src/store.rs
+msgid "This removal can be restored again. Open Quarantine again to see it."
+msgstr "Penghapusan ini bisa dipulihkan lagi. Buka ulang Karantina untuk melihatnya."
+
+#: quarantine/src/store.rs
+msgid "Residue can't check now who may change the program it starts. Close other apps, then try again."
+msgstr "Residue belum bisa memeriksa siapa yang boleh mengubah program yang dijalankannya. Tutup aplikasi lain, lalu coba lagi."
+
+#: quarantine/src/store.rs
+msgid "One of the app's folders isn't back, and any app could make a folder with that name. Restore that folder first. If you deleted it for good, this stays in Quarantine."
+msgstr "Salah satu folder aplikasi ini belum dikembalikan, dan aplikasi apa pun bisa membuat folder dengan nama itu. Pulihkan folder itu dulu. Kalau folder itu sudah dihapus permanen, item ini tetap di Karantina."
+
+#: quarantine/src/store.rs
+msgid "Its program isn't back in a place that only administrators can change, so another program could be started instead. Restore the app's folder first."
+msgstr "Programnya belum kembali di lokasi yang hanya bisa diubah administrator, jadi bisa saja program lain yang dijalankan. Pulihkan dulu folder aplikasinya."
+
 #. translate {0}
 #: removal/src/engine.rs
 msgid "Windows' list of installed apps couldn't be read ({0}). Without it Residue can't tell what is a leftover, so it stopped. Nothing was changed."
@@ -3441,6 +3524,10 @@ msgid "Another Residue window is still working."
 msgstr "Jendela Residue lain masih bekerja."
 
 #: removal/src/helper.rs
+msgid "This administrator step was not started by Residue."
+msgstr "Langkah administrator ini tidak dijalankan oleh Residue."
+
+#: removal/src/helper.rs
 msgid "The request is damaged."
 msgstr "Permintaannya rusak."
 
@@ -3491,6 +3578,12 @@ msgid "Only an installed Residue can update itself."
 msgstr "Hanya Residue yang terinstal yang bisa memperbarui dirinya."
 
 #: removal/src/own.rs
+#: winops/src/machine.rs
+#: winops/src/own.rs
+msgid "Residue's own folder was changed by something else."
+msgstr "Folder milik Residue diubah oleh sesuatu yang lain."
+
+#: removal/src/own.rs
 msgid "Looking for the newest version…"
 msgstr "Mencari versi terbaru…"
 
@@ -3519,12 +3612,12 @@ msgid "Quarantine isn't empty any more. Try again."
 msgstr "Karantina sekarang ada isinya. Coba lagi."
 
 #: removal/src/own.rs
-msgid "Restoring your items…"
-msgstr "Mengembalikan item Anda…"
-
-#: removal/src/own.rs
 msgid "Another Residue is open. Close it, then try again."
 msgstr "Ada Residue lain yang terbuka. Tutup, lalu coba lagi."
+
+#: removal/src/own.rs
+msgid "Restoring your items…"
+msgstr "Mengembalikan item Anda…"
 
 #: removal/src/own.rs
 msgid "Removing what Residue keeps…"
@@ -3545,8 +3638,16 @@ msgid "{0} items couldn't be restored, so Residue stays. The first is {1}"
 msgstr "{0} item tidak bisa dikembalikan, jadi Residue tidak dihapus. Yang pertama: {1}"
 
 #: removal/src/own.rs
+msgid "What is in Quarantine has changed. Look at it again first."
+msgstr "Isi Karantina sudah berubah. Lihat lagi dulu."
+
+#: removal/src/own.rs
 msgid "Residue is not in Installed apps any more."
 msgstr "Residue sudah tidak ada di Aplikasi terinstal."
+
+#: removal/src/own.rs
+msgid "--restore-quarantine and --delete-quarantine go with --remove-data."
+msgstr "--restore-quarantine dan --delete-quarantine dipakai bersama --remove-data."
 
 #: removal/src/uninstall.rs
 msgid "Windows' list of installed apps can't be read right now."
@@ -3590,6 +3691,10 @@ msgid "installed apps"
 msgstr "aplikasi terinstal"
 
 #: record/src/baseline.rs
+msgid "settings keys"
+msgstr "kunci pengaturan"
+
+#: record/src/baseline.rs
 msgid "startup apps"
 msgstr "aplikasi startup"
 
@@ -3608,10 +3713,6 @@ msgstr "jenis file"
 #: record/src/baseline.rs
 msgid "shared files"
 msgstr "file bersama"
-
-#: record/src/baseline.rs
-msgid "settings keys"
-msgstr "kunci pengaturan"
 
 #: record/src/engine.rs
 msgid "Residue is recording already. Finish that recording first."
@@ -3702,9 +3803,9 @@ msgstr "Ada instalasi lain yang berjalan bersamaan"
 msgid "Couldn't read: {0}"
 msgstr "Tidak bisa dibaca: {0}"
 
-#: winops/src/account.rs
-msgid "Windows did not say which rights Residue has."
-msgstr "Windows tidak memberi tahu izin yang dimiliki Residue."
+#: winops/src/asking.rs
+msgid "Windows didn't show the dialog."
+msgstr "Windows tidak menampilkan jendela pilihannya."
 
 #: winops/src/fsops.rs
 #: winops/src/rights.rs
@@ -3728,13 +3829,13 @@ msgid "It is on another drive than Quarantine."
 msgstr "Ada di drive yang berbeda dari Karantina."
 
 #: winops/src/fsops.rs
-msgid "Too big for a shortcut."
-msgstr "Terlalu besar untuk sebuah pintasan."
-
-#: winops/src/fsops.rs
 #: winops/src/own.rs
 msgid "The copy is not the same."
 msgstr "Salinannya tidak sama."
+
+#: winops/src/fsops.rs
+msgid "Too big for a shortcut."
+msgstr "Terlalu besar untuk sebuah pintasan."
 
 #: winops/src/launch.rs
 msgid "Not a Windows Installer product."
@@ -3762,10 +3863,6 @@ msgstr "Program uninstalnya sudah tidak ada."
 msgid "Can't find {0}."
 msgstr "{0} tidak ditemukan."
 
-#: winops/src/machine.rs
-msgid "Residue's own folder was changed by something else."
-msgstr "Folder milik Residue diubah oleh sesuatu yang lain."
-
 #: winops/src/net.rs
 msgid "GitHub doesn't have this file."
 msgstr "File ini tidak ada di GitHub."
@@ -3773,6 +3870,10 @@ msgstr "File ini tidak ada di GitHub."
 #: winops/src/net.rs
 msgid "Residue couldn't reach GitHub. Check your internet connection, then try again."
 msgstr "Residue tidak bisa menghubungi GitHub. Cek koneksi internet, lalu coba lagi."
+
+#: winops/src/net.rs
+msgid "Residue couldn't make sure that the answer comes from GitHub. A program or your network may be reading your connection."
+msgstr "Residue tidak bisa memastikan jawabannya berasal dari GitHub. Mungkin ada program atau jaringan yang membaca koneksi Anda."
 
 #: winops/src/net.rs
 msgid "GitHub gets too many questions from this network now. Try again in an hour."
@@ -3785,6 +3886,10 @@ msgstr "GitHub menjawab dengan kesalahan ({0}). Coba lagi nanti."
 #: winops/src/net.rs
 msgid "The download was stopped."
 msgstr "Unduhan dihentikan."
+
+#: winops/src/own.rs
+msgid "Residue's own file was replaced while it was open. Close Residue, then open it again."
+msgstr "File Residue diganti saat Residue terbuka. Tutup Residue, lalu buka lagi."
 
 #: winops/src/own.rs
 msgid "The file is too big to be Residue."
@@ -3801,6 +3906,10 @@ msgstr "Pilih folder di salah satu drive milik PC ini."
 #: winops/src/own.rs
 msgid "Residue can't be installed in Windows' own folder."
 msgstr "Residue tidak bisa diinstal di folder milik Windows."
+
+#: winops/src/own.rs
+msgid "Residue keeps its data there. Choose another folder."
+msgstr "Residue menyimpan datanya di sana. Pilih folder lain."
 
 #: winops/src/own.rs
 msgid "The folder {0} doesn't exist."
@@ -3847,8 +3956,16 @@ msgid "There are other files in {0}. Choose another folder."
 msgstr "Ada file lain di {0}. Pilih folder lain."
 
 #: winops/src/own.rs
+msgid "Residue is being installed or removed already. Let that finish, then try again."
+msgstr "Residue sedang diinstal atau dihapus. Tunggu sampai selesai, lalu coba lagi."
+
+#: winops/src/own.rs
 msgid "Checking the folder…"
 msgstr "Memeriksa folder…"
+
+#: winops/src/own.rs
+msgid "Another app called Residue is installed. Remove that one first."
+msgstr "Ada aplikasi lain bernama Residue yang terpasang. Hapus yang itu dulu."
 
 #: winops/src/own.rs
 msgid "Other programs can change the folder above {0}."
@@ -3898,13 +4015,13 @@ msgstr "Ini bukan koneksi pembantu Residue."
 msgid "The administrator step did not start."
 msgstr "Proses administrator tidak berjalan."
 
-#: winops/src/pipe.rs
-msgid "Another program answered."
-msgstr "Yang menjawab program lain."
-
 #: winops/src/recorder/service.rs
 msgid "The recorder doesn't stop. Restart Windows, then try again."
 msgstr "Perekam tidak mau berhenti. Restart Windows, lalu coba lagi."
+
+#: winops/src/recorder/service.rs
+msgid "A program of the recorder doesn't end. Restart Windows, then try again."
+msgstr "Program perekam tidak mau berhenti. Mulai ulang Windows, lalu coba lagi."
 
 #: winops/src/recorder.rs
 msgid "The recorder is missing. Install Residue again."
@@ -3915,8 +4032,16 @@ msgid "The recorder can't listen. {0}"
 msgstr "Perekam tidak bisa memantau. {0}"
 
 #: winops/src/regops.rs
+msgid "It is reached through a registry link, so it is left alone."
+msgstr "Item ini dicapai lewat tautan registry, jadi dibiarkan."
+
+#: winops/src/regops.rs
 msgid "The key is too deep to save."
 msgstr "Kunci ini terlalu dalam untuk disimpan."
+
+#: winops/src/regops.rs
+msgid "The key is too deep."
+msgstr "Kunci registri ini terlalu dalam."
 
 #: winops/src/regops.rs
 msgid "This is a registry link, so it is left alone."
@@ -3927,16 +4052,16 @@ msgid "It has a name that can't be saved exactly."
 msgstr "Ada nama di dalamnya yang tidak bisa disimpan persis."
 
 #: winops/src/regops.rs
-msgid "It changed while it was read."
-msgstr "Item ini berubah saat sedang dibaca."
-
-#: winops/src/regops.rs
 msgid "It has a value that can't be saved exactly."
 msgstr "Ada nilai di dalamnya yang tidak bisa disimpan persis."
 
 #: winops/src/regops.rs
 msgid "The key is too big to save."
 msgstr "Kunci ini terlalu besar untuk disimpan."
+
+#: winops/src/regops.rs
+msgid "It changed while it was read."
+msgstr "Item ini berubah saat sedang dibaca."
 
 #: winops/src/regops.rs
 msgid "Not a key an app would own."
@@ -3947,17 +4072,53 @@ msgid "The restored key is not the same."
 msgstr "Kunci yang dikembalikan tidak sama."
 
 #: winops/src/rights.rs
+msgid "Someone else is signed in to this desktop, so Residue can't open this without giving it administrator rights."
+msgstr "Desktop ini milik pengguna lain, jadi Residue tidak bisa membuka ini tanpa memberinya izin administrator."
+
+#: winops/src/rights.rs
+msgid "Windows' desktop isn't answering, so Residue can't open this without giving it administrator rights. Try again in a moment."
+msgstr "Desktop Windows tidak merespons, jadi Residue tidak bisa membukanya tanpa memberinya izin administrator. Coba lagi sebentar lagi."
+
+#: winops/src/rights.rs
 msgid "Not something that can be opened."
 msgstr "Ini tidak bisa dibuka."
+
+#: winops/src/rights.rs
+msgid "Windows didn't open it."
+msgstr "Windows tidak membukanya."
+
+#: winops/src/rights.rs
+msgid "Windows couldn't start this setup."
+msgstr "Windows tidak bisa menjalankan setup ini."
 
 #: winops/src/rights.rs
 #: winops/src/setup.rs
 msgid "The setup wasn't started."
 msgstr "Setup tidak dijalankan."
 
-#: winops/src/rights.rs
-msgid "Windows couldn't start this setup."
-msgstr "Windows tidak bisa menjalankan setup ini."
+#: winops/src/starts.rs
+msgid "{0} still uses this folder, and any app could make a folder with this name. Remove that first."
+msgstr "{0} masih memakai folder ini, dan aplikasi apa pun bisa membuat folder dengan nama ini. Hapus itu dulu."
+
+#: winops/src/starts.rs
+msgid "Windows still deletes or moves files in this folder at the next restart. Restart the PC first."
+msgstr "Windows masih akan menghapus atau memindahkan file di folder ini saat PC dimulai ulang. Mulai ulang PC dulu."
+
+#: winops/src/starts.rs
+msgid "An installed app still has files in this folder, and any app could make a folder with this name. Uninstall that app first."
+msgstr "Masih ada aplikasi terpasang yang punya file di folder ini, dan aplikasi apa pun bisa membuat folder dengan nama ini. Hapus instalan aplikasi itu dulu."
+
+#: winops/src/starts.rs
+msgid "{0} can't be read now, and it may start something in this folder."
+msgstr "{0} tidak bisa dibaca sekarang, dan mungkin menjalankan sesuatu di folder ini."
+
+#: winops/src/starts.rs
+msgid "Reading the registry stopped."
+msgstr "Pembacaan registry terhenti."
+
+#: winops/src/starts.rs
+msgid "Windows doesn't say now what starts with it."
+msgstr "Saat ini Windows tidak memberi tahu apa yang ikut berjalan bersamanya."
 
 #: winops/src/svcops.rs
 msgid "Windows finishes removing this service after a restart. Restart, then try again."
@@ -3991,6 +4152,14 @@ msgstr "Tugasnya sedang berjalan."
 msgid "no Uninstall key could be opened"
 msgstr "tidak ada kunci Uninstall yang bisa dibuka"
 
+#: winsys/src/windows_view/mod.rs
+msgid "Windows did not say which rights Residue has"
+msgstr "Windows tidak memberi tahu izin yang dimiliki Residue"
+
 #: winsys/src/windows_view/registry.rs
 msgid "access denied"
 msgstr "akses ditolak"
+
+#: winsys/src/windows_view/shortcuts.rs
+msgid "Its target is too long to read."
+msgstr "Tujuannya terlalu panjang untuk dibaca."

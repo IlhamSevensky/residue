@@ -93,7 +93,7 @@ window background, but nobody has tested it yet.
 [Releases](https://github.com/IlhamSevensky/residue/releases) page. Until then:
 
 1. Sign in to GitHub. It only lets signed-in people download test builds.
-2. Open [Actions → CI](https://github.com/IlhamSevensky/residue/actions/workflows/ci.yml?query=branch%3Astaging+is%3Asuccess)
+2. Open [Actions → CI](https://github.com/IlhamSevensky/residue/actions/workflows/ci.yml?query=branch%3Astaging+event%3Apush+is%3Asuccess)
    and pick the newest run with a green check mark.
 3. Under **Artifacts**, download `residue-staging-windows` and extract it.
 4. Run `Residue-Staging-Setup.exe` or `Residue-Staging-Portable.exe`. The app calls itself

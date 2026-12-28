@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use anyhow::{bail, Context, Result};
 use residue_core::app::*;
+use residue_core::shown::shown;
 use residue_removal::{Uninstalled, Uninstaller};
 
 fn uninstaller() -> Result<Uninstaller> {
@@ -27,17 +28,18 @@ fn way(a: &InstalledApp) -> String {
 pub fn list(json: bool) -> Result<()> {
     let list = uninstaller()?.apps();
     if json {
-        println!("{}", serde_json::to_string_pretty(&list.apps)?);
+        let text = serde_json::to_string_pretty(&list.apps)?;
+        std::println!("{}", residue_core::shown::printed_json(&text));
         return Ok(());
     }
     for a in &list.apps {
         println!("{}  {}", a.identity.name, a.identity.version);
-        println!("  {}", a.identity.id);
-        println!("  {}", way(a));
+        println!("  {}", shown(&a.identity.id));
+        println!("  {}", shown(&way(a)));
     }
     println!("\n{} apps.", list.apps.len());
     for e in &list.not_read {
-        println!("Not read: {e}");
+        println!("Not read: {}", shown(e));
     }
     Ok(())
 }
@@ -67,14 +69,14 @@ pub fn uninstall(
     let before = u.before(a);
     let mut record = before.record;
     println!("{}  {}", record.app.name, record.app.version);
-    println!("Uninstalls with: {}", way(a));
+    println!("Uninstalls with: {}", shown(&way(a)));
     for i in &record.items {
         let shared = if i.used_by.is_empty() {
             String::new()
         } else {
-            format!(" (also used by {})", i.used_by.join(", "))
+            format!(" (also used by {})", shown(&i.used_by.join(", ")))
         };
-        println!("  {}{shared}", i.target.display());
+        println!("  {}{shared}", shown(&i.target.display()));
     }
     if !before.running.is_empty() {
         println!("Running now: {}", before.running.join(", "));
@@ -127,8 +129,7 @@ pub fn leftovers(app: &str, out: Option<PathBuf>) -> Result<()> {
 fn left(u: &Uninstaller, record: &AppRecord, out: Option<PathBuf>) -> Result<()> {
     let report = u.report(record);
     if let Some(p) = &out {
-        std::fs::write(p, serde_json::to_string_pretty(&report)?)
-            .with_context(|| format!("writing {}", p.display()))?;
+        crate::write(p, &serde_json::to_string_pretty(&report)?)?;
     }
     if report.findings.is_empty() {
         println!("Nothing left.");
@@ -142,16 +143,46 @@ fn left(u: &Uninstaller, record: &AppRecord, out: Option<PathBuf>) -> Result<()>
             (None, Some(_)) => "View only",
             (None, None) => f.class.label(),
         };
-        println!("  {}  {label:<18} {}", f.id, f.target.display());
+        println!("  {}  {label:<18} {}", f.id, shown(&f.target.display()));
         if let Some(why) = why {
             println!("          {why}");
         }
     }
     if out.is_some() {
-        println!(
-            "Remove with: residue remove <report> <ids> --app \"{}\"",
-            record.app.id
-        );
+        println!("Remove with: {}", how_to_remove(&record.app.id));
     }
     Ok(())
+}
+
+/// A command that people paste. Any program can put a mark in the name of its key that a shell
+/// takes for the end of the text, or for a command of its own.
+fn how_to_remove(id: &str) -> String {
+    let is_plain = |c: char| c.is_alphanumeric() || " {}-_.:".contains(c);
+    match id.chars().all(is_plain) {
+        true => format!("residue remove <report> <ids> --app \"{id}\""),
+        false => "residue remove <report> <ids> --app <the app's id in the report>".into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::how_to_remove;
+
+    #[test]
+    fn a_command_to_paste_has_no_marks_of_a_shell() {
+        for id in [r"HKLM64:Orbit 2", "HKCU:{0A1B-2C}_is1", r"steam:Orbit.App"] {
+            assert!(how_to_remove(id).ends_with(&format!("--app \"{id}\"")));
+        }
+        for id in [
+            "a$(calc)",
+            "a`calc`",
+            "a\" & calc & \"",
+            "a%PATH%",
+            "a;b",
+            "a'b",
+            "a\nb",
+        ] {
+            assert!(how_to_remove(id).ends_with("report>"), "{id}");
+        }
+    }
 }

@@ -5,41 +5,46 @@ use std::io;
 
 use residue_core::Target;
 
-use super::records::{newer, SAVED};
-use super::{digest, io_err, is_gone, valid_batch, Listed, Store};
+use super::records::{newer, unread, SAVED};
+use super::{digest, io_err, is_gone, valid_batch, Fault, Listed, Store};
 use crate::manifest::*;
 use crate::ops::OpError;
 
 impl Store<'_> {
     /// Everything in this quarantine, newest first. Changes nothing: what is left of
-    /// removals that are done with goes in [`Store::tidy`].
-    pub fn list(&self) -> Vec<Listed> {
+    /// removals that are done with goes in [`Store::tidy`]. An error means that Windows
+    /// didn't show what is there, which is not the same as nothing.
+    pub fn list(&self) -> Result<Vec<Listed>, OpError> {
         let mut out: Vec<(String, Listed)> = self
-            .batches()
+            .batches()?
             .into_iter()
             .filter_map(|batch| Some((batch.clone(), self.look(&batch)?)))
             .collect();
         out.sort_by(|a, b| b.0.cmp(&a.0));
-        out.into_iter().map(|(_, l)| l).collect()
+        Ok(out.into_iter().map(|(_, l)| l).collect())
     }
 
-    fn batches(&self) -> Vec<String> {
-        fs::read_dir(&self.root)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .map(|e| e.file_name().to_string_lossy().into_owned())
-            .filter(|b| valid_batch(b))
-            .collect()
+    fn batches(&self) -> Result<Vec<String>, OpError> {
+        let entries = match fs::read_dir(&self.root) {
+            Ok(e) => e,
+            Err(_) if is_gone(&self.root) => return Ok(Vec::new()),
+            Err(e) => return Err(io_err(e)),
+        };
+        let mut all = Vec::new();
+        for e in entries {
+            let name = e.map_err(io_err)?.file_name();
+            all.extend(name.to_str().filter(|b| valid_batch(b)).map(String::from));
+        }
+        Ok(all)
     }
 
     /// One removal for the list; none when nothing of it is worth showing.
-    fn look(&self, batch: &str) -> Option<Listed> {
-        let damaged = |why: String, newer| Listed::Damaged {
+    pub(super) fn look(&self, batch: &str) -> Option<Listed> {
+        let damaged = |why: String, fault| Listed::Damaged {
             folder: self.dir(batch),
             batch: batch.to_string(),
             why,
-            newer,
+            fault,
         };
         match self.load(batch) {
             Ok(m) if m.held().next().is_some() || m.interrupted() => Some(Listed::Batch(m)),
@@ -58,14 +63,21 @@ impl Store<'_> {
                 match &m.ended {
                     // Marked deleted, but some of it would not go.
                     Some(Ended::Failed(why)) if self.has_items(batch) => {
-                        Some(damaged(why.clone(), false))
+                        Some(damaged(why.clone(), Fault::Lost))
                     }
                     _ => None,
                 }
             }
             // A start that failed before its first record.
             Err(OpError::Missing) if !self.has_items(batch) => None,
-            Err(e) => Some(damaged(e.to_string(), e == newer())),
+            Err(e) => {
+                let fault = match &e {
+                    e if *e == newer() => Fault::Newer,
+                    OpError::Refused(_) | OpError::Missing => Fault::Lost,
+                    _ => return Some(damaged(unread().to_string(), Fault::Unread)),
+                };
+                Some(damaged(e.to_string(), fault))
+            }
         }
     }
 
@@ -85,7 +97,7 @@ impl Store<'_> {
     /// Removals that were restored, deleted or never got anywhere, and of which
     /// something is left.
     pub fn left_over(&self) -> Vec<String> {
-        let mut all = self.batches();
+        let mut all = self.batches().unwrap_or_default();
         all.retain(|b| self.look(b).is_none());
         all
     }
@@ -121,6 +133,11 @@ impl Store<'_> {
         let mut m = self.load(batch)?;
         let untouched = || Some("Not changed: the removal was interrupted.".to_string());
         for i in 0..m.items.len() {
+            // Any program can write a record in the person's own store. What could never
+            // be moved to this one isn't even looked for.
+            if (self.guard)(&m.items[i].target).is_err() {
+                continue;
+            }
             match m.items[i].state {
                 State::Pending => {
                     // The record can be older than what happened, after a power cut.
@@ -168,6 +185,8 @@ impl Store<'_> {
         };
         let mut item = m.items[i].clone();
         item.saved_sha256 = Some(digest(&bytes));
+        // Nothing says any more what others could change, so nothing is excused for it.
+        item.open_to_others = Some(false);
         let Ok(saved) = self.read_saved(m, &item) else {
             return Ok(State::Skipped); // cut off while the copy was written
         };
@@ -218,6 +237,17 @@ impl Store<'_> {
 
     /// What became of an item whose record says "moving", from the machine itself.
     pub(super) fn state_after_crash(&self, m: &Manifest, item: &Item) -> Result<State, OpError> {
+        // Something is there that can't be read. It could be new, so the copy is kept.
+        self.state_after(m, item, State::Moved)
+    }
+
+    /// `unread` is what to take it for when something is in its place that can't be read.
+    pub(super) fn state_after(
+        &self,
+        m: &Manifest,
+        item: &Item,
+        unread: State,
+    ) -> Result<State, OpError> {
         let slot = self.slot(&m.batch, item.n);
         let Ok(saved) = self.read_saved(m, item) else {
             return Ok(State::Moved); // kept, so a person can look at it
@@ -239,10 +269,28 @@ impl Store<'_> {
                     _ => State::Moved,
                 },
             },
-            Saved::RegValue { .. } | Saved::Task { .. } | Saved::Service { .. } => match present {
-                Ok(true) => State::Skipped,
-                _ => State::Moved,
-            },
+            // What is there with this name can also be something new. Then the copy is all
+            // there is of the old one.
+            Saved::RegValue { .. } | Saved::Task { .. } | Saved::Service { .. } => {
+                match (present, self.ops.capture(&item.target)) {
+                    (Ok(true), Ok(now)) if !same_item(&saved, &now) => State::Moved,
+                    (Ok(true), Ok(_)) => State::Skipped,
+                    (Ok(true), Err(_)) => unread,
+                    _ => State::Moved,
+                }
+            }
         })
+    }
+}
+
+/// Whether this is the item as it was saved. Windows and others change small things of a
+/// service or a task that is still the same.
+fn same_item(saved: &Saved, now: &Saved) -> bool {
+    match (saved, now) {
+        (Saved::Service { service: a }, Saved::Service { service: b }) => {
+            a.image_path == b.image_path && a.account == b.account
+        }
+        (Saved::Task { xml: a, .. }, Saved::Task { xml: b, .. }) => a == b,
+        (a, b) => a == b,
     }
 }

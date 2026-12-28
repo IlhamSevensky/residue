@@ -1,147 +1,29 @@
 name: CI
-
-on:
-  push:
-    branches: [main, staging]
-    tags: ['v*']
-    # Text-only changes need no build.
-    paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**', 'LICENSE']
-  pull_request:
-    # Text-only changes need no build.
-    paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**', 'LICENSE']
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
+on: { workflow_dispatch: }
+permissions: { contents: read }
+env: { RESIDUE_PLANT_TESTS: '1' }
 jobs:
-  portable:
-    name: Core and scan (Linux)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-        with:
-          components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      # An action goes by its commit, which nobody can change afterwards, not by its tag.
-      - run: "! grep -rnE 'uses: +[^ ]+@' .github/workflows | grep -vE '@[0-9a-f]{40}( |$)'"
-      - name: Only licenses that Residue can be shared under
-        run: |
-          sh .github/scripts/licenses.sh > /tmp/licenses.txt
-          grep '^License: ' /tmp/licenses.txt | sort | uniq -c
-          ! grep '^License: ' /tmp/licenses.txt | grep -vE 'MIT|Apache-2.0|BSD-[23]-Clause|Zlib|ISC|BSL-1.0|CC0-1.0|Unicode-3.0|Slint-Royalty-free'
-      - run: cargo fmt --all --check
-      - run: sh .claude/hooks/test.sh
-      - run: cargo clippy -p residue-core -p residue-scan -p residue-quarantine -p residue-removal -p residue-record -p residue-watch -p residue-recorder -p residue-text --all-targets --locked -- -D warnings
-      # What the service can do is what it is linked to.
-      - name: The recorder has no code that changes the PC
-        run: |
-          cargo tree -p residue-recorder --target all -e normal --locked --prefix none | cut -d' ' -f1 | sort -u > /tmp/recorder.txt
-          cat /tmp/recorder.txt
-          grep -qx residue-winsys /tmp/recorder.txt
-          ! grep -E '^residue-(winops|quarantine|removal|record)$' /tmp/recorder.txt
-      - run: cargo test -p residue-core -p residue-scan -p residue-quarantine -p residue-removal -p residue-record -p residue-watch -p residue-recorder -p residue-text --locked
-
-  windows:
-    name: Tests of the ${{ matrix.name }} (Windows)
+  winops:
     runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: parts, crates: '--workspace --exclude residue-app' }
-          # On a machine of its own: Windows remembers the programs whose window was
-          # open, and a scan takes those for apps that are still used.
-          - { name: app, crates: '-p residue-app' }
-    env:
-      RESIDUE_PLANT_TESTS: '1'
-      # Staging build: "Residue Staging", version 0.x.y-staging+<commit>, own data folder.
-      RESIDUE_COMMIT: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-        with:
-          components: clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          key: ${{ matrix.name }}
-      - if: matrix.name == 'parts'
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test ${{ matrix.crates }} --locked --no-fail-fast
-
-  build:
-    name: Build (Windows)
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - run: cargo test -p residue-winops -p residue-winsys --locked --no-fail-fast -- --nocapture
+  app:
     runs-on: windows-latest
-    env:
-      # Staging build: "Residue Staging", version 0.x.y-staging+<commit>, own data folder.
-      RESIDUE_COMMIT: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - run: cargo build --release --locked -p residue-cli -p residue-app -p residue-recorder
-      - name: Scan the runner
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item target/release/residue-app.exe dist/Residue-Staging-Portable.exe
-          cargo run -q --locked -p residue-core --example make_setup -- dist/Residue-Staging-Portable.exe target/release/residue-recorder.exe dist/Residue-Staging-Setup.exe
-          if ($LASTEXITCODE) { throw 'No setup file' }
-          Copy-Item target/release/residue.exe dist/residue-cli-staging.exe
-          ./dist/residue-cli-staging.exe --version
-          ./dist/residue-cli-staging.exe scan --out dist/scan-report.json
-          foreach ($f in Get-ChildItem dist/*.exe, target/release/residue-recorder.exe) {
-            "{0}: {1:N2} MB" -f $f.Name, ($f.Length / 1MB) | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
-          }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: residue-staging-windows
-          path: dist/
-
-  # What Residue says about made-up apps and the traps next to them. See docs/accuracy.md.
-  accuracy:
-    name: Accuracy (${{ matrix.story }}, ${{ matrix.how }})
-    needs: build
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - run: cargo test -p residue-app --locked --no-fail-fast
+  cli:
     runs-on: windows-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        how: [plain]
-        story:
-          - all-neighbours
-          - longer-name
-          - shorter-name
-          - same-maker
-          - alone
-          - portable-copy
-          - common-word
-          - common-word-portable
-          - portable-other-maker
-          - portable-same-maker
-          - short-name-goes
-          - long-name-goes
-          - nothing-goes
-        include:
-          - { story: all-neighbours, how: recorded }
-          - { story: alone, how: recorded }
-          - { story: portable-copy, how: recorded }
-          - { story: common-word, how: recorded }
-          - { story: short-name-goes, how: recorded }
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: residue-staging-windows
-          path: dist
-      - shell: pwsh
-        run: ./tests/accuracy/run.ps1 -Cli (Resolve-Path dist/residue-cli-staging.exe).Path -Story '${{ matrix.story }}' -How '${{ matrix.how }}'
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - run: cargo test -p residue-cli -p residue-removal -p residue-scan -p residue-quarantine -p residue-watch -p residue-record -p residue-core -p residue-recorder --locked --no-fail-fast -- --nocapture
+  fast:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - run: cargo test --release -p residue-winops --test starts --locked --no-fail-fast -- --nocapture

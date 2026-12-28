@@ -1,6 +1,7 @@
 //! The report and finding model. This is what `residue scan --json` writes.
 
 use crate::inside::Inside;
+use crate::shown::shown;
 use serde::{Deserialize, Serialize};
 
 pub const SCHEMA_VERSION: u32 = 1;
@@ -46,7 +47,7 @@ impl Hive {
 }
 
 /// Which registry view a key was read from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Hash)]
 #[serde(rename_all = "snake_case")]
 pub enum RegView {
     Native64,
@@ -114,7 +115,7 @@ impl Evidence {
     pub fn new(kind: EvidenceKind, detail: impl Into<String>) -> Self {
         Evidence {
             kind,
-            detail: detail.into(),
+            detail: shown(&detail.into()),
         }
     }
 }
@@ -172,6 +173,17 @@ pub enum EvidenceKind {
     PointsToApp,
     /// It is named after the file of one of the app's programs.
     NamedAfterProgram,
+}
+
+impl EvidenceKind {
+    /// Whether only a recording of an installation says so. That alone is never sure.
+    pub fn is_from_a_recording(self) -> bool {
+        use EvidenceKind::*;
+        matches!(
+            self,
+            CreatedDuringInstall | AppearedDuringInstall | LinkedDuringInstall
+        )
+    }
 }
 
 /// What is inside a folder, at any depth. Links are counted, never followed.
@@ -234,6 +246,9 @@ pub struct Finding {
     /// Set when it is not a leftover, but listed in a group of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<Group>,
+    /// The programs it starts that are still there. Only for deciding what goes with what.
+    #[serde(skip)]
+    pub starts: Vec<String>,
 }
 
 impl Finding {
@@ -248,17 +263,18 @@ impl Finding {
         Finding {
             id: String::new(),
             target,
-            app_guess,
+            app_guess: shown(&app_guess),
             class,
             score,
             would_preselect: false,
             evidence,
-            verdict,
+            verdict: shown(&verdict),
             protected: None,
             view_only: None,
             size_bytes: None,
             contents: None,
             group: None,
+            starts: Vec::new(),
         }
     }
 
@@ -276,6 +292,8 @@ impl Finding {
 
     /// Applies the selection rule: only unprotected proof is preselected.
     pub fn settle(mut self) -> Self {
+        // It can hold the name that some app gave itself.
+        self.protected = self.protected.map(|why| shown(&why));
         self.would_preselect = self.class == EvidenceClass::Proof
             && self.group.is_none()
             && self.protected.is_none()

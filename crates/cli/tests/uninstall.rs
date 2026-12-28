@@ -546,8 +546,10 @@ fn badly_behaved_uninstallers_are_told_apart() {
     assert!(u.leftovers(&record).is_empty());
     std::thread::sleep(Duration::from_secs(10));
     assert!(!listed("ZqSlow"), "it finished by itself");
-    let caught = u.catch_up();
-    assert!(caught.iter().any(|r| r.app.name == "ZqSlow"), "{caught:?}");
+    // Noticed at the next start, by this one or by another test's.
+    let (code, text) = residue(&["leftovers", "HKLM:64:ZqSlow"]);
+    assert_eq!(code, Some(0));
+    assert!(text.contains(r"\ZqSlow"), "{text}");
 
     // Another command than the one that was shown is not started.
     let mark = dir("ZqMoved").join("ran.txt");

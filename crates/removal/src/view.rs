@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use residue_quarantine::{Ended, Item, Listed, Manifest, Scope, State};
+use residue_quarantine::{Ended, Fault, Item, Listed, Manifest, Scope, State};
 
 /// After this many days Residue reminds the user; it never deletes by itself.
 pub const REMIND_AFTER_DAYS: u32 = 30;
@@ -16,8 +16,7 @@ pub enum Entry {
         batch: String,
         folder: PathBuf,
         why: String,
-        /// Made by a newer Residue, so nothing is wrong with it.
-        newer: bool,
+        fault: Fault,
     },
 }
 
@@ -120,39 +119,48 @@ fn was_cut(m: &Manifest) -> bool {
     m.interrupted() || matches!(m.ended, Some(Ended::Closed | Ended::Shutdown))
 }
 
-/// Joins the two stores' lists, newest first, damaged records last.
+/// Joins the two stores' lists, newest first, damaged records last. The administrators' record
+/// comes first in its removal and says when it was: the person's own one can be written by any
+/// of their programs, so it belongs to a removal only when the administrators' says so.
 pub fn merge(lists: Vec<(Scope, Vec<Listed>)>) -> Vec<Entry> {
-    let mut removals: Vec<Removal> = Vec::new();
+    let mut records = Vec::new();
     let mut damaged = Vec::new();
     for (scope, list) in lists {
         for l in list {
             match l {
-                Listed::Batch(m) => match removals.iter_mut().find(|r| r.group == m.group) {
-                    Some(r) => {
-                        if m.created_at < r.created_at {
-                            r.created_at = m.created_at.clone();
-                        }
-                        r.records.push(m);
-                    }
-                    None => removals.push(Removal {
-                        group: m.group.clone(),
-                        created_at: m.created_at.clone(),
-                        records: vec![m],
-                    }),
-                },
+                Listed::Batch(m) => records.push(m),
                 Listed::Damaged {
                     batch,
                     folder,
                     why,
-                    newer,
+                    fault,
                 } => damaged.push(Entry::Damaged {
                     scope,
                     batch,
                     folder,
                     why,
-                    newer,
+                    fault,
                 }),
             }
+        }
+    }
+    records.sort_by_key(|m| m.scope != Scope::Machine);
+    let mut removals: Vec<Removal> = Vec::new();
+    for m in records {
+        let whole = |r: &&mut Removal| {
+            let first = &r.records[0];
+            m.scope == Scope::User
+                && first.scope == Scope::Machine
+                && first.group == m.group
+                && first.partner.as_ref() == Some(&m.batch)
+        };
+        match removals.iter_mut().find(whole) {
+            Some(r) => r.records.push(m),
+            None => removals.push(Removal {
+                group: m.group.clone(),
+                created_at: m.created_at.clone(),
+                records: vec![m],
+            }),
         }
     }
     removals.sort_by(|a, b| b.created_at.cmp(&a.created_at));
@@ -174,6 +182,7 @@ mod tests {
             manifest_version: MANIFEST_VERSION,
             batch: format!("{group}{scope:?}"),
             group: group.into(),
+            partner: (scope == Scope::Machine).then(|| format!("{group}User")),
             tool_version: String::new(),
             channel: Channel::Staging,
             scope,
@@ -188,6 +197,9 @@ mod tests {
                 class: EvidenceClass::Proof,
                 size_bytes: Some(bytes),
                 saved_sha256: None,
+                open_to_others: None,
+                open_programs: Vec::new(),
+                homes: Vec::new(),
                 note: None,
             }],
         })
@@ -210,7 +222,7 @@ mod tests {
                         batch: "z".into(),
                         folder: PathBuf::new(),
                         why: "w".into(),
-                        newer: false,
+                        fault: Fault::Lost,
                     },
                     record("a", Scope::Machine, "2026-12-01T00:00:09Z", 7),
                 ],
@@ -226,5 +238,32 @@ mod tests {
         assert_eq!((a.held_bytes(), a.needs_admin()), (12, true));
         assert_eq!(a.held().count(), 2);
         assert!(matches!(list[2], Entry::Damaged { .. }));
+    }
+
+    /// Any program of the person can write a record in their own store.
+    #[test]
+    fn a_record_that_the_administrators_one_does_not_name_stays_apart() {
+        let own = |batch: &str| {
+            let at = "2026-10-01T00:00:00Z";
+            let Listed::Batch(m) = record("g", Scope::User, at, 0) else {
+                panic!()
+            };
+            let batch = batch.into();
+            Listed::Batch(Manifest { batch, ..m })
+        };
+        let machine = || vec![record("g", Scope::Machine, "2026-12-27T00:00:00Z", 7)];
+        let both = |batch: &str| {
+            merge(vec![
+                (Scope::User, vec![own(batch)]),
+                (Scope::Machine, machine()),
+            ])
+        };
+        assert_eq!(both("planted").len(), 2);
+        let list = both("gUser");
+        let [Entry::Removal(r)] = &list[..] else {
+            panic!("{list:?}")
+        };
+        assert_eq!(r.created_at, "2026-12-27T00:00:00Z");
+        assert_eq!(r.records[0].scope, Scope::Machine);
     }
 }

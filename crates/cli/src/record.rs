@@ -6,6 +6,7 @@ use std::time::Duration;
 use anyhow::{bail, Result};
 use residue_core::app::AppRecord;
 use residue_core::names::clean_app_name;
+use residue_core::shown::shown;
 use residue_record::{recorded, recording::Output, Listen, Recorder, Step};
 
 pub struct Options {
@@ -19,14 +20,14 @@ fn show(r: &AppRecord) {
     println!(
         "{} {}  [{}]",
         clean_app_name(&r.app.name),
-        r.app.version,
-        r.app.id
+        shown(&r.app.version),
+        shown(&r.app.id)
     );
     if r.installs.last().is_some_and(|n| n.automatic) {
         println!("  Recorded automatically");
     }
     for i in &r.items {
-        println!("  {}", i.target.display());
+        println!("  {}", shown(&i.target.display()));
         for e in &i.evidence {
             println!("    - {}", e.detail);
         }
@@ -37,7 +38,7 @@ fn show(r: &AppRecord) {
     if !r.unconfirmed.is_empty() {
         println!("  Not confirmed:");
         for i in &r.unconfirmed {
-            println!("  {}", i.target.display());
+            println!("  {}", shown(&i.target.display()));
         }
     }
     for n in &r.not_read {

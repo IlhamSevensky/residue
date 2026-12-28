@@ -1,8 +1,9 @@
 // Compiles the UI, and on Windows embeds the icon and file details. Staging and
 // production builds get their own icon and name (see CONTRIBUTING.md).
-const LATER: [&str; 17] = [
+const LATER: [&str; 18] = [
     "dwmapi",
     "winhttp",
+    "crypt32",
     "rstrtmgr",
     "tdh",
     "msi",
@@ -43,6 +44,15 @@ fn main() {
         println!("cargo:rustc-link-arg-bins=/DELAYLOAD:{dll}.dll");
     }
     println!("cargo:rustc-link-arg-bins=delayimp.lib");
+    // Without a manifest of its own, one next to the program could name DLLs to load.
+    let manifest = std::path::absolute("assets/residue.manifest").unwrap();
+    println!("cargo:rerun-if-changed={}", manifest.display());
+    println!("cargo:rustc-link-arg-bins=/MANIFEST:EMBED");
+    println!("cargo:rustc-link-arg-bins=/MANIFESTUAC:NO");
+    println!(
+        "cargo:rustc-link-arg-bins=/MANIFESTINPUT:{}",
+        manifest.display()
+    );
     // Started from a USB stick or a shared folder, Windows keeps a copy of the program,
     // so it doesn't break when the stick is pulled out or the network is gone.
     println!("cargo:rustc-link-arg-bins=/SWAPRUN:CD");

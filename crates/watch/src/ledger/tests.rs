@@ -137,6 +137,25 @@ fn the_first_run_of_the_new_app_counts() {
     );
 }
 
+/// Setups that add something to the desktop end it and start it again.
+#[test]
+fn what_is_done_on_the_desktop_afterwards_is_the_persons() {
+    let l = run(vec![
+        started(10, 900, r"C:\setup.exe"),
+        folder(10, r"C:\Apps\Zephyr"),
+        started(50, 10, r"C:\Windows\explorer.exe"),
+        folder(50, r"D:\Photos\Trip"),
+        started(51, 50, r"D:\Tools\paint.exe"),
+        folder(51, r"D:\Work\Novel"),
+        // The new app, opened from there.
+        started(52, 50, r"C:\Apps\Zephyr\zephyr.exe"),
+        folder(52, r"C:\ProgramData\Zephyr"),
+    ]);
+    let mut all = ours(&l, &setup(&l, 10));
+    all.sort();
+    assert_eq!(all, [r"C:\Apps\Zephyr", r"C:\ProgramData\Zephyr"]);
+}
+
 #[test]
 fn a_browser_the_setup_opens_is_left_out() {
     let l = run(vec![
@@ -171,6 +190,32 @@ fn windows_installer_counts_unless_someone_else_uses_it_too() {
     let c = l.crew(&setup(&l, 10));
     assert_eq!(c.shared.len(), 2);
     assert!(ours(&l, &setup(&l, 10)).is_empty());
+}
+
+/// The report of a start can come from any program. Windows starts what an administrator typed
+/// a password for, and that goes on in the administrator's account.
+#[test]
+fn another_persons_program_is_not_started_by_the_setup() {
+    let of = |person: Option<&str>, e: Event| Event {
+        person: person.map(Into::into),
+        ..e
+    };
+    let (ann, bob) = ("S-1-5-21-1-2-3-1001", "S-1-5-21-1-2-3-1002");
+    let setup_and = |first: Option<&str>| {
+        run(vec![
+            of(Some(ann), started(10, 900, r"C:\setup.exe")),
+            of(first, started(11, 10, r"C:\Temp\inner.exe")),
+            of(Some(bob), started(12, 11, r"C:\Temp\deeper.exe")),
+            folder(12, r"C:\ProgramData\Harbor"),
+        ])
+    };
+    let said = setup_and(Some(bob));
+    assert!(ours(&said, &setup(&said, 10)).is_empty());
+    let by_windows = setup_and(None);
+    assert_eq!(
+        ours(&by_windows, &setup(&by_windows, 10)),
+        [r"C:\ProgramData\Harbor"]
+    );
 }
 
 #[test]
@@ -269,6 +314,21 @@ fn a_renamed_folder_with_letters_that_change_their_length() {
     }
 }
 
+/// A setup puts the person's older folder into its own new one, gives that another name and
+/// takes the older one out again.
+#[test]
+fn what_is_older_stays_older_under_another_name() {
+    let l = run(vec![
+        started(10, 900, r"C:\Downloads\Setup.exe"),
+        folder(10, r"C:\Orbit.new"),
+        renamed(10, Some(r"C:\Orbit\data"), r"C:\Orbit.new\data"),
+        renamed(10, Some(r"C:\Orbit.new"), r"C:\Orbit"),
+        renamed(10, Some(r"C:\Orbit\data"), r"C:\Zephyr\data"),
+    ]);
+    let data = l.paths().find(|m| m.path == r"C:\Zephyr\data").unwrap();
+    assert!(data.moved, "{data:?}");
+}
+
 /// A program that starts others without end must not use up the memory, and asking whose
 /// work it is stays quick.
 #[test]
@@ -292,4 +352,141 @@ fn more_programs_than_any_setup_starts() {
     // What came later than that is nobody's.
     assert_eq!(l.find(30_500), None);
     assert!(l.crew(&setup(&l, 10)).ours.len() > MAX_PROCS / 2);
+}
+
+/// Every second it is asked again, so it must not take longer than that, whatever a
+/// program does to the list.
+#[test]
+fn thousands_of_programs_are_told_apart_quickly() {
+    let shapes: [fn(u32) -> (u32, String); 3] = [
+        // The same part again and again.
+        |_| (10, r"C:\Downloads\part.exe".into()),
+        // One starts the next, last ones first in the list of the setup's own.
+        |n| (999 + n, format!(r"C:\Downloads\part{n}.exe")),
+        // Each made by the one before it, and started by something else.
+        |n| (900, format!(r"C:\Apps\{n}\part.exe")),
+    ];
+    for shape in shapes {
+        let mut all = vec![started(10, 900, r"C:\Downloads\Setup.exe")];
+        all.push(file(10, r"C:\Apps\0\part.exe"));
+        for n in 0..9_000 {
+            let (parent, image) = shape(n);
+            let parent = if n == 0 { 10 } else { parent };
+            all.push(started(1000 + n, parent, &image));
+            all.push(file(1000 + n, &format!(r"C:\Apps\{}\part.exe", n + 1)));
+        }
+        let l = run(all);
+        let before = std::time::Instant::now();
+        assert!(l.crew(&setup(&l, 10)).ours.len() > 9_000);
+        assert!(before.elapsed().as_millis() < 1_000);
+    }
+}
+
+/// Any program can delete, rename and make without end.
+#[test]
+fn thousands_of_changes_to_a_long_list_are_quick() {
+    let mut l = run(vec![started(10, 900, r"C:\Downloads\Setup.exe")]);
+    let place = |n: u32| key(&format!(r"SOFTWARE\Classes\Interface\{n}"));
+    for n in 0..50_000 {
+        l.take(ev(10, Change::KeyCreated { key: place(n) }));
+        l.take(file(10, &format!(r"C:\Orbit\{n}.txt")));
+    }
+    let before = std::time::Instant::now();
+    for n in 100_000..102_000 {
+        l.take(ev(10, Change::KeyDeleted { key: place(n) }));
+    }
+    assert!(before.elapsed().as_millis() < 1_000);
+    assert_eq!(l.keys().count(), 50_000);
+    let all = key(r"software\classes\INTERFACE");
+    l.take(ev(10, Change::KeyDeleted { key: all }));
+    assert_eq!(l.keys().count(), 0);
+
+    let before = std::time::Instant::now();
+    for n in 0..200 {
+        let from = if n == 0 { "Orbit" } else { &n.to_string() };
+        let to = format!(r"C:\{}\x", n + 1);
+        l.take(renamed(10, Some(&format!(r"C:\{from}")), &to));
+    }
+    assert!(before.elapsed().as_secs() < 10);
+    assert!(l.overflow);
+}
+
+#[test]
+fn names_do_not_grow_by_being_moved() {
+    let long = "x".repeat(900);
+    let mut l = run(vec![file(10, r"C:\Orbit\a.txt")]);
+    for n in 0..20 {
+        let (from, to) = (format!(r"C:\{n}"), format!(r"C:\{}\{long}", n + 1));
+        let from = if n == 0 { r"C:\Orbit" } else { &from };
+        l.take(renamed(10, Some(from), &to));
+    }
+    assert!(l.paths().all(|m| m.path.len() <= MAX_NAME));
+
+    // Nor do those of older things that were moved along.
+    let mut l = run(vec![folder(10, r"C:\x")]);
+    for n in 0..100 {
+        let to = format!(r"C:\x\{n}");
+        l.take(renamed(10, Some(&format!(r"C:\old{n}")), &to));
+    }
+    assert_eq!(l.older.len(), 100);
+    for _ in 0..20 {
+        l.take(renamed(10, Some(r"C:\x"), &format!(r"C:\x\{long}")));
+    }
+    assert!(l.older.iter().all(|o| o.len() <= MAX_NAME));
+    assert!(l.overflow);
+}
+
+#[test]
+fn a_program_that_nobody_started_is_not_believed() {
+    let mut l = Ledger::new(&[(4, 0, "System".into()), (8, 4, "smss.exe".into())]);
+    assert!(l.holds_together());
+    l.procs[1].parent = Some(7);
+    assert!(!l.holds_together());
+}
+
+#[test]
+fn the_number_of_the_setup_was_another_programs_a_moment_before() {
+    let mut l = Ledger::new(&[]);
+    l.take(started(10, 1, r"C:\Tools\short.exe"));
+    l.take(ev(10, Change::Ended));
+    l.take(started(10, 1, r"C:\Users\Ann\Downloads\orbit-setup.exe"));
+    let i = l.last_new(10).unwrap();
+    assert!(l.procs[i].image.ends_with("orbit-setup.exe"));
+    l.resume(&[]);
+    assert_eq!(l.find(u32::MAX), None, "no program has this number");
+}
+
+/// Any program can say that it has just made one.
+#[test]
+fn a_folder_of_many_is_nobodys() {
+    for path in [
+        r"C:\",
+        r"C:\Users",
+        r"C:\Users\Ann",
+        r"C:\Users\Ann\AppData",
+        r"D:\Program Files (x86)",
+        r"C:\ProgramData",
+        r"C:\Program Files\Common Files",
+    ] {
+        let mut l = Ledger::new(&[]);
+        l.take(started(10, 1, r"C:\Users\Ann\Downloads\orbit-setup.exe"));
+        l.take(folder(10, path));
+        assert_eq!(l.paths().count(), 0, "{path}");
+        l.take(folder(10, &format!(r"{path}\Orbit\bin")));
+        assert_eq!(l.paths().count(), 1, "{path}");
+    }
+}
+
+/// Whatever a report calls it, and whenever it was made.
+#[test]
+fn a_folder_for_many_apps_is_never_one_things() {
+    let programs = r"C:\Users\Ann\AppData\Local\Programs";
+    let mut l = run(vec![
+        started(10, 900, r"C:\Users\Ann\Downloads\setup.exe"),
+        folder(10, &format!(r"{programs}\Harbor")),
+        file(10, r"C:\Program Files"),
+    ]);
+    let by = l.find(10).unwrap();
+    l.add_folder(programs.into(), by);
+    assert_eq!(ours(&l, &setup(&l, 10)), [format!(r"{programs}\Harbor")]);
 }

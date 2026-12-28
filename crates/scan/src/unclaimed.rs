@@ -19,8 +19,8 @@ mod alive;
 mod folders;
 mod still_used;
 
-pub(crate) use alive::{alive, key, program_names, Alive, Claim, Holder, Left, User};
-pub(crate) use still_used::{doubt, still_used};
+pub(crate) use alive::{alive, is_installer, key, program_names, Alive, Claim, Holder, Left, User};
+pub(crate) use still_used::{doubt, still_used, GRACE};
 
 use alive::may_be_in_use;
 use folders::folders;

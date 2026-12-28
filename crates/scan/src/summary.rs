@@ -58,8 +58,17 @@ fn dotted_parent(app: &str) -> Option<String> {
     (key.len() >= 3 && !SHARED_HEADS.contains(&key.as_str())).then_some(key)
 }
 
+/// Whether the first words of a name are `key`: `Quill Sync` and `QuillSync` begin with
+/// `quill`, and `Quillon` doesn't.
+fn begins_with_word(app: &str, key: &str) -> bool {
+    let next = |c: &char| !c.is_alphanumeric() || c.is_uppercase();
+    let ends = app.char_indices().filter(|(_, c)| next(c));
+    ends.map(|(i, _)| i).any(|i| group_key(&app[..i]) == key)
+}
+
 pub fn summarize(report: &Report) -> Summary {
     let mut groups: Vec<(String, AppGroup)> = Vec::new();
+    let mut place: std::collections::HashMap<String, usize> = Default::default();
     let mut protected = Vec::new();
     let mut caches = Vec::new();
     let mut total = 0u64;
@@ -75,26 +84,30 @@ pub fn summarize(report: &Report) -> Summary {
         let size = f.size_bytes.unwrap_or(0);
         total += size;
         let key = group_key(&f.app_guess);
-        match groups.iter_mut().find(|(k, _)| *k == key) {
+        match place.get(&key).map(|i| &mut groups[*i]) {
             Some((_, g)) => {
                 g.items.push(i);
                 g.size_bytes += size;
                 g.class = g.class.min(f.class);
             }
-            None => groups.push((
-                key,
-                AppGroup {
-                    app: f.app_guess.clone(),
-                    class: f.class,
-                    size_bytes: size,
-                    items: vec![i],
-                },
-            )),
+            None => {
+                place.insert(key.clone(), groups.len());
+                groups.push((
+                    key,
+                    AppGroup {
+                        app: f.app_guess.clone(),
+                        class: f.class,
+                        size_bytes: size,
+                        items: vec![i],
+                    },
+                ))
+            }
         }
     }
     // Fold `OneDrive.Sync.Service` into `OneDrive`, and `Quill Sync` or
     // `Harbor Lane Launcher` into `Quill` or `Harbor Lane`, when both are there.
-    let mut i = 0;
+    // Each one is held against all others, so not when a program made thousands of them.
+    let mut i = if groups.len() > 3000 { groups.len() } else { 0 };
     while i < groups.len() {
         let me = groups[i].0.clone();
         let target = dotted_parent(&groups[i].1.app)
@@ -107,6 +120,7 @@ pub fn summarize(report: &Report) -> Summary {
                         gk.len() >= 4
                             && *gk != me
                             && me.starts_with(gk.as_str())
+                            && begins_with_word(&groups[i].1.app, gk)
                             && !SHARED_HEADS.contains(&gk.as_str())
                     })
                     .max_by_key(|(_, (gk, _))| gk.len())
@@ -245,6 +259,16 @@ mod tests {
         x.size_bytes = size;
         x.protected = protected.then(|| "x".into());
         x.settle()
+    }
+
+    /// An app whose name only goes on with other letters is another app.
+    #[test]
+    fn a_name_that_goes_on_is_another_app() {
+        assert!(begins_with_word("Quill Sync", "quill"));
+        assert!(begins_with_word("Harbor Lane Launcher", "harborlane"));
+        assert!(begins_with_word("QuillSync", "quill"));
+        assert!(!begins_with_word("Quillon Studio", "quill"));
+        assert!(!begins_with_word("Quill", "quill"));
     }
 
     #[test]

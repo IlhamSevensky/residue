@@ -1,10 +1,11 @@
 //! What Windows keeps about single programs and apps: compatibility settings, the names that
 //! Explorer remembers, sources of the event log and the list for default apps.
 
+use crate::Listed;
 use std::io;
 
 use residue_core::model::{Hive, RegView, Target};
-use residue_core::paths::{expand_env, is_judgeable};
+use residue_core::paths::{expand_env, is_judgeable, names_own_place};
 use residue_core::system::{ExtensionEntry, NamedFiles, Read, RegisteredApp};
 use winreg::enums::*;
 use winreg::types::FromRegValue;
@@ -32,7 +33,7 @@ pub(super) fn named_files() -> Read<NamedFiles> {
         let Some(k) = open(hive, key, KEY_WOW64_64KEY, &mut out.errors) else {
             continue;
         };
-        for (name, _) in k.enum_values().flatten() {
+        for (name, _) in k.values().flatten() {
             let Some(file) = file_in_name(&name) else {
                 continue;
             };
@@ -68,14 +69,19 @@ fn event_sources(out: &mut Read<NamedFiles>) {
         "CategoryMessageFile",
         "ParameterMessageFile",
     ];
-    for name in all.enum_keys().flatten() {
+    for name in all.keys().flatten() {
         let Ok(k) = all.open_subkey_with_flags(&name, KEY_READ) else {
             continue;
         };
         let texts = lists.iter().map(|n| text_value(&k, n));
         let files: Vec<String> = texts
             .flat_map(|t| t.split(';').map(str::to_string).collect::<Vec<_>>())
-            .map(|f| expand_env(f.trim().trim_matches('"'), &variable))
+            .map(|f| f.trim().trim_matches('"').to_string())
+            // It is for everyone, so nobody's own folder says whether its file is there.
+            .map(|f| match names_own_place(&f) {
+                true => f,
+                false => expand_env(&f, &variable),
+            })
             .filter(|f| !f.is_empty())
             .collect();
         if !files.is_empty() {
@@ -99,7 +105,7 @@ pub(super) fn extensions() -> Read<ExtensionEntry> {
         let Some(classes) = open(hive, CLASSES, flag, &mut out.errors) else {
             continue;
         };
-        let names = classes.enum_keys().flatten();
+        let names = classes.keys().flatten();
         for name in names.filter(|n| n.starts_with('.')) {
             let Ok(k) = classes.open_subkey_with_flags(&name, KEY_READ | flag) else {
                 continue;
@@ -122,7 +128,7 @@ pub(super) fn extensions() -> Read<ExtensionEntry> {
 fn types_in(extension: &RegKey, flag: u32) -> (Vec<String>, bool) {
     let mut types = Vec::new();
     let mut more = false;
-    for (name, value) in extension.enum_values().flatten() {
+    for (name, value) in extension.values().flatten() {
         if name.is_empty() {
             types.extend(
                 String::from_reg_value(&value)
@@ -133,14 +139,14 @@ fn types_in(extension: &RegKey, flag: u32) -> (Vec<String>, bool) {
             more = true;
         }
     }
-    for name in extension.enum_keys().flatten() {
+    for name in extension.keys().flatten() {
         let Ok(k) = extension.open_subkey_with_flags(&name, KEY_READ | flag) else {
             return (types, true);
         };
         if name.eq_ignore_ascii_case("OpenWithProgids") {
-            let listed = k.enum_values().flatten().map(|(n, _)| n);
+            let listed = k.values().flatten().map(|(n, _)| n);
             types.extend(listed.filter(|n| !n.is_empty()));
-            more |= k.enum_keys().next().is_some();
+            more |= k.keys().next().is_some();
         // `.zeph\Zephyrnote.Document\ShellNew` says how that type makes a new file.
         } else if !types.iter().any(|t| t.eq_ignore_ascii_case(&name)) {
             more = true;
@@ -156,7 +162,7 @@ pub(super) fn registered_apps() -> Read<RegisteredApp> {
         let Some(k) = open(hive, DEFAULTS, flag, &mut out.errors) else {
             continue;
         };
-        for (name, value) in k.enum_values().flatten() {
+        for (name, value) in k.values().flatten() {
             if let Ok(points) = String::from_reg_value(&value) {
                 out.items.push(RegisteredApp {
                     hive,
@@ -184,16 +190,16 @@ pub(super) fn only_keys_in(hive: Hive, key: &str) -> Option<Vec<String>> {
     let k = root(hive)
         .open_subkey_with_flags(key, KEY_READ | KEY_WOW64_64KEY)
         .ok()?;
-    if k.enum_values().next().is_some() {
+    if k.values().next().is_some() {
         return None;
     }
-    k.enum_keys().collect::<Result<_, _>>().ok()
+    k.keys().collect::<Result<_, _>>().ok()
 }
 
 /// Adds the names and texts of all values, down to `deep` more keys. `None` when something
 /// can't be read or there is more.
 fn collect(k: &RegKey, deep: u8, out: &mut Vec<String>) -> Option<()> {
-    for value in k.enum_values() {
+    for value in k.values() {
         let (name, value) = value.ok()?;
         out.push(name);
         if matches!(value.vtype, REG_SZ | REG_EXPAND_SZ | REG_MULTI_SZ) {
@@ -207,7 +213,7 @@ fn collect(k: &RegKey, deep: u8, out: &mut Vec<String>) -> Option<()> {
             return None;
         }
     }
-    for name in k.enum_keys() {
+    for name in k.keys() {
         let below = k.open_subkey_with_flags(name.ok()?, KEY_READ).ok()?;
         collect(&below, deep.checked_sub(1)?, out)?;
     }

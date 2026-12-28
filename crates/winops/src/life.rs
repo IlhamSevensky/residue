@@ -49,7 +49,8 @@ impl Lock {
             match changing(file) {
                 Ok(mut f) => {
                     let mut text = String::new();
-                    let _ = f.read_to_string(&mut text);
+                    // It is a few words, and any program of the person can make it longer.
+                    let _ = (&mut f).take(4096).read_to_string(&mut text);
                     return Ok(Some((Lock(f), text)));
                 }
                 Err(e) if e.raw_os_error() == Some(32) => {
