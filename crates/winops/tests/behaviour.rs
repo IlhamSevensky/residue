@@ -7,12 +7,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use residue_core::system::SystemView;
 use residue_core::{EvidenceClass, Hive, RegView, Target};
 use residue_quarantine::{
-    Hooks, KeySnapshot, Listed, NoSeal, OpError, Ops, Picked, Saved, Scope, State, Store,
+    Hooks, KeySnapshot, Listed, NoSeal, OpError, Ops, Picked, Saved, Scope, Seal, State, Store,
     ValueSnapshot,
 };
-use residue_winops::{fsops, inuse, machine, WindowsOps};
+use residue_winops::{fsops, inuse, machine, own, WindowsOps};
 
 fn allowed() -> bool {
     std::env::var("RESIDUE_PLANT_TESTS").is_ok_and(|v| v == "1")
@@ -58,6 +59,17 @@ fn run(cmd: &str, args: &[&str]) -> String {
     );
     assert!(out.status.success(), "{cmd} {args:?}: {text}");
     text
+}
+
+fn powershell(script: &str) {
+    let out = Command::new("powershell")
+        .args(["-NoProfile", "-Command", script])
+        // Set by PowerShell 7, whose modules Windows PowerShell can't load.
+        .env_remove("PSModulePath")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success() && said.is_empty(), "{said}");
 }
 
 fn junction(link: &Path, to: &Path) {
@@ -277,7 +289,7 @@ fn a_store_app_data_folder_can_be_moved() {
     fs::create_dir_all(f.join("LocalState")).unwrap();
     fs::write(f.join("LocalState").join("x.dat"), b"x").unwrap();
     let r = fsops::take(&f, &slot.join(&name), true)
-        .and_then(|()| fsops::put_back(&slot.join(&name), &f, true));
+        .and_then(|()| fsops::put_back(&slot.join(&name), &f, true).map(drop));
     let back = fs::read(f.join("LocalState").join("x.dat"));
     let _ = fs::remove_dir_all(&f);
     r.unwrap();
@@ -472,17 +484,7 @@ fn registry_permissions_and_half_removed_keys_come_back() {
         "$p='HKCU:\\{}\\Sub'; $a=Get-Acl $p; $s=New-Object System.Security.Principal.SecurityIdentifier 'S-1-5-32-546'; $a.AddAccessRule((New-Object System.Security.AccessControl.RegistryAccessRule($s,'ReadKey','Allow'))); Set-Acl $p $a",
         k.2
     );
-    let out = Command::new("powershell")
-        .args(["-NoProfile", "-Command", &script])
-        // Set by PowerShell 7, whose modules Windows PowerShell can't load.
-        .env_remove("PSModulePath")
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
+    powershell(&script);
     let saved = ops.capture(&t).unwrap();
     ops.take(&t, &saved, slot).unwrap();
     ops.put_back(&t, &saved, slot, false).unwrap();
@@ -585,6 +587,9 @@ fn a_task_comes_back_exactly() {
         if name == "system" {
             run("schtasks", &["/change", "/tn", &path, "/disable"]);
         }
+        let read = residue_winsys::WindowsView::new().tasks().unwrap();
+        let seen = read.items.iter().find(|t| t.path == path).unwrap();
+        assert_eq!(seen.mine, name != "system", "{name}");
         let t = Target::Task { path: path.clone() };
         let saved = ops.capture(&t).unwrap();
         ops.take(&t, &saved, slot).unwrap();
@@ -771,6 +776,10 @@ fn a_service_comes_back_exactly() {
             "3",
             "/f",
         ]);
+        // Some services keep their key from everyone but Windows and administrators.
+        powershell(&format!(
+            "$p='HKLM:\\SYSTEM\\CurrentControlSet\\Services\\{n}'; $a=Get-Acl $p; $a.SetSecurityDescriptorSddlForm('O:BAG:SYD:P(A;CI;KA;;;SY)(A;CI;KA;;;BA)'); Set-Acl $p $a"
+        ));
         let t = Target::Service { name: n.into() };
         let saved = ops.capture(&t).unwrap();
         ops.take(&t, &saved, slot).unwrap();
@@ -784,6 +793,8 @@ fn a_service_comes_back_exactly() {
             panic!()
         };
         assert!(a.key.same_content(&b.key));
+        assert!(a.key.sddl.as_deref().is_some_and(|s| s.contains("D:P")));
+        assert_eq!(a.key.sddl, b.key.sddl);
         assert_eq!(
             (&a.sddl, &a.image_path, &a.account),
             (&b.sddl, &b.image_path, &b.account)
@@ -856,7 +867,7 @@ fn the_users_store_removes_and_restores() {
     assert!(m.items.iter().all(|i| i.state == State::Restored));
     there_and_whole(&f);
     assert!(reg(&["query", &k.full()]).contains("Old App"));
-    assert!(store.list().is_empty());
+    assert!(store.list().unwrap().is_empty());
 }
 
 #[test]
@@ -870,13 +881,28 @@ fn the_machine_store_is_locked_and_sealed() {
     fs::create_dir(&base).unwrap();
     assert!(machine::lock_down(&base).is_err());
     fs::remove_dir(&base).unwrap();
+    // One of an administrator's, moved there and closed just like Residue's own: refused too.
+    let elsewhere = base.with_extension("elsewhere");
+    machine::lock_down(&elsewhere).unwrap();
+    fs::rename(&elsewhere, &base).unwrap();
+    assert!(machine::is_locked_folder(&base));
+    assert!(machine::lock_down(&base).is_err());
+    assert!(!machine::is_known(&base));
+    fs::remove_dir(&base).unwrap();
     machine::lock_down(&base).unwrap();
     machine::lock_down(&base).unwrap();
+    assert!(machine::is_known(&base));
     println!("{}", machine::path_sddl(&base).unwrap());
 
     let seal = machine::RegistrySeal {
         key: format!(r"SOFTWARE\ResidueTest-{id}\Seals"),
     };
+    // The folders that are deleted for good are remembered next to the seals.
+    assert!(seal.lost().unwrap().is_empty());
+    let lost = r"C:\ProgramData\Orbit".to_string();
+    seal.lose(&lost, "20261227-101500").unwrap();
+    seal.lose(&lost, "20261228-101500").unwrap();
+    assert_eq!(seal.lost().unwrap(), [(lost, "20261228-101500".into())]);
     let store = Store {
         root: base.join("quarantine"),
         scope: Scope::Machine,
@@ -892,19 +918,110 @@ fn the_machine_store_is_locked_and_sealed() {
     assert_eq!(m.items[0].state, State::Moved, "{m:#?}");
     let record = store.root.join(&m.batch).join("manifest.json");
     println!("{}", machine::path_sddl(&record).unwrap());
+    // Settings of an app can hold what only administrators may read.
+    let items = machine::path_sddl(&store.root.join(&m.batch).join("items")).unwrap();
+    assert!(
+        !items.contains(";BU)") && !items.contains(";WD)"),
+        "{items}"
+    );
 
     // A record that was changed is shown as damaged and never restored.
     let good = fs::read_to_string(&record).unwrap();
     fs::write(&record, good.replace("Old App", "New App")).unwrap();
-    assert!(matches!(store.list()[..], [Listed::Damaged { .. }]));
+    assert!(matches!(
+        store.list().unwrap()[..],
+        [Listed::Damaged { .. }]
+    ));
     assert!(store.restore(&m.batch, None, &Hooks::none()).is_err());
     fs::write(&record, good).unwrap();
     let (_, problems) = store.restore(&m.batch, None, &Hooks::none()).unwrap();
     assert!(problems.is_empty(), "{problems:?}");
     assert!(reg(&["query", &k.full()]).contains("Old App"));
-    assert!(store.list().is_empty());
+    assert!(store.list().unwrap().is_empty());
     let _ = Command::new("reg")
         .args(["delete", &format!(r"HKLM\SOFTWARE\ResidueTest-{id}"), "/f"])
         .output();
     fs::remove_dir_all(&base).unwrap();
+    forget_folders(&[&base, &elsewhere]);
+}
+
+/// Whoever may change the folder that a person chose can move away what was just made in it, and
+/// put a link there.
+#[test]
+fn a_copy_goes_nowhere_else() {
+    if !allowed() {
+        return;
+    }
+    let room = Room::new("copy");
+    let (f, _) = room.folder();
+    let store = Store {
+        root: room.0.join("quarantine"),
+        scope: Scope::User,
+        ops: &WindowsOps,
+        seal: &NoSeal,
+        guard: &|_| Ok(()),
+    };
+    let m = store
+        .remove("g", &[picked(folder_target(&f))], &Hooks::none())
+        .unwrap();
+    let (to, away) = (room.0.join("shared"), room.0.join("away"));
+    fs::create_dir(&to).unwrap();
+    fs::create_dir(&away).unwrap();
+    let made = to.join(format!("Residue {}", m.batch)).join("OldApp");
+    let write = |f: &mut dyn FnMut() -> std::io::Result<()>| {
+        let done = f();
+        if made.is_dir() && fs::rename(&made, to.join("moved")).is_ok() {
+            junction(&made, &away);
+        }
+        done
+    };
+    let (n, left) = store.copy_out(&m.batch, Some(&[1]), &to, &write).unwrap();
+    assert_eq!((n, left.len()), (2, 0));
+    assert_eq!(fs::read_dir(&away).unwrap().count(), 0);
+    there_and_whole(&made);
+}
+
+/// Takes out what `lock_down` remembers.
+fn forget_folders(all: &[&Path]) {
+    let own = residue_core::channel::Channel::current().data_dir_name();
+    for folder in all {
+        let name = residue_core::paths::normalize(&folder.to_string_lossy());
+        let key = format!(r"HKLM\SOFTWARE\{own}\Folders");
+        reg(&["delete", &key, "/v", &name, "/f"]);
+    }
+}
+
+/// A folder in ProgramData that only administrators can change doesn't say who made it: any
+/// program can have moved one of theirs there.
+#[test]
+fn a_closed_folder_in_an_open_place_is_told_from_another_one() {
+    if !allowed() {
+        return;
+    }
+    let base = Path::new(&std::env::var("ProgramData").unwrap())
+        .join(format!("ResidueTest-home-{}", std::process::id()));
+    let [first, second] = ["first", "second"].map(|n| base.with_extension(n));
+    machine::lock_down(&first).unwrap();
+    machine::lock_down(&second).unwrap();
+    fs::rename(&first, &base).unwrap();
+    let program = base.join("orbit.exe");
+    fs::write(&program, b"x").unwrap();
+    let home = || WindowsOps.home_of(&program.to_string_lossy()).unwrap();
+    let was = home().unwrap();
+    let by_admins = own::is_filled_by_admins_only(&base).unwrap();
+    // The same thing by the same name, and yet another folder.
+    fs::remove_dir_all(&base).unwrap();
+    fs::rename(&second, &base).unwrap();
+    fs::write(&program, b"x").unwrap();
+    let now = home().unwrap();
+    fs::remove_dir_all(&base).unwrap();
+    forget_folders(&[&first, &second]);
+    assert_eq!(was.path, base.to_string_lossy().to_lowercase());
+    assert_eq!(was.path, now.path);
+    assert_ne!(was.id, now.id);
+    assert!(!by_admins);
+    let theirs = own::is_filled_by_admins_only(Path::new(r"C:\Program Files")).unwrap();
+    assert!(theirs);
+    let cmd = r"C:\Windows\System32\cmd.exe";
+    assert_eq!(WindowsOps.home_of(cmd).unwrap(), None);
 }

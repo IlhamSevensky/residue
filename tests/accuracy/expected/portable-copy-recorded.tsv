@@ -27,8 +27,8 @@ left	program folder	likely	likely	likely	none
 left	ProgramData, app name	held	none	none	none
 left	Public Documents, app name	held	none	none	none
 left	RegisteredApplications value	likely	likely	likely	none
-left	scheduled task	ticked	likely	none	none
-left	service	ticked	likely	none	none
+left	scheduled task	likely	likely	likely	none
+left	service	likely	likely	likely	none
 left	SharedDLLs value	likely	likely	likely	none
 left	Start menu shortcut	ticked	ticked	likely	none
 left	Startup shortcut	ticked	ticked	none	none

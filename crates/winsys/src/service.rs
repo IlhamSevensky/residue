@@ -43,6 +43,10 @@ struct Job {
 }
 
 static JOB: OnceLock<Job> = OnceLock::new();
+/// What Windows gave this service to report with.
+static HANDLE: OnceLock<usize> = OnceLock::new();
+/// How long it may take to end, in milliseconds.
+const ENDING: u32 = 20_000;
 
 /// Hands this program over to Windows as the service `name`, and returns when `work` has
 /// ended. An error means that it wasn't started as a service.
@@ -70,6 +74,7 @@ unsafe extern "system" fn service_main(_: u32, _: *mut PWSTR) {
         RegisterServiceCtrlHandlerExW(PWSTR(job.name.as_ptr().cast_mut()), Some(control), None)
     };
     let Ok(handle) = handle else { return };
+    let _ = HANDLE.set(handle.0 as usize);
     tell(handle, SERVICE_RUNNING, 0);
     let result = (job.work)(&job.stop);
     let code = result.map_or_else(|e| e.raw_os_error().unwrap_or(1).max(1) as u32, |()| 0);
@@ -84,6 +89,10 @@ unsafe extern "system" fn control(
 ) -> u32 {
     match what {
         SERVICE_CONTROL_STOP | SERVICE_CONTROL_SHUTDOWN => {
+            if let Some(h) = HANDLE.get() {
+                let handle = SERVICE_STATUS_HANDLE(*h as *mut _);
+                tell(handle, SERVICE_STOP_PENDING, 0);
+            }
             if let Some(job) = JOB.get() {
                 job.stop.ask();
             }
@@ -100,6 +109,11 @@ fn tell(handle: SERVICE_STATUS_HANDLE, state: SERVICE_STATUS_CURRENT_STATE, code
         dwCurrentState: state,
         dwControlsAccepted: SERVICE_ACCEPT_STOP | SERVICE_ACCEPT_SHUTDOWN,
         dwWin32ExitCode: code,
+        dwWaitHint: if state == SERVICE_STOP_PENDING {
+            ENDING
+        } else {
+            0
+        },
         ..Default::default()
     };
     // SAFETY: the handle that Windows gave this service, and a live status.

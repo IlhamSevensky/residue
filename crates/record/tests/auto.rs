@@ -35,7 +35,7 @@ fn line(was_there: bool) -> Vec<Entry> {
 }
 
 fn note(t: &Tape, entries: Vec<Entry>) -> Note {
-    let setup = t.ledger.first_new(SETUP).unwrap();
+    let setup = t.ledger.last_new(SETUP).unwrap();
     Note {
         version: NOTE_VERSION,
         id: "0123456789abcdef".into(),
@@ -252,4 +252,95 @@ fn residue_does_not_record_itself_and_says_what_was_missed() {
     let r = &picked_up(&t, &n, &[]).records[0];
     assert!(!r.installs[0].complete);
     assert_eq!(r.not_read.len(), 3, "{:?}", r.not_read);
+}
+
+/// Any program can close a line of its person's Installed apps to everyone.
+#[test]
+fn a_line_that_cannot_be_read_hides_no_other_app() {
+    let mut t = installed();
+    t.pc.a_locked_line = true;
+    let after = baseline::take(&t.pc);
+    assert!(after.misses_apps());
+    let n = note(&t, line(false));
+    assert_eq!(build(&t.pc, &n, &after, &[], vec![]).records.len(), 1);
+}
+
+/// Files in folders that were there before each count for themselves.
+#[test]
+fn many_separate_files_take_no_time() {
+    let mut t = installed();
+    for n in 0..30_000 {
+        let path = format!(r"{PF}\Editor\plugins\file{n:06}.dll");
+        t.pc.file(&path);
+        let folder = false;
+        t.says(SETUP, Change::Created { path, folder });
+    }
+    let n = note(&t, line(false));
+    let after = baseline::take(&t.pc);
+    let begun = std::time::Instant::now();
+    let mut r = build(&t.pc, &n, &after, &[], vec![]).records.remove(0);
+    assert!(r.items.len() >= 20_000 && !r.installs[0].complete);
+    r.take_over(r.clone());
+    // Compared one by one it takes minutes.
+    assert!(begun.elapsed().as_secs() < 30, "{:?}", begun.elapsed());
+}
+
+/// What a 32-bit setup made has the same end as an old key of something else.
+#[test]
+fn an_old_key_with_the_same_end_is_not_the_setups() {
+    for (old, new) in [(Some(5), None), (None, Some(1)), (Some(5), Some(1))] {
+        let mut t = installed();
+        let made = Change::KeyEnd {
+            what: KeyChange::Created,
+            end: "Northlight".into(),
+        };
+        t.says(SETUP, made);
+        let started = note(&t, line(false)).started;
+        let ago = |n: u64| started - n * 86_400_000;
+        if let Some(days) = old {
+            let key = r"Software\Northlight";
+            t.pc.key(Hive::CurrentUser, key);
+            t.pc.written_keys.push((key.into(), ago(days)));
+        }
+        let of_32_bit = r"Software\WOW6432Node\Northlight";
+        if new.is_some() {
+            t.pc.key(Hive::LocalMachine, of_32_bit);
+            t.pc.written_keys.push((of_32_bit.into(), started + 5000));
+        }
+        let r = &picked_up(&t, &note(&t, line(false)), &[]).records[0];
+        assert!(!has(&r.items, r"HKCU\Software\Northlight"), "{r:#?}");
+        let is_sure = old.is_none();
+        assert_eq!(has(&r.items, of_32_bit), is_sure, "{r:#?}");
+        let unsure = match is_sure {
+            true => 0,
+            false => 1 + usize::from(new.is_some()),
+        };
+        assert_eq!(r.unconfirmed.len(), unsure);
+    }
+}
+
+/// The setup was the first to make `D:\Games`, and the person looks at the recording later.
+#[test]
+fn programs_that_came_to_the_same_folder_later_are_not_the_apps() {
+    let programs = |home: &str| {
+        let mut t = Tape::start(Pc::default());
+        t.pc.app("Aurora", "1.0", home);
+        t.dir(SETUP, r"D:\Games").dir(SETUP, r"D:\Games\Aurora");
+        t.reg(SETUP, Hive::LocalMachine, LINE);
+        let own = r"D:\Games\Aurora\aurora.exe";
+        let n = note(&t, line(false));
+        t.pc.file(own).file(r"D:\Games\Breeze\breeze.exe");
+        t.pc.made = vec![
+            (own.into(), START + 5000),
+            (r"D:\Games\Breeze\breeze.exe".into(), START + 5 * 86_400_000),
+        ];
+        let r = picked_up(&t, &n, &[]).records.remove(0);
+        r.programs
+    };
+    // An app doesn't always say where it is.
+    for home in [r"D:\Games\Aurora", ""] {
+        let all = programs(home);
+        assert!(all.iter().any(|p| p.ends_with("aurora.exe")), "{all:?}");
+        assert!(!all.iter().any(|p| p.contains("breeze")), "{all:?}");
+    }
 }

@@ -1,5 +1,8 @@
 //! Writes down what belongs to one app, before it is uninstalled and once more after.
 
+use std::collections::BTreeSet;
+use std::rc::Rc;
+
 use residue_core::app::*;
 use residue_core::cmdline::CmdTarget;
 use residue_core::names::{clean_app_name, clean_publisher, is_generic_name, Likeness, Name};
@@ -13,6 +16,13 @@ use super::{entry_id, uninstall_target};
 use crate::unclaimed::{alive, is_system_dir, key, left_alone_by_name, program_names, roots, User};
 use crate::{Inventory, Scan, ScanConfig};
 
+/// Whether a folder is another person's. Any program can write a line in Installed apps, and
+/// what is in there is nobody else's business.
+pub(crate) fn is_foreign(s: &Scan, dir: &str) -> bool {
+    let own = s.view.env("USERPROFILE").unwrap_or_default();
+    residue_core::paths::is_someone_elses(dir, &own)
+}
+
 /// The folder the app is installed in, when that is sure enough to call its own.
 fn own_folder(
     s: &Scan,
@@ -23,6 +33,7 @@ fn own_folder(
     let usable = |d: &str| {
         let t = Target::Folder { path: d.into() };
         is_judgeable(d)
+            && !is_foreign(s, d)
             && protect::check(&t, &s.config.roots).is_none()
             && !is_system_dir(file_name(d))
             && s.view.path_state(d) == PathState::Exists
@@ -124,6 +135,7 @@ pub fn record_app(view: &dyn SystemView, config: &ScanConfig, app: &InstalledApp
         .cloned();
     if let Some(t) = entry.as_ref().and_then(uninstall_target) {
         rec.add(RecordItem {
+            doubted: false,
             target: t,
             evidence: vec![Evidence::new(
                 EvidenceKind::UninstallEntry,
@@ -137,12 +149,20 @@ pub fn record_app(view: &dyn SystemView, config: &ScanConfig, app: &InstalledApp
     // Its folder, and what starts programs in it. A launcher looks after its
     // games' folders itself, so those only serve to find the rest.
     let own = if is_game {
-        app.install_dir.clone().map(|d| (d, String::new()))
+        // Any program can write in a launcher's lists that its game is anywhere.
+        app.install_dir
+            .clone()
+            .filter(|d| {
+                let t = Target::Folder { path: d.clone() };
+                protect::check(&t, &config.roots).is_none() && !is_foreign(&s, d)
+            })
+            .map(|d| (d, String::new()))
     } else {
         own_folder(&s, app, entry.as_ref())
     };
     if let (Some((dir, why)), false) = (&own, is_game) {
         rec.add(RecordItem {
+            doubted: false,
             target: Target::Folder { path: dir.clone() },
             evidence: vec![Evidence::new(EvidenceKind::InstallFolder, why.clone())],
             used_by: vec![],
@@ -158,11 +178,14 @@ pub fn record_app(view: &dyn SystemView, config: &ScanConfig, app: &InstalledApp
     let home = own.as_ref().map(|(d, _)| d.clone()).or_else(|| {
         app.install_dir.clone().filter(|d| {
             let t = Target::Folder { path: d.clone() };
-            protect::check(&t, &config.roots).is_none() && view.path_state(d) == PathState::Exists
+            protect::check(&t, &config.roots).is_none()
+                && !is_foreign(&s, d)
+                && view.path_state(d) == PathState::Exists
         })
     });
     for (target, e) in starters(&s, home.as_deref(), msi) {
         rec.add(RecordItem {
+            doubted: false,
             target,
             evidence: vec![e],
             used_by: vec![],
@@ -182,7 +205,7 @@ pub fn record_app(view: &dyn SystemView, config: &ScanConfig, app: &InstalledApp
             names.extend(program_names(&s, dir).iter().map(|p| key(p)));
         }
         // A recording of its installation knows its programs too.
-        let recordings = s.recorded.iter().map(|(r, _)| r);
+        let recordings = s.recorded.iter().map(|(r, _)| r).filter(|r| !r.doubted);
         for r in recordings.filter(|r| r.app.id.eq_ignore_ascii_case(&app.identity.id)) {
             names.extend(recorded_names(r));
         }
@@ -225,8 +248,10 @@ fn recorded_names(r: &AppRecord) -> Vec<String> {
         let f = file_name(p).to_lowercase();
         f.strip_suffix(".exe").map(str::to_string)
     };
-    let programs = r.programs.iter().filter_map(stem);
+    // Many of them can have one name.
+    let programs: BTreeSet<String> = r.programs.iter().filter_map(stem).collect();
     programs
+        .into_iter()
         .filter(|n| !is_generic_name(n))
         .map(|n| key(&n))
         .collect()
@@ -242,6 +267,36 @@ pub(super) fn names_of(rec: &AppRecord) -> Vec<String> {
     names.sort();
     names.dedup();
     names
+}
+
+/// The names of one record. This is asked for every item of it, and there can be thousands.
+pub(crate) struct Called {
+    /// What was on the record: it grows while it is written.
+    from: (String, Vec<String>, Vec<String>),
+    names: Rc<Vec<String>>,
+}
+
+pub(super) fn own_names(s: &Scan, rec: &AppRecord) -> Rc<Vec<String>> {
+    let is_same = |c: &Called| {
+        let (app, names, programs) = &c.from;
+        *app == rec.app.name && *names == rec.names && *programs == rec.programs
+    };
+    let mut last = s.called.borrow_mut();
+    match &*last {
+        Some(c) if is_same(c) => c.names.clone(),
+        _ => {
+            let names = Rc::new(names_of(rec));
+            *last = Some(Called {
+                from: (
+                    rec.app.name.clone(),
+                    rec.names.clone(),
+                    rec.programs.clone(),
+                ),
+                names: names.clone(),
+            });
+            names
+        }
+    }
 }
 
 /// Looks once more after an uninstall, for what is not on the record: folders and
@@ -314,6 +369,7 @@ fn other_halves(s: &Scan, rec: &AppRecord, new: &mut AppRecord) {
                 continue;
             }
             new.add(RecordItem {
+                doubted: false,
                 target: Target::RegKey {
                     hive: Hive::LocalMachine,
                     view: reg,
@@ -363,6 +419,7 @@ fn settings_for_everyone(s: &Scan, rec: &AppRecord, names: &[String], new: &mut 
         ] {
             if s.view.key_exists(Hive::LocalMachine, &path) == Some(true) {
                 new.add(RecordItem {
+                    doubted: false,
                     target: Target::RegKey {
                         hive: Hive::LocalMachine,
                         view,
@@ -402,6 +459,7 @@ fn data_folders(s: &Scan, rec: &mut AppRecord, names: &[String], vendor: &str) {
             return;
         }
         rec.add(RecordItem {
+            doubted: false,
             target,
             evidence: named_evidence(),
             used_by: vec![],
@@ -468,6 +526,7 @@ fn shared_places(s: &Scan, rec: &mut AppRecord, names: &[String], vendor: &str) 
     }
     for d in found {
         rec.add(RecordItem {
+            doubted: false,
             contents: s.view.folder_facts(&d.path),
             target: Target::Folder { path: d.path },
             evidence: named_evidence(),
@@ -485,6 +544,7 @@ fn settings_keys(s: &Scan, rec: &mut AppRecord, names: &[String], vendor: &str) 
         };
         if protect::check(&target, &s.config.roots).is_none() {
             rec.add(RecordItem {
+                doubted: false,
                 target,
                 evidence: named_evidence(),
                 used_by: vec![],
@@ -515,6 +575,7 @@ fn store_data(s: &Scan, rec: &mut AppRecord) {
     };
     let path = format!(r"{local}\Packages\{family}");
     rec.add(RecordItem {
+        doubted: false,
         contents: s.view.folder_facts(&path),
         target: Target::Folder { path },
         evidence: vec![Evidence::new(

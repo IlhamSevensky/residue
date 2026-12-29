@@ -324,9 +324,11 @@ fn a_name_that_many_things_have() {
     });
     pc.trap("Service OrbitSync");
     pc.f.tasks.push(TaskEntry {
+        mine: true,
         path: r"\Orbit".into(),
         programs: vec![format!(r"{other}\launcher.exe")],
         other_actions: 0,
+        theirs: false,
     });
     pc.trap(r"Task \Orbit");
     pc.f.app_paths.push(AppPathEntry {
@@ -573,6 +575,8 @@ fn a_recording_tells_who_made_it_and_not_who_uses_it() {
             place: ShortcutPlace::Desktop,
             target: r"D:\Tools\Orbit\orbit.exe".into(),
             msi_product: None,
+            given: Vec::new(),
+            folder: String::new(),
         });
         if let Some(maker) = maker {
             let exe = r"d:\tools\orbit\orbit.exe".to_string();
@@ -678,5 +682,148 @@ fn an_uninstaller_that_copied_itself_uses_nothing() {
         ] {
             assert!(!story(&portable, runs), "{portable}");
         }
+    }
+}
+
+/// Any program can write a line for the person alone, with the name of an app that is
+/// installed for everyone.
+#[test]
+fn a_dead_line_of_the_person_says_nothing_about_an_app_for_everyone() {
+    let mut pc = Pc::new();
+    pc.installed("Zephyr", "Quillmark Labs", "zephyr.exe")
+        .folder(&format!(r"{ROAMING}\Zephyr"))
+        .folder(&format!(r"{SHARED}\Zephyr"))
+        .settings("Zephyr");
+    let mut config = config();
+    config.history = scan_with_history(&pc.f, &config).1;
+    let gone = r"C:\Users\Ann\AppData\Local\Programs\Zephyr";
+    pc.f.uninstall.push(UninstallEntry {
+        hive: Some(Hive::CurrentUser),
+        view: Some(RegView::Native64),
+        key: r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Zephyr".into(),
+        key_name: "Zephyr".into(),
+        display_name: "Zephyr".into(),
+        install_location: gone.into(),
+        uninstall_string: format!(r#""{gone}\uninstall.exe""#),
+        ..Default::default()
+    });
+    let found = offered(&scan_with_history(&pc.f, &config).0.findings);
+    let line = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Zephyr";
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].0, line);
+}
+
+/// `cmd /c` and the like can start several things, but what they name is in use.
+#[test]
+fn what_a_command_names_is_in_use_also_when_it_starts_something_else() {
+    let offers = |command: &str| {
+        let mut pc = Pc::new();
+        let dir = format!(r"{ROAMING}\Zephyr");
+        pc.folder(&dir).program(&format!(r"{dir}\sync.bat"));
+        pc.f = std::mem::take(&mut pc.f).run("Nightly", command);
+        let found = offered(&scan_with_history(&pc.f, &config()).0.findings);
+        has(&found, &dir)
+    };
+    assert!(offers(r"C:\Windows\notes.exe"));
+    let line = format!(r#"cmd.exe /c "{ROAMING}\Zephyr\sync.bat""#);
+    assert!(!offers(&line));
+}
+
+/// Such a name isn't the real one, which holds something that isn't text.
+#[test]
+fn a_name_that_could_not_be_read_is_not_a_missing_file() {
+    let f = Fake::new().run("Odd", "\"C:\\Tools\\od\u{fffd}d\\a.exe\"");
+    assert!(scan_with_history(&f, &config()).0.findings.is_empty());
+}
+
+/// Plug-ins that were installed into the own folder of an app that stays, where others put
+/// theirs too. The name above the folder is that app's, however much it is like the plug-ins'.
+#[test]
+fn the_plug_in_folder_of_an_installed_app_stays() {
+    for (host, by, app, maker) in [
+        ("Zephyr", "Northfold", "Zephyr Filters", "Northfold"),
+        ("Zephyr", "Northfold", "Zephyr Filter Pack", "Quillmark"),
+        (
+            "Zephyr",
+            "Northfold",
+            "Quill Filters for Zephyr",
+            "Quillmark",
+        ),
+        ("Zephyr", "Zephyr Labs", "Extra Filters", "Zephyr Labs"),
+        ("Zephyr", "Zephyr Labs", "Zephyr 4.6 PlugIns", "Zephyr Labs"),
+    ] {
+        for (folder, stays) in [("Effects", true), (app, false)] {
+            let mut pc = Pc::new();
+            pc.installed(host, by, "zephyr.exe");
+            let home = format!(r"{PF}\{host}\{folder}");
+            let own = format!(r"{home}\unins000.exe");
+            pc.folder(&home).program(&own);
+            let mut line = UninstallEntry {
+                hive: Some(Hive::LocalMachine),
+                view: Some(RegView::Native64),
+                key: r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Extra_is1".into(),
+                key_name: "Extra_is1".into(),
+                ..Default::default()
+            };
+            line.display_name = app.into();
+            line.publisher = maker.into();
+            line.install_location = home.clone();
+            line.uninstall_string = format!("\"{own}\"");
+            pc.f.uninstall.push(line);
+            let conf = config();
+            let all = residue_scan::apps::installed_apps(&pc.f, &conf).apps;
+            let me = all.iter().find(|a| a.identity.name == app).unwrap();
+            let mut rec = residue_scan::apps::record_app(&pc.f, &conf, me);
+            pc.f.uninstall.retain(|e| e.display_name != app);
+            pc.f.files.remove(&own.to_lowercase());
+            residue_scan::apps::look_again(&pc.f, &conf, &mut rec);
+            rec.state = residue_core::app::RecordState::Gone {
+                without_uninstaller: false,
+            };
+            let found = residue_scan::review::leftovers(&pc.f, &conf, &rec);
+            let is = |f: &&Finding| matches!(&f.target, Target::Folder { path } if *path == home);
+            let f = found.iter().find(is).unwrap();
+            assert!(!f.would_preselect, "{app} in {folder}: {f:#?}");
+            assert!(!stays || f.protected.is_some(), "{app} in {folder}: {f:#?}");
+        }
+    }
+}
+
+/// An uninstaller leaves what the person made in the app's own folder.
+#[test]
+fn what_the_person_made_in_the_apps_folder_is_not_ticked() {
+    let ticked = |folder: Option<&str>, file: Option<&str>| {
+        let mut pc = Pc::new();
+        pc.installed("Orbit", "Northfold", "orbit.exe");
+        let home = format!(r"{PF}\Orbit");
+        let some = FolderFacts {
+            bytes: 900_000,
+            files: 3,
+            complete: true,
+            ..Default::default()
+        };
+        pc.f.facts.insert(home.to_lowercase(), some.clone());
+        let below = format!(r"{home}\{}", folder.unwrap_or("cfg"));
+        pc.folder(&below);
+        pc.f.facts.insert(below.to_lowercase(), some);
+        if let Some(file) = file {
+            pc.f.file_names
+                .insert(below.to_lowercase(), vec![file.into()]);
+        }
+        let [(review, _), _] = after(&mut pc, "Orbit", "orbit.exe");
+        review.iter().find(|x| x.0 == home).unwrap().1
+    };
+    assert!(ticked(None, None) && ticked(Some("logs"), Some("orbit.log")));
+    for folder in ["save", "SaveGames", "memcards", "user", "plugins", "data"] {
+        assert!(!ticked(Some(folder), None), "{folder}");
+    }
+    for file in [
+        "world.zip",
+        "notes.txt",
+        "quicksave.ess",
+        "model.stl",
+        "id_rsa",
+    ] {
+        assert!(!ticked(None, Some(file)), "{file}");
     }
 }

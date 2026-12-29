@@ -11,7 +11,7 @@ use residue_core::names::{
     clean_app_name, clean_publisher, name_from_entry, name_from_path, Likeness, Name,
 };
 use residue_core::paths::{expand_env, is_within, normalize, parent};
-use residue_core::system::ShortcutPlace;
+use residue_core::system::{PathState, ShortcutPlace};
 use residue_core::*;
 
 use crate::Scan;
@@ -296,6 +296,15 @@ impl Alive {
         })
     }
 
+    /// The installed app that has this folder inside its own.
+    pub(crate) fn host_of(&self, folder: &str) -> Option<&str> {
+        let folder = normalize(folder);
+        self.paths.iter().find_map(|(dir, by)| match by {
+            Holder::App(app) if *dir != folder && is_within(&folder, dir) => Some(app.as_str()),
+            _ => None,
+        })
+    }
+
     /// Whether this folder is itself an app's own. A program that lies loose in the
     /// folder above it, such as AppData\Local, says nothing about this one.
     pub(super) fn is_own(&self, path: &str) -> bool {
@@ -363,12 +372,20 @@ pub(super) fn may_be_in_use(s: &Scan, alive: &Alive, name: &str) -> bool {
 
 /// Whether a file is in a folder called Downloads.
 fn in_downloads(program: &str) -> bool {
-    parent(program).is_some_and(|d| normalize(&d).split('\\').any(|p| p == "downloads"))
+    is_below(program, "downloads")
+}
+
+fn in_temp(program: &str) -> bool {
+    is_below(program, "temp")
+}
+
+fn is_below(program: &str, folder: &str) -> bool {
+    parent(program).is_some_and(|d| normalize(&d).split('\\').any(|p| p == folder))
 }
 
 /// Whether a program that Windows remembers starting is itself an installer or
 /// updater, which says nothing about the app still being used.
-fn is_installer(program: &str) -> bool {
+pub(crate) fn is_installer(program: &str) -> bool {
     let stem = name_from_path(program).to_lowercase();
     let file = residue_core::paths::file_name(program).to_lowercase();
     residue_core::names::is_generic_name(file.trim_end_matches(".exe"))
@@ -400,6 +417,22 @@ fn is_uninstaller_copy(program: &str) -> bool {
     let nsis = dir.starts_with("~nsu") || file.strip_suffix(".exe").is_some_and(is_nsis);
     let inno = file.starts_with("_iu") || file == "_unins.tmp";
     nsis || (inno && file.ends_with(".tmp"))
+}
+
+/// The file with the icon of a line in Installed apps, when it is there and no copy that
+/// Windows or a setup keeps somewhere else.
+fn icon_file(s: &Scan, icon: &str) -> Option<String> {
+    let path = expand_env(crate::proofs::icon_path(icon), &|n| s.view.env(n));
+    let lower = path.to_lowercase();
+    let kept_apart = lower.contains(r"\package cache\");
+    // Some setups name the app's folder there.
+    let is_file = [".ico", ".exe", ".dll"].iter().any(|e| lower.ends_with(e));
+    (is_file
+        && !kept_apart
+        && residue_core::paths::is_judgeable(&path)
+        && !s.in_windows_dir(&path)
+        && s.view.path_state(&path) == PathState::Exists)
+        .then_some(path)
 }
 
 /// Program names (exe files) in an installed app's folder and the folders
@@ -454,18 +487,27 @@ pub(crate) fn alive(s: &Scan) -> Alive {
     let mut a = Alive::default();
     let file_of = |a: &mut Alive, cmd: &str, by: &Holder| {
         if let CmdTarget::Path(p) = s.resolve(cmd) {
-            a.file(&p, by);
+            return a.file(&p, by);
+        }
+        // Which one it starts can't be told, so everything it names that is here.
+        let there = |p: &String| s.view.path_state(p) != PathState::Missing && !s.in_windows_dir(p);
+        let named = residue_core::started::started_by(cmd, &|n| s.view.env(n));
+        for p in named.iter().filter(|p| there(p)) {
+            a.file(p, by);
         }
     };
     // Installed apps entries that are themselves leftovers (uninstaller and
     // folder gone) don't make anything alive: their settings and folders are
     // found in the same scan.
-    let dead: HashSet<String> = s
+    let id = |hive: Hive, key: &str| (hive, key.to_lowercase());
+    let dead: HashSet<(Hive, String)> = s
         .findings
         .iter()
+        .filter(|f| f.class == EvidenceClass::Proof)
         .filter_map(|f| match &f.target {
-            Target::RegKey { key, .. } if key.to_lowercase().contains(r"\uninstall\") => {
-                Some(key.to_lowercase())
+            // Where it is counts: a person's own line can have the name of one for everyone.
+            Target::RegKey { hive, key, .. } if key.to_lowercase().contains(r"\uninstall\") => {
+                Some(id(*hive, key))
             }
             _ => None,
         })
@@ -474,7 +516,7 @@ pub(crate) fn alive(s: &Scan) -> Alive {
         for e in r
             .items
             .iter()
-            .filter(|e| !dead.contains(&e.key.to_lowercase()))
+            .filter(|e| !e.hive.is_some_and(|h| dead.contains(&id(h, &e.key))))
         {
             let app = clean_app_name(&e.display_name);
             let shown = if app.is_empty() { &e.key_name } else { &app };
@@ -496,8 +538,21 @@ pub(crate) fn alive(s: &Scan) -> Alive {
                 .insert(shown.clone(), key(&clean_publisher(&e.publisher)));
             a.name(&clean_publisher(&e.publisher), &maker);
             a.path(&e.install_location, &owner);
-            file_of(&mut a, &e.uninstall_string, &owner);
-            file_of(&mut a, &e.quiet_uninstall_string, &owner);
+            a.path(&expand_env(&e.install_location, &|n| s.view.env(n)), &owner);
+            for command in [&e.uninstall_string, &e.quiet_uninstall_string] {
+                file_of(&mut a, command, &owner);
+                // An uninstaller of Windows' own or of the setup's maker is told what to do:
+                // `IsUninst.exe -f"C:\Orbit\Uninst.isu"`.
+                let given = residue_core::started::started_by(command, &|n| s.view.env(n));
+                let there = |p: &&String| s.view.path_state(p) != PathState::Missing;
+                for p in given.iter().filter(there).filter(|p| !s.in_windows_dir(p)) {
+                    a.file(p, &owner);
+                }
+            }
+            // Many of Windows Installer's say nowhere else where the app is.
+            if let Some(icon) = icon_file(s, &e.display_icon) {
+                a.file(&icon, &owner);
+            }
         }
     }
     if let Ok(r) = &s.inv.run {
@@ -531,6 +586,10 @@ pub(crate) fn alive(s: &Scan) -> Alive {
             if !t.is_empty() {
                 a.file(&t, &by);
             }
+            for p in &v.given {
+                a.file(p, &by);
+            }
+            a.path(&v.folder, &by);
         }
     }
     if let Ok(r) = &s.inv.tasks {
@@ -592,12 +651,29 @@ pub(crate) fn alive(s: &Scan) -> Alive {
         a.name(&name_from_path(&dir), &by);
         a.path(&dir, &by);
     }
+    for file in s.view.network_parts() {
+        if !s.in_windows_dir(&file) && !crate::surely_missing(s.view, &file) {
+            let by = Holder::Thing("Windows, which needs it to reach the network".into());
+            a.file(&file, &by);
+        }
+    }
     package_managers(s, &mut a);
     crate::recorded::claim(s, &mut a);
     // A package whose programs are in an ordinary folder keeps that folder in use,
     // unless it is a part of the app that is looked past. Without that folder there
     // is no app any more, though Windows still lists the package.
     for p in s.view.store_packages().unwrap_or_default() {
+        let id = format!("STORE:{}", p.family);
+        let is_app = p.external.is_none() && !p.is_framework && !p.is_system;
+        if is_app && s.without.is_none_or(|r| r.app.id != id) {
+            let app = clean_app_name(&p.name);
+            let by = Holder::App(app.clone());
+            a.name(&app, &by);
+            let maker = clean_publisher(&p.publisher);
+            a.makers.insert(app.clone(), key(&maker));
+            a.name(&maker, &Holder::Maker(app.clone()));
+            a.apps.insert(app);
+        }
         let there = |d: &&str| !s.past(d) && !crate::surely_missing(s.view, d);
         if let Some(dir) = p.external.as_deref().filter(there) {
             let app = clean_app_name(&p.name);
@@ -608,8 +684,8 @@ pub(crate) fn alive(s: &Scan) -> Alive {
     }
     // Programs running now, and programs this user started before that are still
     // there: the only trace of a portable app.
-    let running = s.view.running_programs();
-    let remembered = s.view.remembered_programs();
+    let running = s.running_programs();
+    let remembered = s.remembered_programs();
     // Windows' own programs, those of an app that is looked past, and what an uninstall left.
     let windows = |p: &str| s.in_windows_dir(p) || s.past(p) || is_uninstaller_copy(p);
     for p in running.iter().flatten().filter(|p| !windows(p)) {
@@ -618,8 +694,9 @@ pub(crate) fn alive(s: &Scan) -> Alive {
         a.file(p, &by);
         a.name(&name_from_path(p), &by);
     }
-    // The very files that recordings know to be setups. Any other program in
-    // Downloads can be an app that is kept there.
+    // The very files that recordings know to be setups, where those are kept until someone
+    // cleans up. Any other program in Downloads can be an app that is kept there, and one in
+    // another place can be an app that also installed something.
     let setups: HashSet<String> = s
         .recorded
         .iter()
@@ -633,7 +710,7 @@ pub(crate) fn alive(s: &Scan) -> Alive {
             a.ran.push((key(&name_from_path(p)), p.clone()));
         }
         if is_installer(p)
-            || setups.contains(&normalize(p))
+            || setups.contains(&normalize(p)) && (in_downloads(p) || in_temp(p))
             || s.view.path_state(p) != residue_core::system::PathState::Exists
         {
             continue;
@@ -660,7 +737,9 @@ pub(crate) fn alive(s: &Scan) -> Alive {
             _ => None,
         })
         .collect();
-    let mut looked = HashSet::new();
+    // A place that all apps share says nothing, whoever names it.
+    let shared = super::roots(s).iter().map(|r| normalize(r)).collect();
+    let mut looked: HashSet<String> = shared;
     for (dir, app) in owned {
         if !looked.insert(dir.clone()) {
             continue;

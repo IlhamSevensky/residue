@@ -37,7 +37,7 @@ fn store() -> Store<'static> {
 }
 
 fn record() -> Manifest {
-    let mut list = store().list();
+    let mut list = store().list().unwrap();
     match (list.pop(), list.is_empty()) {
         (Some(Listed::Batch(m)), true) => m,
         other => panic!("{other:?}"),
@@ -108,9 +108,20 @@ fn open(slow: &str) -> Child {
     app
 }
 
+/// A library that a variable of the person names. Any program can set those, and the
+/// graphics code would load it into Residue, which has more rights than that program.
+fn planted() -> PathBuf {
+    let at = std::env::temp_dir().join("residue-planted.dll");
+    if !at.exists() {
+        std::fs::copy(r"C:\Windows\System32\version.dll", &at).unwrap();
+    }
+    at
+}
+
 fn start(slow: &str) -> Child {
     Command::new(env!("CARGO_BIN_EXE_residue-app"))
         .env("RESIDUE_SLOW", slow)
+        .env("GLUTIN_WGL_OPENGL_DLL", planted())
         .spawn()
         .unwrap()
 }
@@ -175,6 +186,15 @@ fn it_finishes_an_item_and_says_what_happened() {
 
     // A second start brings the first window forward and ends.
     let mut app = open("0");
+    let loaded = ui(
+        &app,
+        &format!(
+            "(Get-Process -Id {} -Module).ModuleName -join ' '",
+            app.id()
+        ),
+    );
+    assert!(loaded.to_lowercase().contains("kernel32.dll"));
+    assert!(!loaded.contains("residue-planted.dll"));
     let mut second = start("0");
     assert_eq!(ends(&mut second, 20), 0);
     assert!(app.try_wait().unwrap().is_none());
@@ -229,9 +249,33 @@ fn it_finishes_an_item_and_says_what_happened() {
     let mut app = open("0");
     ui(&app, "Click 'Continue'; Start-Sleep 3");
     assert_eq!(back(), ITEMS as usize);
-    assert!(store().list().is_empty());
+    assert!(store().list().unwrap().is_empty());
     assert!(!texts(&app).contains("interrupted"));
     close(&app);
     assert_eq!(ends(&mut app, 20), 0);
     clean();
+}
+
+/// The second Residue that only shows a dialog. A question that it can't read shows none, and
+/// still gets an answer.
+#[test]
+fn a_question_gets_an_answer_through_a_pipe() {
+    use residue_winops::pipe::Pipe;
+    let name = format!("residue-ask-test-{}", std::process::id());
+    let mut asked = std::process::Command::new(env!("CARGO_BIN_EXE_residue-app"))
+        .args(["--ask-with-normal-rights", &name, "x00"])
+        .spawn()
+        .unwrap();
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    let mut pipe = loop {
+        match Pipe::connect(&name) {
+            Ok(p) => break p,
+            Err(e) => assert!(std::time::Instant::now() < until, "{e}"),
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    };
+    assert_eq!(pipe.server().unwrap(), asked.id());
+    assert_eq!(pipe.wait().unwrap(), "null");
+    drop(pipe);
+    assert!(asked.wait().unwrap().success());
 }

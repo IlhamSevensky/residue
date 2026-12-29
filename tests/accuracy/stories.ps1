@@ -62,7 +62,7 @@ function Zephyrnote-Setup {
   $script:now = 'setup'; $z = "$pf\Zephyrnote"; $q = 'Quillmark Labs'
   Build "$z\zephyrnote.exe" (By $q); Build "$z\zephyrupd.exe" (By $q); Build "$z\uninstall.exe" (Uninst 'Zephyrnote' 'zephyrnote.exe')
   Line 'Zephyrnote' 'Zephyrnote' $z 'zephyrnote.exe' $q
-  Folder 'program folder' $z
+  Folder 'program folder' $z $false 'zephyrnote.log'
   Folder 'ProgramData, app name' "$pd\Zephyrnote"
   Folder 'Common Files, maker\app' "$cf\$q\Zephyrnote"
   Folder 'Local\Programs, app name' "$la\Programs\Zephyrnote"

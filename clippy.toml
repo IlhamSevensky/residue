@@ -1,0 +1,7 @@
+# See crates/winsys/src/listed.rs.
+disallowed-methods = [
+    { path = "winreg::RegKey::enum_values", reason = "a long name overruns its buffer; use residue_winsys::Listed::values" },
+    { path = "winreg::RegKey::enum_values_os_string", reason = "a long name overruns its buffer; use residue_winsys::Listed::values" },
+    { path = "winreg::RegKey::enum_keys", reason = "it never ends in a key that is deleted; use residue_winsys::Listed::keys" },
+    { path = "winreg::RegKey::enum_keys_os_string", reason = "it never ends in a key that is deleted; use residue_winsys::Listed::keys" },
+]

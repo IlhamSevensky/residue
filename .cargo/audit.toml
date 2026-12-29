@@ -1,0 +1,9 @@
+# What `cargo audit` leaves out, each with the reason. Look at these again when a
+# dependency changes.
+[advisories]
+ignore = [
+    # zbus: a message can cut a program off from D-Bus. Only Linux has that, and the
+    # program for Windows doesn't contain it: cargo tree -i zbus --target x86_64-pc-windows-msvc
+    # finds nothing. The fix is in a major version that Slint doesn't take yet.
+    "RUSTSEC-2026-0724",
+]

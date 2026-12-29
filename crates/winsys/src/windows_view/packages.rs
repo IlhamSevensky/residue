@@ -1,5 +1,6 @@
 //! What setups and Windows Installer say they still need from the Package Cache.
 
+use crate::Listed;
 use std::io;
 
 use residue_core::model::Hive;
@@ -50,12 +51,12 @@ pub(super) fn references() -> io::Result<Vec<String>> {
         let Some(all) = open(hive, key)? else {
             continue;
         };
-        for name in all.enum_keys() {
+        for name in all.keys() {
             let name = name?;
             if let Some(k) = sub(&all, &name)? {
                 out.push(text(&k, "")?);
                 if let Some(d) = sub(&k, "Dependents")? {
-                    for by in d.enum_keys() {
+                    for by in d.keys() {
                         out.push(by?);
                     }
                 }
@@ -66,7 +67,7 @@ pub(super) fn references() -> io::Result<Vec<String>> {
     // Windows Installer: products and patches of everyone and of each user, and the
     // folders they were installed from.
     let codes = |out: &mut Vec<String>, all: &RegKey, source: bool| -> io::Result<()> {
-        for packed in all.enum_keys() {
+        for packed in all.keys() {
             let packed = packed?;
             out.extend(crate::unpack_code(&packed));
             if source {
@@ -89,14 +90,14 @@ pub(super) fn references() -> io::Result<Vec<String>> {
     }
     let users = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData";
     if let Some(all) = open(Hive::LocalMachine, users)? {
-        for sid in all.enum_keys() {
+        for sid in all.keys() {
             let sid = sid?;
             for part in ["Products", "Patches"] {
                 let Some(list) = sub(&all, &format!(r"{sid}\{part}"))? else {
                     continue;
                 };
                 codes(&mut out, &list, false)?;
-                for packed in list.enum_keys() {
+                for packed in list.keys() {
                     let packed = packed?;
                     if let Some(k) = sub(&list, &format!(r"{packed}\InstallProperties"))? {
                         out.push(text(&k, "InstallSource")?);
@@ -113,7 +114,7 @@ pub(super) fn references() -> io::Result<Vec<String>> {
             Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
             Err(e) => return Err(e),
         };
-        for name in base.enum_keys() {
+        for name in base.keys() {
             let k = base.open_subkey_with_flags(name?, KEY_READ | flag)?;
             for value in [
                 "BundleCachePath",

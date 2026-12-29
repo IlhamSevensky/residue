@@ -6,11 +6,13 @@ use std::path::Path;
 use residue_quarantine::OpError;
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::*;
+use windows::Win32::Security::SECURITY_ATTRIBUTES;
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Pipes::*;
 use windows::Win32::System::Threading::{GetProcessId, WaitForSingleObject};
 
 use crate::launch::Shell;
+use crate::machine::Descriptor;
 use crate::own::Held;
 use crate::{code, from_win, wide, Handle};
 
@@ -67,6 +69,52 @@ impl Pipe {
         }
     }
 
+    /// Reads and writes of this side wait from now on.
+    fn waiting(handle: Handle) -> Result<Self, OpError> {
+        let mode = PIPE_READMODE_BYTE | PIPE_WAIT;
+        // SAFETY: a live handle.
+        unsafe { SetNamedPipeHandleState(handle.0, Some(&mode), None, None) }.map_err(from_win)?;
+        Ok(Pipe {
+            handle,
+            pending: Vec::new(),
+        })
+    }
+
+    /// Makes a pipe for one answer.
+    pub(crate) fn offer(name: &str) -> Result<Offered, OpError> {
+        let plain = name.len() < 100 && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+        match plain {
+            true => make(name).map(Offered),
+            false => Err(OpError::Refused("Not a helper connection.".into())),
+        }
+    }
+
+    /// The program at the other end that made this pipe.
+    pub fn server(&self) -> Result<u32, OpError> {
+        let mut pid = 0u32;
+        // SAFETY: a live pipe and out pointer.
+        unsafe { GetNamedPipeServerProcessId(self.handle.0, &mut pid) }.map_err(from_win)?;
+        Ok(pid)
+    }
+
+    /// Whether the program that made this pipe runs the very same file as `exe`. The helper
+    /// checks this against its own program: a program of the person's can start the helper
+    /// itself (Windows still asks), with a pipe and a job of its own, but it cannot make
+    /// Residue's own file serve a job the person never chose. The file is told apart by its
+    /// place on the disk, not its name, so a copy of Residue put elsewhere does not pass.
+    /// Anything it can't read means no, so a forged helper never slips through.
+    pub fn server_is(&self, exe: &Path) -> Result<bool, OpError> {
+        let their_path = crate::launch::image_of(self.server()?).ok_or(OpError::Missing)?;
+        let ours = crate::fsops::identity(exe)?;
+        Ok(crate::fsops::identity(Path::new(&their_path)).is_ok_and(|theirs| theirs == ours))
+    }
+
+    /// Whether this program's own file made the pipe: the helper's test that a real Residue,
+    /// not a program of the person's, asked for the administrator step.
+    pub fn made_by_our_program(&self) -> Result<bool, OpError> {
+        self.server_is(&crate::own::Held::own()?.real_path()?)
+    }
+
     /// Waits for a line.
     pub fn wait(&mut self) -> Result<String, OpError> {
         loop {
@@ -105,6 +153,62 @@ impl Pipe {
     }
 }
 
+/// A pipe that waits for the one who gets the only thing that is said in it.
+pub(crate) struct Offered(Handle);
+
+impl Offered {
+    /// Says it, and returns when it was read.
+    pub(crate) fn give(self, line: &str, until: std::time::Instant) -> Result<(), OpError> {
+        loop {
+            // SAFETY: a live pipe; does not block in this mode.
+            match unsafe { ConnectNamedPipe(self.0 .0, None) } {
+                Err(e) if code(&e) == ERROR_PIPE_CONNECTED.0 => break,
+                Ok(()) => {}
+                Err(e) if code(&e) == ERROR_PIPE_LISTENING.0 => {}
+                Err(e) => return Err(from_win(e)),
+            }
+            if std::time::Instant::now() > until {
+                return Err(OpError::Missing);
+            }
+            std::thread::sleep(TICK);
+        }
+        let pipe = Pipe::waiting(self.0)?;
+        pipe.send(line)?;
+        // SAFETY: a live pipe.
+        unsafe { FlushFileBuffers(pipe.handle.0) }.map_err(from_win)
+    }
+}
+
+/// Makes a pipe that nobody has made before. Only this account and administrators can open it:
+/// without permissions of its own, everyone could read what is said in it.
+fn make(name: &str) -> Result<Handle, OpError> {
+    let w = wide(format!(r"\\.\pipe\{name}"));
+    let who = crate::account::own_sid()?;
+    let closed = Descriptor::parse(&format!("D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;{who})"))?;
+    let security = SECURITY_ATTRIBUTES {
+        nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: closed.as_ptr().0,
+        bInheritHandle: false.into(),
+    };
+    // SAFETY: `w` is zero-terminated, and it and the descriptor outlive the call.
+    let pipe = unsafe {
+        CreateNamedPipeW(
+            PCWSTR(w.as_ptr()),
+            PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
+            PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_NOWAIT | PIPE_REJECT_REMOTE_CLIENTS,
+            1,
+            1 << 16,
+            1 << 16,
+            0,
+            Some(&raw const security),
+        )
+    };
+    match pipe.is_invalid() {
+        true => Err(from_win(windows::core::Error::from_thread())),
+        false => Ok(Handle(pipe)),
+    }
+}
+
 /// A running helper, seen from the app.
 pub struct Helper {
     pub pipe: Pipe,
@@ -118,34 +222,34 @@ impl Helper {
     pub fn start(args: impl Fn(&str) -> String) -> Result<Self, OpError> {
         let stamp = residue_core::time::nanos();
         let name = format!("residue-{}-{stamp:x}", std::process::id());
-        let w = wide(format!(r"\\.\pipe\{name}"));
-        // The default permissions let this user and administrators in.
-        // SAFETY: `w` is zero-terminated and outlives the call.
-        let pipe = unsafe {
-            CreateNamedPipeW(
-                PCWSTR(w.as_ptr()),
-                PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
-                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_NOWAIT | PIPE_REJECT_REMOTE_CLIENTS,
-                1,
-                1 << 16,
-                1 << 16,
-                0,
-                None,
-            )
-        };
-        if pipe.is_invalid() {
-            return Err(from_win(windows::core::Error::from_thread()));
-        }
-        let pipe = Handle(pipe);
-        // Nobody can put another program in its place while Windows asks.
+        let pipe = make(&name)?;
+        // Nobody can put another program in its place while Windows asks, nor lead a folder
+        // above it elsewhere.
         let me = Held::own()?;
-        let process = run_as_admin(me.path(), &args(&name))?;
+        let process = run_as_admin(&me.real_path()?, &args(&name))?;
+        // SAFETY: a live process handle.
+        let helper = unsafe { GetProcessId(process.0) };
         let started = std::time::Instant::now();
         loop {
             // SAFETY: a live pipe; does not block in this mode.
             match unsafe { ConnectNamedPipe(pipe.0, None) } {
                 Ok(()) => {}
-                Err(e) if code(&e) == ERROR_PIPE_CONNECTED.0 => break,
+                Err(e) if code(&e) == ERROR_PIPE_CONNECTED.0 => {
+                    let mut pid = 0u32;
+                    // SAFETY: a live pipe and out pointer.
+                    let said = unsafe { GetNamedPipeClientProcessId(pipe.0, &mut pid) };
+                    if said.is_ok() && pid == helper {
+                        break;
+                    }
+                    // Any program can answer before the helper. It is sent away.
+                    // SAFETY: a live pipe.
+                    unsafe { DisconnectNamedPipe(pipe.0) }.map_err(from_win)?;
+                }
+                // Whoever was there has gone again.
+                Err(e) if code(&e) == ERROR_NO_DATA.0 => {
+                    // SAFETY: a live pipe.
+                    unsafe { DisconnectNamedPipe(pipe.0) }.map_err(from_win)?;
+                }
                 Err(e) if code(&e) == ERROR_PIPE_LISTENING.0 => {}
                 Err(e) => return Err(from_win(e)),
             }
@@ -154,21 +258,8 @@ impl Helper {
             }
             std::thread::sleep(TICK);
         }
-        let mut pid = 0u32;
-        // SAFETY: live handles and out pointers. Reads and writes wait from now on.
-        unsafe {
-            GetNamedPipeClientProcessId(pipe.0, &mut pid).map_err(from_win)?;
-            if pid != GetProcessId(process.0) {
-                return Err(OpError::Refused("Another program answered.".into()));
-            }
-            let mode = PIPE_READMODE_BYTE | PIPE_WAIT;
-            SetNamedPipeHandleState(pipe.0, Some(&mode), None, None).map_err(from_win)?;
-        }
         Ok(Helper {
-            pipe: Pipe {
-                handle: pipe,
-                pending: Vec::new(),
-            },
+            pipe: Pipe::waiting(pipe)?,
             process,
         })
     }
@@ -195,5 +286,47 @@ fn run_as_admin(exe: &Path, args: &str) -> Result<Handle, OpError> {
         Some(process) if !process.0.is_invalid() => Ok(process),
         Some(_) => Err(OpError::Io("The administrator step did not start.".into())),
         None => Err(OpError::AccessDenied),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What a person picks in a dialog goes through one, and other accounts see its name.
+    #[test]
+    fn only_the_same_account_and_administrators_get_into_a_pipe() {
+        let name = format!("residue-test-{}", std::process::id());
+        let pipe = make(&name).unwrap();
+        let sddl = crate::machine::handle_sddl(&pipe).unwrap();
+        let who = crate::account::own_sid().unwrap();
+        let entries: Vec<&str> = sddl.split('(').skip(1).collect();
+        assert_eq!(entries.len(), 3, "{sddl}");
+        let known = |e: &&&str| {
+            [";;;SY)", ";;;BA)", ";;;LA)", who.as_str()]
+                .iter()
+                .any(|k| e.contains(k))
+        };
+        assert_eq!(entries.iter().filter(known).count(), 3, "{sddl}");
+        assert!(Pipe::connect(&name).is_ok());
+    }
+
+    /// The helper does a job only when Residue's own file made the pipe. A program of the
+    /// person's that starts the helper with a pipe of its own runs a different file, so the
+    /// server's file never matches the helper's and the job is refused.
+    #[test]
+    fn only_our_own_program_is_trusted_to_have_made_the_pipe() {
+        let name = format!("residue-whose-test-{}", std::process::id());
+        let _server = make(&name).unwrap();
+        let client = Pipe::connect(&name).unwrap();
+        // This test process made the pipe, so its own file counts as the server's file.
+        let me = std::env::current_exe().unwrap();
+        assert!(client.server_is(&me).unwrap(), "the same file should match");
+        // Another real file on the disk is a different file, so it is turned away.
+        let other = std::path::Path::new(r"C:\Windows\System32\cmd.exe");
+        assert!(
+            !client.server_is(other).unwrap(),
+            "a different file must not pass"
+        );
     }
 }

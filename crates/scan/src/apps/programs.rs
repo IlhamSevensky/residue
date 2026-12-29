@@ -2,7 +2,7 @@
 
 use residue_core::app::*;
 use residue_core::cmdline::CmdTarget;
-use residue_core::paths::{expand_env, is_within, normalize};
+use residue_core::paths::{expand_env, is_drive_absolute, is_within, normalize};
 use residue_core::*;
 
 use crate::Scan;
@@ -69,6 +69,10 @@ pub(super) fn starters(s: &Scan, dir: Option<&str>, msi: Option<&str>) -> Vec<(T
     for v in s.inv.shortcuts.iter().flat_map(|r| &r.items) {
         let t = expand_env(&v.target, &|n| s.view.env(n));
         let product = v.msi_product.as_deref().map(str::to_uppercase);
+        let t = match v.given.iter().find(|p| inside(p)) {
+            Some(p) if !inside(&t) => p.clone(),
+            _ => t,
+        };
         if inside(&t) || (product.is_some() && product.as_deref() == msi) {
             let what = if t.is_empty() { "a program" } else { &t };
             add(
@@ -128,15 +132,38 @@ pub(super) fn starters(s: &Scan, dir: Option<&str>, msi: Option<&str>) -> Vec<(T
     found
 }
 
-/// The programs that something on a record starts or points to.
-pub(crate) fn programs_of(s: &Scan, t: &Target) -> Vec<String> {
+/// What something on a record starts or points to.
+#[derive(Debug, Default)]
+pub(crate) struct Started {
+    pub programs: Vec<String>,
+    /// The commands of which nobody can tell what they start, such as a script's.
+    pub unknown: Vec<String>,
+}
+
+impl FromIterator<Result<String, String>> for Started {
+    fn from_iter<I: IntoIterator<Item = Result<String, String>>>(all: I) -> Self {
+        let mut out = Started::default();
+        for one in all {
+            match one {
+                Ok(p) => out.programs.push(p),
+                Err(c) => out.unknown.push(c),
+            }
+        }
+        out
+    }
+}
+
+pub(crate) fn programs_of(s: &Scan, t: &Target) -> Started {
     let command = |c: &str| match s.resolve(c) {
-        CmdTarget::Path(p) => Some(p),
-        _ => None,
+        CmdTarget::Path(p) => Ok(p),
+        _ => Err(c.to_string()),
     };
     let file = |p: &str| {
         let p = expand_env(p.trim().trim_matches('"'), &|n| s.view.env(n));
-        (!p.is_empty()).then_some(p)
+        match is_drive_absolute(&p) {
+            true => Ok(p),
+            false => Err(p),
+        }
     };
     let key_is = |hive: Hive, view: RegView, key: &str| {
         let k = Target::RegKey {
@@ -151,20 +178,31 @@ pub(crate) fn programs_of(s: &Scan, t: &Target) -> Vec<String> {
         Target::Service { name } => {
             let all = i.services.iter().flat_map(|r| &r.items);
             all.filter(|v| v.name.eq_ignore_ascii_case(name))
-                .flat_map(|v| [command(&v.image_path), command(&v.service_dll)])
-                .flatten()
+                .flat_map(|v| [&v.image_path, &v.service_dll])
+                .filter(|c| !c.is_empty())
+                .map(|c| command(c))
                 .collect()
         }
         Target::Task { path } => {
             let all = i.tasks.iter().flat_map(|r| &r.items);
             all.filter(|v| v.path.eq_ignore_ascii_case(path))
-                .flat_map(|v| v.programs.iter().filter_map(|p| file(p)))
+                .flat_map(|v| {
+                    let more = (v.other_actions > 0).then(|| Err(String::new()));
+                    v.programs.iter().map(|p| file(p)).chain(more)
+                })
                 .collect()
         }
         Target::Shortcut { path } => {
             let all = i.shortcuts.iter().flat_map(|r| &r.items);
             all.filter(|v| normalize(&v.path) == normalize(path))
-                .filter_map(|v| file(&v.target))
+                .map(|v| match &v.msi_product {
+                    Some(code) if v.target.is_empty() => Err(code.clone()),
+                    // `cmd.exe` says less than the script that it is given.
+                    _ => match v.given.first() {
+                        Some(p) if s.in_windows_dir(&v.target) => file(p),
+                        _ => file(&v.target),
+                    },
+                })
                 .collect()
         }
         Target::RegValue {
@@ -176,37 +214,37 @@ pub(crate) fn programs_of(s: &Scan, t: &Target) -> Vec<String> {
                     && normalize(&v.key) == normalize(key)
                     && v.name.eq_ignore_ascii_case(name)
             })
-            .filter_map(|v| command(&v.command))
+            .map(|v| command(&v.command))
             .collect()
         }
         Target::RegKey { .. } => {
             let paths = i.app_paths.iter().flat_map(|r| &r.items);
             let opens = i.open_with.iter().flat_map(|r| &r.items);
             let types = i.file_types.iter().flat_map(|r| &r.items);
-            let mut out: Vec<String> = paths
+            let paths = paths
                 .filter(|e| key_is(e.hive, e.view, &e.key))
-                .filter_map(|e| file(&e.path))
-                .collect();
-            out.extend(
-                opens
-                    .filter(|e| key_is(e.hive, e.view, &e.key))
-                    .flat_map(|e| &e.commands)
-                    .chain(
-                        types
-                            .filter(|e| key_is(Hive::CurrentUser, RegView::Native64, &e.key))
-                            .flat_map(|e| &e.commands),
-                    )
-                    .chain(
-                        s.classes()
-                            .iter()
-                            .flat_map(|r| &r.items)
-                            .filter(|e| key_is(e.hive, e.view, &e.key))
-                            .flat_map(|e| &e.commands),
-                    )
-                    .filter_map(|c| command(c)),
-            );
-            out
+                .map(|e| file(&e.path));
+            paths
+                .chain(
+                    opens
+                        .filter(|e| key_is(e.hive, e.view, &e.key))
+                        .flat_map(|e| &e.commands)
+                        .chain(
+                            types
+                                .filter(|e| key_is(Hive::CurrentUser, RegView::Native64, &e.key))
+                                .flat_map(|e| &e.commands),
+                        )
+                        .chain(
+                            s.classes()
+                                .iter()
+                                .flat_map(|r| &r.items)
+                                .filter(|e| key_is(e.hive, e.view, &e.key))
+                                .flat_map(|e| &e.commands),
+                        )
+                        .map(|c| command(c)),
+                )
+                .collect()
         }
-        _ => Vec::new(),
+        _ => Started::default(),
     }
 }
