@@ -1,9 +1,10 @@
 //! The quarantine for things every user shares: a folder only administrators can
 //! change, and fingerprints of its records in a key only they can write.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use residue_core::channel::Channel;
+use residue_core::paths::normalize;
 use residue_quarantine::{OpError, Seal};
 use windows::core::{PCWSTR, PWSTR};
 use windows::Win32::Foundation::{LocalFree, HLOCAL};
@@ -11,7 +12,7 @@ use windows::Win32::Security::Authorization::*;
 use windows::Win32::Security::*;
 use windows::Win32::Storage::FileSystem::*;
 
-use crate::{check, from_win, regops, wide, Handle};
+use crate::{check, from_win, fsops, regops, wide, Handle};
 
 /// Administrators and Windows change it, everyone can read it, nothing is
 /// inherited from ProgramData (where any user may write).
@@ -108,22 +109,26 @@ pub(crate) unsafe fn sddl_of(
 /// Owner, group and permissions of a file or folder.
 pub fn path_sddl(path: &Path) -> Result<String, OpError> {
     let w = wide(path);
+    // SAFETY: the text is zero-terminated and lives through the call.
+    let h = unsafe {
+        CreateFileW(
+            PCWSTR(w.as_ptr()),
+            READ_CONTROL.0,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            None,
+            OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+            None,
+        )
+    };
+    handle_sddl(&Handle(h.map_err(from_win)?))
+}
+
+/// The same for an open file or folder.
+pub(crate) fn handle_sddl(h: &Handle) -> Result<String, OpError> {
     let what = OWNER_SECURITY_INFORMATION | GROUP_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION;
-    // SAFETY: strings and out pointers live through the calls; the descriptor is
-    // freed once.
+    // SAFETY: a live handle and out pointer; the descriptor is freed once.
     unsafe {
-        let h = Handle(
-            CreateFileW(
-                PCWSTR(w.as_ptr()),
-                READ_CONTROL.0,
-                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                None,
-                OPEN_EXISTING,
-                FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
-                None,
-            )
-            .map_err(from_win)?,
-        );
         let mut sd = PSECURITY_DESCRIPTOR::default();
         check(GetSecurityInfo(
             h.0,
@@ -139,11 +144,18 @@ pub fn path_sddl(path: &Path) -> Result<String, OpError> {
     }
 }
 
-/// Makes the locked folder `base` when it is missing. A folder that is already
-/// there with other permissions was not made by Residue and is refused.
+/// Makes the locked folder `base` when it is missing. One that is already there and that
+/// Residue didn't make is refused.
 pub fn lock_down(base: &Path) -> Result<(), OpError> {
-    make_folder(base, LOCKED)?;
-    if is_locked_folder(base) {
+    let is_new = make_folder(base, LOCKED)?;
+    if is_new || is_from_before(base) {
+        let done = remember(base);
+        if let (Err(e), true) = (&done, is_new) {
+            let _ = std::fs::remove_dir(base);
+            return Err(e.clone());
+        }
+    }
+    if is_known(base) {
         Ok(())
     } else {
         Err(OpError::Refused(
@@ -151,6 +163,91 @@ pub fn lock_down(base: &Path) -> Result<(), OpError> {
         ))
     }
 }
+
+/// Notes that this folder is Residue's own.
+pub(crate) fn remember(base: &Path) -> Result<(), OpError> {
+    let id = fsops::identity(base)?;
+    regops::write_text(&folders(), &name_of(base), &id)
+}
+
+/// Forgets the folder again.
+pub(crate) fn forget_folder(base: &Path) {
+    take_out(&folders(), &name_of(base));
+}
+
+/// Makes the same folder without remembering it. Whether it was made.
+pub(crate) fn make_locked(base: &Path) -> Result<bool, OpError> {
+    make_folder(base, LOCKED)
+}
+
+/// Whether this is a folder that Residue made. Its permissions don't show that: any program can
+/// move a folder of an administrator's out of the person's temporary files to a free name in
+/// ProgramData, and close it then.
+pub fn is_known(base: &Path) -> bool {
+    let is = |key: &str, name: &str| {
+        let id = fsops::identity(base);
+        id.is_ok_and(|id| regops::read_text(key, name).is_ok_and(|kept| kept == id))
+    };
+    is_locked_folder(base)
+        && (is(&folders(), &name_of(base))
+            || is_where_installed(base) && is(&crate::own::entry_key(), FOLDER_ID)
+            || is_from_before(base))
+}
+
+/// Where the entry in Installed apps has the same for the program's folder.
+pub(crate) const FOLDER_ID: &str = "FolderId";
+
+fn is_where_installed(base: &Path) -> bool {
+    let there = crate::own::installed();
+    there.is_some_and(|i| normalize(&i.dir) == name_of(base))
+}
+
+/// Which folders Residue made in ProgramData. Only administrators change this key.
+fn folders() -> String {
+    format!(r"SOFTWARE\{}\Folders", Channel::current().data_dir_name())
+}
+
+fn name_of(base: &Path) -> String {
+    normalize(&base.to_string_lossy())
+}
+
+/// One that Residue made before it remembered them, which was before the first release. Other
+/// things that only administrators can write say so.
+fn is_from_before(base: &Path) -> bool {
+    let has =
+        |key: &str, name: &str| !matches!(regops::read_text(key, name), Err(OpError::Missing));
+    let own = format!(r"SOFTWARE\{}", Channel::current().data_dir_name());
+    // The names of lost folders can stay without the folder itself.
+    let used = ["Seals", "Lists"].iter().any(|k| {
+        let (hive, view) = (
+            residue_core::Hive::LocalMachine,
+            residue_core::RegView::Native64,
+        );
+        let key = regops::snapshot(hive, view, &format!(r"{own}\{k}"));
+        key.is_ok_and(|k| !k.values.is_empty())
+    });
+    let shared = crate::account::folder("ProgramData");
+    let shared = shared.map(|p| Path::new(&p).join(Channel::current().data_dir_name()));
+    is_locked_folder(base)
+        && !has(&folders(), &name_of(base))
+        && (used && shared.is_some_and(|s| name_of(&s) == name_of(base))
+            || is_where_installed(base) && !has(&crate::own::entry_key(), FOLDER_ID))
+}
+
+/// Where uninstallers with Residue's rights unpack themselves.
+pub const UNINSTALLERS: &str = "uninstallers";
+
+pub(crate) fn uninstallers() -> Result<PathBuf, OpError> {
+    let base = crate::account::folder("ProgramData").ok_or(OpError::Missing)?;
+    let base = Path::new(&base).join(Channel::current().data_dir_name());
+    lock_down(&base)?;
+    let dir = base.join(UNINSTALLERS);
+    make_private(&dir, ADMINS)?;
+    Ok(dir)
+}
+
+/// Only for administrators and Windows itself.
+pub(crate) const ADMINS: &str = "O:BAG:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
 
 /// Makes a folder inside a locked one with these permissions, unless it is there. Only
 /// administrators can have made one there.
@@ -165,7 +262,8 @@ pub(crate) fn make_private(folder: &Path, sddl: &str) -> Result<(), OpError> {
     }
 }
 
-fn make_folder(base: &Path, sddl: &str) -> Result<(), OpError> {
+/// Whether it was made, and wasn't there already.
+fn make_folder(base: &Path, sddl: &str) -> Result<bool, OpError> {
     let d = Descriptor::parse(sddl)?;
     let sa = SECURITY_ATTRIBUTES {
         nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
@@ -175,12 +273,13 @@ fn make_folder(base: &Path, sddl: &str) -> Result<(), OpError> {
     let w = wide(base);
     // SAFETY: the descriptor and the path outlive the call.
     match unsafe { CreateDirectoryW(PCWSTR(w.as_ptr()), Some(&sa)) }.map_err(from_win) {
-        Ok(()) | Err(OpError::Exists) => Ok(()),
+        Ok(()) => Ok(true),
+        Err(OpError::Exists) => Ok(false),
         Err(e) => Err(e),
     }
 }
 
-fn is_real_folder(path: &Path) -> bool {
+pub(crate) fn is_real_folder(path: &Path) -> bool {
     use std::os::windows::fs::MetadataExt;
     std::fs::symlink_metadata(path)
         .is_ok_and(|m| m.is_dir() && m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 == 0)
@@ -222,8 +321,47 @@ impl RegistrySeal {
         }
     }
 
-    fn read(&self, batch: &str) -> String {
-        regops::read_text(&self.key, batch).unwrap_or_default()
+    /// The key with the folders that were deleted for good.
+    fn lost_folders(&self) -> String {
+        format!(r"{}\Lost", self.key)
+    }
+
+    fn read(&self, batch: &str) -> Result<String, OpError> {
+        match regops::read_text(&self.key, batch) {
+            Err(OpError::Missing) => Ok(String::new()),
+            r => r,
+        }
+    }
+}
+
+/// Whether someone still has things in a Quarantine of their own, which the names of folders that
+/// were deleted for good are kept for. `with_own` counts this account's too.
+pub(crate) fn others_have_things(with_own: bool) -> bool {
+    let own = crate::account::folder("LOCALAPPDATA").map(|l| normalize(&l));
+    crate::account::homes_of_people().iter().any(|home| {
+        let local = format!(r"{home}\AppData\Local");
+        let dir = Path::new(&local).join(Channel::current().data_dir_name());
+        let is_own = own.as_ref() == Some(&normalize(&local));
+        // One that can't be looked at may have some.
+        let holds = match std::fs::read_dir(dir.join("quarantine")) {
+            Ok(all) => all
+                .flatten()
+                .any(|e| e.file_type().is_ok_and(|t| t.is_dir())),
+            Err(e) => ![
+                std::io::ErrorKind::NotFound,
+                std::io::ErrorKind::NotADirectory,
+            ]
+            .contains(&e.kind()),
+        };
+        holds && (with_own || !is_own)
+    })
+}
+
+fn take_out(key: &str, name: &str) {
+    use residue_core::{Hive, RegView};
+    let (hive, view) = (Hive::LocalMachine, RegView::Native64);
+    if let Ok(v) = regops::read_value(hive, view, key, name) {
+        let _ = regops::remove_value(hive, view, key, name, &v);
     }
 }
 
@@ -243,16 +381,71 @@ impl Seal for RegistrySeal {
         regops::write_text(&self.key, batch, new)
     }
 
-    fn accepts(&self, batch: &str, digest: &str) -> bool {
-        self.read(batch).split(';').any(|d| d == digest)
+    fn accepts(&self, batch: &str, digest: &str) -> Result<bool, OpError> {
+        Ok(self.read(batch)?.split(';').any(|d| d == digest))
     }
 
     fn forget(&self, batch: &str) {
+        take_out(&self.key, batch);
+    }
+
+    fn lose(&self, folder: &str, when: &str) -> Result<(), OpError> {
+        regops::write_text(&self.lost_folders(), folder, when)
+    }
+
+    fn lost(&self) -> Result<Vec<(String, String)>, OpError> {
         use residue_core::{Hive, RegView};
-        let (hive, view) = (Hive::LocalMachine, RegView::Native64);
-        if let Ok(v) = regops::read_value(hive, view, &self.key, batch) {
-            let _ = regops::remove_value(hive, view, &self.key, batch, &v);
+        let key = self.lost_folders();
+        let all = match regops::snapshot(Hive::LocalMachine, RegView::Native64, &key) {
+            Err(OpError::Missing) => return Ok(Vec::new()),
+            all => all?,
+        };
+        let one = |v: residue_quarantine::ValueSnapshot| {
+            let when = crate::starts::text_of(v.vtype, &v.data)?;
+            Some((v.name, when.trim_end_matches('\0').to_string()))
+        };
+        Ok(all.values.into_iter().filter_map(one).collect())
+    }
+
+    fn find(&self, folder: &str) {
+        take_out(&self.lost_folders(), folder);
+    }
+}
+
+/// Remembers which app records are Residue's own, in a key that only administrators can
+/// change. Without their rights nothing is remembered, and a record is then doubted.
+pub(crate) fn record_seals() -> residue_core::app::Seals {
+    const HIVE: residue_core::Hive = residue_core::Hive::LocalMachine;
+    const VIEW: residue_core::RegView = residue_core::RegView::Native64;
+    /// Two people on one PC can have a record of the same app, and what one of them has is not
+    /// the other's to know: the names of the records say it.
+    fn key() -> Option<(String, String)> {
+        let person = crate::account::own_sid().ok()?;
+        let all = format!(r"SOFTWARE\{}\Records", Channel::current().data_dir_name());
+        Some((format!(r"{all}\{person}"), person))
+    }
+    fn put(file: &str, digest: Option<&str>) {
+        let Some((key, person)) = key() else { return };
+        let file = file.to_lowercase();
+        match digest {
+            Some(d) => {
+                let closed = format!("O:BAG:BAD:P(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KR;;;{person})");
+                let made = regops::make_closed(&key, &closed);
+                drop(made.and_then(|()| regops::write_text(&key, &file, d)));
+            }
+            None => {
+                if let Ok(v) = regops::read_value(HIVE, VIEW, &key, &file) {
+                    let _ = regops::remove_value(HIVE, VIEW, &key, &file, &v);
+                }
+            }
         }
+    }
+    residue_core::app::Seals {
+        put,
+        holds: |file, digest| {
+            let kept = key().map(|(key, _)| regops::read_text(&key, &file.to_lowercase()));
+            kept.is_some_and(|k| k.is_ok_and(|d| d == digest))
+        },
     }
 }
 

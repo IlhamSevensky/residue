@@ -33,11 +33,11 @@ impl Program {
 
 /// Opens a setup program or package. [`OpError::Refused`] when the user said no
 /// to one of Windows' questions.
-pub fn open(file: &Path, args: Option<&str>) -> Result<Program, OpError> {
+pub(crate) fn open(file: &Path, args: &str) -> Result<Program, OpError> {
     let setup = Shell {
         verb: None,
         file: file.as_os_str(),
-        args: args.unwrap_or_default(),
+        args,
         dir: Some(file.parent().unwrap_or(Path::new(""))),
         hidden: false,
     };

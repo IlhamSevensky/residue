@@ -119,7 +119,7 @@ fn use_glass_where_it_blurs(app: &MainWindow) {
 
 fn main() {
     #[cfg(windows)]
-    own::start_safely(false);
+    own::start_safely();
     life::write_down_errors();
     // Started by Windows as administrator for one job: no window then.
     #[cfg(windows)]
@@ -132,6 +132,10 @@ fn main() {
     }
     #[cfg(windows)]
     if let Some(code) = own::run_if_opening() {
+        std::process::exit(code);
+    }
+    #[cfg(windows)]
+    if let Some(code) = own::run_if_asking(win::show_for_another) {
         std::process::exit(code);
     }
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -175,7 +179,7 @@ fn choose_renderer() -> Result<(), slint::PlatformError> {
     #[cfg(windows)]
     {
         let simply = updates::settings().draw_simply(std::time::SystemTime::now())
-            || own::has_stray_graphics();
+            || !own::no_stray_graphics();
         if !simply {
             // Windows picks a pixel format for OpenGL only when this is there.
             own::load_from_windows("opengl32.dll");

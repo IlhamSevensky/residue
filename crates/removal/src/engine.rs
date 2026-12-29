@@ -11,8 +11,8 @@ use residue_core::keep::{self, Kept};
 use residue_core::paths::is_within;
 use residue_core::{Finding, Report, Target};
 use residue_quarantine::{
-    same_folder, scope_of, still_found, valid_batch, AllowList, Ended, Hooks, Manifest, NoSeal,
-    OpError, Picked, Reach, Scope, Seal, SharedPlaces, Step, Store, LESS_SURE,
+    same_folder, scope_of, still_found, valid_batch, AllowList, Ended, Fault, Hooks, Listed,
+    Manifest, NoSeal, OpError, Picked, Reach, Scope, Seal, SharedPlaces, Step, Store, LESS_SURE,
 };
 use residue_winops::account::{self, folder};
 use residue_winops::machine::{lock_down, RegistrySeal};
@@ -106,8 +106,11 @@ fn scan_all(progress: &dyn Fn(f32, &str)) -> Result<Report, NoScan> {
     Ok(report)
 }
 
+/// The owner history's file name, which is also how its seal is kept.
+const HISTORY_SEAL: &str = "history.json";
+
 fn history_path() -> Option<PathBuf> {
-    data_dir().map(|d| d.join("history.json"))
+    data_dir().map(|d| d.join(HISTORY_SEAL))
 }
 
 /// Something may hold the history file just now. A scan works without it, but what is
@@ -127,19 +130,30 @@ pub(crate) fn add_to_history(add: impl FnOnce(&mut OwnerHistory)) {
 
 fn save_history(history: &OwnerHistory) {
     if let (Some(path), Ok(text)) = (history_path(), serde_json::to_vec_pretty(history)) {
-        let _ = keep::write(&path, &text, |b| OwnerHistory::parse(b).is_some());
+        // Seal it as Residue's own, so the next scan can tell it from one a program forged.
+        if keep::write(&path, &text, |b| OwnerHistory::parse(b).is_some()).is_ok() {
+            residue_core::app::AppRecord::seal(HISTORY_SEAL, &text);
+        }
     }
 }
 
-/// Which installed app used which folder, as earlier scans saw it.
+/// Which installed app used which folder, as earlier scans saw it. Trusted only when sealed as
+/// Residue's own, because the file sits where a program of the person's could write it.
 pub fn owner_history() -> OwnerHistory {
-    history_path()
-        .map(|p| keep::read(&p, OwnerHistory::parse).or_new())
-        .unwrap_or_default()
+    let Some(p) = history_path() else {
+        return OwnerHistory::default();
+    };
+    keep::read(&p, |b| {
+        let mut h = OwnerHistory::parse(b)?;
+        h.trusted = residue_core::app::blob_is_ours(HISTORY_SEAL, b);
+        Some(h)
+    })
+    .or_new()
 }
 
 /// Forgets it. The next scan starts a new one.
 pub fn clear_owner_history() {
+    residue_core::app::AppRecord::forget_seal(HISTORY_SEAL);
     if let Some(p) = history_path() {
         let _ = keep::forget(&p);
     }
@@ -151,7 +165,18 @@ pub fn recordings() -> Vec<AppRecord> {
         .map(|d| crate::uninstall::Records::new(&d).all())
         .unwrap_or_default();
     all.retain(|r| !r.installs.is_empty());
-    all
+    // Any program of the person can write one, and what a scan says of a folder can be read by
+    // all of them.
+    let seen = account::with_usual_rights(|| {
+        for r in &mut all {
+            r.items.retain(|i| crate::uninstaller::may_see(&i.target));
+        }
+        Ok(())
+    });
+    match seen {
+        Ok(()) => all,
+        Err(_) => Vec::new(),
+    }
 }
 
 /// A new scan that measures only the folders among `picked`. For what an
@@ -188,7 +213,7 @@ pub fn documents() -> PathBuf {
 }
 
 /// `%ProgramData%\Residue`, or `Residue Staging`; only administrators write there.
-fn machine_dir() -> Option<PathBuf> {
+pub(crate) fn machine_dir() -> Option<PathBuf> {
     Some(PathBuf::from(folder("ProgramData")?).join(Channel::current().data_dir_name()))
 }
 
@@ -245,12 +270,13 @@ fn allow_list() -> AllowList {
         .never_exact
         .extend(pick(&["DOCUMENTS", "DESKTOP", "SAVEDGAMES", "LOCALLOW"]));
     // Residue's own folders, where the quarantine itself is.
-    protected.never_inside.extend(
-        [data_dir(), machine_dir()]
-            .into_iter()
-            .flatten()
-            .map(|d| d.to_string_lossy().into_owned()),
-    );
+    for base in ["LOCALAPPDATA", "ProgramData", "ProgramFiles"] {
+        for channel in [Channel::Prod, Channel::Staging] {
+            let name = channel.data_dir_name();
+            let own = folder(base).map(|b| format!(r"{b}\{name}"));
+            protected.never_inside.extend(own);
+        }
+    }
     AllowList {
         reach: Reach::Scan,
         shared: SharedPlaces {
@@ -281,7 +307,8 @@ fn allow_list() -> AllowList {
 
 pub struct Engine {
     allow: AllowList,
-    profile: String,
+    /// The profile, then the person's folders that can lie elsewhere.
+    own: Vec<String>,
     elevated: bool,
     /// Whether HKCU and AppData here are those of the person at the desktop.
     own_account: bool,
@@ -298,7 +325,19 @@ impl Engine {
         use residue_core::system::SystemView;
         Engine {
             allow: allow_list(),
-            profile: folder("USERPROFILE").unwrap_or_default(),
+            // Any program of the person can move these somewhere else.
+            own: [
+                "USERPROFILE",
+                "DESKTOP",
+                "PROGRAMS",
+                "STARTUP",
+                "APPDATA",
+                "LOCALAPPDATA",
+                "LOCALLOW",
+            ]
+            .into_iter()
+            .filter_map(folder)
+            .collect(),
             elevated: residue_winsys::WindowsView::new().is_elevated() && !helper_for_test(),
             own_account: account::is_desktop_user(),
         }
@@ -322,7 +361,7 @@ impl Engine {
     }
 
     pub fn scope(&self, target: &Target) -> Scope {
-        scope_of(target, &self.profile)
+        scope_of(target, &self.own)
     }
 
     /// Whether removing this shows Windows' administrator question.
@@ -347,6 +386,21 @@ impl Engine {
             };
             if why.is_some() {
                 f.view_only = why;
+                f.would_preselect = false;
+            }
+        }
+        // What starts a program in a folder that stays has to stay too.
+        let stays = report.findings.iter().filter(|f| f.view_only.is_some());
+        let stays: Vec<String> = stays
+            .filter_map(|f| match &f.target {
+                Target::Folder { path } => Some(path.clone()),
+                _ => None,
+            })
+            .collect();
+        for f in report.findings.iter_mut().filter(|f| f.protected.is_none()) {
+            let used = |dir: &&String| f.starts.iter().any(|p| is_within(p, dir));
+            if let Some(dir) = stays.iter().find(used) {
+                f.protected = Some(format!("Starts a program in {dir}, which stays"));
                 f.would_preselect = false;
             }
         }
@@ -448,7 +502,9 @@ impl Engine {
             ops: &WindowsOps,
             seal: sealed.as_ref(),
             guard: &|t| {
-                if self.scope(t) != scope {
+                // Until December 2026 a desktop outside the profile counted as everyone's.
+                let old = scope_of(t, &self.own[..self.own.len().min(1)]);
+                if self.scope(t) != scope && old != scope {
                     return Err(OpError::Refused(
                         "It belongs to the other quarantine.".into(),
                     ));
@@ -460,7 +516,7 @@ impl Engine {
         static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let _turn = change.then(|| TURN.lock().unwrap_or_else(|e| e.into_inner()));
         let _busy = if change {
-            Some(lock(&store.root)?)
+            Some(lock(&store.root, scope)?)
         } else {
             None
         };
@@ -473,7 +529,7 @@ impl Engine {
     pub(crate) fn remove_here(
         &self,
         scope: Scope,
-        group: &str,
+        (group, partner): (&str, Option<&str>),
         picked: &[Picked],
         fresh: &Report,
         app: Option<&AppRecord>,
@@ -481,12 +537,13 @@ impl Engine {
         watch: &dyn Watch,
     ) -> Result<Manifest, OpError> {
         self.with_store(scope, true, reach_of(app), |store| {
-            store.remove(
+            store.remove_with(
                 group,
+                partner,
                 picked,
                 &Hooks {
                     // Only looks, and has to see as much as the scan did.
-                    verify: &|p| account::with_own_rights(|| check_now(fresh, p, strict)),
+                    verify: &|p| residue_winsys::own_rights(|| check_now(fresh, p, strict)),
                     progress: &|m| watch.progress(m),
                     stop: &|| watch.stop().then(|| watch.why()),
                     step: &|s| step_for_test(s),
@@ -537,12 +594,15 @@ impl Engine {
                     .extend(items.into_iter().map(|p| (p, e.clone())));
                 continue;
             }
+            let partner = out.records.first().map(|m| m.batch.clone());
             let result = if scope == Scope::User || self.elevated {
                 watch.phase(Phase::Working);
-                self.remove_here(scope, &out.group, &items, &fresh, app, true, watch)
+                let group = (out.group.as_str(), partner.as_deref());
+                self.remove_here(scope, group, &items, &fresh, app, true, watch)
             } else {
                 let job = Job::Remove {
                     group: out.group.clone(),
+                    partner,
                     picked: items.clone(),
                     app: app.cloned().map(Box::new),
                 };
@@ -559,11 +619,24 @@ impl Engine {
         out
     }
 
-    /// Everything in quarantine. Reading never needs an administrator.
+    /// Everything in quarantine. Reading never needs an administrator. A quarantine that
+    /// can't be looked at now is an entry too: whoever deletes one has to know that it isn't
+    /// empty.
     pub fn list(&self) -> Vec<Entry> {
         let read = |scope| {
-            self.with_store(scope, false, Reach::Scan, |s| Ok(s.list()))
-                .unwrap_or_default()
+            let list = self.with_store(scope, false, Reach::Scan, |s| s.list());
+            list.unwrap_or_else(|_| {
+                let base = match scope {
+                    Scope::User => data_dir(),
+                    Scope::Machine => machine_dir(),
+                };
+                vec![Listed::Damaged {
+                    batch: String::new(),
+                    folder: base.unwrap_or_default().join("quarantine"),
+                    why: residue_quarantine::unread().to_string(),
+                    fault: Fault::Unread,
+                }]
+            })
         };
         let mut lists = Vec::new();
         for scope in [Scope::User, Scope::Machine] {
@@ -641,12 +714,22 @@ impl Engine {
                 "This folder belongs to Residue. Choose another one, such as Documents.".into(),
             ));
         }
-        // The person can choose any folder, also one that another program can change.
-        account::with_usual_rights(|| {
-            self.in_store(scope, false, Reach::Restore, |s| {
-                s.copy_out(batch, items, to)
-                    .map(|(n, left)| (n, left.len()))
-            })
+        // The person can choose any folder, also one that another program can change. Only
+        // administrators can look into the quarantine for everyone.
+        let write = |f: &mut dyn FnMut() -> std::io::Result<()>| {
+            let mut why = None;
+            let done = account::with_usual_rights(|| {
+                why = f().err();
+                Ok(())
+            });
+            match why {
+                Some(e) => Err(e),
+                None => done.map_err(|e| std::io::Error::other(e.to_string())),
+            }
+        };
+        self.with_store(scope, false, Reach::Restore, |s| {
+            s.copy_out(batch, items, to, &write)
+                .map(|(n, left)| (n, left.len()))
         })
     }
 
@@ -677,12 +760,25 @@ impl Engine {
         match job {
             // The helper scans for itself and does not know what the user's own
             // programs use, so there it only has to find the items at all.
-            Job::Remove { group, picked, app } => {
+            Job::Remove {
+                group,
+                partner,
+                picked,
+                app,
+            } => {
                 watch.phase(Phase::Checking);
                 let app = app.as_deref();
                 let fresh = fresh_scan(&picked, app);
                 watch.phase(Phase::Working);
-                let m = self.remove_here(scope, &group, &picked, &fresh, app, false, watch)?;
+                let m = self.remove_here(
+                    scope,
+                    (&group, partner.as_deref()),
+                    &picked,
+                    &fresh,
+                    app,
+                    false,
+                    watch,
+                )?;
                 Ok(Reply {
                     manifest: Some(m),
                     ..Reply::default()
@@ -695,7 +791,14 @@ impl Engine {
                     step: &|s| step_for_test(s),
                     ..Hooks::none()
                 };
-                let (m, problems) = s.restore(&batch, items.as_deref(), &hooks)?;
+                // The person's entries can start what is in a folder for everyone.
+                let beside = || match scope {
+                    Scope::User => self.with_store(Scope::Machine, false, Reach::Restore, |s| {
+                        s.free_names(None, &batch)
+                    }),
+                    Scope::Machine => Ok(Vec::new()),
+                };
+                let (m, problems) = s.restore_beside(&batch, items.as_deref(), &beside, &hooks)?;
                 Ok(Reply {
                     manifest: Some(m),
                     problems,
@@ -736,9 +839,12 @@ impl Engine {
             }
             Job::Uninstall {
                 held,
+                batches,
                 program,
+                keep,
                 from,
-            } => own::uninstall_here(self, held, program, from, watch).map(|()| Reply::default()),
+            } => own::uninstall_here(self, (held, &batches), program, keep, from, watch)
+                .map(|()| Reply::default()),
         }
     }
 
@@ -751,7 +857,10 @@ impl Engine {
         watch: &dyn Watch,
     ) -> Vec<Problem> {
         let mut problems = Vec::new();
-        for m in &removal.records {
+        // The folders for everyone first: the person's own entries can start what is in them.
+        let mut records: Vec<&Manifest> = removal.records.iter().collect();
+        records.sort_by_key(|m| m.scope != Scope::Machine);
+        for m in records {
             let items: Option<Vec<u32>> = which.map(|w| {
                 w.iter()
                     .filter(|(s, _)| *s == m.scope)
@@ -763,7 +872,7 @@ impl Engine {
             }
             let job = Job::Restore {
                 batch: m.batch.clone(),
-                items: items.clone(),
+                items,
             };
             match self.run(m.scope, job, watch) {
                 Ok(r) => problems.extend(r.problems.into_iter().map(|(n, why)| Problem {
@@ -987,9 +1096,20 @@ fn new_group() -> String {
 }
 
 /// Held while a store is changed; a second Residue then says so and waits its turn.
-fn lock(root: &std::path::Path) -> Result<fs::File, OpError> {
+pub(crate) fn lock(root: &std::path::Path, scope: Scope) -> Result<fs::File, OpError> {
+    use residue_quarantine::Ops;
     use std::os::windows::fs::OpenOptionsExt;
     fs::create_dir_all(root).map_err(|e| OpError::Io(e.to_string()))?;
+    // Whoever may open the file can keep everyone out for as long as they like, so in the
+    // administrators' quarantine nobody else may.
+    let root = &match scope {
+        Scope::User => root.to_path_buf(),
+        Scope::Machine => root.join("lock"),
+    };
+    if scope == Scope::Machine && !root.is_dir() {
+        let made = WindowsOps.make_private(root);
+        made.map_err(|e| OpError::Io(e.to_string()))?;
+    }
     fs::OpenOptions::new()
         .create(true)
         .truncate(false)
@@ -1002,4 +1122,30 @@ fn lock(root: &std::path::Path) -> Result<fs::File, OpError> {
             Some(112) => OpError::Full,
             _ => OpError::Io(e.to_string()),
         })
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    /// Any program can tell Windows that they are somewhere else, where an administrator can
+    /// do more than the person.
+    #[test]
+    fn the_persons_data_is_theirs_wherever_it_is() {
+        let e = Engine::new();
+        for name in ["APPDATA", "LOCALAPPDATA", "LOCALLOW"] {
+            assert!(e.own.contains(&folder(name).unwrap()), "{name}");
+        }
+    }
+
+    #[test]
+    fn nothing_of_residue_itself_can_be_moved() {
+        let roots = allow_list().protected;
+        for base in ["LOCALAPPDATA", "ProgramData", "ProgramFiles"] {
+            for name in ["Residue", "Residue Staging"] {
+                let at = format!(r"{}\{name}", folder(base).unwrap());
+                assert!(roots.never_inside.contains(&at), "{at}");
+            }
+        }
+    }
 }

@@ -489,8 +489,10 @@ pub fn connect(app: &MainWindow) {
         automatic::look(app);
     });
     on!(app, r.on_choose_setup, |app| {
-        if let Some(p) = win::ask_setup_file(app) {
-            start(app, Some(p), true);
+        match win::Ask::setup_file().show(app) {
+            Ok(Some(p)) => start(app, Some(p), true),
+            Ok(None) => {}
+            Err(e) => say(app, e),
         }
     });
     on!(app, r.on_other_way, |app| start(app, None, true));

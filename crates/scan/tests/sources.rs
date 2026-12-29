@@ -350,6 +350,10 @@ fn steam_folders_without_a_game() {
     fake.file_names
         .insert(apps.clone(), vec!["appmanifest_7.acf".into()]);
     let manifest = r#""AppState" { "appid" "7" "name" "Tidefall 2" "installdir" "Tidefall" }"#;
+    let whole =
+        r#""libraryfolders" { "0" { "path" "C:\\Program Files\\Steam" "apps" { "7" "9" } } }"#;
+    fake.texts
+        .insert(format!(r"{apps}\libraryfolders.vdf"), whole.into());
     fake.texts
         .insert(format!(r"{apps}\appmanifest_7.acf"), manifest.into());
     let found = |fake: &Fake| -> Vec<String> {
@@ -361,6 +365,10 @@ fn steam_folders_without_a_game() {
         r.findings.iter().map(|f| f.target.display()).collect()
     };
     assert_eq!(found(&fake), [format!(r"{common}\Moor")]);
+    // Without Steam's own list nobody knows what it still has.
+    let mut unread = fake.clone();
+    unread.texts.remove(&format!(r"{apps}\libraryfolders.vdf"));
+    assert!(found(&unread).is_empty());
     // The name of an installed game says nothing about it: Steam knows that one's folder.
     let mut sequel = fake.clone();
     let both = [("Tidefall", 1), ("Tidefall 3", 90)];
@@ -384,7 +392,8 @@ fn steam_folders_without_a_game() {
     used.texts
         .insert(format!(r"{apps}\libraryfolders.vdf"), list);
     assert!(found(&used).is_empty());
-    used.texts.remove(&format!(r"{apps}\libraryfolders.vdf"));
+    used.texts
+        .insert(format!(r"{apps}\libraryfolders.vdf"), whole.into());
     assert_eq!(found(&used).len(), 1);
     used.texts.remove(&format!(r"{apps}\appmanifest_7.acf"));
     assert!(found(&used).is_empty());
@@ -576,4 +585,39 @@ fn without_the_installed_apps_the_scan_stops() {
     let r = scan(&fake, &config());
     assert_eq!(r.stopped(), None);
     assert_eq!(r.findings.len(), 2);
+}
+
+/// Docs: an installed app keeps everything with exactly its name, wherever it is from.
+#[test]
+fn a_store_app_is_an_installed_app() {
+    const ROAMING: &str = r"C:\Users\Ann\AppData\Roaming";
+    let mut fake = Fake::new();
+    dirs(&mut fake, ROAMING, &[("Zephyrnote", 90), ("Moor", 90)]);
+    let found = |fake: &Fake| -> Vec<String> {
+        let all = scan(fake, &config()).findings.into_iter();
+        all.map(|f| f.target.display()).collect()
+    };
+    assert_eq!(found(&fake).len(), 2);
+    fake.store = vec![StorePackage {
+        family: "Quill.Zephyrnote_a1b2".into(),
+        name: "Zephyrnote".into(),
+        publisher: "Quill".into(),
+        ..Default::default()
+    }];
+    assert_eq!(found(&fake), [format!(r"{ROAMING}\Moor")]);
+    fake.store[0].is_framework = true;
+    assert_eq!(found(&fake).len(), 2);
+}
+
+/// Without it nothing on the PC reaches the network.
+#[test]
+fn the_folder_of_a_part_of_the_network_stays() {
+    const DATA: &str = r"C:\ProgramData";
+    let mut fake = Fake::new();
+    dirs(&mut fake, DATA, &[("Moor", 90)]);
+    assert_eq!(scan(&fake, &config()).findings.len(), 1);
+    let file = format!(r"{DATA}\Moor\lsp.dll");
+    fake.files.insert(file.to_lowercase(), PathState::Exists);
+    fake.network = vec![file];
+    assert!(scan(&fake, &config()).findings.is_empty());
 }

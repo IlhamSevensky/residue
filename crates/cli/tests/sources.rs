@@ -5,6 +5,7 @@
 //! so it only runs where `RESIDUE_PLANT_TESTS=1` is set (CI).
 #![cfg(windows)]
 
+use residue_winsys::Listed;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -124,6 +125,15 @@ fn plant() -> Planted {
         env("USERPROFILE").join(r".bun\install\cache"),
     ];
     old_folder(&folders[0], "mod.pak", 10);
+    let list = format!(
+        r#""libraryfolders" {{ "0" {{ "path" "{}" "apps" {{ }} }} }}"#,
+        LIBRARY.replace('\\', r"\\")
+    );
+    std::fs::write(
+        Path::new(LIBRARY).join(r"steamapps\libraryfolders.vdf"),
+        list,
+    )
+    .unwrap();
     old_folder(&folders[1], "zqplume.msi", 10);
     old_folder(&folders[2], "settings.ini", 10);
     old_folder(&folders[3], "package.tgz", 3 << 20);
@@ -260,7 +270,7 @@ fn rules() -> Vec<(String, RegValue<'static>)> {
         .open_subkey(FIREWALL_RULES)
         .unwrap();
     let mut mine: Vec<_> = k
-        .enum_values()
+        .values()
         .flatten()
         .filter(|(_, v)| v.to_string().contains("ResidueSourcesGone"))
         .collect();

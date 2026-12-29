@@ -23,6 +23,7 @@ struct Pc {
     texts: HashMap<String, String>,
     uninstall: Vec<UninstallEntry>,
     list_fails: bool,
+    services_fail: bool,
     run: Vec<RunValue>,
     services: Vec<ServiceEntry>,
     shortcuts: Vec<ShortcutEntry>,
@@ -31,7 +32,7 @@ struct Pc {
     store: Vec<StorePackage>,
     keys: Vec<(String, Vec<String>)>,
     running: Vec<String>,
-    msi_files: Vec<String>,
+    msi_files: HashMap<String, Vec<String>>,
     /// Folders with nothing in them.
     empty: Vec<String>,
     /// Programs that were started before.
@@ -41,6 +42,11 @@ struct Pc {
     written_at: Option<String>,
     /// Programs that have a file open, everywhere.
     open: Vec<String>,
+    makers: HashMap<String, String>,
+    /// When a file was made, by lower-case path.
+    made: HashMap<String, u64>,
+    /// A part of every folder can't be read.
+    closed: bool,
 }
 
 fn under(path: &str, dir: &str) -> bool {
@@ -82,6 +88,9 @@ impl Pc {
 }
 
 impl SystemView for Pc {
+    fn made_at(&self, path: &str) -> Option<u64> {
+        self.made.get(&path.to_lowercase()).copied()
+    }
     fn path_state(&self, path: &str) -> PathState {
         let p = path.trim_end_matches('\\');
         let there = self
@@ -120,6 +129,9 @@ impl SystemView for Pc {
         Ok(Read::ok(self.uninstall.clone()))
     }
     fn services(&self) -> Result<Read<ServiceEntry>, SourceError> {
+        if self.services_fail {
+            return Err(SourceError::new("no answer"));
+        }
         Ok(Read::ok(self.services.clone()))
     }
     fn shortcuts(&self) -> Result<Read<ShortcutEntry>, SourceError> {
@@ -192,7 +204,7 @@ impl SystemView for Pc {
             bytes: n * 100,
             files: n,
             personal: own,
-            complete: true,
+            complete: !self.closed,
             written_at: self.written_at.clone(),
             ..Default::default()
         })
@@ -217,10 +229,19 @@ impl SystemView for Pc {
             .collect()
     }
     fn msi_product_codes(&self) -> Result<Vec<String>, SourceError> {
-        Ok(vec![MSI.into()])
+        Ok(vec![MSI.into(), SECOND.into()])
     }
-    fn msi_product_files(&self, _: &str) -> Vec<String> {
-        self.msi_files.clone()
+    fn msi_files_in(&self, folders: &[String]) -> Vec<(String, String)> {
+        let all = self.msi_files.iter();
+        let all = all.flat_map(|(code, files)| files.iter().map(|f| (code.clone(), f.clone())));
+        all.filter(|(_, f)| folders.iter().any(|d| under(f, d)))
+            .collect()
+    }
+    fn msi_product_files(&self, code: &str) -> Vec<String> {
+        self.msi_files.get(code).cloned().unwrap_or_default()
+    }
+    fn program_maker(&self, path: &str) -> Option<String> {
+        self.makers.get(&path.to_lowercase()).cloned()
     }
     fn remembered_programs(&self) -> Vec<String> {
         self.remembered.clone()
@@ -298,15 +319,19 @@ fn orbitcast() -> Pc {
         ..Default::default()
     });
     pc.tasks.push(TaskEntry {
+        mine: true,
         path: r"\Orbitcast\Update".into(),
         programs: vec![format!(r"{dir}\up.exe")],
         other_actions: 0,
+        theirs: false,
     });
     pc.shortcuts.push(ShortcutEntry {
         path: r"C:\Start\Orbitcast.lnk".into(),
         place: ShortcutPlace::StartMenu,
         target: format!(r"{dir}\OrbitcastRecorder.exe"),
         msi_product: None,
+        given: Vec::new(),
+        folder: String::new(),
     });
     pc.keys = vec![
         ("Pinecone Studio".into(), vec!["Orbitcast".into()]),
@@ -459,6 +484,150 @@ fn games_come_from_their_launchers_once() {
         r#""libraryfolders" { "1" { "path" "E:\\Games" "apps" { "77" "900" } } }"#.into(),
     );
     assert_eq!(still_installed(&pc, &config(), &steam.identity), None);
+    // Steam's own list is damaged, so nobody knows where else its games are.
+    for list in ["", r#""libraryfolders" { "#] {
+        pc.texts
+            .insert(format!(r"{lib}\libraryfolders.vdf"), list.into());
+        assert_eq!(still_installed(&pc, &config(), &steam.identity), None);
+    }
+}
+
+/// A person can keep a program of their own in the folder of an app.
+#[test]
+fn a_program_of_someone_else_in_the_apps_folder_is_not_ticked_with_it() {
+    let dir = format!(r"{PF}\Orbitcast");
+    // It was there before the uninstall, right next to the app's own programs.
+    let other = format!(r"{dir}\zephyr.exe");
+    let mut pc = orbitcast().file(&other);
+    let r = gone(record_app(&pc, &config(), &find(&pc, "Orbitcast Recorder")));
+    pc.remove_entry("Orbitcast Recorder");
+    pc.remove_dir(&dir);
+    pc = pc.file(&other);
+    let folder = |pc: &Pc| {
+        let all = leftovers(pc, &config(), &r);
+        let mut all = all.into_iter();
+        all.find(|f| f.target.display() == dir).expect("offered")
+    };
+    assert_eq!(folder(&pc).class, EvidenceClass::Proof);
+    pc.remembered = vec![other.clone()];
+    let f = folder(&pc);
+    assert_eq!(f.class, EvidenceClass::Strong);
+    assert!(
+        !f.would_preselect && f.verdict.contains("zephyr.exe"),
+        "{f:#?}"
+    );
+    // It says who made it.
+    let maker = r.app.publisher.clone();
+    pc.makers.insert(other.to_lowercase(), maker);
+    assert_eq!(folder(&pc).class, EvidenceClass::Proof);
+    pc.makers.insert(other.to_lowercase(), "Zephyr Labs".into());
+    assert_eq!(folder(&pc).class, EvidenceClass::Strong);
+}
+
+/// An uninstaller of a server leaves what people put into it.
+#[test]
+fn data_that_an_uninstaller_left_is_not_ticked() {
+    for (kept, ticked) in [
+        (r"data\base.dat", false),
+        (r"16\data\base.dat", false),
+        (r"logs\orbitcast.log", true),
+        ("unins000.dat", true),
+        ("config.json", true),
+        // The database of a server, and what a person made with a tool or keeps next to it.
+        ("dump.rdb", false),
+        ("world.dat", false),
+        ("backup.bat", false),
+        ("tasks.yaml", false),
+        ("vault", false),
+    ] {
+        let mut pc = orbitcast();
+        let dir = format!(r"{PF}\Orbitcast");
+        let mut r = gone(record_app(&pc, &config(), &find(&pc, "Orbitcast Recorder")));
+        pc.remove_entry("Orbitcast Recorder");
+        pc.remove_dir(&dir);
+        pc = pc.file(&format!(r"{dir}\{kept}"));
+        let folder = |pc: &Pc, r: &AppRecord| {
+            let mut all = leftovers(pc, &config(), r).into_iter();
+            all.find(|f| f.target.display() == dir).expect("offered")
+        };
+        let f = folder(&pc, &r);
+        assert_eq!(f.would_preselect, ticked, "{kept}: {f:#?}");
+        // Nobody knows what else is in it.
+        let closed = Pc {
+            closed: true,
+            ..pc.clone()
+        };
+        assert!(!folder(&closed, &r).would_preselect);
+        // Without an uninstaller nobody chose to leave it.
+        r.state = RecordState::Gone {
+            without_uninstaller: true,
+        };
+        assert!(folder(&pc, &r).would_preselect);
+    }
+}
+
+/// Plug-ins often say that they are in the folder where those of all makers are.
+#[test]
+fn a_folder_that_apps_share_is_not_ticked_with_one_of_them() {
+    let shared = r"C:\Program Files\Common Files\VST3".to_string();
+    let host = format!(r"{PF}\Orbitcast\plugins");
+    let ways = [false, true].map(|a| [false, true].map(|b| (a, b)));
+    for (dir, protected) in [(shared, false), (host, true)] {
+        for (without_uninstaller, recorded) in ways.into_iter().flatten() {
+            let mut pc = orbitcast().app("Zephyr Reverb", &dir);
+            let app = find(&pc, "Zephyr Reverb");
+            let mut config = config();
+            if recorded {
+                // Its setup also put a program there whose name begins like the folder's.
+                let mut seen = gone(record_app(&pc, &config, &app));
+                seen.programs = ["VST3Scan", "Plugins_Scan"]
+                    .map(|n| format!(r"{PF}\Zephyr\{n}.exe"))
+                    .to_vec();
+                seen.names = vec!["vst3scan".into(), "pluginsscan".into()];
+                config.recordings = vec![seen];
+            }
+            let mut r = record_app(&pc, &config, &app);
+            r.state = RecordState::Gone {
+                without_uninstaller,
+            };
+            pc.remove_entry("Zephyr Reverb");
+            let all = leftovers(&pc, &config, &r);
+            let f = all.iter().find(|f| f.target.display() == dir).unwrap();
+            assert!(!f.would_preselect, "{f:#?}");
+            assert_eq!(f.protected.is_some(), protected, "{f:#?}");
+        }
+    }
+}
+
+/// Without the list nobody knows which other app is in a folder.
+#[test]
+fn nothing_is_removed_without_an_uninstaller_while_the_list_cannot_be_read() {
+    let mut pc = orbitcast();
+    let mut r = record_app(&pc, &config(), &find(&pc, "Orbitcast Recorder"));
+    r.state = RecordState::Gone {
+        without_uninstaller: true,
+    };
+    assert!(!leftovers(&pc, &config(), &r).is_empty());
+    pc.list_fails = true;
+    assert!(leftovers(&pc, &config(), &r).is_empty());
+}
+
+/// Without the services nobody knows what else starts a program in a folder.
+#[test]
+fn nothing_is_ticked_while_the_services_cannot_be_read() {
+    let mut pc = orbitcast();
+    let mut r = record_app(&pc, &config(), &find(&pc, "Orbitcast Recorder"));
+    r.state = RecordState::Gone {
+        without_uninstaller: false,
+    };
+    pc.remove_entry("Orbitcast Recorder");
+    let ticked = |pc: &Pc| {
+        let all = leftovers(pc, &config(), &r);
+        all.iter().filter(|f| f.would_preselect).count()
+    };
+    assert!(ticked(&pc) > 0);
+    pc.services_fail = true;
+    assert_eq!(ticked(&pc), 0);
 }
 
 #[test]
@@ -643,8 +812,9 @@ fn an_install_folder_is_only_taken_from_sure_sources() {
     let mut pc = Pc::default()
         .file(&format!(r"{PF}\Quill\app\q.exe"))
         .file(&format!(r"{PF}\Quill\lib\q.dll"));
-    pc.msi_files = pc.files.clone();
-    pc.msi_files.push(r"C:\Windows\System32\q.dll".into());
+    let mut placed = pc.files.clone();
+    placed.push(r"C:\Windows\System32\q.dll".into());
+    pc.msi_files.insert(MSI.into(), placed);
     pc.uninstall.push(UninstallEntry {
         hive: Some(Hive::LocalMachine),
         view: Some(RegView::Native64),
@@ -778,6 +948,7 @@ fn an_empty_folder_of_the_maker_goes_too() {
 
 fn recorded(target: Target) -> RecordItem {
     RecordItem {
+        doubted: false,
         target,
         evidence: vec![Evidence::new(
             EvidenceKind::CreatedDuringInstall,
@@ -793,6 +964,61 @@ fn why(f: &[Finding], shown: &str) -> Option<String> {
     f.unwrap_or_else(|| panic!("{shown} is not shown"))
         .protected
         .clone()
+}
+
+/// Any program of the person can write a record of an app that never was. It offers nothing
+/// of Windows, of other apps or of other people.
+#[test]
+fn a_record_that_anyone_can_have_written_claims_no_service_of_others() {
+    let mut pc = orbitcast();
+    let service = |name: &str, image: &str| ServiceEntry {
+        name: name.into(),
+        image_path: image.into(),
+        ..Default::default()
+    };
+    let others = [
+        service("Spooler", r"C:\Windows\System32\spoolsv.exe"),
+        service("Tcpip", r"System32\drivers\tcpip.sys"),
+        service("NoImage", ""),
+        service("PadSvc", &format!("\"{PF}\\Padlink\\padlink.exe\"")),
+    ];
+    pc.services = others.to_vec();
+    pc = pc.file(r"C:\Windows\System32\spoolsv.exe");
+    pc = pc.file(&format!(r"{PF}\Padlink\padlink.exe"));
+    let secret = r"C:\Users\Bob\Documents\Secret";
+    pc = pc.file(&format!(r"{secret}\letter.txt"));
+    let mut r = gone(record_app(&pc, &config(), &find(&pc, "Orbitcast Recorder")));
+    pc.remove_entry("Orbitcast Recorder");
+    let more = [
+        EvidenceKind::CreatedDuringInstall,
+        EvidenceKind::StartsAppProgram,
+    ];
+    for kind in more {
+        r.items.clear();
+        let targets = others.iter().map(|s| Target::Service {
+            name: s.name.clone(),
+        });
+        let home = Target::Folder {
+            path: r"C:\Windows\System32".into(),
+        };
+        let folder = Target::Folder {
+            path: secret.into(),
+        };
+        for t in targets.chain([home, folder]) {
+            let mut i = recorded(t);
+            i.doubted = true;
+            i.evidence = vec![Evidence::new(
+                kind,
+                r"Starts C:\Windows\System32\spoolsv.exe",
+            )];
+            r.items.push(i);
+        }
+        let all = leftovers(&pc, &config(), &r);
+        for f in &all {
+            assert!(f.protected.is_some(), "{f:#?}");
+        }
+        assert!(all.iter().any(|f| f.target.display() == secret));
+    }
 }
 
 #[test]
@@ -813,7 +1039,8 @@ fn parts_of_another_app_from_the_same_setup_stay() {
         uninstall_string: format!("MsiExec.exe /X{MSI}"),
         ..Default::default()
     };
-    pc.msi_files = vec![format!(r"{drv}\padlink.exe")];
+    pc.msi_files
+        .insert(MSI.into(), vec![format!(r"{drv}\padlink.exe")]);
     pc.uninstall.push(line.clone());
     let service = |name: &str, p: String| ServiceEntry {
         name: name.into(),
@@ -825,9 +1052,11 @@ fn parts_of_another_app_from_the_same_setup_stay() {
         service("HarborSvc", format!(r"{own}\svc.exe")),
     ];
     pc.tasks.push(TaskEntry {
+        mine: true,
         path: r"\Pad\Check".into(),
         programs: vec![format!(r"{drv}\padlink.exe")],
         other_actions: 0,
+        theirs: false,
     });
     let mut r = record_app(&pc, &config(), &find(&pc, "Harbor Launcher"));
     let key = Target::RegKey {
@@ -862,6 +1091,7 @@ fn parts_of_another_app_from_the_same_setup_stay() {
 
     // Once that app is gone as well, its things are only what the setup left.
     pc.uninstall.clear();
+    pc.msi_files.clear();
     let left = leftovers(&pc, &config(), &r);
     assert_eq!(why(&left, "Service PadSvc"), None);
     assert_eq!(why(&left, &drv), None);
@@ -876,9 +1106,11 @@ fn what_starts_a_program_in_a_folder_that_stays_does_too() {
         .app("Quillmark", &format!(r"{shared}\Quillmark"))
         .file(&format!(r"{shared}\up.exe"));
     pc.tasks.push(TaskEntry {
+        mine: true,
         path: r"\Pinecone\Up".into(),
         programs: vec![format!(r"{shared}\up.exe")],
         other_actions: 0,
+        theirs: false,
     });
     let mut r = record_app(&pc, &config(), &find(&pc, "Harbor"));
     r.add(recorded(Target::Folder {
@@ -1053,6 +1285,13 @@ fn a_setup_file_is_not_an_app_that_uses_the_folders() {
         automatic: false,
     }];
     assert_eq!(why(&leftovers(&pc, &config(), &known), &data), None);
+    // Kept elsewhere it can be an app of its own that also installed something.
+    let desk = r"C:\Users\Ann\Desktop\Harbor\harbor.exe";
+    let mut other = pc.clone().file(desk);
+    other.remembered = vec![desk.into()];
+    let mut by_app = known.clone();
+    by_app.installs[0].setup_path = Some(desk.into());
+    assert!(why(&leftovers(&other, &config(), &by_app), &data).is_some());
 
     // Another program there can be a portable copy.
     let portable = format!(r"{down}\Harbor Portable\Harbor.exe");
@@ -1227,6 +1466,8 @@ fn the_empty_start_menu_folder_of_its_shortcuts_goes_too() {
             place: ShortcutPlace::StartMenu,
             target: format!(r"{dir}\Harbor.exe"),
             msi_product: None,
+            given: Vec::new(),
+            folder: String::new(),
         });
         pc = pc.file(&path);
     }
@@ -1246,4 +1487,572 @@ fn the_empty_start_menu_folder_of_its_shortcuts_goes_too() {
     // Something is in it again.
     pc = pc.file(&format!(r"{own}\Other.lnk"));
     assert!(leftovers(&pc, &config(), &r).is_empty());
+}
+
+/// Any program can write a line in the person's own list of apps, about any folder, and
+/// change what Residue noted down about an app. Neither may tick something of everyone's.
+#[test]
+fn what_any_program_could_have_written_is_never_sure() {
+    let dir = format!(r"{PF}\Zephyr");
+    let ticked = |hive: Hive, doubted: bool, dir: &str| {
+        let mut pc = Pc::default().app("Zephyr", dir);
+        pc.uninstall[0].hive = Some(hive);
+        let app = installed_apps(&pc, &ScanConfig::default()).apps.remove(0);
+        let mut rec = record_app(&pc, &ScanConfig::default(), &app);
+        if doubted {
+            rec.doubt();
+        }
+        pc.remove_entry("Zephyr");
+        pc.files.retain(|f| !f.ends_with(".exe"));
+        pc.files.push(format!(r"{dir}\log.txt"));
+        rec.state = RecordState::Gone {
+            without_uninstaller: false,
+        };
+        let left = leftovers(&pc, &ScanConfig::default(), &rec);
+        let folder = left.iter().find(
+            |f| matches!(&f.target, Target::Folder { path } if path.eq_ignore_ascii_case(dir)),
+        );
+        folder.expect("it is offered").would_preselect
+    };
+    assert!(ticked(Hive::LocalMachine, false, &dir));
+    assert!(!ticked(Hive::LocalMachine, true, &dir));
+    assert!(!ticked(Hive::CurrentUser, false, &dir));
+    let own = format!(r"{LOCAL}\Zephyr");
+    assert!(ticked(Hive::CurrentUser, false, &own));
+}
+
+const SECOND: &str = "{33333333-3333-3333-3333-333333333333}";
+
+/// An app of Windows Installer that doesn't say where it is, as many of them.
+fn placed(name: &str, code: &str) -> UninstallEntry {
+    UninstallEntry {
+        hive: Some(Hive::LocalMachine),
+        view: Some(RegView::Native64),
+        key: format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{code}"),
+        key_name: code.into(),
+        display_name: name.into(),
+        publisher: "Quillmark".into(),
+        windows_installer: true,
+        uninstall_string: format!("MsiExec.exe /X{code}"),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_folder_with_files_that_windows_installer_put_there_for_another_app_stays() {
+    let dir = format!(r"{PF}\Cast");
+    let folder_of = |pc: &Pc, rec: AppRecord| {
+        let all = leftovers(pc, &config(), &gone(rec));
+        let mut all = all.into_iter();
+        let of = |f: &Finding| matches!(&f.target, Target::Folder { path } if *path == dir);
+        all.find(of).and_then(|f| f.protected)
+    };
+    // A codec in the folder of the app it is for.
+    let mut pc = Pc::default()
+        .file(&format!(r"{dir}\cast.exe"))
+        .file(&format!(r"{dir}\plugins\tern.dll"))
+        .file(&format!(r"{dir}\tern.ini"));
+    pc.uninstall.push(placed("Tern Codec", MSI));
+    pc.uninstall.push(placed("Orbit Broadcaster", SECOND));
+    let tern = [r"plugins\tern.dll", "tern.ini"].map(|f| format!(r"{dir}\{f}"));
+    pc.msi_files.insert(MSI.into(), tern.to_vec());
+    pc.msi_files
+        .insert(SECOND.into(), vec![format!(r"{dir}\cast.exe")]);
+    let rec = record_app(&pc, &config(), &find(&pc, "Tern Codec"));
+    pc.remove_entry("Tern Codec");
+    pc.files.retain(|f| !f.contains("tern"));
+    let why = folder_of(&pc, rec);
+    assert_eq!(
+        why.as_deref(),
+        Some("Part of Orbit Broadcaster, which is installed")
+    );
+
+    // The app is uninstalled and the codec stays.
+    let mut pc = Pc::default()
+        .app("Cast", &dir)
+        .file(&format!(r"{dir}\plugins\tern.dll"));
+    pc.uninstall.push(placed("Tern Codec", SECOND));
+    pc.msi_files
+        .insert(SECOND.into(), vec![format!(r"{dir}\plugins\tern.dll")]);
+    let rec = record_app(&pc, &config(), &find(&pc, "Cast"));
+    pc.remove_entry("Cast");
+    pc.files.retain(|f| f.contains("plugins"));
+    let why = folder_of(&pc, rec);
+    assert_eq!(
+        why.as_deref(),
+        Some("Part of Tern Codec, which is installed")
+    );
+}
+
+fn sync(command: &str) -> RunValue {
+    RunValue {
+        hive: Hive::CurrentUser,
+        view: RegView::Native64,
+        key: r"Software\Microsoft\Windows\CurrentVersion\Run".into(),
+        name: "Sync".into(),
+        command: command.into(),
+    }
+}
+
+#[test]
+fn an_entry_that_starts_something_else_by_now_is_not_the_apps() {
+    let dir = format!(r"{PF}\Orbitcast");
+    let mut pc = Pc::default()
+        .app("Orbitcast", &dir)
+        .file(&format!(r"{dir}\sync.exe"))
+        .file(r"C:\Tools\mine.exe");
+    pc.run.push(sync(&format!(r"{dir}\sync.exe")));
+    let rec = gone(record_app(&pc, &config(), &find(&pc, "Orbitcast")));
+    pc.remove_entry("Orbitcast");
+    pc.remove_dir(&dir);
+    let left = shown(&leftovers(&pc, &config(), &rec));
+    assert_eq!((left[0].1, &left[0].2), (EvidenceClass::Proof, &None));
+    pc.run = vec![sync(r"C:\Tools\mine.exe")];
+    let left = shown(&leftovers(&pc, &config(), &rec));
+    let why = r"It starts C:\Tools\mine.exe now, which isn't the app's";
+    assert_eq!(left[0].2.as_deref(), Some(why));
+    // Nobody can tell what a script starts, and it can be another app's by now.
+    pc.run = vec![sync(r#"wscript.exe "C:\Program Files\Orbit 2\start.vbs""#)];
+    let left = shown(&leftovers(&pc, &config(), &rec));
+    let why = "Residue can't tell what it starts now";
+    assert_eq!(left[0].2.as_deref(), Some(why));
+    pc.run = vec![sync(&format!(r#"wscript.exe "{dir}\start.vbs""#))];
+    let left = shown(&leftovers(&pc, &config(), &rec));
+    assert_eq!((left[0].1, &left[0].2), (EvidenceClass::Strong, &None));
+}
+
+/// The app was in another folder once, which holds the person's own things by now.
+#[test]
+fn where_an_app_was_before_is_not_its_folder() {
+    let old = r"D:\Shelf";
+    let mut pc = Pc::default().app("Orbit", old).file(r"D:\Shelf\sync.exe");
+    pc.run.push(sync(r"D:\Shelf\sync.exe"));
+    let mut first = record_app(&pc, &config(), &find(&pc, "Orbit"));
+    pc.remove_entry("Orbit");
+    pc.remove_dir(old);
+    let new = format!(r"{PF}\Orbit");
+    pc = pc.file(r"D:\Shelf\list.txt").app("Orbit", &new);
+    pc.run = vec![sync(r"D:\Mine\sync.exe")];
+    let mut now = record_app(&pc, &config(), &find(&pc, "Orbit"));
+    first.only_seen();
+    now.take_over(first);
+    pc.remove_entry("Orbit");
+    pc.remove_dir(&new);
+    assert!(leftovers(&pc, &config(), &gone(now)).is_empty());
+}
+
+/// A setup file can make a record of an app that nobody recorded. What only that says is
+/// never reason enough to tick something, an empty folder included.
+#[test]
+fn a_doubted_record_ticks_no_empty_folder() {
+    let menu = r"C:\ProgramData\Microsoft\Windows\Start Menu\Programs";
+    let dir = format!(r"{PF}\Harbor");
+    for (kind, doubted) in [
+        (EvidenceKind::CreatedDuringInstall, true),
+        (EvidenceKind::CreatedDuringInstall, false),
+        (EvidenceKind::LinkedDuringInstall, false),
+        (EvidenceKind::AppearedDuringInstall, false),
+        (EvidenceKind::StartsAppProgram, false),
+    ] {
+        let sure = kind == EvidenceKind::StartsAppProgram;
+        let mut pc = Pc::default().app("Harbor", &dir);
+        let mut r = gone(record_app(&pc, &config(), &find(&pc, "Harbor")));
+        for target in [
+            Target::Shortcut {
+                path: format!(r"{menu}\Company Tools\x.lnk"),
+            },
+            Target::Folder {
+                path: format!(r"{PF}\Harbor Tools\sub"),
+            },
+        ] {
+            r.items.push(RecordItem {
+                doubted,
+                target,
+                evidence: vec![Evidence::new(kind, "x")],
+                used_by: vec![],
+                contents: None,
+            });
+        }
+        pc.uninstall.clear();
+        pc.remove_dir(&dir);
+        pc.empty = vec![
+            format!(r"{menu}\Company Tools"),
+            format!(r"{PF}\Harbor Tools"),
+        ];
+        let found = leftovers(&pc, &config(), &r);
+        assert_eq!(found.len(), 2, "{found:?}");
+        for f in found {
+            assert_eq!(f.would_preselect, sure, "{f:?}");
+        }
+    }
+}
+
+/// A tool that a setup brought along, without a line of its own, and that the person uses.
+#[test]
+fn a_tool_that_came_with_an_app_and_is_used_stays() {
+    for tool in [
+        r"C:\ProgramData\Quill",
+        r"C:\Users\Ann\AppData\Local\Programs\Quill",
+    ] {
+        let home = format!(r"{PF}\Aurora");
+        let program = format!(r"{tool}\quill.exe");
+        for used in [true, false] {
+            let mut pc = Pc::default().app("Aurora", &home).file(&program);
+            if used {
+                pc.remembered = vec![program.clone()];
+            }
+            let mut r = record_app(&pc, &config(), &find(&pc, "Aurora"));
+            let why = Evidence::new(
+                EvidenceKind::CreatedDuringInstall,
+                "Created by the installer",
+            );
+            r.add(RecordItem {
+                target: Target::Folder { path: tool.into() },
+                evidence: vec![why],
+                doubted: false,
+                used_by: vec![],
+                contents: None,
+            });
+            r.programs.push(program.clone());
+            pc.remove_entry("Aurora");
+            pc.remove_dir(&home);
+            let all = leftovers(&pc, &config(), &gone(r));
+            let is = |f: &&Finding| matches!(&f.target, Target::Folder { path } if path == tool);
+            let f = all.iter().find(is).unwrap();
+            assert_eq!(f.protected.is_some(), used, "{f:#?}");
+            assert!(used || f.class == EvidenceClass::Weak, "{f:#?}");
+        }
+    }
+}
+
+/// An app of its maker, whose name begins like the maker's, says less than another that has
+/// something in the maker's folder.
+#[test]
+fn the_makers_folder_stays_while_another_app_of_the_maker_is_there() {
+    let roaming = r"C:\Users\Ann\AppData\Roaming\Harbor";
+    for more in [&["Harbor"][..], &["Harbor Mail Pro", "Quill Chat"]] {
+        let mut pc = Pc::default().file(&format!(r"{roaming}\Harbor Mail\mail.db"));
+        for name in ["Harbor Mail"].iter().chain(more) {
+            pc = pc.app(name, &format!(r"{PF}\{name}"));
+        }
+        pc.uninstall
+            .iter_mut()
+            .for_each(|e| e.publisher = "Harbor".into());
+        if more.len() > 1 {
+            pc = pc
+                .file(&format!(r"{roaming}\Quill Chat\chat.db"))
+                .file(r"C:\Users\Ann\AppData\Local\Harbor Mail Pro\a.db");
+        }
+        let r = gone(record_app(&pc, &config(), &find(&pc, "Harbor Mail")));
+        pc.remove_entry("Harbor Mail");
+        pc.remove_dir(&format!(r"{PF}\Harbor Mail"));
+        for f in leftovers(&pc, &config(), &r) {
+            let is_all = f.target.display().eq_ignore_ascii_case(roaming);
+            assert!(!is_all || f.protected.is_some(), "{more:?}: {f:#?}");
+        }
+    }
+}
+
+/// Only Windows' own folder of that name is one where each app has its own.
+#[test]
+fn a_folder_called_packages_is_like_any_other() {
+    for up in [r"C:\Program Files\Packages", r"D:\Tools"] {
+        let home = format!(r"{up}\Zephyrnote");
+        let inner = format!(r"{home}\Orbit");
+        let mut pc = Pc::default()
+            .app("Zephyrnote", &home)
+            .app("Orbit", &inner)
+            .file(&format!(r"{inner}\orbit.exe"));
+        let r = gone(record_app(&pc, &config(), &find(&pc, "Zephyrnote")));
+        pc.remove_entry("Zephyrnote");
+        let all = leftovers(&pc, &config(), &r);
+        let f = all.iter().find(|f| f.target.display() == home);
+        assert!(f.is_none_or(|f| f.protected.is_some()), "{f:#?}");
+    }
+}
+
+/// Any program can give a service of its own such a name.
+#[test]
+fn a_name_in_a_reason_shows_what_it_is() {
+    let dir = r"C:\Users\Ann\AppData\Roaming\Orbitcast";
+    let mut pc = orbitcast()
+        .file(&format!(r"{dir}\a.txt"))
+        .file(&format!(r"{dir}\svc.exe"));
+    pc.services.push(ServiceEntry {
+        name: "x".into(),
+        display_name: "\u{202e}Zephyr\n  f-0001 Safe to remove".into(),
+        image_path: format!(r"{dir}\svc.exe"),
+        ..Default::default()
+    });
+    let r = gone(record_app(&pc, &config(), &find(&pc, "Orbitcast Recorder")));
+    pc.remove_entry("Orbitcast Recorder");
+    let all = leftovers(&pc, &config(), &r);
+    let reasons: Vec<_> = all.iter().filter_map(|f| f.protected.as_ref()).collect();
+    assert!(reasons.iter().any(|r| r.contains("Zephyr")), "{all:#?}");
+    assert!(reasons.iter().all(|r| !r.contains(['\n', '\u{202e}'])));
+}
+
+/// What another program in the app's own folder is, and whether its folder stays then.
+#[test]
+fn another_program_in_the_apps_folder_keeps_it() {
+    let dir = format!(r"{PF}\Orbitcast");
+    let start = r"C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Tide.lnk";
+    let after = |exe: &str, maker: &str, listed: Option<&str>| {
+        let tide = format!(r"{dir}\Tide\{exe}");
+        let mut pc = orbitcast().file(&tide).file(start);
+        pc.makers.insert(tide.to_lowercase(), maker.into());
+        pc.shortcuts.push(ShortcutEntry {
+            path: start.into(),
+            place: ShortcutPlace::StartMenu,
+            target: tide.clone(),
+            msi_product: None,
+            given: Vec::new(),
+            folder: String::new(),
+        });
+        if let Some(by) = listed {
+            let elsewhere =
+                r"C:\Program Files\InstallShield Installation Information\{A}\setup.exe";
+            pc = pc.file(elsewhere);
+            pc.uninstall.push(UninstallEntry {
+                publisher: by.into(),
+                uninstall_string: format!("\"{elsewhere}\" -runfromtemp"),
+                windows_installer: false,
+                ..placed("Tide", "{A}")
+            });
+        }
+        let r = gone(record_app(&pc, &config(), &find(&pc, "Orbitcast Recorder")));
+        pc.remove_entry("Orbitcast Recorder");
+        pc.files.retain(|f| !under(f, &dir) || *f == tide);
+        let mut all = leftovers(&pc, &config(), &r);
+        all.retain(|f| [&*dir, start].contains(&&*f.target.display()));
+        assert_eq!(all.len(), 2, "{all:#?}");
+        all
+    };
+    let own = "Pinecone Studio";
+    for exe in ["tide.exe", "launcher.exe", "main.exe", "TideUpdater.exe"] {
+        for f in after(exe, "Tidemark", None) {
+            assert!(!f.would_preselect, "{exe}: {f:#?}");
+        }
+        for maker in ["Tidemark", own] {
+            for f in after(exe, maker, Some(maker)) {
+                assert!(f.protected.is_some(), "{exe} by {maker}: {f:#?}");
+            }
+        }
+    }
+    // Its name only begins with the same letters.
+    let all = after("orbitcaster.exe", "Tidemark", None);
+    assert!(all.iter().all(|f| !f.would_preselect), "{all:#?}");
+    // The app's own.
+    let all = after("launcher.exe", own, None);
+    assert!(all.iter().any(|f| f.would_preselect), "{all:#?}");
+}
+
+/// The folder that a program is in says nothing about one that is called `launcher.exe`.
+#[test]
+fn a_program_of_someone_else_with_a_name_that_says_nothing() {
+    let dir = format!(r"{PF}\Orbitcast");
+    let ticked = |exe: &str, maker: &str| {
+        let tool = format!(r"{dir}\{exe}");
+        let mut pc = orbitcast().file(&tool);
+        pc.makers.insert(tool.to_lowercase(), maker.into());
+        pc.remembered.push(tool.clone());
+        let r = gone(record_app(&pc, &config(), &find(&pc, "Orbitcast Recorder")));
+        pc.remove_entry("Orbitcast Recorder");
+        pc.files.retain(|f| !under(f, &dir) || *f == tool);
+        let mut all = leftovers(&pc, &config(), &r).into_iter();
+        let home = all.find(|f| f.target.display() == dir).unwrap();
+        home.would_preselect
+    };
+    for exe in ["launcher.exe", "start.exe", "update.exe", r"bin\host.exe"] {
+        assert!(!ticked(exe, "Tidemark"), "{exe}");
+        assert!(ticked(exe, "Pinecone Studio"), "{exe}");
+    }
+    assert!(!ticked("launcher.exe", ""), "nobody says whose it is");
+    assert!(ticked("update.exe", ""));
+}
+
+/// Setups join a folder and a name, and Windows takes two of the marks for one.
+#[test]
+fn a_place_that_is_written_with_two_marks_is_the_same_place() {
+    let dir = format!(r"{PF}\Orbitcast");
+    for (place, icon) in [
+        (r"C:\Program Files\\Orbitcast\Chart", ""),
+        ("", r"C:\Program Files\\Orbitcast\Chart\chart7.exe"),
+    ] {
+        let mut pc = orbitcast().file(&format!(r"{dir}\Chart\chart7.exe"));
+        pc = pc.file(r"C:\Program Files\\Orbitcast\Chart\chart7.exe");
+        pc.uninstall.push(UninstallEntry {
+            install_location: place.into(),
+            display_icon: icon.into(),
+            ..placed("Pinecone Tables", MSI)
+        });
+        let r = gone(record_app(&pc, &config(), &find(&pc, "Orbitcast Recorder")));
+        pc.remove_entry("Orbitcast Recorder");
+        pc.files.retain(|f| !under(f, &dir) || f.contains("Chart"));
+        let all = leftovers(&pc, &config(), &r);
+        let home = all.iter().find(|f| f.target.display() == dir).unwrap();
+        assert!(home.protected.is_some(), "{place}{icon}: {home:#?}");
+    }
+}
+
+/// An app that keeps its uninstaller elsewhere and says nowhere where it is, in one folder
+/// with another of its maker.
+#[test]
+fn two_apps_of_one_maker_in_one_folder() {
+    let dir = format!(r"{PF}\Pinecone Suite");
+    let setups = r"C:\Program Files\InstallShield Installation Information\{A}\setup.exe";
+    let run = |uninstall: &str, started: bool| {
+        let chart = format!(r"{dir}\chart7.exe");
+        let mut pc = Pc::default()
+            .app("Orbit Desk", &dir)
+            .file(&chart)
+            .file(setups);
+        pc.makers
+            .insert(chart.to_lowercase(), "Pinecone Studio".into());
+        pc.uninstall.push(UninstallEntry {
+            publisher: "Pinecone Studio".into(),
+            uninstall_string: uninstall.into(),
+            windows_installer: false,
+            ..placed("Pinecone Chart", "{A}")
+        });
+        if started {
+            pc.services.push(ServiceEntry {
+                name: "PCChart".into(),
+                display_name: "Pinecone Chart Service".into(),
+                image_path: format!(r#""{chart}""#),
+                ..Default::default()
+            });
+        }
+        let r = gone(record_app(&pc, &config(), &find(&pc, "Orbit Desk")));
+        pc.remove_entry("Orbit Desk");
+        pc.files.retain(|f| !under(f, &dir) || *f == chart);
+        leftovers(&pc, &config(), &r)
+    };
+    let elsewhere = format!(r#""{setups}" -removeonly"#);
+    let home = |all: &[Finding]| {
+        let mut all = all.iter();
+        all.find(|f| f.target.display() == dir).unwrap().clone()
+    };
+    // What starts it has its name.
+    let all = run(&elsewhere, true);
+    assert_eq!(all.len(), 2, "{all:#?}");
+    assert!(all.iter().all(|f| f.protected.is_some()), "{all:#?}");
+    // Nothing tells whose it is.
+    let all = run(&elsewhere, false);
+    assert!(!home(&all).would_preselect, "{all:#?}");
+    // Its uninstaller is told where it is.
+    let told = format!(r#"C:\Windows\IsUninst.exe -f"{dir}\chart7.exe""#);
+    let all = run(&told, false);
+    assert!(home(&all).protected.is_some(), "{all:#?}");
+}
+
+/// Any program can say that an app is in one of Windows' folders.
+#[test]
+fn a_folder_of_windows_is_no_apps_own() {
+    for dir in [
+        r"C:\Users\Ann\AppData\Roaming\Microsoft\Protect",
+        r"C:\ProgramData\Microsoft\Crypto",
+        r"C:\Program Files\WindowsApps\Zephyr",
+    ] {
+        let name = dir.rsplit('\\').next().unwrap();
+        let mut pc = Pc::default().app(name, dir).file(&format!(r"{dir}\a.dll"));
+        let r = gone(record_app(&pc, &config(), &find(&pc, name)));
+        pc.remove_entry(name);
+        for f in leftovers(&pc, &config(), &r) {
+            assert!(f.protected.is_some(), "{f:#?}");
+        }
+    }
+}
+
+/// Such a program can be without the name of a maker, and nothing may run or start it now.
+#[test]
+fn an_installed_app_in_a_folder_of_another() {
+    let dir = format!(r"{PF}\Orbitcast");
+    let exe = format!(r"{dir}\Pinecone Tables\tables7.exe");
+    for (how, folder) in [
+        ("service", "Pinecone Tables"),
+        ("service", "t"),
+        ("nothing", "Pinecone Tables"),
+    ] {
+        let exe = exe.replace(r"\Pinecone Tables\", &format!(r"\{folder}\"));
+        let setup = r"C:\ProgramData\Quillmark\setup.exe";
+        let mut pc = orbitcast().file(&exe).file(setup);
+        pc.uninstall.push(UninstallEntry {
+            uninstall_string: format!("{setup} /remove"),
+            windows_installer: false,
+            ..placed("Pinecone Tables", "Tables")
+        });
+        if how == "service" {
+            pc.services.push(ServiceEntry {
+                name: "PTables".into(),
+                display_name: "Pinecone Tables Service".into(),
+                image_path: format!("\"{exe}\" -k"),
+                ..Default::default()
+            });
+        }
+        let r = gone(record_app(&pc, &config(), &find(&pc, "Orbitcast Recorder")));
+        pc.remove_entry("Orbitcast Recorder");
+        pc.files.retain(|f| !under(f, &dir) || *f == exe);
+        let all = leftovers(&pc, &config(), &r);
+        for f in all.iter().filter(|f| {
+            f.target.display() == dir
+                || matches!(&f.target, Target::Service { name } if name == "PTables")
+        }) {
+            assert!(f.protected.is_some(), "{how}, {folder}: {f:#?}");
+        }
+        assert!(all.iter().any(|f| f.target.display() == dir));
+    }
+}
+
+/// The person puts a copy that needs no setup where the app was.
+#[test]
+fn the_app_is_back_without_a_line() {
+    let dir = format!(r"{PF}\Orbitcast");
+    let exe = format!(r"{dir}\recorder.exe");
+    for (later, ticked) in [(-60i64, true), (30, true), (24 * 60, false)] {
+        let mut pc = orbitcast().file(&exe);
+        let mut r = gone(record_app(&pc, &config(), &find(&pc, "Orbitcast Recorder")));
+        r.recorded_at = "2026-12-20T10:00:00Z".into();
+        pc.remove_entry("Orbitcast Recorder");
+        pc.files.retain(|f| !under(f, &dir) || *f == exe);
+        let at = residue_core::time::seconds(&r.recorded_at).unwrap() + later * 60;
+        pc.made.insert(exe.to_lowercase(), at as u64 * 1000);
+        let all = leftovers(&pc, &config(), &r);
+        let home = all.iter().find(|f| f.target.display() == dir).unwrap();
+        assert_eq!(home.would_preselect, ticked, "{later}: {home:#?}");
+    }
+}
+
+/// Any program of the person can write a record, and every scan reads it.
+#[test]
+fn a_record_with_thousands_of_folders_is_read_quickly() {
+    let mut pc = Pc::default();
+    let app = AppIdentity {
+        id: "HKLM:64:Big".into(),
+        name: "Quillmark Board".into(),
+        publisher: "Quillmark".into(),
+        version: "1".into(),
+        source: AppSource::Classic,
+        all_users: true,
+    };
+    let at = "2026-12-20T00:00:00Z".into();
+    let mut r = AppRecord::new(app, RecordOrigin::InstallRecording, at);
+    for i in 0..1_500 {
+        let path = format!(r"{PF}\Many{i}\x");
+        pc = pc.file(&format!(r"{path}\a.dat"));
+        let why = Evidence::new(EvidenceKind::CreatedDuringInstall, "x");
+        r.items.push(RecordItem {
+            target: Target::Folder { path },
+            evidence: vec![why],
+            doubted: false,
+            used_by: vec![],
+            contents: None,
+        });
+        r.programs
+            .push(format!(r"{PF}\Many{i}\quillmark board.exe"));
+    }
+    let start = std::time::Instant::now();
+    leftovers(&pc, &config(), &gone(r));
+    let took = start.elapsed();
+    assert!(took.as_secs() < 20, "{took:?}");
 }

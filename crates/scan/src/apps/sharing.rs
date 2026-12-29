@@ -1,15 +1,13 @@
 //! What else on the PC uses the things on an app's record.
 
-use std::collections::HashSet;
-
 use residue_core::app::*;
 use residue_core::cmdline::CmdTarget;
-use residue_core::names::{clean_app_name, clean_publisher, Likeness, Name};
+use residue_core::names::{clean_app_name, clean_publisher, name_from_path, Likeness, Name};
 use residue_core::paths::{file_name, is_within, normalize, parent};
 use residue_core::system::PathState;
 use residue_core::*;
 
-use super::record::{common_files, is_settings, names_of};
+use super::record::{common_files, is_settings, names_of, own_names};
 use super::{entry_id, local_dir, uninstall_target, way_of};
 use crate::unclaimed::{is_system_dir, key, left_alone_by_name, roots, Claim, Left, User};
 use crate::{surely_missing, Scan};
@@ -25,21 +23,14 @@ pub(crate) struct Guest {
 }
 
 pub(crate) fn guests(s: &Scan, rec: &AppRecord) -> Vec<Guest> {
-    let msi: Option<HashSet<String>> = s
-        .view
-        .msi_product_codes()
-        .ok()
-        .map(|c| c.iter().map(|c| c.to_uppercase()).collect());
+    let msi = super::msi_codes(s);
     let mut out = Vec::new();
     for e in s.inv.uninstall.iter().flat_map(|r| &r.items) {
         let Some(line) = uninstall_target(e).filter(|t| rec.has(t)) else {
             continue;
         };
         let dir = local_dir(&e.install_location);
-        // A line that outlived its app: nothing it points to is there.
-        let dead = !e.uninstall_string.trim().is_empty()
-            && way_of(s, e, msi.as_ref()) == UninstallWay::Missing
-            && dir.as_deref().is_none_or(|d| surely_missing(s.view, d));
+        let dead = crate::proofs::is_dead(s, e, &msi);
         if entry_id(e).eq_ignore_ascii_case(&rec.app.id) || dead {
             continue;
         }
@@ -101,6 +92,9 @@ pub(crate) fn shared_by_name(s: &Scan, i: &RecordItem) -> Option<String> {
                 .evidence
                 .iter()
                 .any(|e| e.kind == EvidenceKind::InstallFolder);
+            if protect::is_part_of_windows(path) {
+                return Some("Windows or other apps may use it".into());
+            }
             if !direct || own {
                 return None;
             }
@@ -123,6 +117,13 @@ fn is_settings_key(t: &Target) -> bool {
         || matches!(t, Target::RegKey { key, .. } if is_settings(key))
 }
 
+/// Whether this is the data folder of a Store app: `%LOCALAPPDATA%\Packages\<app>`.
+fn is_store_data(s: &Scan, path: &str) -> bool {
+    let local = s.view.env("LOCALAPPDATA").filter(|l| !l.is_empty());
+    let all = local.map(|l| normalize(&format!(r"{l}\Packages")));
+    all.is_some() && parent(path).map(|p| normalize(&p)) == all
+}
+
 /// Who else may use something on the record of a removed app. Only folders and settings are
 /// told apart by their names; the rest points to exactly one program, which is the app's.
 pub(crate) fn user_of(
@@ -134,11 +135,7 @@ pub(crate) fn user_of(
     let app = clean_app_name(&rec.app.name);
     let (path, full) = match &i.target {
         // Windows gives each Store app a data folder that is only its own.
-        Target::Folder { path }
-            if parent(path).is_some_and(|p| file_name(&p).eq_ignore_ascii_case("packages")) =>
-        {
-            return User::Nobody(None)
-        }
+        Target::Folder { path } if is_store_data(s, path) => return User::Nobody(None),
         Target::Folder { path } => (Some(path.as_str()), path),
         t @ Target::RegKey { key, .. } if is_settings_key(t) => (None, key),
         // It leads to the settings with the app's name.
@@ -146,7 +143,7 @@ pub(crate) fn user_of(
         _ => return User::Nobody(None),
     };
     let me = Name::of(file_name(full));
-    let own: Vec<Name> = names_of(rec).iter().map(|n| Name::of(n)).collect();
+    let own: Vec<Name> = own_names(s, rec).iter().map(|n| Name::of(n)).collect();
     // "zephyrnote-updater" is as much in use as "Zephyrnote" is.
     let base = me.base().filter(|b| own.iter().any(|n| n.key() == b.key()));
     let me = base.unwrap_or(me);
@@ -164,23 +161,25 @@ pub(crate) fn user_of(
         return User::May(e);
     }
     let maker_only = me.key() == maker && !own.iter().any(|n| n.key() == maker);
+    let mut may = None;
     if maker_only {
         // A recording names the outermost folder. What the app has in it says who uses it.
-        let mut inside = inside_of(s, &i.target, &names_of(rec)).into_iter();
-        let used = inside.find_map(|target| {
+        for target in inside_of(s, &i.target, &own_names(s, rec)) {
             let part = RecordItem {
+                doubted: false,
                 target,
                 ..i.clone()
             };
-            let user = user_of(s, others, rec, &part);
-            (!matches!(user, User::Nobody(_))).then_some(user)
-        });
-        if let Some(user) = used {
-            return user;
+            match user_of(s, others, rec, &part) {
+                User::Nobody(_) => {}
+                User::May(e) => may = may.or(Some(e)),
+                user => return user,
+            }
         }
     }
     let up = parent(full).unwrap_or_default();
-    others.user_of(
+    // What is said of the folder itself can be more.
+    let user = others.user_of(
         s,
         &Left {
             path,
@@ -195,7 +194,11 @@ pub(crate) fn user_of(
             made,
             name: me,
         },
-    )
+    );
+    match (user, may) {
+        (User::Nobody(_), Some(e)) => User::May(e),
+        (user, _) => user,
+    }
 }
 
 /// Whether a settings key is called what the app or one of its programs is, and not only what
@@ -218,18 +221,90 @@ fn has_apps_name(rec: &AppRecord, key_path: &str) -> bool {
     own.any(|n| n.key() == last.key() || base.as_ref().is_some_and(|b| b.key() == n.key()))
 }
 
+/// What says that something is the app's own: worked out once for a record, which can have
+/// thousands of items.
+pub(crate) struct Own {
+    app: Name,
+    /// Its programs, without the tools of others that came with it.
+    programs: Vec<String>,
+    /// The folders it was installed in.
+    homes: Vec<String>,
+    names: Vec<Name>,
+}
+
+impl Own {
+    pub(crate) fn of(s: &Scan, rec: &AppRecord) -> Self {
+        /// Any program can write a record with as many as it likes.
+        const MOST: usize = 200;
+        let maker = key(&clean_publisher(&rec.app.publisher));
+        let app = Name::of(&clean_app_name(&rec.app.name));
+        let is_apps = |p: &&String| {
+            Name::of(&name_from_path(p)).likeness(&app) != Likeness::Different
+                || maker.len() >= 3
+                    && s.view
+                        .program_maker(p)
+                        .is_some_and(|m| key(&clean_publisher(&m)) == maker)
+        };
+        let programs = rec.programs.iter().filter(is_apps).take(MOST);
+        let is_home = |i: &&RecordItem| {
+            let mut why = i.evidence.iter();
+            why.any(|e| e.kind == EvidenceKind::InstallFolder)
+        };
+        let folder = |i: &RecordItem| match &i.target {
+            Target::Folder { path } => Some(path.clone()),
+            _ => None,
+        };
+        let homes = rec.items.iter().filter(is_home).filter_map(folder);
+        let mut out = Own {
+            programs: programs.cloned().collect(),
+            homes: homes.take(MOST).collect(),
+            names: Vec::new(),
+            app,
+        };
+        let mut names = vec![
+            clean_app_name(&rec.app.name),
+            clean_publisher(&rec.app.publisher),
+        ];
+        // What the app's own folder is called: "Microsoft VS Code".
+        let all = rec.items.iter().filter_map(folder);
+        let around =
+            all.filter(|p| out.programs.iter().any(|q| is_within(q, p)) && !out.is_above(p));
+        names.extend(out.homes.iter().map(|h| file_name(h).to_string()));
+        names.extend(around.map(|p| file_name(&p).to_string()));
+        let mut names: Vec<Name> = names.iter().map(|n| Name::of(n)).collect();
+        // Its own programs, but not the tools of others that came with it.
+        let programs = own_names(s, rec);
+        let is_own = |p: &Name| names.iter().any(|n| n.has_words(p.key()));
+        let programs = programs.iter().map(|p| Name::of(p)).filter(is_own);
+        let programs: Vec<Name> = programs.collect();
+        names.extend(programs);
+        out.names = names;
+        out
+    }
+
+    /// Whether the app's own folder is in this one, such as `Games`: a setup can be the first to
+    /// make that.
+    fn is_above(&self, path: &str) -> bool {
+        // `Games\Aurora\aurora.exe`
+        let named = |p: &String| {
+            let below = normalize(p);
+            let first = below
+                .strip_prefix(&normalize(path))
+                .and_then(|r| r.trim_start_matches('\\').split_once('\\'));
+            first.is_some_and(|(f, _)| Name::of(f).begins_with_words_of(&self.app))
+        };
+        let is_below = |home: &String| is_within(home, path) && normalize(home) != normalize(path);
+        self.programs.iter().any(named) || self.homes.iter().any(is_below)
+    }
+}
+
 /// Whether only a recording tells that a folder or settings key is the app's: neither the
 /// app's name nor its maker's is in the path, at most that of a tool that came with it.
 /// The setup or the app can have been the first to make something that other tools use
 /// too, such as `.gradle`.
-pub(crate) fn only_recorded_here(s: &Scan, rec: &AppRecord, i: &RecordItem) -> bool {
+pub(crate) fn only_recorded_here(s: &Scan, own: &Own, i: &RecordItem) -> bool {
     use EvidenceKind::*;
-    let seen = [
-        CreatedDuringInstall,
-        AppearedDuringInstall,
-        LinkedDuringInstall,
-    ];
-    let is_seen = |e: &Evidence| seen.contains(&e.kind);
+    let is_seen = |e: &Evidence| e.kind.is_from_a_recording();
     // Its name can be that of a tool that came with the app. That is looked at below.
     let says_no_more = |e: &Evidence| is_seen(e) || e.kind == NamedAfterApp;
     if !i.evidence.iter().any(is_seen) || !i.evidence.iter().all(says_no_more) {
@@ -237,8 +312,10 @@ pub(crate) fn only_recorded_here(s: &Scan, rec: &AppRecord, i: &RecordItem) -> b
     }
     let below = match &i.target {
         Target::Folder { path } => {
+            let there = |p: &&String| s.view.path_state(p) != PathState::Missing;
             // The app itself is in it.
-            if rec.programs.iter().any(|p| is_within(p, path)) {
+            let mut inside = own.programs.iter().filter(|p| is_within(p, path));
+            if !own.is_above(path) && inside.any(|p| there(&p)) {
                 return false;
             }
             let mut tops = roots(s);
@@ -255,33 +332,9 @@ pub(crate) fn only_recorded_here(s: &Scan, rec: &AppRecord, i: &RecordItem) -> b
         }
         _ => return false,
     };
-    let mut names = vec![
-        clean_app_name(&rec.app.name),
-        clean_publisher(&rec.app.publisher),
-    ];
-    // What the app's own folder is called: "Microsoft VS Code".
-    let homes = rec.items.iter().filter_map(|i| match &i.target {
-        Target::Folder { path } => {
-            let is_home = i.evidence.iter().any(|e| e.kind == InstallFolder)
-                || rec.programs.iter().any(|p| is_within(p, path));
-            is_home.then(|| file_name(path).to_string())
-        }
-        _ => None,
-    });
-    names.extend(homes);
-    let mut names: Vec<Name> = names.iter().map(|n| Name::of(n)).collect();
-    // Its own programs, but not the tools of others that came with it.
-    let programs = names_of(rec);
-    let is_own = |p: &Name| names.iter().any(|n| n.has_words(p.key()));
-    let programs: Vec<Name> = programs
-        .iter()
-        .map(|p| Name::of(p))
-        .filter(is_own)
-        .collect();
-    names.extend(programs);
     !below.split('\\').filter(|p| !p.is_empty()).any(|p| {
         let part = Name::of(p.trim_start_matches(['.', '_']));
-        names.iter().any(|n| part.begins_with_words_of(n))
+        own.names.iter().any(|n| part.begins_with_words_of(n))
     })
 }
 

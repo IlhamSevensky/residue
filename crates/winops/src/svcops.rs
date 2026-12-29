@@ -12,7 +12,7 @@ use windows::Win32::Storage::FileSystem::{DELETE, READ_CONTROL, WRITE_DAC};
 use windows::Win32::System::Services::*;
 
 use crate::machine::{sddl_of, Descriptor};
-use crate::regops::{changed, complete_key, snapshot};
+use crate::regops::{self, changed, complete_key, snapshot};
 use crate::{code, from_win, wide};
 
 /// A handle of a service, or of Windows' list of them.
@@ -58,10 +58,17 @@ fn key_path(name: &str) -> String {
 
 pub fn exists(name: &str) -> Result<bool, OpError> {
     match open(name, SERVICE_QUERY_CONFIG) {
-        Ok(_) => Ok(true),
+        Ok(_) => Ok(!is_going(name)),
         Err(OpError::Missing) => Ok(false),
         Err(e) => Err(e),
     }
+}
+
+/// Whether the service was deleted and only stays until the programs that look at it are
+/// closed, or until a restart. Until then it still looks like any other.
+pub(crate) fn is_going(name: &str) -> bool {
+    let (hive, view) = (Hive::LocalMachine, RegView::Native64);
+    crate::regops::read_value(hive, view, &key_path(name), "DeleteFlag").is_ok()
 }
 
 /// Accounts Windows can use again without a password.
@@ -238,7 +245,14 @@ pub fn remove(name: &str, saved: &ServiceSnapshot) -> Result<(), OpError> {
     }
     let s = open(name, DELETE.0)?;
     // SAFETY: the handle has the right to delete.
-    unsafe { DeleteService(s.0) }.map_err(err)
+    unsafe { DeleteService(s.0) }.map_err(err)?;
+    // After a power cut it could be there again, and the folder of its program gone.
+    let _ = regops::flush(
+        Hive::LocalMachine,
+        RegView::Native64,
+        r"SYSTEM\CurrentControlSet\Services",
+    );
+    Ok(())
 }
 
 /// Makes the service again. With `fill`, one that is half there is completed; one that

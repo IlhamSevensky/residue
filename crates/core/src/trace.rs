@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::model::{Hive, RegView};
+use crate::paths::is_someone_elses;
 
 /// A registry key, with its path as Registry Editor shows it.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -87,6 +88,9 @@ pub struct Event {
     pub person: Option<String>,
     /// The Windows session that a started program belongs to.
     pub session: Option<u32>,
+    /// The program that starts another one said so itself. Any program can report a start,
+    /// but not in the name of another.
+    pub by_starter: bool,
 }
 
 impl Event {
@@ -97,7 +101,22 @@ impl Event {
             change,
             person: None,
             session: None,
+            by_starter: false,
         }
+    }
+}
+
+impl Event {
+    /// Whether it is about a file or folder of a person other than the one with this
+    /// profile.
+    pub fn names_someone_elses(&self, profile: &str) -> bool {
+        let named: [Option<&String>; 2] = match &self.change {
+            Change::Created { path, .. } | Change::Deleted { path } => [Some(path), None],
+            Change::Renamed { from, to } => [from.as_ref(), Some(to)],
+            _ => [None, None],
+        };
+        let mut named = named.iter().flatten();
+        named.any(|p| is_someone_elses(p, profile))
     }
 }
 
@@ -112,6 +131,28 @@ pub fn is_person(sid: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reports_about_other_people() {
+        let says = |change| Event::new(1, change).names_someone_elses(r"C:\Users\Ann");
+        let made = |path: &str| Change::Created {
+            path: path.into(),
+            folder: false,
+        };
+        assert!(says(made(r"C:\Users\Bob\Documents\plan.docx")));
+        assert!(says(Change::Renamed {
+            from: Some(r"C:\Users\Bob\a.txt".into()),
+            to: r"C:\Users\Ann\a.txt".into(),
+        }));
+        for own in [
+            r"C:\Users\Ann\a.txt",
+            r"C:\Users\Public\Desktop\Orbit.lnk",
+            r"C:\Program Files\Orbit\orbit.exe",
+        ] {
+            assert!(!says(made(own)), "{own}");
+        }
+        assert!(!says(Change::Ended));
+    }
 
     #[test]
     fn people_and_windows_own_accounts() {

@@ -120,6 +120,7 @@ mod here {
         let now = residue_core::time::rfc3339(SystemTime::now());
         let mut r = AppRecord::new(app, RecordOrigin::InstallRecording, now.clone());
         let item = |target, kind, detail: &str, mb: u64| RecordItem {
+            doubted: false,
             target,
             evidence: vec![Evidence::new(kind, detail)],
             used_by: vec![],

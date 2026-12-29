@@ -62,6 +62,7 @@ export global About {
     callback show-remembered();
     callback forget-remembered();
     callback open-known-apps();
+    callback open-slint();
 }
 
 component Bullet inherits HorizontalLayout {
@@ -97,6 +98,17 @@ component Setting inherits HorizontalLayout {
 }
 
 component Line inherits Rectangle { height: 1px; background: P.ln; }
+
+// Slint's own badge opens its page with the rights of Residue, which are often an
+// administrator's. So clicks on it never reach it.
+component SlintBadge {
+    badge := AboutSlint { width: 170px; }
+    TouchArea {
+        width: badge.width;
+        height: badge.height;
+        clicked => { About.open-slint(); }
+    }
+}
 
 component SettingsBox inherits Dialog {
     label: @tr("Settings");
@@ -235,7 +247,7 @@ component SettingsBox inherits Dialog {
                     }
                 }
             }
-            HorizontalLayout { alignment: start; AboutSlint { width: 170px; } }
+            HorizontalLayout { alignment: start; SlintBadge { } }
         }
     }
     HorizontalLayout {

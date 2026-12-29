@@ -30,7 +30,7 @@ impl Store<'_> {
             return bad("Not a quarantine entry.");
         }
         let bytes = self.read(&self.dir(batch).join(MANIFEST))?;
-        if !self.seal.accepts(batch, &digest(&bytes)) {
+        if !self.seal.accepts(batch, &digest(&bytes))? {
             return bad("The record was changed outside Residue.");
         }
         #[derive(serde::Deserialize)]
@@ -94,13 +94,12 @@ impl Store<'_> {
             Err(OpError::Missing) => None,
             Err(e) => return Err(e),
         };
-        if now
-            .as_ref()
-            .is_some_and(|d| !self.seal.accepts(&m.batch, d))
-        {
-            return Err(OpError::Refused(
-                "The record was changed outside Residue.".into(),
-            ));
+        if let Some(d) = &now {
+            if !self.seal.accepts(&m.batch, d)? {
+                return Err(OpError::Refused(
+                    "The record was changed outside Residue.".into(),
+                ));
+            }
         }
         self.with_spare(|| {
             self.seal.prepare(&m.batch, now.as_deref(), &new)?;
@@ -185,7 +184,12 @@ impl Store<'_> {
             let batch = format!("{}-{:04x}", residue_core::time::file_stamp(now), seed >> 16);
             // Must be new: a folder that is already there is not ours.
             match fs::create_dir(self.dir(&batch)) {
-                Ok(()) => return Ok(batch),
+                Ok(()) => {
+                    // What is kept of an item can hold what only administrators may read.
+                    let items = self.dir(&batch).join("items");
+                    self.ops.make_private(&items).map_err(io_err)?;
+                    return Ok(batch);
+                }
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
                 Err(e) => return Err(io_err(e)),
             }
@@ -231,4 +235,8 @@ fn patiently<T>(f: impl Fn() -> io::Result<T>) -> Result<T, OpError> {
 
 pub(super) fn newer() -> OpError {
     OpError::Refused("Made by a newer version of Residue. Update Residue to restore it.".into())
+}
+
+pub fn unread() -> OpError {
+    OpError::Refused("Another program has its record open, or Windows doesn't let Residue read it. Nothing is wrong with it. Try again in a moment.".into())
 }

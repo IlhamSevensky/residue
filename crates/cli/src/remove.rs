@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use anyhow::{bail, Context, Result};
+use residue_core::shown::shown;
 use residue_core::Report;
 use residue_removal::*;
 
@@ -31,6 +32,23 @@ fn engine(use_helper: bool) -> Engine {
     }
 }
 
+/// Any program can change a report after the scan, and an id doesn't show what it stands
+/// for now. So a person who types the command sees it first. A script vouches for its own.
+fn agreed(picked: &[Picked]) -> Result<bool> {
+    use std::io::{stdin, stdout, IsTerminal};
+    if !stdin().is_terminal() || !stdout().is_terminal() {
+        return Ok(true);
+    }
+    println!("This moves to quarantine:");
+    for p in picked {
+        println!("  {}", shown(&p.target.display()));
+    }
+    println!("Type y and press Enter to go on.");
+    let mut said = String::new();
+    stdin().read_line(&mut said)?;
+    Ok(said.trim().eq_ignore_ascii_case("y"))
+}
+
 pub fn remove(
     report: &Path,
     ids: &[String],
@@ -55,7 +73,7 @@ pub fn remove(
             bail!("no item {id} in this report");
         };
         if let Some(why) = engine.blocked_for(f, record.as_ref()) {
-            println!("Skipped  {}: {why}", f.target.display());
+            println!("Skipped  {}: {why}", shown(&f.target.display()));
             skipped += 1;
             continue;
         }
@@ -65,7 +83,10 @@ pub fn remove(
         }
         let caches = Picked::caches_of(f);
         if caches.is_empty() {
-            println!("Skipped  {}: no cache was found in it", f.target.display());
+            println!(
+                "Skipped  {}: no cache was found in it",
+                shown(&f.target.display())
+            );
             skipped += 1;
         }
         picked.extend(caches);
@@ -73,19 +94,23 @@ pub fn remove(
     if picked.is_empty() {
         bail!("nothing to move; {skipped} skipped");
     }
+    if !agreed(&picked)? {
+        println!("Nothing was moved.");
+        return Ok(());
+    }
     let out = engine.remove_for(record.as_ref(), picked, &Print);
     skipped += out.refused.len();
     for (p, why) in &out.refused {
-        println!("Skipped  {}: {why}", p.target.display());
+        println!("Skipped  {}: {why}", shown(&p.target.display()));
     }
     for i in out.records.iter().flat_map(|m| &m.items) {
         if i.state.held() {
-            println!("Moved    {}", i.target.display());
+            println!("Moved    {}", shown(&i.target.display()));
         } else {
             skipped += 1;
             println!(
                 "Skipped  {}: {}",
-                i.target.display(),
+                shown(&i.target.display()),
                 i.note.as_deref().unwrap_or_default()
             );
         }
@@ -114,7 +139,7 @@ pub fn list() -> Result<()> {
                 };
                 println!("{}  {}{note}", r.group, r.created_at);
                 for (scope, i) in r.held() {
-                    println!("  {}:{}  {}", name(scope), i.n, i.target.display());
+                    println!("  {}:{}  {}", name(scope), i.n, shown(&i.target.display()));
                 }
             }
             Entry::Damaged {
@@ -169,7 +194,7 @@ pub fn restore(group: &str, items: &[String], use_helper: bool) -> Result<()> {
             .find(|i| Some(i.n) == p.n)
             .map(|i| i.target.display())
             .unwrap_or_else(|| "Some items".into());
-        println!("Not restored  {item}: {}", p.why);
+        println!("Not restored  {}: {}", shown(&item), p.why);
     }
     if !problems.is_empty() {
         bail!("{} not restored", problems.len());

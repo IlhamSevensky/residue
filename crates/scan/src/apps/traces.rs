@@ -5,6 +5,8 @@
 //! something is, better than any name. A program's file name is one only while nothing else
 //! here has a program of that name.
 
+use std::collections::HashSet;
+
 use residue_core::app::*;
 use residue_core::cmdline::CmdTarget;
 use residue_core::names::{clean_app_name, clean_publisher, is_generic_name, Likeness, Name};
@@ -94,16 +96,20 @@ fn extensions(s: &Scan, homes: &[String], rec: &AppRecord) -> Vec<(Target, Strin
     }
     let read = s.view.extensions();
     let all: Vec<_> = read.iter().flat_map(|r| &r.items).collect();
+    let own: HashSet<String> = own.into_iter().filter(|t| opens_in(s, t, homes)).collect();
     let only_its = |e: &residue_core::system::ExtensionEntry| {
-        let mut types = e.types.iter().map(|t| t.to_lowercase());
-        !e.more && types.all(|t| own.contains(&t) && opens_in(s, &t, homes))
+        !e.more && e.types.iter().all(|t| own.contains(&t.to_lowercase()))
     };
+    // The user's part and the one for everyone are one extension to Windows.
+    let ext = |e: &residue_core::system::ExtensionEntry| file_name(&e.key).to_lowercase();
+    let of_others: HashSet<String> = all
+        .iter()
+        .filter(|e| !only_its(e))
+        .map(|e| ext(e))
+        .collect();
     let mut out = Vec::new();
     for e in all.iter().filter(|e| !e.types.is_empty()) {
-        // The user's part and the one for everyone are one extension to Windows.
-        let ext = file_name(&e.key);
-        let mut parts = all.iter();
-        if parts.all(|o| !file_name(&o.key).eq_ignore_ascii_case(ext) || only_its(o)) {
+        if !of_others.contains(&ext(e)) {
             let target = Target::RegKey {
                 hive: e.hive,
                 view: e.view,
@@ -141,6 +147,7 @@ fn is_below(path: &str, folder: &str) -> bool {
 
 fn item(target: Target, kind: EvidenceKind, why: String) -> RecordItem {
     RecordItem {
+        doubted: false,
         target,
         evidence: vec![Evidence::new(kind, why)],
         used_by: vec![],
@@ -309,9 +316,15 @@ pub(crate) struct Traces {
     homes: Vec<String>,
     /// What names files in them, or the app's settings.
     pointing: Vec<Target>,
+    own: std::cell::OnceCell<super::sharing::Own>,
 }
 
 impl Traces {
+    /// What says that something is the app's own. Only recordings need it.
+    pub(crate) fn own(&self, s: &Scan, rec: &AppRecord) -> &super::sharing::Own {
+        self.own.get_or_init(|| super::sharing::Own::of(s, rec))
+    }
+
     pub(crate) fn read(s: &Scan, others: &Alive, rec: &AppRecord) -> Self {
         let mut homes = homes(s, rec);
         homes.retain(|h| !others.is_used_inside(h));
@@ -326,6 +339,7 @@ impl Traces {
                 .map(|(t, _)| t)
                 .collect(),
             homes,
+            own: Default::default(),
         }
     }
 

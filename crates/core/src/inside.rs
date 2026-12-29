@@ -135,10 +135,143 @@ pub fn kind_of_file(name: &str) -> Kind {
 pub fn is_personal(name: &str) -> bool {
     const ENDS: &[&str] = &[
         "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pdf", "odt", "ods", "odp", "rtf", "jpg",
-        "jpeg", "heic", "raw", "psd", "mp4", "mov", "mkv", "sav", "save", "sgm", "srm",
+        "jpeg", "heic", "raw", "psd", "mp4", "mov", "mkv", "sav", "save", "sgm", "srm", "avi",
+        "wmv", "m4v", "mts", "cr2", "cr3", "nef", "arw", "dng", "orf", "rw2", "raf", "csv", "tif",
+        "tiff", "heif", "docm", "xlsm", "pptm", "vsd", "vsdx", "one", "accdb", "pst", "eml", "msg",
+        "kdbx", "epub", "blend", "flac", "m4a",
+    ];
+    // Apps bring pictures like these themselves, so their name has to say more.
+    const PICTURES: &[&str] = &["png", "bmp", "gif", "webp", "webm"];
+    const CAPTURED: &[&str] = &["screenshot", "screen shot", "screen recording", "capture_"];
+    let n = name.to_lowercase();
+    n.rsplit_once('.').is_some_and(|(start, x)| {
+        let captured = || CAPTURED.iter().any(|c| start.starts_with(c));
+        ENDS.contains(&x) || PICTURES.contains(&x) && captured()
+    })
+}
+
+/// Whether a file left in an app's own folder has a name that apps give to theirs. Any other
+/// can be the person's: a game keeps what was saved, a tool what was made with it, a server its
+/// database. An uninstaller takes away what its setup brought, so what it leaves is mostly newer.
+/// `own` are the names of the app, its maker and its folder.
+pub fn is_part_of_app(name: &str, own: &[String]) -> bool {
+    const ENDS: &[&str] = &[
+        "exe", "dll", "sys", "ocx", "drv", "com", "msi", "msp", "mst", "cat", "inf", "pnf", "pdb",
+        "manifest", "config", "ini", "cfg", "conf", "etl", "dmp", "mdmp", "tmp", "temp", "old",
+        "cache", "lnk", "url", "ico", "cur", "res", "mui", "lng", "lang", "pak", "nls", "chm",
+        "hlp", "dtd", "xsd", "tlb", "lib", "node", "asar", "ttf", "otf", "pyc", "pyd", "sig",
+        "pid",
     ];
     let n = name.to_lowercase();
-    n.rsplit_once('.').is_some_and(|(_, x)| ENDS.contains(&x))
+    if n.starts_with("unins") || kind_of_file(&n) == Kind::Settings {
+        return true;
+    }
+    match n.rsplit_once('.') {
+        Some((start, "txt" | "md" | "htm" | "html" | "rtf")) => is_text_of_app(start, own, false),
+        Some((start, "log")) => is_text_of_app(start, own, true),
+        Some((_, x)) => ENDS.contains(&x),
+        None => is_text_of_app(&n, own, false),
+    }
+}
+
+/// Whether every word of a name is one that apps use for such a file, or the app's own name:
+/// `Orbit_error_2.txt`, and not `terms of our lease.txt`. For a log no other word is needed.
+fn is_text_of_app(name: &str, own: &[String], is_log: bool) -> bool {
+    /// One of these has to be there.
+    const SAYS: &[&str] = &[
+        "readme",
+        "license",
+        "licence",
+        "licenses",
+        "eula",
+        "copying",
+        "copyright",
+        "notice",
+        "notices",
+        "changelog",
+        "changes",
+        "history",
+        "release",
+        "whatsnew",
+        "version",
+        "credits",
+        "authors",
+        "thirdparty",
+        "install",
+        "uninstall",
+        "log",
+        "logs",
+        "error",
+        "errors",
+        "debug",
+        "crash",
+        "manifest",
+        "privacy",
+    ];
+    const WITH: &[&str] = &[
+        "and",
+        "app",
+        "client",
+        "file",
+        "first",
+        "for",
+        "gpu",
+        "help",
+        "info",
+        "installer",
+        "last",
+        "main",
+        "msi",
+        "network",
+        "new",
+        "notes",
+        "of",
+        "old",
+        "output",
+        "party",
+        "policy",
+        "render",
+        "renderer",
+        "report",
+        "run",
+        "server",
+        "service",
+        "setup",
+        "software",
+        "startup",
+        "stderr",
+        "stdout",
+        "terms",
+        "the",
+        "third",
+        "trace",
+        "update",
+        "updater",
+        "use",
+        "win",
+        "windows",
+    ];
+    let own: Vec<String> = own
+        .iter()
+        .flat_map(|o| {
+            let o = o.to_lowercase();
+            let parts: Vec<&str> = o.split(|c: char| !c.is_alphanumeric()).collect();
+            let mut all: Vec<String> = parts.iter().map(|p| p.to_string()).collect();
+            all.push(parts.concat());
+            all
+        })
+        .filter(|w| w.len() >= 2)
+        .collect();
+    let mut says = is_log;
+    let mut words = name
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty());
+    words.all(|w| {
+        // Numbers, dates, and languages such as `de`.
+        let is_short = w.len() <= 2 || w.chars().all(|c| c.is_ascii_digit());
+        says |= SAYS.contains(&w);
+        SAYS.contains(&w) || WITH.contains(&w) || is_short || own.iter().any(|o| o == w)
+    }) && (says || name.starts_with("read me") || name.starts_with("what's new"))
 }
 
 /// The folders above a cache folder that a scan could have listed, nearest first.
@@ -186,8 +319,61 @@ mod tests {
         assert_eq!(kind_of_file("harbor.ini"), Kind::Settings);
         assert_eq!(kind_of_file(".ini"), Kind::Other);
         assert_eq!(kind_of_file("Trip.PDF"), Kind::Personal);
+        assert_eq!(kind_of_file("IMG_0042.CR2"), Kind::Personal);
+        assert_eq!(kind_of_file("lecture.avi"), Kind::Personal);
+        assert_eq!(kind_of_file("Screenshot 2026-12-27.png"), Kind::Personal);
+        assert_eq!(kind_of_file("toolbar.png"), Kind::Other);
         assert_eq!(kind_of_file("messages.db"), Kind::Other);
         assert_eq!(kind_of_file("cache.bin"), Kind::Other);
+    }
+
+    #[test]
+    fn files_that_apps_leave() {
+        let own = ["Orbit", "Quillmark Labs", "Orbit Recorder"].map(String::from);
+        for app in [
+            "unins000.dat",
+            "Orbit.log",
+            "OrbitRecorder-2026-12-27.log",
+            "debug.log",
+            "changelog.txt",
+            "Release Notes.html",
+            "third-party-licenses.txt",
+            "README.md",
+            "LICENSE",
+            "licence-orbit.txt",
+            "error_log.txt",
+            "settings.json",
+        ] {
+            assert!(is_part_of_app(app, &own), "{app}");
+        }
+        for theirs in [
+            "notes.txt",
+            "todo.md",
+            "world.zip",
+            "quicksave.ess",
+            "Mcd001.ps2",
+            "SLOT.001",
+            "id_ed25519",
+            "key.pem",
+            "vault.kdb",
+            "vault",
+            "dump.rdb",
+            "backup.bat",
+            "contest.log",
+            "logins.txt",
+            "logbook",
+            "dialog.txt",
+            "my blog.html",
+            "history homework.txt",
+            "terms of our lease.txt",
+            "installation plan.md",
+            "changes for Ann.md",
+            "thirdchapter.txt",
+            "song.mp3",
+            "model.stl",
+        ] {
+            assert!(!is_part_of_app(theirs, &own), "{theirs}");
+        }
     }
 
     #[test]

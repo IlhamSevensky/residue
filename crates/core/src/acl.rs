@@ -15,12 +15,48 @@ const DELETE_CHILD: u32 = 0x40;
 const WRITE_DAC: u32 = 0x4_0000;
 const WRITE_OWNER: u32 = 0x8_0000;
 const GENERIC_ALL: u32 = 0x1000_0000;
+const GENERIC_WRITE: u32 = 0x4000_0000;
+/// Writing in a file, or making one in a folder.
+const WRITE_DATA: u32 = 0x2;
+/// Adding to a file, or making a folder in a folder.
+const APPEND_DATA: u32 = 0x4;
 
 /// Whether someone other than an administrator could rename or replace a folder
 /// directly inside the folder with these permissions, or that folder itself.
 /// `is_drive` for the top folder of a drive, which can't be renamed. Anything that
 /// can't be read counts as yes.
 pub fn others_can_swap(sddl: &str, is_drive: bool) -> bool {
+    others_can_swap_but(sddl, is_drive, None)
+}
+
+/// The same, where one account (`own`, its identifier) counts as little as an administrator.
+pub fn others_can_swap_but(sddl: &str, is_drive: bool, own: Option<&str>) -> bool {
+    let mut bad = WRITE_DAC | WRITE_OWNER | DELETE_CHILD | GENERIC_ALL;
+    if !is_drive {
+        bad |= DELETE;
+    }
+    others_may(sddl, bad, own)
+}
+
+/// Whether someone other than an administrator could change the file with these
+/// permissions, or put something in the folder. Anything that can't be read counts as yes.
+pub fn others_can_write(sddl: &str) -> bool {
+    others_can_write_but(sddl, None)
+}
+
+/// The same, where one account (`own`, its identifier) counts as little as an administrator.
+pub fn others_can_write_but(sddl: &str, own: Option<&str>) -> bool {
+    let write = WRITE_DATA | APPEND_DATA | GENERIC_WRITE | GENERIC_ALL;
+    others_may(
+        sddl,
+        write | WRITE_DAC | WRITE_OWNER | DELETE_CHILD | DELETE,
+        own,
+    )
+}
+
+/// Whether someone other than an administrator owns it or has one of these rights.
+fn others_may(sddl: &str, bad: u32, own: Option<&str>) -> bool {
+    let is_trusted = |who: &str| is_trusted(who) || own.is_some_and(|own| is_account(who, own));
     let Some((head, dacl)) = sddl.split_once("D:") else {
         return true;
     };
@@ -31,31 +67,64 @@ pub fn others_can_swap(sddl: &str, is_drive: bool) -> bool {
     if !owner.is_some_and(is_trusted) || dacl.contains("NO_ACCESS_CONTROL") {
         return true;
     }
-    let mut bad = WRITE_DAC | WRITE_OWNER | DELETE_CHILD | GENERIC_ALL;
-    if !is_drive {
-        bad |= DELETE;
-    }
-    // What follows the entries, if anything, is another list ("S:").
-    let entries = dacl.split("S:(").next().unwrap_or(dacl);
-    let Some(start) = entries.find('(') else {
-        // An empty list lets nobody in.
-        return false;
-    };
-    entries[start..]
-        .split('(')
-        .filter(|e| !e.is_empty())
-        .any(|e| {
-            let e = e.split(')').next().unwrap_or(e);
-            let parts: Vec<&str> = e.split(';').collect();
-            let [kind, flags, rights, _, _, who, ..] = parts.as_slice() else {
-                return true;
-            };
-            let only_below = pairs(flags).any(|f| f == "IO");
-            if *kind == "D" || only_below || is_trusted(who) {
-                return false;
+    // An empty list lets nobody in but the owner; otherwise, whether any entry lets someone
+    // other than an administrator in.
+    aces(dacl).any(|e| {
+        let parts: Vec<&str> = e.split(';').collect();
+        let [kind, flags, rights, _, _, who, ..] = parts.as_slice() else {
+            return true;
+        };
+        let only_below = pairs(flags).any(|f| f == "IO");
+        if *kind == "D" || only_below || is_trusted(who) {
+            return false;
+        }
+        mask(rights).is_none_or(|m| m & bad != 0)
+    })
+}
+
+/// The body of each top-level entry in a list: the text between one `(` and its matching `)`.
+/// A quoted literal in a conditional entry is opaque, so parentheses, semicolons, or even an
+/// `S:(` inside it neither split an entry nor cut the list short. Reading these as plain text,
+/// by splitting on `(` and `)`, let a crafted condition hide a later entry that lets everyone
+/// in. Audit entries of a trailing `S:` list are yielded too; they grant nobody access, so an
+/// allow list rejects them and a change check only ever reads them as "someone else might".
+fn aces(dacl: &str) -> impl Iterator<Item = &str> {
+    let b = dacl.as_bytes();
+    let mut i = 0;
+    std::iter::from_fn(move || {
+        while i < b.len() && b[i] != b'(' {
+            i += 1;
+        }
+        if i >= b.len() {
+            return None;
+        }
+        let start = i + 1;
+        let mut depth = 0u32;
+        let mut quoted = false;
+        while i < b.len() {
+            match b[i] {
+                b'"' => quoted = !quoted,
+                b'(' if !quoted => depth += 1,
+                b')' if !quoted => {
+                    depth -= 1;
+                    if depth == 0 {
+                        let body = &dacl[start..i];
+                        i += 1;
+                        return Some(body);
+                    }
+                }
+                _ => {}
             }
-            mask(rights).is_none_or(|m| m & bad != 0)
-        })
+            i += 1;
+        }
+        None
+    })
+}
+
+/// Windows writes its first administrator, whose identifier ends with 500, as `LA`.
+fn is_account(who: &str, own: &str) -> bool {
+    who.eq_ignore_ascii_case(own)
+        || who == "LA" && own.starts_with("S-1-5-21-") && own.ends_with("-500")
 }
 
 fn is_trusted(who: &str) -> bool {
@@ -72,11 +141,10 @@ fn pairs(text: &str) -> impl Iterator<Item = &str> {
 /// that, such as a refusal.
 pub fn allow_list(sddl: &str) -> Option<Vec<(String, u32)>> {
     let (_, dacl) = sddl.split_once("D:")?;
-    let start = dacl.find('(')?;
-    dacl[start..]
-        .split_terminator(')')
+    dacl.find('(')?;
+    aces(dacl)
         .map(|e| {
-            let parts: Vec<&str> = e.strip_prefix('(')?.split(';').collect();
+            let parts: Vec<&str> = e.split(';').collect();
             match parts.as_slice() {
                 ["A", "", rights, "", "", who] => Some((who.to_string(), mask(rights)?)),
                 _ => None,
@@ -104,6 +172,9 @@ fn mask(rights: &str) -> Option<u32> {
             "FR" => 0x12_0089,
             "FW" => 0x12_0116,
             "FX" => 0x12_00A0,
+            "KA" => 0xF_003F,
+            "KR" | "KX" => 0x2_0019,
+            "KW" => 0x2_0006,
             "SD" => DELETE,
             "RC" => 0x2_0000,
             "WD" => WRITE_DAC,
@@ -146,6 +217,69 @@ mod tests {
         ] {
             assert_eq!(list(odd), None, "{odd}");
         }
+    }
+
+    #[test]
+    fn who_can_change_a_file() {
+        // A registry key.
+        let key = "O:BAG:SYD:AI(A;CIID;KA;;;BA)(A;CIID;KR;;;BU)";
+        assert!(!others_can_write(key));
+        assert!(others_can_write(&key.replace("KR", "KW")));
+        let ti = TRUSTED[4];
+        let locked = format!("O:{ti}G:{ti}D:AI(A;ID;FA;;;SY)(A;ID;FA;;;BA)(A;ID;0x1200a9;;;BU)");
+        assert!(!others_can_write(&locked));
+        for more in [
+            "(A;;FA;;;AU)",
+            "(A;;0x1301bf;;;BU)",
+            "(A;;DC;;;BU)",
+            "(A;;LC;;;BU)",
+        ] {
+            assert!(others_can_write(&format!("{locked}{more}")), "{more}");
+        }
+        // What applies only to things inside says nothing about this one.
+        assert!(!others_can_write(&format!("{locked}(A;OICIIO;GA;;;CO)")));
+        assert!(others_can_write(
+            &locked.replace(&format!("O:{ti}"), "O:S-1-5-21-1-2-3-1001")
+        ));
+        assert!(others_can_write(""));
+    }
+
+    /// A conditional entry's quoted text can hold parentheses, semicolons and an `S:(` of its
+    /// own. Reading the list as plain text let such text hide a later entry that lets everyone
+    /// write. Each entry must be read between balanced parentheses, with the quoted text left
+    /// whole, so the real `Everyone` grant is still seen.
+    #[test]
+    fn a_conditional_entry_cannot_hide_a_later_one() {
+        let ti = TRUSTED[4];
+        let hidden = format!(
+            r#"O:{ti}G:{ti}D:(A;;FA;;;SY)(XA;;FR;;;WD;(@User.x=="A;;FA;;;SYS:("))(A;;FA;;;BU)"#
+        );
+        assert!(others_can_write(&hidden), "{hidden}");
+        assert!(others_can_swap(&hidden, false), "{hidden}");
+        // The condition alone, granting only read to everyone, still lets nobody write.
+        let read_only = format!(r#"O:{ti}G:{ti}D:(A;;FA;;;SY)(XA;;FR;;;WD;(@User.x=="y);("))"#);
+        assert!(!others_can_write(&read_only), "{read_only}");
+        // A list is not cut short by an `S:(` inside a condition; the trailing grant is read.
+        let after = format!(r#"O:{ti}G:{ti}D:(XA;;FA;;;WD;(@x=="S:("))"#);
+        assert!(others_can_write(&after), "{after}");
+    }
+
+    /// What the person can change is no matter for what only they start.
+    #[test]
+    fn who_else_can_change_it() {
+        let ann = "S-1-5-21-1-2-3-1001";
+        let hers = format!("O:{ann}G:{ann}D:(A;ID;FA;;;SY)(A;ID;FA;;;BA)(A;ID;FA;;;{ann})");
+        assert!(others_can_write(&hers) && others_can_swap(&hers, false));
+        assert!(!others_can_write_but(&hers, Some(ann)));
+        assert!(!others_can_swap_but(&hers, false, Some(ann)));
+        assert!(others_can_write_but(&hers, Some("S-1-5-21-1-2-3-1002")));
+        assert!(others_can_write_but(
+            &format!("{hers}(A;;FA;;;BU)"),
+            Some(ann)
+        ));
+        let first = "O:LAG:LAD:(A;;FA;;;LA)";
+        assert!(!others_can_write_but(first, Some("S-1-5-21-1-2-3-500")));
+        assert!(others_can_write_but(first, Some(ann)));
     }
 
     #[test]

@@ -5,11 +5,12 @@
 //! may not read anyone's settings either, so the last gaps in its notes are filled here,
 //! where Residue runs as the person.
 
+use std::collections::BTreeMap;
 use std::time::{Duration, UNIX_EPOCH};
 
 use residue_core::app::AppRecord;
 use residue_core::channel::Channel;
-use residue_core::paths::{file_name, is_within, normalize};
+use residue_core::paths::{file_name, is_someone_elses, normalize, parent};
 use residue_core::system::SystemView;
 use residue_core::time::{rfc3339, seconds};
 use residue_core::trace::Key;
@@ -21,11 +22,13 @@ use crate::baseline::{App, Baseline, Thing};
 use crate::recording::{self, Auto, Input, Interruption, Output};
 
 /// Every place where a key with this end is. Programs keep the top of a list of settings
-/// open, so it goes on right below that, or below `Software`.
+/// open, so it goes on right below that, or below `Software`, or below the half of it that
+/// 32-bit programs see.
 fn places(view: &dyn SystemView, end: &str) -> Vec<Key> {
     let below_software = format!(r"Software\{end}");
+    let of_32_bit = format!(r"Software\WOW6432Node\{end}");
     let mut out = Vec::new();
-    for path in [end, &below_software] {
+    for path in [end, &below_software, &of_32_bit] {
         for hive in [Hive::CurrentUser, Hive::LocalMachine] {
             if view.key_exists(hive, path) == Some(true) {
                 out.push(Key {
@@ -52,8 +55,13 @@ struct Look<'a> {
 impl<'a> Look<'a> {
     fn new(view: &'a dyn SystemView, note: &'a Note, after: &'a Baseline) -> Self {
         let mut ledger = note.ledger.clone();
+        // One that nothing was written to since is an old one that has the same end.
+        let is_old = |k: &Key| {
+            let written = view.key_written(k.hive, &k.path);
+            written.is_some_and(|t| t + 1000 < note.started)
+        };
         ledger.place(|end| match places(view, end).as_slice() {
-            [one] => Some(one.clone()),
+            [one] if !is_old(one) => Some(one.clone()),
             _ => None,
         });
         let line = |a: &App| {
@@ -104,6 +112,15 @@ impl<'a> Look<'a> {
     fn add_early_folders(&mut self) {
         let time = self.note.started..=self.note.heard_from;
         let ours = |by: usize| self.crew.ours.contains(&by);
+        // Every folder that something of theirs is in: there can be very many paths.
+        let mut above: BTreeMap<String, usize> = BTreeMap::new();
+        for m in self.ledger.paths().filter(|m| ours(m.by) && !m.moved) {
+            let mut at = normalize(&m.path);
+            while above.insert(at.clone(), m.by).is_none() {
+                let Some(up) = parent(&at) else { break };
+                at = up;
+            }
+        }
         let early: Vec<(String, usize)> = self
             .after
             .things
@@ -114,8 +131,7 @@ impl<'a> Look<'a> {
             })
             .filter(|f| self.ledger.maker_of(f).is_none())
             .filter_map(|f| {
-                let mut inside = self.ledger.paths().filter(|m| is_within(&m.path, f));
-                let by = inside.find(|m| ours(m.by) && !m.moved)?.by;
+                let by = *above.get(&normalize(f))?;
                 let made = self.view.made_at(f)?;
                 time.contains(&made).then(|| (f.clone(), by))
             })
@@ -215,6 +231,8 @@ pub fn build(
     records: &[AppRecord],
     own_dirs: Vec<String>,
 ) -> Output {
+    // Nobody looked before, so an app that can't be read says nothing about the others.
+    let after = &after.as_known();
     let mut look = Look::new(view, note, after);
     let has_recording = |a: &App| {
         let same = |r: &&AppRecord| r.app.id.eq_ignore_ascii_case(&a.identity.id);
@@ -234,7 +252,10 @@ pub fn build(
         return Output::default();
     }
     let before = look.before(&has_recording);
-    let setup = Some(note.setup.clone()).filter(|s| !opening && !s.is_empty());
+    // One that Windows started for nobody in particular can be in someone else's folder.
+    let profile = view.env("USERPROFILE").unwrap_or_default();
+    let is_told = |s: &String| !opening && !s.is_empty() && !is_someone_elses(s, &profile);
+    let setup = Some(note.setup.clone()).filter(is_told);
     recording::build(
         view,
         &Input {

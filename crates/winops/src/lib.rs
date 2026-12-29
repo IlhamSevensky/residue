@@ -8,6 +8,8 @@
 #![cfg(windows)]
 
 pub mod account;
+pub mod asking;
+mod environment;
 pub mod fsops;
 pub mod inuse;
 pub mod launch;
@@ -20,17 +22,18 @@ pub mod recorder;
 pub mod regops;
 pub mod rights;
 pub mod setup;
+mod starts;
 pub mod svcops;
 pub mod taskops;
 
 use std::path::Path;
 
 use residue_core::Target;
-use residue_quarantine::{OpError, Ops, Saved};
+use residue_quarantine::{Home, OpError, Ops, Saved, Starts};
 use windows::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_ALREADY_EXISTS, ERROR_DISK_FULL, ERROR_DISK_QUOTA_EXCEEDED,
-    ERROR_FILE_EXISTS, ERROR_FILE_NOT_FOUND, ERROR_HANDLE_DISK_FULL, ERROR_LOCK_VIOLATION,
-    ERROR_PATH_NOT_FOUND, ERROR_SHARING_VIOLATION, WIN32_ERROR,
+    ERROR_FILE_EXISTS, ERROR_FILE_NOT_FOUND, ERROR_HANDLE_DISK_FULL, ERROR_KEY_DELETED,
+    ERROR_LOCK_VIOLATION, ERROR_PATH_NOT_FOUND, ERROR_SHARING_VIOLATION, WIN32_ERROR,
 };
 
 /// Why Residue would refuse to move this item every time, for a reason that lies in
@@ -69,7 +72,31 @@ impl Ops for WindowsOps {
         }
     }
 
+    fn names(&self, saved: &Saved, file: Option<&Path>, folder: &str) -> Result<bool, OpError> {
+        starts::names(saved, file, folder)
+    }
+
+    fn open_chosen(&self, folder: &Path) -> Result<std::fs::File, OpError> {
+        fsops::open_chosen(folder)
+    }
+
+    fn new_in(
+        &self,
+        folder: &std::fs::File,
+        path: &Path,
+        is_file: bool,
+    ) -> Result<std::fs::File, OpError> {
+        fsops::new_in(folder, path.file_name().ok_or(OpError::Missing)?, is_file)
+    }
+
+    fn drop_new(&self, file: std::fs::File, _path: &Path) {
+        let _ = fsops::delete(&file);
+    }
+
     fn take(&self, target: &Target, saved: &Saved, slot: &Path) -> Result<(), OpError> {
+        if !matches!(target, Target::Folder { .. }) {
+            starts::read_again();
+        }
         match (target, saved) {
             (
                 Target::File { path } | Target::Folder { path } | Target::Shortcut { path },
@@ -103,16 +130,18 @@ impl Ops for WindowsOps {
         saved: &Saved,
         slot: &Path,
         fill: bool,
-    ) -> Result<(), OpError> {
-        match (target, saved) {
+    ) -> Result<Vec<String>, OpError> {
+        let done = match (target, saved) {
             (
                 Target::File { path } | Target::Folder { path } | Target::Shortcut { path },
                 Saved::Path { name },
-            ) => fsops::put_back(
-                &slot.join(name),
-                Path::new(path),
-                matches!(target, Target::Folder { .. }),
-            ),
+            ) => {
+                return fsops::put_back(
+                    &slot.join(name),
+                    Path::new(path),
+                    matches!(target, Target::Folder { .. }),
+                )
+            }
             (Target::RegKey { hive, view, key }, Saved::RegKey { key: k }) => {
                 regops::restore_key(*hive, *view, key, k, fill)
             }
@@ -132,7 +161,8 @@ impl Ops for WindowsOps {
                 taskops::restore(path, xml, sddl.as_deref())
             }
             _ => Err(mismatch()),
-        }
+        };
+        done.map(|()| Vec::new())
     }
 
     fn flush(&self, target: &Target) -> Result<(), OpError> {
@@ -179,6 +209,78 @@ impl Ops for WindowsOps {
         }
     }
 
+    fn starts(&self, saved: &Saved, file: Option<&Path>, own: bool) -> Vec<(String, Starts)> {
+        // When Windows doesn't say who it is, the person counts as one of the others.
+        let person = own.then(account::own_sid).and_then(Result::ok);
+        starts::who_decides(saved, file, person.as_deref())
+    }
+
+    fn links_in(&self, kept: &Path, original: &str) -> Result<Vec<String>, OpError> {
+        fsops::links_in(kept, Path::new(original))
+    }
+
+    fn still_needed(&self, folder: &str) -> Result<(), OpError> {
+        starts::still_needed(folder)
+    }
+
+    fn done(&self) {
+        starts::read_again();
+        // Otherwise what starts at sign-in could be back after a power cut, and its folder not.
+        let _ = regops::flush(
+            residue_core::Hive::CurrentUser,
+            residue_core::RegView::Native64,
+            "Software",
+        );
+        // This one is a file of its own.
+        let _ = regops::flush(
+            residue_core::Hive::CurrentUser,
+            residue_core::RegView::Native64,
+            r"Software\Classes",
+        );
+    }
+
+    fn others_decide(&self, folder: &str) -> Starts {
+        starts::at(folder, None)
+    }
+
+    fn others_take(&self, folder: &str) -> Starts {
+        match own::free_name_on(Path::new(folder), None) {
+            Ok(None) => Starts::Safely,
+            Ok(Some(_)) => Starts::NothingYet,
+            Err(_) => Starts::Unknown,
+        }
+    }
+
+    fn homes(
+        &self,
+        saved: &Saved,
+        file: Option<&Path>,
+        own: bool,
+    ) -> Result<Vec<(String, Home)>, OpError> {
+        let person = match own {
+            true => Some(account::own_sid()?),
+            false => None,
+        };
+        starts::homes(saved, file, person.as_deref())
+    }
+
+    fn home_of(&self, folder: &str) -> Result<Option<Home>, OpError> {
+        starts::home_of(folder, None)
+    }
+
+    fn open_kept(&self, path: &Path, folder: bool) -> Result<std::fs::File, OpError> {
+        fsops::open_kept(path, folder)
+    }
+
+    fn make_private(&self, path: &Path) -> std::io::Result<()> {
+        let shared = account::folder("ProgramData").map(|p| Path::new(&p).to_path_buf());
+        if !shared.is_some_and(|p| path.starts_with(p)) {
+            return std::fs::create_dir(path);
+        }
+        machine::make_private(path, machine::ADMINS)
+            .map_err(|e| std::io::Error::other(e.to_string()))
+    }
+
     fn delete_tree(&self, path: &Path) -> Result<(), OpError> {
         fsops::delete_tree(path)
     }
@@ -211,7 +313,7 @@ pub(crate) fn code(e: &windows::core::Error) -> u32 {
 pub(crate) fn from_code(code: u32) -> OpError {
     match WIN32_ERROR(code) {
         ERROR_ACCESS_DENIED => OpError::AccessDenied,
-        ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND => OpError::Missing,
+        ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND | ERROR_KEY_DELETED => OpError::Missing,
         ERROR_ALREADY_EXISTS | ERROR_FILE_EXISTS => OpError::Exists,
         ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION => OpError::InUse(Vec::new()),
         ERROR_DISK_FULL | ERROR_HANDLE_DISK_FULL | ERROR_DISK_QUOTA_EXCEEDED => OpError::Full,

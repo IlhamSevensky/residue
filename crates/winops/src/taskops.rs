@@ -44,7 +44,8 @@ fn connect() -> Result<ITaskService, OpError> {
     // SAFETY: COM is initialized by the only caller.
     unsafe {
         let svc: ITaskService =
-            CoCreateInstance(&TaskScheduler, None, CLSCTX_INPROC_SERVER).map_err(from_win)?;
+            residue_winsys::own_rights(|| residue_winsys::create_inbox(&TaskScheduler))
+                .map_err(from_win)?;
         svc.Connect(&none, &none, &none, &none).map_err(from_win)?;
         Ok(svc)
     }
@@ -116,6 +117,15 @@ pub fn exists(path: &str) -> Result<bool, OpError> {
 
 pub fn capture(path: &str) -> Result<Saved, OpError> {
     with_service(|svc| read(svc, path))
+}
+
+/// Windows' text of a task, also of one that can't be moved.
+pub(crate) fn xml_of(path: &str) -> Result<String, OpError> {
+    with_service(|svc| {
+        let (_, task) = find(svc, path)?;
+        // SAFETY: a plain COM call.
+        Ok(plain(&unsafe { task.Xml() }.map_err(from_win)?))
+    })
 }
 
 fn read(svc: &ITaskService, path: &str) -> Result<Saved, OpError> {

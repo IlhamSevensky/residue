@@ -14,13 +14,13 @@ pub type Rights = fn(&mut dyn FnMut());
 
 static RIGHTS: OnceLock<Rights> = OnceLock::new();
 
-/// From here on every change in this module is made with `rights`. For a program that
+/// From here on everything in this module is done with `rights`. For a program that
 /// runs as administrator: any program of the person can put a link in these places.
 pub fn change_with(rights: Rights) {
     let _ = RIGHTS.set(rights);
 }
 
-/// Makes a change among those files with the rights that [`change_with`] was given.
+/// Does something with those files with the rights that [`change_with`] was given.
 pub fn changing<T>(mut change: impl FnMut() -> io::Result<T>) -> io::Result<T> {
     let Some(rights) = RIGHTS.get() else {
         return change();
@@ -58,19 +58,32 @@ fn beside(path: &Path, end: &str) -> PathBuf {
     path.with_file_name(name)
 }
 
-/// Reads a file, trying again for a moment while something else has it open.
-fn bytes(path: &Path) -> io::Result<Vec<u8>> {
-    let mut last = fs::read(path);
+/// Reads a file, trying again for a moment while something else has it open. Also with those
+/// rights: a link there can lead to the files of someone else.
+pub fn bytes(path: &Path) -> io::Result<Vec<u8>> {
+    let read = || changing(|| fs::read(path));
+    let mut last = read();
     for _ in 0..10 {
         match &last {
             Err(e) if e.kind() != io::ErrorKind::NotFound => {
                 std::thread::sleep(Duration::from_millis(50));
-                last = fs::read(path);
+                last = read();
             }
             _ => break,
         }
     }
     last
+}
+
+/// The names of the files in a folder with this ending.
+pub fn list(dir: &Path, ending: &str) -> Vec<String> {
+    let all = changing(|| {
+        let names = fs::read_dir(dir)?.flatten().map(|e| e.file_name());
+        Ok(names.map(|n| n.to_string_lossy().into_owned()).collect())
+    });
+    let mut all: Vec<String> = all.unwrap_or_default();
+    all.retain(|n| n.ends_with(ending));
+    all
 }
 
 /// Reads the file, or its last good copy when it is damaged or gone.
@@ -135,7 +148,12 @@ fn complete(path: &Path, new: &[u8]) -> io::Result<PathBuf> {
         fs::create_dir_all(dir)?;
     }
     let temp = beside(path, ".tmp");
-    let mut f = fs::File::create(&temp)?;
+    // Not into what is there by then: it can be a link to another file.
+    let _ = fs::remove_file(&temp);
+    let mut f = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temp)?;
     f.write_all(new)?;
     f.sync_all()?;
     Ok(temp)

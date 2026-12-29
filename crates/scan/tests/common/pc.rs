@@ -175,6 +175,7 @@ pub fn after(pc: &mut Pc, app: &str, exe: &str) -> [Offered; 2] {
     for target in &pc.made {
         let why = "Created by the installer on 2026-12-20";
         let item = RecordItem {
+            doubted: false,
             target: target.clone(),
             evidence: vec![Evidence::new(EvidenceKind::CreatedDuringInstall, why)],
             used_by: vec![],
@@ -193,6 +194,8 @@ pub fn after(pc: &mut Pc, app: &str, exe: &str) -> [Offered; 2] {
     let review = review::leftovers(&pc.f, &config, &record);
     config.history = OwnerHistory {
         owners: history.owners,
+        // Residue built this history itself, so it counts as sealed.
+        trusted: true,
         ..Default::default()
     };
     // The uninstall notes whose folders these were.
