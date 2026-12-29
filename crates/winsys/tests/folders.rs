@@ -73,3 +73,87 @@ fn a_program_with_a_file_open_is_named() {
     assert!(empty.written_at.is_none() && empty.changed_at.is_some());
     fs::remove_dir_all(dir).unwrap();
 }
+
+/// What is on a drive that isn't there now is not gone, also when a folder leads to it.
+#[test]
+fn behind_a_link_to_a_place_that_is_not_there() {
+    use residue_core::system::{PathState, SystemView};
+
+    let dir = std::env::temp_dir().join(format!("residue-link-{}", std::process::id()));
+    fs::create_dir_all(dir.join("There")).unwrap();
+    let link = |name: &str, to: &str| {
+        let made = std::process::Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .args([dir.join(name).as_os_str(), to.as_ref()])
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "{made:?}");
+    };
+    // As with a drive that is taken out: the place that it leads to is gone.
+    let drive = dir.join("Drive");
+    fs::create_dir(&drive).unwrap();
+    link("Unplugged", drive.to_str().unwrap());
+    fs::remove_dir(&drive).unwrap();
+    link("Plugged", dir.join("There").to_str().unwrap());
+    let view = residue_winsys::WindowsView::new();
+    let state = |path: &str| view.path_state(dir.join(path).to_str().unwrap());
+    assert_eq!(state(r"Unplugged\orbit.exe"), PathState::Unreadable);
+    assert_eq!(state(r"Unplugged\bin\orbit.exe"), PathState::Unreadable);
+    assert_eq!(state(r"Plugged\orbit.exe"), PathState::Missing);
+    assert_eq!(state(r"There\bin\orbit.exe"), PathState::Missing);
+    assert_eq!(state("Unplugged"), PathState::Exists);
+    for name in ["Unplugged", "Plugged"] {
+        fs::remove_dir(dir.join(name)).unwrap();
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// It can lead to what another person has.
+#[test]
+fn nothing_is_said_of_what_a_link_leads_to() {
+    let base = std::env::temp_dir().join(format!("residue-behind-{}", std::process::id()));
+    let (real, link) = (base.join("real"), base.join("link"));
+    fs::create_dir_all(&real).unwrap();
+    fs::write(real.join("a.txt"), b"a").unwrap();
+    let done = std::process::Command::new("cmd")
+        .args(["/d", "/c", "mklink", "/J"])
+        .args([&link, &real])
+        .output()
+        .unwrap();
+    assert!(done.status.success());
+    assert!(residue_winsys::folder_facts(real.to_str().unwrap()).is_some());
+    assert!(residue_winsys::folder_facts(link.to_str().unwrap()).is_none());
+    fs::remove_dir(&link).unwrap();
+    fs::remove_dir_all(&base).unwrap();
+}
+
+/// Any program of the person can lead Residue to a folder that only administrators may see.
+#[test]
+fn files_are_looked_at_with_the_persons_rights() {
+    use residue_core::system::{PathState, SystemView};
+    if !residue_winsys::rights::is_elevated().unwrap() {
+        return;
+    }
+    let all = residue_winsys::places::folder("ProgramData").unwrap();
+    let dir = format!(r"{all}\ResidueTest-closed-{}", std::process::id());
+    let inner = format!(r"{dir}\Merger");
+    fs::create_dir_all(&inner).unwrap();
+    fs::write(format!(r"{inner}\plan.txt"), b"secret").unwrap();
+    let icacls = |given: &[&str]| {
+        let done = std::process::Command::new("icacls")
+            .arg(&dir)
+            .args(given)
+            .output();
+        assert!(done.unwrap().status.success());
+    };
+    let view = residue_winsys::WindowsView::new();
+    assert_eq!(view.list_files(&inner).len(), 1);
+    icacls(&["/inheritance:r", "/grant", "*S-1-5-32-544:(OI)(CI)F"]);
+    icacls(&["/setowner", "*S-1-5-32-544", "/T"]);
+    assert!(fs::read_dir(&inner).is_ok());
+    assert!(view.list_dirs(&dir).is_err() && view.list_files(&inner).is_empty());
+    assert!(view.folder_facts(&dir).is_none() && view.idle_days(&inner).is_none());
+    assert_eq!(view.read_text(&format!(r"{inner}\plan.txt")), None);
+    assert_ne!(view.path_state(&inner), PathState::Missing);
+    fs::remove_dir_all(&dir).unwrap();
+}

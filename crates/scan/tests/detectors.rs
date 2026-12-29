@@ -150,6 +150,12 @@ fn services() {
             image_path: r"%SystemRoot%\System32\gone.exe".into(),
             ..Default::default()
         },
+        // Windows keeps this one there, and takes it away for a while.
+        ServiceEntry {
+            name: "WinGuard".into(),
+            image_path: r#""C:\Program Files\Windows Defender\gone.exe""#.into(),
+            ..Default::default()
+        },
     ];
     let r = scan(&fake, &config());
     let by = |n: &str| {
@@ -162,6 +168,7 @@ fn services() {
     assert!(by("HostedGone").is_some());
     assert!(by("OldDriver").is_none());
     assert!(by("WinFeature").unwrap().protected.is_some());
+    assert!(by("WinGuard").unwrap().protected.is_some());
 }
 
 #[test]
@@ -181,6 +188,8 @@ fn lnk(path: &str, place: ShortcutPlace, target: &str, msi: Option<&str>) -> Sho
         place,
         target: target.into(),
         msi_product: msi.map(Into::into),
+        given: Vec::new(),
+        folder: String::new(),
     }
 }
 
@@ -281,9 +290,11 @@ fn shortcuts() {
 
 fn task(path: &str, programs: &[&str], other: usize) -> TaskEntry {
     TaskEntry {
+        mine: true,
         path: path.into(),
         programs: programs.iter().map(|p| p.to_string()).collect(),
         other_actions: other,
+        theirs: false,
     }
 }
 
@@ -539,6 +550,46 @@ fn owner_history_turns_a_folder_of_an_uninstalled_app_into_check_first() {
     assert!(h2.owner_of(&folder).is_some());
 }
 
+#[test]
+fn a_forged_owner_history_cannot_raise_a_folders_verdict() {
+    // A program of the person's can write the history file. If an unsealed (untrusted) history
+    // could raise a folder to "Likely leftover" under a made-up gone app, it could lure the
+    // person into removing a folder they wanted to keep. An untrusted history is only a hint.
+    let roaming = r"C:\Users\Ann\AppData\Roaming";
+    let folder = format!(r"{roaming}\SharedData");
+    let mut f = Fake::new().exists(&folder);
+    f.dirs.insert(
+        roaming.to_lowercase(),
+        vec![dir(roaming, "SharedData", false)],
+    );
+    f.uninstall.clear();
+
+    // A forged history, as a program could write it: it was never sealed, so `trusted` is off.
+    let mut forged = residue_core::history::OwnerHistory::new();
+    forged.record(&folder, "Phantom Suite", "2026-12-01", false);
+    assert!(!forged.trusted);
+    let cfg = ScanConfig {
+        history: forged,
+        ..config()
+    };
+    let r = scan(&f, &cfg);
+    if let Some(x) = r.findings.iter().find(|x| x.target.display() == folder) {
+        assert_ne!(
+            x.class,
+            EvidenceClass::Strong,
+            "forged history raised the class"
+        );
+        assert_ne!(x.app_guess, "Phantom Suite", "forged app name was shown");
+        assert!(
+            !x.evidence
+                .iter()
+                .any(|e| e.kind == EvidenceKind::OwnerUninstalled),
+            "forged history was treated as a real owner"
+        );
+        assert!(!x.would_preselect);
+    }
+}
+
 fn open_with(exe: &str, commands: &[&str]) -> OpenWithEntry {
     OpenWithEntry {
         hive: Hive::CurrentUser,
@@ -773,6 +824,7 @@ fn a_folder_written_to_after_its_app_was_seen_is_in_doubt() {
         f.facts.insert(path.to_lowercase(), facts);
         let mut c = config();
         c.history.record(&path, "Harbor Mail", seen, false);
+        c.history.trusted = true;
         let r = scan(&f, &c);
         assert_eq!(r.findings.len(), 1);
         let after = |e: &Evidence| e.detail.contains("Something wrote to it on");
@@ -985,4 +1037,160 @@ fn runtimes_and_owned_data_folders_and_progress() {
         steps.iter().filter(|p| **p > 0.62 && **p < 0.92).count() >= 3,
         "{steps:?}"
     );
+}
+
+/// `%LocalAppData%` is another folder for everyone, so an entry for all of them can still
+/// work for someone else.
+#[test]
+fn entries_for_everyone_that_name_a_place_of_each_person() {
+    const PLACE: &str = r"%LocalAppData%\Orbit\orbit.exe";
+    const ONE: &str = r"C:\Users\Ann\AppData\Local\Orbit\orbit.exe";
+    let pc = |place: &str, mine: bool| {
+        let mut f = Fake::new();
+        let hive = if mine {
+            Hive::CurrentUser
+        } else {
+            Hive::LocalMachine
+        };
+        f.run.push(RunValue {
+            hive,
+            view: RegView::Native64,
+            key: r"Software\Microsoft\Windows\CurrentVersion\Run".into(),
+            name: "Orbit".into(),
+            command: place.into(),
+        });
+        f.app_paths.push(AppPathEntry {
+            hive,
+            view: RegView::Native64,
+            key: r"Software\Microsoft\Windows\CurrentVersion\App Paths\orbit.exe".into(),
+            exe_name: "orbit.exe".into(),
+            path: place.into(),
+        });
+        let mut line = entry("Orbit", place, "");
+        line.hive = Some(hive);
+        f.uninstall.push(line);
+        let menu = match mine {
+            true => r"C:\Users\Ann\AppData\Roaming\Microsoft\Windows\Start Menu\Programs",
+            false => r"C:\ProgramData\Microsoft\Windows\Start Menu\Programs",
+        };
+        let shortcut = format!(r"{menu}\Orbit.lnk");
+        f.shortcuts
+            .push(lnk(&shortcut, ShortcutPlace::StartMenu, place, None));
+        f.tasks.push(TaskEntry {
+            mine,
+            ..task(r"\Orbit", &[place], 0)
+        });
+        scan(&f, &config()).findings.len()
+    };
+    assert_eq!(pc(PLACE, true), 5);
+    assert_eq!(pc(ONE, false), 5);
+    assert_eq!(pc(PLACE, false), 0);
+}
+
+/// Most setups that don't say where the app is only leave the uninstaller as a sign, and
+/// that can be deleted while the app still works.
+#[test]
+fn an_uninstaller_that_is_gone_is_not_an_app_that_is_gone() {
+    const DIR: &str = r"D:\Apps\Orbit";
+    let found = |f: &mut Fake, more: fn(&mut UninstallEntry)| {
+        let mut e = entry("Orbit", &format!(r"{DIR}\unins000.exe"), "");
+        more(&mut e);
+        f.uninstall = vec![e];
+        let r = scan(f, &config());
+        r.findings.first().map(|f| f.would_preselect)
+    };
+    let new = || Fake::new();
+    assert_eq!(found(&mut new(), |_| {}), Some(true));
+
+    let at = || new().exists(DIR);
+    let with = |dir: &str, file: &str| {
+        let mut f = at().exists(&format!(r"{dir}\{file}"));
+        let files = vec![file.to_string()];
+        f.file_names.insert(dir.to_lowercase(), files);
+        f
+    };
+    // The app is there, and an old log is not an app.
+    assert_eq!(found(&mut with(DIR, "Orbit.exe"), |_| {}), None);
+    assert_eq!(found(&mut with(DIR, "setup.log"), |_| {}), Some(false));
+    // It says elsewhere that it is there.
+    let elsewhere = || new().exists(r"D:\Orbit\app.exe");
+    let icon: fn(&mut UninstallEntry) = |e| e.display_icon = r"D:\Orbit\app.exe,0".into();
+    assert_eq!(found(&mut elsewhere(), icon), None);
+    assert_eq!(found(&mut new(), icon), Some(true));
+    let quiet: fn(&mut UninstallEntry) =
+        |e| e.quiet_uninstall_string = r#""D:\Orbit\app.exe" /remove"#.into();
+    assert_eq!(found(&mut elsewhere(), quiet), None);
+    // Setups are kept there, and people empty it.
+    let cache: fn(&mut UninstallEntry) = |e| {
+        e.uninstall_string = r#""C:\ProgramData\Package Cache\{1}\setup.exe" /uninstall"#.into();
+    };
+    assert_eq!(found(&mut new(), cache), None);
+}
+
+/// A line in Installed apps that is out of date in one point, of an app that works.
+#[test]
+fn an_entry_that_names_a_program_that_is_there_is_not_dead() {
+    const GONE: &str = "{99999999-1111-1111-1111-111111111111}";
+    let dir = r"C:\Program Files\Orbit";
+    let unpacked = format!(r#"MsiExec.exe /X "C:\Unpacked\{GONE}\Orbit.msi""#);
+    let removed = format!("MsiExec.exe /X{GONE}");
+    let of = |uninstall: &str, location: &str, icon: &str| {
+        let mut e = entry("Orbit", uninstall, location);
+        e.display_icon = icon.into();
+        let mut f = Fake::new().exists(dir).exists(&format!(r"{dir}\orbit.exe"));
+        f.uninstall.push(e);
+        scan(&f, &config()).findings.len()
+    };
+    let icon = format!(r"{dir}\orbit.exe,0");
+    assert_eq!(of(&unpacked, "", ""), 0);
+    assert_eq!(of(&removed, "", &icon), 0);
+    let before = format!(r"{dir}\1.0");
+    let uninstall = format!(r"{before}\uninst.exe");
+    assert_eq!(of(&uninstall, &before, &icon), 0);
+    assert_eq!(of(&removed, "", ""), 1);
+    assert_eq!(of(&uninstall, &before, ""), 1);
+}
+
+/// Some setups keep the uninstaller away from the app, in a folder that people empty to save
+/// space. The app works on.
+#[test]
+fn an_app_whose_setup_folder_was_emptied_is_not_surely_gone() {
+    let maker = r"C:\Program Files\Quill Works";
+    let kept = format!(r"{maker}\Installer2");
+    let of = |uninstaller: &str, location: &str, there: &[&str]| {
+        let mut f = Fake::new();
+        for p in there {
+            f = f.exists(p);
+        }
+        f.uninstall
+            .push(entry("Quillmark Driver", uninstaller, location));
+        if there.iter().any(|p| p.ends_with("quillmark.exe")) {
+            f = f.run("Quill", &format!("\"{}\" -tray", there[0]));
+        }
+        let found = scan(&f, &config()).findings;
+        found.iter().any(|f| f.would_preselect)
+    };
+    let command = format!(r#"C:\Windows\System32\rundll32.exe "{kept}\Core\setup2.dll",Remove"#);
+    assert!(!of(&command, "", &[maker]));
+    assert!(!of(&command, &format!(r"{kept}\Driver.1"), &[maker]));
+    // An app that starts with the PC, in a folder with its name.
+    let app = r"D:\Quillmark Driver\quillmark.exe";
+    let gone = r"C:\Program Files\Gone\unins000.exe";
+    assert!(!of(gone, "", &[app]));
+    assert!(of(gone, "", &[]));
+}
+
+/// The short names of a drive can be lost while everything on it stays.
+#[test]
+fn a_short_name_that_leads_nowhere_says_nothing() {
+    let f = Fake::new().run("Orbit", r"C:\PROGRA~1\ORBITT~1\orbit.exe -tray");
+    assert!(scan(&f, &config()).findings.is_empty());
+}
+
+/// What starts such a task says what `$(Arg0)` is.
+#[test]
+fn a_task_with_a_part_that_is_filled_in_later() {
+    let mut f = Fake::new();
+    f.tasks.push(task(r"\Orbit", &[r"C:\Tools\$(Arg0).exe"], 0));
+    assert!(scan(&f, &config()).findings.is_empty());
 }

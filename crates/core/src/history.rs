@@ -2,17 +2,31 @@
 //! scans on this PC only. When the app is later uninstalled and the folder stays,
 //! the folder is no longer a mere hint: Residue knows whose it was.
 //!
-//! Stored as JSON in Residue's own data folder. Nothing leaves the PC.
+//! Stored as JSON in Residue's own data folder. Nothing leaves the PC. A program of the
+//! person's can write that file too, so each saved history is sealed as Residue's own (a
+//! fingerprint kept where only administrators can write). A history that isn't sealed, or was
+//! changed, is only a hint: it never raises a folder's verdict. See [`crate::app::Seals`].
 
 use serde::{Deserialize, Serialize};
 
 /// Bump when the meaning of a field changes (see CONTRIBUTING.md, Format versions).
 pub const HISTORY_VERSION: u32 = 1;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Eq, Serialize, Deserialize)]
 pub struct OwnerHistory {
     pub version: u32,
     pub owners: Vec<Owned>,
+    /// Whether the file was sealed as Residue's own (see [`crate::app::blob_is_ours`]). A
+    /// program of the person's can write this file, so an unsealed history is only a hint and
+    /// never raises a folder's verdict. Runtime only: not stored and not part of the data.
+    #[serde(skip)]
+    pub trusted: bool,
+}
+
+impl PartialEq for OwnerHistory {
+    fn eq(&self, other: &Self) -> bool {
+        self.version == other.version && self.owners == other.owners
+    }
 }
 
 /// One folder and the installed app that used it.
@@ -51,6 +65,7 @@ impl OwnerHistory {
         OwnerHistory {
             version: HISTORY_VERSION,
             owners: Vec::new(),
+            trusted: false,
         }
     }
 

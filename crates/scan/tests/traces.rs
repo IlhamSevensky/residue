@@ -296,6 +296,7 @@ fn a_changed_record_leads_to_nothing_of_others() {
         };
         let mut say = |target: Target, kind| {
             rec.add(RecordItem {
+                doubted: false,
                 target,
                 evidence: vec![Evidence::new(kind, "")],
                 used_by: vec![],

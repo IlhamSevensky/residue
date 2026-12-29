@@ -11,12 +11,13 @@ use residue_core::channel::Channel;
 use residue_core::cmdline::CmdTarget;
 use residue_core::names::clean_app_name;
 use residue_core::paths::{is_judgeable, is_within, normalize, parent};
+use residue_core::shown::shown;
 use residue_core::system::*;
 use residue_core::*;
 
 use crate::launchers::{games, still_has, Game, Launcher};
 use crate::unclaimed::key;
-use crate::{surely_missing, Inventory, Scan, ScanConfig};
+use crate::{gone, Inventory, Scan, ScanConfig, Whose};
 
 mod empty;
 mod programs;
@@ -24,9 +25,9 @@ mod record;
 mod sharing;
 mod traces;
 
-pub(crate) use empty::{empty_menu_folders, empty_parents};
-pub(crate) use programs::programs_of;
-pub(crate) use record::is_settings;
+pub(crate) use empty::{empty_menu_folders, empty_parents, Empty};
+pub(crate) use programs::{programs_of, Started};
+pub(crate) use record::{is_foreign, is_settings, Called};
 pub use record::{is_named_after, look_again, record_app};
 pub use sharing::only_begins_like;
 pub(crate) use sharing::{
@@ -95,7 +96,7 @@ fn local_dir(raw: &str) -> Option<String> {
     (is_judgeable(d) && d.len() > 3).then(|| d.to_string())
 }
 
-fn way_of(s: &Scan, e: &UninstallEntry, msi: Option<&HashSet<String>>) -> UninstallWay {
+pub(crate) fn way_of(s: &Scan, e: &UninstallEntry, msi: Option<&HashSet<String>>) -> UninstallWay {
     let is_code = |c: &str| c.len() == 38 && c.starts_with('{');
     let by_product = |code: String| match msi {
         Some(known) if !known.contains(&code) => UninstallWay::Missing,
@@ -110,7 +111,7 @@ fn way_of(s: &Scan, e: &UninstallEntry, msi: Option<&HashSet<String>>) -> Uninst
     }
     match s.resolve(command) {
         CmdTarget::MsiProduct(code) => by_product(code),
-        CmdTarget::Path(p) if surely_missing(s.view, &p) => UninstallWay::Missing,
+        CmdTarget::Path(p) if gone(s.view, Whose::of(e.hive), command, &p) => UninstallWay::Missing,
         _ => UninstallWay::Command(command.to_string()),
     }
 }
@@ -187,9 +188,9 @@ pub(crate) fn list(s: &Scan) -> AppList {
                             Some(id) => format!("STEAM:{id}"),
                             None => entry_id(e),
                         },
-                        name: name.to_string(),
-                        publisher: e.publisher.trim().to_string(),
-                        version: e.version.trim().to_string(),
+                        name: shown(name),
+                        publisher: shown(e.publisher.trim()),
+                        version: shown(e.version.trim()),
                         source,
                         all_users: e.hive != Some(Hive::CurrentUser),
                     },
@@ -214,8 +215,8 @@ pub(crate) fn list(s: &Scan) -> AppList {
                 out.apps.push(InstalledApp {
                     identity: AppIdentity {
                         id: format!("STORE:{}", p.family),
-                        name: p.name,
-                        publisher: p.publisher,
+                        name: shown(&p.name),
+                        publisher: shown(&p.publisher),
                         version: p.version,
                         source: AppSource::Store,
                         all_users: false,
@@ -260,6 +261,12 @@ fn is_part(s: &Scan, apps: &[InstalledApp], p: &StorePackage) -> bool {
         })
 }
 
+/// The products that Windows Installer knows, or `None` when it doesn't say.
+pub(crate) fn msi_codes(s: &Scan) -> Option<HashSet<String>> {
+    let codes = s.view.msi_product_codes().ok()?;
+    Some(codes.iter().map(|c| c.to_uppercase()).collect())
+}
+
 /// Other lines in the list that are the same app as the one on a record.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Others {
@@ -287,6 +294,7 @@ pub(crate) fn others_in(s: &Scan, list: &AppList, rec: &AppRecord) -> Others {
     let name = key(&clean_app_name(&me.name));
     let folders = crate::review::folders(rec);
     let packages = s.view.store_packages().unwrap_or_default();
+    let msi = msi_codes(s);
     let mut out = Others::default();
     for a in &list.apps {
         let it = &a.identity;
@@ -295,7 +303,9 @@ pub(crate) fn others_in(s: &Scan, list: &AppList, rec: &AppRecord) -> Others {
         }
         // A line that outlived its app is not an installed app.
         let dir = a.install_dir.as_deref();
-        if a.way == UninstallWay::Missing && dir.is_none_or(|d| surely_missing(s.view, d)) {
+        let line = s.inv.uninstall.iter().flat_map(|r| &r.items);
+        let mut line = line.filter(|e| entry_id(e) == it.id);
+        if a.way == UninstallWay::Missing && line.any(|e| crate::proofs::is_dead(s, e, &msi)) {
             continue;
         }
         let part = packages.iter().any(|p| {
@@ -306,7 +316,15 @@ pub(crate) fn others_in(s: &Scan, list: &AppList, rec: &AppRecord) -> Others {
         });
         let shown = format!("{} ({})", it.name, it.source.label());
         let named = !name.is_empty() && key(&clean_app_name(&it.name)) == name;
-        let same_place = dir.is_some_and(|d| folders.iter().any(|f| normalize(f) == normalize(d)));
+        // A recording has only the outermost folder that a setup made. When the other one doesn't
+        // say where it is, nobody can tell that it is another app and not the next version.
+        let recorded = is_recorded(rec);
+        let same_place = dir.map_or(recorded, |d| {
+            folders.iter().any(|f| match recorded {
+                true => is_within(f, d) || is_within(d, f),
+                false => normalize(f) == normalize(d),
+            })
+        });
         if part
             || (named
                 && (family(it.source) != family(me.source)
@@ -319,6 +337,10 @@ pub(crate) fn others_in(s: &Scan, list: &AppList, rec: &AppRecord) -> Others {
         }
     }
     out
+}
+
+fn is_recorded(rec: &AppRecord) -> bool {
+    rec.origin == RecordOrigin::InstallRecording
 }
 
 /// Whether anything of the app on a record is still installed. `None` when that
@@ -345,9 +367,9 @@ fn game_app(s: &Scan, g: &Game) -> InstalledApp {
     InstalledApp {
         identity: AppIdentity {
             id: g.id(),
-            name: g.name.clone(),
-            publisher: entry.map(|e| e.publisher.clone()).unwrap_or_default(),
-            version: g.version.clone(),
+            name: shown(&g.name),
+            publisher: shown(entry.map(|e| e.publisher.trim()).unwrap_or_default()),
+            version: shown(&g.version),
             source: match g.launcher {
                 Launcher::Steam => AppSource::Steam,
                 Launcher::Epic => AppSource::Epic,

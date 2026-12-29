@@ -218,6 +218,7 @@ fn store<'a>(root: PathBuf, seal: &'a dyn Seal) -> Store<'a> {
 
 fn records(s: &Store) -> Vec<Manifest> {
     s.list()
+        .unwrap()
         .into_iter()
         .map(|l| match l {
             Listed::Batch(m) => m,
@@ -531,6 +532,41 @@ fn another_program_may_hold_the_record() {
 }
 
 /// Getting settings to disk costs time, once for each item.
+/// A folder can be a link to a drive that comes and goes. Another drive with the same letter
+/// says nothing about what is on the first one.
+#[test]
+fn what_is_behind_a_link_to_such_a_drive_is_not_gone() {
+    use residue_core::system::{PathState, SystemView};
+    if !allowed() {
+        return;
+    }
+    let disk = Disk::new("link", 'Y', 16);
+    fs::create_dir_all(disk.at(r"Games\Orbit")).unwrap();
+    let base = local().join(format!("residue-link-{}", std::process::id()));
+    fs::create_dir_all(&base).unwrap();
+    let link = base.join("Games");
+    let to = disk.at("Games");
+    run(
+        "cmd",
+        &[
+            "/c",
+            "mklink",
+            "/J",
+            link.to_str().unwrap(),
+            to.to_str().unwrap(),
+        ],
+    );
+    let view = residue_winsys::WindowsView::new();
+    for gone in [r"Tide\tide.exe", r"Orbit\orbit.exe"] {
+        let state = view.path_state(link.join(gone).to_str().unwrap());
+        assert_eq!(state, PathState::Unreadable, "{gone}");
+    }
+    let here = view.path_state(base.join("tide.exe").to_str().unwrap());
+    assert_eq!(here, PathState::Missing);
+    fs::remove_dir(&link).unwrap();
+    fs::remove_dir_all(&base).unwrap();
+}
+
 #[test]
 fn settings_go_to_disk_quickly() {
     if !allowed() {

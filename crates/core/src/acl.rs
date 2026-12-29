@@ -15,12 +15,48 @@ const DELETE_CHILD: u32 = 0x40;
 const WRITE_DAC: u32 = 0x4_0000;
 const WRITE_OWNER: u32 = 0x8_0000;
 const GENERIC_ALL: u32 = 0x1000_0000;
+const GENERIC_WRITE: u32 = 0x4000_0000;
+/// Writing in a file, or making one in a folder.
+const WRITE_DATA: u32 = 0x2;
+/// Adding to a file, or making a folder in a folder.
+const APPEND_DATA: u32 = 0x4;
 
 /// Whether someone other than an administrator could rename or replace a folder
 /// directly inside the folder with these permissions, or that folder itself.
 /// `is_drive` for the top folder of a drive, which can't be renamed. Anything that
 /// can't be read counts as yes.
 pub fn others_can_swap(sddl: &str, is_drive: bool) -> bool {
+    others_can_swap_but(sddl, is_drive, None)
+}
+
+/// The same, where one account (`own`, its identifier) counts as little as an administrator.
+pub fn others_can_swap_but(sddl: &str, is_drive: bool, own: Option<&str>) -> bool {
+    let mut bad = WRITE_DAC | WRITE_OWNER | DELETE_CHILD | GENERIC_ALL;
+    if !is_drive {
+        bad |= DELETE;
+    }
+    others_may(sddl, bad, own)
+}
+
+/// Whether someone other than an administrator could change the file with these
+/// permissions, or put something in the folder. Anything that can't be read counts as yes.
+pub fn others_can_write(sddl: &str) -> bool {
+    others_can_write_but(sddl, None)
+}
+
+/// The same, where one account (`own`, its identifier) counts as little as an administrator.
+pub fn others_can_write_but(sddl: &str, own: Option<&str>) -> bool {
+    let write = WRITE_DATA | APPEND_DATA | GENERIC_WRITE | GENERIC_ALL;
+    others_may(
+        sddl,
+        write | WRITE_DAC | WRITE_OWNER | DELETE_CHILD | DELETE,
+        own,
+    )
+}
+
+/// Whether someone other than an administrator owns it or has one of these rights.
+fn others_may(sddl: &str, bad: u32, own: Option<&str>) -> bool {
+    let is_trusted = |who: &str| is_trusted(who) || own.is_some_and(|own| is_account(who, own));
     let Some((head, dacl)) = sddl.split_once("D:") else {
         return true;
     };
@@ -30,10 +66,6 @@ pub fn others_can_swap(sddl: &str, is_drive: bool) -> bool {
     // An owner may always change the permissions.
     if !owner.is_some_and(is_trusted) || dacl.contains("NO_ACCESS_CONTROL") {
         return true;
-    }
-    let mut bad = WRITE_DAC | WRITE_OWNER | DELETE_CHILD | GENERIC_ALL;
-    if !is_drive {
-        bad |= DELETE;
     }
     // What follows the entries, if anything, is another list ("S:").
     let entries = dacl.split("S:(").next().unwrap_or(dacl);
@@ -56,6 +88,12 @@ pub fn others_can_swap(sddl: &str, is_drive: bool) -> bool {
             }
             mask(rights).is_none_or(|m| m & bad != 0)
         })
+}
+
+/// Windows writes its first administrator, whose identifier ends with 500, as `LA`.
+fn is_account(who: &str, own: &str) -> bool {
+    who.eq_ignore_ascii_case(own)
+        || who == "LA" && own.starts_with("S-1-5-21-") && own.ends_with("-500")
 }
 
 fn is_trusted(who: &str) -> bool {
@@ -104,6 +142,9 @@ fn mask(rights: &str) -> Option<u32> {
             "FR" => 0x12_0089,
             "FW" => 0x12_0116,
             "FX" => 0x12_00A0,
+            "KA" => 0xF_003F,
+            "KR" | "KX" => 0x2_0019,
+            "KW" => 0x2_0006,
             "SD" => DELETE,
             "RC" => 0x2_0000,
             "WD" => WRITE_DAC,
@@ -146,6 +187,49 @@ mod tests {
         ] {
             assert_eq!(list(odd), None, "{odd}");
         }
+    }
+
+    #[test]
+    fn who_can_change_a_file() {
+        // A registry key.
+        let key = "O:BAG:SYD:AI(A;CIID;KA;;;BA)(A;CIID;KR;;;BU)";
+        assert!(!others_can_write(key));
+        assert!(others_can_write(&key.replace("KR", "KW")));
+        let ti = TRUSTED[4];
+        let locked = format!("O:{ti}G:{ti}D:AI(A;ID;FA;;;SY)(A;ID;FA;;;BA)(A;ID;0x1200a9;;;BU)");
+        assert!(!others_can_write(&locked));
+        for more in [
+            "(A;;FA;;;AU)",
+            "(A;;0x1301bf;;;BU)",
+            "(A;;DC;;;BU)",
+            "(A;;LC;;;BU)",
+        ] {
+            assert!(others_can_write(&format!("{locked}{more}")), "{more}");
+        }
+        // What applies only to things inside says nothing about this one.
+        assert!(!others_can_write(&format!("{locked}(A;OICIIO;GA;;;CO)")));
+        assert!(others_can_write(
+            &locked.replace(&format!("O:{ti}"), "O:S-1-5-21-1-2-3-1001")
+        ));
+        assert!(others_can_write(""));
+    }
+
+    /// What the person can change is no matter for what only they start.
+    #[test]
+    fn who_else_can_change_it() {
+        let ann = "S-1-5-21-1-2-3-1001";
+        let hers = format!("O:{ann}G:{ann}D:(A;ID;FA;;;SY)(A;ID;FA;;;BA)(A;ID;FA;;;{ann})");
+        assert!(others_can_write(&hers) && others_can_swap(&hers, false));
+        assert!(!others_can_write_but(&hers, Some(ann)));
+        assert!(!others_can_swap_but(&hers, false, Some(ann)));
+        assert!(others_can_write_but(&hers, Some("S-1-5-21-1-2-3-1002")));
+        assert!(others_can_write_but(
+            &format!("{hers}(A;;FA;;;BU)"),
+            Some(ann)
+        ));
+        let first = "O:LAG:LAD:(A;;FA;;;LA)";
+        assert!(!others_can_write_but(first, Some("S-1-5-21-1-2-3-500")));
+        assert!(others_can_write_but(first, Some(ann)));
     }
 
     #[test]

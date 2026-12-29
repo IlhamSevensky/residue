@@ -5,7 +5,7 @@
 use residue_core::app::{same_target, AppIdentity, AppSource};
 use residue_core::cmdline::{resolve, CmdTarget};
 use residue_core::paths::{expand_env, normalize};
-use residue_core::system::{PathState, Read, SourceError, SystemView, UninstallEntry};
+use residue_core::system::*;
 use residue_core::trace::Key;
 use residue_core::{Hive, RegView, Target};
 use residue_scan::{apps, ScanConfig};
@@ -44,6 +44,37 @@ pub struct App {
     /// A part that many apps share, such as Visual C++ files: it stays when the
     /// app goes, and says nothing about whether the app is there.
     pub shared_part: bool,
+}
+
+/// The list that tells which apps there are.
+const APPS: &str = "installed apps";
+const KEYS: &str = "settings keys";
+const LISTS: [&str; 11] = [
+    APPS,
+    "startup apps",
+    "services",
+    "shortcuts",
+    "scheduled tasks",
+    "app paths",
+    "open with",
+    "file types",
+    "fonts",
+    "shared files",
+    KEYS,
+];
+
+impl Baseline {
+    /// Whether an app may be there that isn't in it, because its line couldn't be read.
+    pub fn misses_apps(&self) -> bool {
+        self.gaps.iter().any(|g| g == APPS)
+    }
+
+    /// The same without that doubt, for looking at the apps that are in it.
+    pub(crate) fn as_known(&self) -> Self {
+        let mut out = self.clone();
+        out.gaps.retain(|g| g != APPS);
+        out
+    }
 }
 
 /// The apps that a recording can be about. Store apps are not: Windows installs
@@ -146,6 +177,107 @@ impl Taker<'_> {
         }
     }
 
+    fn folders(&mut self) {
+        for root in roots(self.view) {
+            match self.view.list_dirs(&root) {
+                Ok(dirs) => self
+                    .out
+                    .things
+                    .extend(dirs.into_iter().filter(|d| !d.is_link).map(|d| Thing {
+                        source: root.clone(),
+                        target: Target::Folder { path: d.path },
+                        points_to: Vec::new(),
+                    })),
+                // Not there yet, so everything in it later is new.
+                Err(_) if self.view.path_state(&root) == PathState::Missing => {}
+                Err(_) => self.out.gaps.push(root),
+            }
+        }
+    }
+
+    fn all(&mut self, lists: Lists) {
+        match lists.apps {
+            Ok(r) => {
+                // Those that can be read are known, also when one can't.
+                self.out.apps = installed_apps(self.view, &r.items);
+                self.list(APPS, Ok(r), |_, e| {
+                    let key = Target::RegKey {
+                        hive: e.hive?,
+                        view: e.view?,
+                        key: e.key,
+                    };
+                    Some((key, Vec::new()))
+                });
+            }
+            Err(_) => self.out.gaps.push(APPS.into()),
+        }
+        self.list("startup apps", lists.run, |t, v| {
+            let p = t.program(&v.command);
+            let target = Target::RegValue {
+                hive: v.hive,
+                view: v.view,
+                key: v.key,
+                name: v.name,
+            };
+            Some((target, p))
+        });
+        self.list("services", lists.services, |t, s| {
+            let mut p = t.program(&s.image_path);
+            p.extend(t.program(&s.service_dll));
+            // Windows gives per-user services a new name at every sign-in.
+            Some((Target::Service { name: s.name }, p))
+        });
+        self.list("shortcuts", self.view.shortcuts(), |t, s| {
+            let p = t.file(&s.target);
+            Some((Target::Shortcut { path: s.path }, p))
+        });
+        self.list("scheduled tasks", lists.tasks, |t, s| {
+            if s.theirs {
+                return None;
+            }
+            let p = s.programs.iter().flat_map(|p| t.file(p)).collect();
+            Some((Target::Task { path: s.path }, p))
+        });
+        let key = |hive, view, key| Target::RegKey { hive, view, key };
+        self.list("app paths", lists.app_paths, |t, e| {
+            Some((key(e.hive, e.view, e.key.clone()), t.file(&e.path)))
+        });
+        self.list("open with", lists.open_with, |t, e| {
+            let p = e.commands.iter().flat_map(|c| t.program(c)).collect();
+            Some((key(e.hive, e.view, e.key.clone()), p))
+        });
+        self.list("file types", lists.file_types, |t, e| {
+            let p = e.commands.iter().flat_map(|c| t.program(c)).collect();
+            Some((key(Hive::CurrentUser, RegView::Native64, e.key.clone()), p))
+        });
+        let value = |hive, view, key, name| Target::RegValue {
+            hive,
+            view,
+            key,
+            name,
+        };
+        self.list("fonts", lists.fonts, |t, e| {
+            let p = t.file(&e.file);
+            Some((value(e.hive, e.view, e.key, e.name), p))
+        });
+        self.list("shared files", lists.shared, |t, e| {
+            let p = t.file(&e.path);
+            Some((value(e.hive, e.view, e.key, e.path), p))
+        });
+        match lists.keys {
+            Ok(keys) => self.out.things.extend(keys.into_iter().map(|k| Thing {
+                source: KEYS.into(),
+                target: key(
+                    Hive::CurrentUser,
+                    RegView::Native64,
+                    format!(r"Software\{k}"),
+                ),
+                points_to: Vec::new(),
+            })),
+            Err(_) => self.out.gaps.push(KEYS.into()),
+        }
+    }
+
     fn program(&self, cmd: &str) -> Vec<String> {
         let env = |n: &str| self.view.env(n);
         let exists = |p: &str| self.view.path_state(p);
@@ -167,6 +299,21 @@ impl Taker<'_> {
 
 /// Looks at everything once.
 pub fn take(view: &dyn SystemView) -> Baseline {
+    take_with(view, &mut |look| {
+        look();
+        true
+    })
+}
+
+/// The same for a program that may see more than the person's own. What is found is kept
+/// where any program of the person can read it, and such a program can lead one of these
+/// folders to another person's, or name a file of theirs in a list. So the lists are read
+/// first, and `usual` runs what looks at files with the person's usual rights, and says
+/// whether it did.
+pub fn take_with(
+    view: &dyn SystemView,
+    usual: &mut dyn FnMut(&mut dyn FnMut()) -> bool,
+) -> Baseline {
     let mut t = Taker {
         view,
         out: Baseline {
@@ -177,98 +324,53 @@ pub fn take(view: &dyn SystemView) -> Baseline {
             gaps: Vec::new(),
         },
     };
-    for root in roots(view) {
-        match view.list_dirs(&root) {
-            Ok(dirs) => t
-                .out
-                .things
-                .extend(dirs.into_iter().filter(|d| !d.is_link).map(|d| Thing {
-                    source: root.clone(),
-                    target: Target::Folder { path: d.path },
-                    points_to: Vec::new(),
-                })),
-            // Not there yet, so everything in it later is new.
-            Err(_) if view.path_state(&root) == PathState::Missing => {}
-            Err(_) => t.out.gaps.push(root),
+    let mut lists = Some(Lists::read(view));
+    let done = usual(&mut || {
+        if let Some(lists) = lists.take() {
+            t.folders();
+            t.all(lists);
         }
-    }
-    match view.uninstall_entries() {
-        Ok(r) if r.errors.is_empty() => {
-            t.out.apps = installed_apps(view, &r.items);
-            t.list("installed apps", Ok(r), |_, e| {
-                let key = Target::RegKey {
-                    hive: e.hive?,
-                    view: e.view?,
-                    key: e.key,
-                };
-                Some((key, Vec::new()))
-            });
-        }
-        _ => t.out.gaps.push("installed apps".into()),
-    }
-    t.list("startup apps", view.run_values(), |t, v| {
-        let p = t.program(&v.command);
-        let target = Target::RegValue {
-            hive: v.hive,
-            view: v.view,
-            key: v.key,
-            name: v.name,
-        };
-        Some((target, p))
     });
-    t.list("services", view.services(), |t, s| {
-        let mut p = t.program(&s.image_path);
-        p.extend(t.program(&s.service_dll));
-        // Windows gives per-user services a new name at every sign-in.
-        Some((Target::Service { name: s.name }, p))
-    });
-    t.list("shortcuts", view.shortcuts(), |t, s| {
-        let p = t.file(&s.target);
-        Some((Target::Shortcut { path: s.path }, p))
-    });
-    t.list("scheduled tasks", view.tasks(), |t, s| {
-        let p = s.programs.iter().flat_map(|p| t.file(p)).collect();
-        Some((Target::Task { path: s.path }, p))
-    });
-    let key = |hive, view, key| Target::RegKey { hive, view, key };
-    t.list("app paths", view.app_paths(), |t, e| {
-        Some((key(e.hive, e.view, e.key.clone()), t.file(&e.path)))
-    });
-    t.list("open with", view.open_with(), |t, e| {
-        let p = e.commands.iter().flat_map(|c| t.program(c)).collect();
-        Some((key(e.hive, e.view, e.key.clone()), p))
-    });
-    t.list("file types", view.user_file_types(), |t, e| {
-        let p = e.commands.iter().flat_map(|c| t.program(c)).collect();
-        Some((key(Hive::CurrentUser, RegView::Native64, e.key.clone()), p))
-    });
-    let value = |hive, view, key, name| Target::RegValue {
-        hive,
-        view,
-        key,
-        name,
-    };
-    t.list("fonts", view.fonts(), |t, e| {
-        let p = t.file(&e.file);
-        Some((value(e.hive, e.view, e.key, e.name), p))
-    });
-    t.list("shared files", view.shared_dlls(), |t, e| {
-        let p = t.file(&e.path);
-        Some((value(e.hive, e.view, e.key, e.path), p))
-    });
-    match view.user_software_keys() {
-        Ok(keys) => t.out.things.extend(keys.into_iter().map(|k| Thing {
-            source: "settings keys".into(),
-            target: key(
-                Hive::CurrentUser,
-                RegView::Native64,
-                format!(r"Software\{k}"),
-            ),
-            points_to: Vec::new(),
-        })),
-        Err(_) => t.out.gaps.push("settings keys".into()),
+    if !done {
+        let all = LISTS.iter().map(|l| l.to_string());
+        t.out.gaps = roots(view).into_iter().chain(all).collect();
+        t.out.things.clear();
+        t.out.apps.clear();
     }
     t.out
+}
+
+type Listed<T> = Result<Read<T>, SourceError>;
+
+/// What Windows' lists hold, as text.
+struct Lists {
+    apps: Listed<UninstallEntry>,
+    run: Listed<RunValue>,
+    services: Listed<ServiceEntry>,
+    tasks: Listed<TaskEntry>,
+    app_paths: Listed<AppPathEntry>,
+    open_with: Listed<OpenWithEntry>,
+    file_types: Listed<ProgIdEntry>,
+    fonts: Listed<FontEntry>,
+    shared: Listed<SharedDllEntry>,
+    keys: Result<Vec<String>, SourceError>,
+}
+
+impl Lists {
+    fn read(view: &dyn SystemView) -> Self {
+        Lists {
+            apps: view.uninstall_entries(),
+            run: view.run_values(),
+            services: view.services(),
+            tasks: view.tasks(),
+            app_paths: view.app_paths(),
+            open_with: view.open_with(),
+            file_types: view.user_file_types(),
+            fonts: view.fonts(),
+            shared: view.shared_dlls(),
+            keys: view.user_software_keys(),
+        }
+    }
 }
 
 /// What is there after and was not before.
@@ -303,7 +405,7 @@ pub fn compare(before: &Baseline, after: &Baseline) -> Fresh {
         things,
         ..Default::default()
     };
-    if gap("installed apps") {
+    if gap(APPS) {
         return out;
     }
     for a in &after.apps {

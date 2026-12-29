@@ -34,8 +34,8 @@ left	Public Documents, app name	none	none	none	none
 left	RegisteredApplications value	likely	none	none	none
 left	Roaming, app name	possible	none	none	none
 left	Roaming, maker\app	possible	none	none	none
-left	scheduled task	ticked	none	none	none
-left	service	ticked	none	none	none
+left	scheduled task	likely	none	none	none
+left	service	likely	none	none	none
 left	SharedDLLs value	likely	none	none	none
 left	Start menu shortcut	ticked	ticked	none	none
 left	Startup shortcut	ticked	ticked	none	none

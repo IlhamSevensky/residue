@@ -22,7 +22,7 @@ when the problem is confirmed and when a fix is out, and credited if you want to
 - Getting around the protected rules, the allow-list or the check right before a removal
 - Changing a Quarantine record so that a restore writes somewhere else
 - Starting another program through an uninstall command or a file path
-- Getting the recording service to write outside its folder, to reach the internet or to do
+- Getting the recording service to write where not every program may, outside its folder, to reach the internet or to do
   anything but listen, or getting Residue to trust more in its notes than names
 
 A wrong label is not a security problem, but please

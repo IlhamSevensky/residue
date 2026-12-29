@@ -5,7 +5,7 @@ use residue_core::paths::{expand_env, file_name, parent};
 use residue_core::protect::{trace, Trace, FIREWALL_RULES};
 use residue_core::*;
 
-use crate::{gone, Scan};
+use crate::{gone, Scan, Whose};
 
 /// Events whose sound file is gone. Windows plays nothing for them.
 pub(crate) fn sounds(s: &mut Scan) {
@@ -15,7 +15,7 @@ pub(crate) fn sounds(s: &mut Scan) {
     for e in read.items {
         let raw = e.file.trim().trim_matches('"');
         let path = expand_env(raw, &|n| s.view.env(n));
-        if raw.is_empty() || path.contains('%') || !gone(s.view, raw, &path) {
+        if raw.is_empty() || path.contains('%') || !gone(s.view, Whose::Mine, raw, &path) {
             continue;
         }
         // Windows' own events are kept under names that start with a dot.
@@ -101,7 +101,7 @@ pub(crate) fn names_of_programs(s: &mut Scan) {
             // Explorer remembers every program that ever ran, and forgets them itself.
             _ => continue,
         };
-        let is_gone = |f: &String| !s.in_windows_dir(f) && gone(s.view, f, f);
+        let is_gone = |f: &String| !s.in_windows_dir(f) && gone(s.view, Whose::Everyones, f, f);
         if n.files.is_empty() || !n.files.iter().all(is_gone) {
             continue;
         }
@@ -172,7 +172,7 @@ pub(crate) fn firewall(s: &mut Scan) {
         if path.contains('%')
             || path.to_lowercase().contains(r"\windowsapps\")
             || s.in_windows_dir(&path)
-            || !gone(s.view, rule.app, &path)
+            || !gone(s.view, Whose::Everyones, rule.app, &path)
         {
             continue;
         }

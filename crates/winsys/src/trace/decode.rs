@@ -25,6 +25,9 @@ type Layout = Arc<Vec<(String, u16)>>;
 /// More names than this are not kept: a program that opens things without end
 /// must not use up the memory.
 const MAX_NAMES: usize = 300_000;
+const MAX_BYTES: usize = 48 * 1024 * 1024;
+/// Names of keys grow with every key that is opened below the last one.
+const LONGEST_NAME: usize = 4096;
 
 /// Stands for the part of a key's name that nobody told.
 const UNKNOWN: &str = r"?\";
@@ -33,10 +36,43 @@ pub(super) struct Decoder {
     pub(super) out: Outbox,
     pub(super) forget: Arc<AtomicBool>,
     names: Names,
-    layouts: HashMap<(GUID, u16, u8), Option<Layout>>,
+    layouts: HashMap<(GUID, u16, u8), Layout>,
     /// Names by kernel object: a rename or a relative key only gives the object.
-    files: HashMap<u64, String>,
-    keys: HashMap<u64, String>,
+    files: Known,
+    keys: Known,
+}
+
+/// The names of what is open, in a fixed room.
+#[derive(Default)]
+struct Known {
+    names: HashMap<u64, String>,
+    bytes: usize,
+}
+
+impl Known {
+    fn get(&self, object: u64) -> Option<&String> {
+        self.names.get(&object)
+    }
+
+    fn remove(&mut self, object: u64) -> Option<String> {
+        let old = self.names.remove(&object);
+        self.bytes -= old.as_ref().map_or(0, String::len);
+        old
+    }
+
+    /// Returns the name that it had before. One that is too long for any setup isn't kept.
+    fn insert(&mut self, object: u64, name: String) -> Option<String> {
+        let old = self.remove(object);
+        if name.len() > LONGEST_NAME {
+            return old;
+        }
+        if self.names.len() >= MAX_NAMES || self.bytes + name.len() > MAX_BYTES {
+            *self = Known::default();
+        }
+        self.bytes += name.len();
+        self.names.insert(object, name);
+        old
+    }
 }
 
 impl Decoder {
@@ -46,15 +82,15 @@ impl Decoder {
             forget: Arc::default(),
             names: Names::new(whose),
             layouts: HashMap::new(),
-            files: HashMap::new(),
-            keys: HashMap::new(),
+            files: Known::default(),
+            keys: Known::default(),
         }
     }
 
     pub(super) fn take(&mut self, r: &EVENT_RECORD) {
         if self.forget.swap(false, Relaxed) {
-            self.files = HashMap::new();
-            self.keys = HashMap::new();
+            self.files = Known::default();
+            self.keys = Known::default();
         }
         let h = &r.EventHeader;
         let (provider, id, pid) = (h.ProviderId, h.EventDescriptor.Id, h.ProcessId);
@@ -64,16 +100,17 @@ impl Decoder {
             REGISTRY => matches!(id, 1 | 2 | 3 | 13),
             _ => false,
         };
-        if !wanted {
+        if !wanted || brings_its_own_names(r) {
             return;
         }
         let Some(f) = self.fields(r) else { return };
         let mut e = match provider {
             PROCESS => match self.process(id, &f) {
-                Some((pid, change)) => Event {
+                Some((started, change)) => Event {
                     person: sid_of(r),
+                    by_starter: matches!(change, Change::Started { parent, .. } if parent == pid),
                     session: f.number("SessionID").map(|s| s as u32),
-                    ..Event::new(pid, change)
+                    ..Event::new(started, change)
                 },
                 None => return,
             },
@@ -94,12 +131,24 @@ impl Decoder {
     }
 
     fn fields(&mut self, r: &EVENT_RECORD) -> Option<Fields> {
+        // Any program can send a message under the name of this source.
+        const MESSAGE: u32 = EVENT_HEADER_FLAG_CLASSIC_HEADER
+            | EVENT_HEADER_FLAG_TRACE_MESSAGE
+            | EVENT_HEADER_FLAG_STRING_ONLY;
+        if u32::from(r.EventHeader.Flags) & MESSAGE != 0 {
+            return None;
+        }
         let d = &r.EventHeader.EventDescriptor;
-        let layout = self
-            .layouts
-            .entry((r.EventHeader.ProviderId, d.Id, d.Version))
-            .or_insert_with(|| layout(r))
-            .clone()?;
+        let kind = (r.EventHeader.ProviderId, d.Id, d.Version);
+        let layout = match self.layouts.get(&kind) {
+            Some(known) => known.clone(),
+            // One that can't be read says nothing about the next.
+            None => {
+                let new = layout(r)?;
+                self.layouts.insert(kind, new.clone());
+                new
+            }
+        };
         let values = values(&layout, r);
         Some(Fields { layout, values })
     }
@@ -122,9 +171,6 @@ impl Decoder {
         const DELETE_ON_CLOSE: u64 = 0x1000;
         let object = f.number("FileObject")?;
         let name = f.text("FileName").or_else(|| f.text("FilePath"))?;
-        if self.files.len() > MAX_NAMES {
-            self.files.clear();
-        }
         let before = self.files.insert(object, name.to_string());
         let path = self.names.file(name)?;
         let options = f.number("CreateOptions").unwrap_or(0);
@@ -145,7 +191,7 @@ impl Decoder {
     fn key(&mut self, id: u16, f: &Fields) -> Option<(Change, Option<String>)> {
         let object = f.number("KeyObject")?;
         if id == 13 {
-            self.keys.remove(&object);
+            self.keys.remove(object);
             return None;
         }
         if f.number("Status")? != 0 {
@@ -155,13 +201,13 @@ impl Decoder {
             let named = f.text("KeyName").filter(|n| n.starts_with('\\'));
             let full = named
                 .map(str::to_string)
-                .or_else(|| self.keys.get(&object).cloned())?;
+                .or_else(|| self.keys.get(object).cloned())?;
             return self.change(KeyChange::Deleted, &full);
         }
         let relative = f.text("RelativeName").unwrap_or_default();
         let base = f.text("BaseName").unwrap_or_default();
         let made = id == 1 && f.number("Disposition") == Some(1);
-        let known = f.number("BaseObject").and_then(|b| self.keys.get(&b));
+        let known = f.number("BaseObject").and_then(|b| self.keys.get(b));
         let mut full = match (relative.starts_with('\\'), base.is_empty(), known) {
             (true, ..) => relative.to_string(),
             (false, false, _) => format!(r"{base}\{relative}"),
@@ -171,6 +217,10 @@ impl Decoder {
             (false, true, None) => format!("{UNKNOWN}{relative}"),
         };
         full.truncate(full.trim_end_matches('\\').len());
+        if full.len() > LONGEST_NAME {
+            self.keys.remove(object);
+            return None;
+        }
         if made {
             if let Some(whole) = full
                 .strip_prefix(UNKNOWN)
@@ -178,9 +228,6 @@ impl Decoder {
             {
                 full = whole;
             }
-        }
-        if self.keys.len() > MAX_NAMES {
-            self.keys.clear();
         }
         let what = if made {
             Some(KeyChange::Created)
@@ -214,16 +261,27 @@ fn in_installed_apps(name: &str) -> bool {
     name.to_lowercase().contains(r"\currentversion\uninstall\")
 }
 
+/// Whether the report itself says what its fields are. Windows' own never do: these come
+/// from another program, and would decide how all later ones are read.
+fn brings_its_own_names(r: &EVENT_RECORD) -> bool {
+    const TRACE_LOGGING: u8 = 11;
+    r.EventHeader.EventDescriptor.Channel == TRACE_LOGGING
+        || extra(r)
+            .iter()
+            .any(|i| u32::from(i.ExtType) == EVENT_HEADER_EXT_TYPE_EVENT_SCHEMA_TL)
+}
+
+fn extra(r: &EVENT_RECORD) -> &[EVENT_HEADER_EXTENDED_DATA_ITEM] {
+    if r.ExtendedData.is_null() {
+        return &[];
+    }
+    // SAFETY: Windows gives this many items for the time of the call.
+    unsafe { std::slice::from_raw_parts(r.ExtendedData, r.ExtendedDataCount as usize) }
+}
+
 /// Whose program an event is about, where the session asked Windows to say so.
 fn sid_of(r: &EVENT_RECORD) -> Option<String> {
-    // SAFETY: Windows gives this many items for the time of the call.
-    let items = unsafe {
-        if r.ExtendedData.is_null() {
-            return None;
-        }
-        std::slice::from_raw_parts(r.ExtendedData, r.ExtendedDataCount as usize)
-    };
-    let item = items
+    let item = extra(r)
         .iter()
         .find(|i| u32::from(i.ExtType) == EVENT_HEADER_EXT_TYPE_SID)?;
     // A SID: revision, how many parts, six bytes for who gives them out, and the parts.
@@ -280,7 +338,9 @@ fn layout(r: &EVENT_RECORD) -> Option<Layout> {
         }
         let mut buf = vec![0u64; (size as usize).div_ceil(8)];
         let info = buf.as_mut_ptr().cast::<TRACE_EVENT_INFO>();
-        if TdhGetEventInformation(r, None, Some(info), &mut size) != 0 {
+        if TdhGetEventInformation(r, None, Some(info), &mut size) != 0
+            || (*info).DecodingSource != DecodingSourceXMLFile
+        {
             return None;
         }
         let bytes = std::slice::from_raw_parts(buf.as_ptr().cast::<u8>(), buf.len() * 8);
@@ -370,6 +430,27 @@ fn values(layout: &[(String, u16)], r: &EVENT_RECORD) -> Vec<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Any program can report keys that are opened one below the other, without end.
+    #[test]
+    fn names_have_a_fixed_room() {
+        let mut k = Known::default();
+        for n in 0..40_000u64 {
+            k.insert(n, "x".repeat(LONGEST_NAME));
+        }
+        let all: usize = k.names.values().map(String::len).sum();
+        assert!(k.bytes == all && all <= MAX_BYTES && all > 0);
+        k.insert(1, "y".into());
+        assert_eq!(
+            k.insert(1, "z".repeat(LONGEST_NAME + 1)).as_deref(),
+            Some("y")
+        );
+        assert_eq!(k.get(1), None);
+        for n in 0..50_000 {
+            k.remove(n);
+        }
+        assert_eq!((k.bytes, k.names.len()), (0, 0));
+    }
 
     #[test]
     fn accounts_from_an_event() {

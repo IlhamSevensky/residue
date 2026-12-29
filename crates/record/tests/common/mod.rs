@@ -22,14 +22,23 @@ pub const OTHER: u32 = 20;
 /// Files by path (a folder is there when it holds something), keys, and lists.
 #[derive(Default, Clone)]
 pub struct Pc {
+    /// When something was last written in every folder.
+    pub written: Option<String>,
+    /// When something was written in a key, in milliseconds since 1970.
+    pub written_keys: Vec<(String, u64)>,
+    /// One line of Installed apps can't be read.
+    pub a_locked_line: bool,
     pub files: BTreeSet<String>,
     pub keys: Vec<Key>,
     pub uninstall: Vec<UninstallEntry>,
     pub run: Vec<RunValue>,
     pub services: Vec<ServiceEntry>,
+    pub tasks: Vec<TaskEntry>,
     pub no_startup_list: bool,
     /// When folders were made, in milliseconds since 1970.
     pub made: Vec<(String, u64)>,
+    /// Folders that the person can't look into.
+    pub closed: Vec<String>,
 }
 
 pub fn under(path: &str, dir: &str) -> bool {
@@ -87,8 +96,11 @@ impl Pc {
 
 impl SystemView for Pc {
     fn path_state(&self, path: &str) -> PathState {
+        if self.closed.iter().any(|c| under(path, c)) {
+            return PathState::Unreadable;
+        }
         let hit = |f: &String| f.eq_ignore_ascii_case(path) || under(f, path);
-        if self.files.iter().any(hit) {
+        if self.files.contains(path) || self.files.iter().any(hit) {
             PathState::Exists
         } else {
             PathState::Missing
@@ -122,7 +134,11 @@ impl SystemView for Pc {
         Ok(Read::ok(self.run.clone()))
     }
     fn uninstall_entries(&self) -> Result<Read<UninstallEntry>, SourceError> {
-        Ok(Read::ok(self.uninstall.clone()))
+        let mut read = Read::ok(self.uninstall.clone());
+        if self.a_locked_line {
+            read.errors.push("Locked: Access is denied.".into());
+        }
+        Ok(read)
     }
     fn services(&self) -> Result<Read<ServiceEntry>, SourceError> {
         Ok(Read::ok(self.services.clone()))
@@ -131,7 +147,7 @@ impl SystemView for Pc {
         Ok(Read::default())
     }
     fn tasks(&self) -> Result<Read<TaskEntry>, SourceError> {
-        Ok(Read::default())
+        Ok(Read::ok(self.tasks.clone()))
     }
     fn app_paths(&self) -> Result<Read<AppPathEntry>, SourceError> {
         Ok(Read::default())
@@ -178,11 +194,16 @@ impl SystemView for Pc {
             .collect()
     }
     fn folder_facts(&self, path: &str) -> Option<FolderFacts> {
+        if self.files.contains(path) {
+            return None;
+        }
         let n = self.files.iter().filter(|f| under(f, path)).count() as u64;
         (n > 0).then(|| FolderFacts {
             bytes: n * 100,
             files: n,
             complete: true,
+            written_at: self.written.clone(),
+            changed_at: self.written.clone(),
             ..Default::default()
         })
     }
@@ -205,6 +226,10 @@ impl SystemView for Pc {
             |k: &Key| k.hive == hive && (k.path.eq_ignore_ascii_case(key) || under(&k.path, key));
         let entry = |e: &UninstallEntry| e.hive == Some(hive) && e.key.eq_ignore_ascii_case(key);
         Some(self.keys.iter().any(hit) || self.uninstall.iter().any(entry))
+    }
+    fn key_written(&self, _: Hive, key: &str) -> Option<u64> {
+        let mut all = self.written_keys.iter();
+        all.find(|(k, _)| k.eq_ignore_ascii_case(key)).map(|k| k.1)
     }
     fn msi_product_codes(&self) -> Result<Vec<String>, SourceError> {
         Ok(Vec::new())
@@ -288,7 +313,7 @@ impl Tape {
                 ledger: heard.then_some(&self.ledger),
                 setup: Some("aurora-setup.exe".into()),
                 setup_path: Some(r"C:\Users\Ann\Downloads\aurora-setup.exe".into()),
-                setup_process: self.ledger.first_new(SETUP).filter(|_| heard),
+                setup_process: self.ledger.last_new(SETUP).filter(|_| heard),
                 lost: 0,
                 interrupted,
                 finished_at: "2026-12-26T10:10:00Z".into(),

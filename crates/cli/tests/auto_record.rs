@@ -5,6 +5,7 @@
 
 mod common;
 
+use residue_winsys::Listed;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -64,7 +65,7 @@ fn traces_of(name: &str) -> Vec<String> {
     let machine = RegKey::predef(HKEY_LOCAL_MACHINE);
     let rules = r"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\RestrictedServices\Configurable\System";
     let rules = machine.open_subkey(rules).unwrap();
-    let rules = rules.enum_values().flatten().map(|(_, v)| v.to_string());
+    let rules = rules.values().flatten().map(|(_, v)| v.to_string());
     let mut all: Vec<String> = rules
         .filter(|r| r.contains(&format!("Svc={name}|")))
         .collect();
@@ -98,7 +99,7 @@ fn traces_of(name: &str) -> Vec<String> {
     }
     let list = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList";
     let list = machine.open_subkey(list).unwrap();
-    for sid in list.enum_keys().flatten() {
+    for sid in list.keys().flatten() {
         let of = list.open_subkey(&sid).unwrap();
         let path: String = of.get_value("ProfileImagePath").unwrap_or_default();
         all.extend(path.ends_with(name).then_some(sid));
@@ -204,7 +205,17 @@ fn a_service_records_what_nobody_told_it_about() {
     wait_for(&app.join("unins000.exe"));
     let first_run = env("APPDATA").join("ZqFirstRun");
     let made = first_run.display().to_string();
-    run(app.join("harbor.exe"), &["/c", "mkdir", &made]);
+    // Apps ask for a folder without a look whether it is there, and write over their files.
+    let there = env("APPDATA").join("ZqWasThere");
+    std::fs::create_dir_all(&there).unwrap();
+    std::fs::write(there.join("a.txt"), b"older").unwrap();
+    let (old, file) = (there.display(), there.join("a.txt"));
+    let (old, file) = (old.to_string(), file.display().to_string());
+    let line = [
+        "/c", "mkdir", &made, "&", "mkdir", &old, "&", "echo", "x", ">", &file,
+    ];
+    run(app.join("harbor.exe"), &line);
+    assert_ne!(std::fs::read(&file).unwrap(), b"older");
     let note = finished("the note about Harbor");
     assert_eq!(note.kind, Kind::Setup);
     assert!(note.person.is_some() && note.gaps.is_empty());
@@ -249,6 +260,9 @@ fn a_service_records_what_nobody_told_it_about() {
         let w = why(&rec, "items", what).unwrap_or_else(|| panic!("{what} is missing"));
         assert!(w.contains(&kind.to_string()), "{what}: {w:?}");
     }
+
+    assert!(!rec.to_string().contains("ZqWasThere"), "{rec:#}");
+    std::fs::remove_dir_all(&there).unwrap();
 
     a_crash_in_the_middle(dir, &uses);
 
@@ -296,7 +310,10 @@ fn a_crash_in_the_middle(dir: &Path, uses: &str) {
     let first = listens().unwrap();
     run("msiexec", &["/i", &at(dir, "vale.msi"), "/qn"]);
     // It writes down what it has every ten seconds.
-    wait_until("a first note about Vale", 30, || notes().pop());
+    // Windows can be updating something of its own at the same time.
+    let vale = |n: &Note| n.setup.to_lowercase().ends_with("msiexec.exe");
+    let first_note = || notes().into_iter().find(vale);
+    wait_until("a first note about Vale", 30, first_note);
     let program = Channel::current().recorder_name();
     run("taskkill", &["/f", "/im", program]);
     wait_until("the service", 60, || listens().filter(|l| *l > first));

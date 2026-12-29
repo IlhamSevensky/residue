@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 use std::ffi::OsStr;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use residue_core::cmdline;
@@ -21,6 +21,7 @@ use windows::Management::Deployment::PackageManager;
 use windows::Win32::Foundation::*;
 use windows::Win32::System::Diagnostics::ToolHelp::*;
 use windows::Win32::System::JobObjects::*;
+use windows::Win32::System::LibraryLoader::*;
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::Shell::{
     ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
@@ -28,6 +29,7 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::{SW_HIDE, SW_SHOWNORMAL};
 
 use crate::account::folder;
+use crate::rights::Start;
 use crate::{code, from_win, wide, Handle};
 
 const TICK: Duration = Duration::from_millis(250);
@@ -62,11 +64,141 @@ pub struct Follow<'a> {
 /// `C:\Program.exe`.
 pub fn command(line: &str, follow: &Follow) -> Result<Ended, OpError> {
     let (program, args) = parts(line)?;
-    let started = start(&program, &args, follow.normal)?;
+    let ours = !follow.normal && may_have_ours(&program, &args);
+    // Many copy themselves there and go on from the copy.
+    // Without one Windows asks for an administrator, as it does for other programs: any account
+    // can take the name of Residue's folder in ProgramData before Residue has made it.
+    let room = ours.then(Room::new).and_then(Result::ok);
+    let started = start(&program, &args, room.as_ref())?;
     match started {
-        Some(first) => Ok(wait(first, follow)),
-        None => Ok(Ended::NotAllowed),
+        Started::Here(first) => {
+            let ended = wait(first, follow, room.as_ref());
+            if ended == Ended::LeftRunning {
+                // It still needs its files. A later one deletes them.
+                std::mem::forget(room);
+            }
+            Ok(ended)
+        }
+        // Windows doesn't say which program does it, so nobody can wait for it.
+        Started::Elsewhere => Ok(Ended::LeftRunning),
+        Started::NotAllowed => Ok(Ended::NotAllowed),
     }
+}
+
+/// Whether an uninstaller that wants an administrator may have Residue's own rights, without
+/// another question from Windows.
+fn may_have_ours(program: &str, args: &str) -> bool {
+    // Windows Installer looks for a product among the person's own ones first, and any
+    // program can put one there under the same code. It asks by itself when a product for
+    // everyone goes.
+    let is_msi = file_name(program).eq_ignore_ascii_case("msiexec.exe");
+    // Its line in Installed apps is an administrator's, but the program may lie where
+    // anyone can put another one.
+    !is_msi
+        && !runs_others(program, args)
+        && is_only_for_admins(program, args)
+        && wants_admin(program)
+}
+
+/// Whether the program itself says that it is made for an administrator. The person's own
+/// settings can say so of any program, and Windows guesses it from names.
+fn wants_admin(program: &str) -> bool {
+    const MANIFEST: PCWSTR = PCWSTR(24 as _);
+    let name = wide(program);
+    let how = LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE;
+    let mut found = Vec::new();
+    // SAFETY: the file is only read, not run; what is in it lives until it is let go of, and
+    // is copied before.
+    unsafe {
+        let Ok(file) = LoadLibraryExW(PCWSTR(name.as_ptr()), None, how) else {
+            return false;
+        };
+        let first = FindResourceW(Some(file), PCWSTR(1 as _), MANIFEST);
+        if !first.is_invalid() {
+            let size = SizeofResource(Some(file), first) as usize;
+            if let Ok(there) = LoadResource(Some(file), first) {
+                let at = LockResource(there).cast::<u8>();
+                if !at.is_null() && size < 1 << 20 {
+                    found = std::slice::from_raw_parts(at, size).to_vec();
+                }
+            }
+        }
+        let _ = FreeLibrary(file);
+    }
+    level_wants_admin(&String::from_utf8_lossy(&found))
+}
+
+/// Reads `<requestedExecutionLevel level="requireAdministrator" .../>`.
+fn level_wants_admin(manifest: &str) -> bool {
+    let mut rest = manifest;
+    while let Some((before, after)) = rest.split_once("<!--") {
+        // One that is written out of use says nothing.
+        if before.contains("requestedExecutionLevel") {
+            break;
+        }
+        rest = after.split_once("-->").map_or("", |(_, r)| r);
+    }
+    let Some((_, after)) = rest.split_once("requestedExecutionLevel") else {
+        return false;
+    };
+    let tag = after.split('>').next().unwrap_or_default();
+    ["requireAdministrator", "highestAvailable"]
+        .iter()
+        .any(|l| tag.contains(&format!("\"{l}\"")) || tag.contains(&format!("'{l}'")))
+}
+
+/// Whether the program is there to run what others wrote: a script, one of Windows' own
+/// tools, or a language. Those also read what the person's programs can write, such as the
+/// command prompt's `AutoRun` and the profile of PowerShell. Windows starts them with the
+/// usual rights too.
+fn runs_others(program: &str, args: &str) -> bool {
+    const LANGUAGES: [&str; 22] = [
+        "cmd",
+        "powershell",
+        "pwsh",
+        "wscript",
+        "cscript",
+        "mshta",
+        "python",
+        "pythonw",
+        "py",
+        "java",
+        "javaw",
+        "node",
+        "perl",
+        "ruby",
+        "dotnet",
+        "php",
+        "lua",
+        "luajit",
+        "tclsh",
+        "wish",
+        "deno",
+        "bun",
+    ];
+    const SCRIPTS: [&str; 16] = [
+        ".bat", ".cmd", ".ps1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".hta", ".py", ".pyw",
+        ".jar", ".pl", ".rb", ".lnk", ".ahk",
+    ];
+    let lower = program.to_lowercase();
+    let windows = folder("SystemRoot").unwrap_or_default();
+    let Some(name) = file_name(&lower).strip_suffix(".exe") else {
+        return true;
+    };
+    let given = args.to_lowercase();
+    let script = |e: &&str| {
+        given.match_indices(*e).any(|(at, _)| {
+            let next = given[at + e.len()..].chars().next();
+            next.is_none_or(|c| !c.is_alphanumeric())
+        })
+    };
+    // `python3.12`
+    let plain = name.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
+    LANGUAGES.contains(&plain)
+        || SCRIPTS.iter().any(script)
+        || ["System32", "SysWOW64"]
+            .iter()
+            .any(|d| is_within(program, &format!(r"{windows}\{d}")))
 }
 
 /// Uninstalls a Windows Installer product, with its own windows. It may ask for
@@ -98,7 +230,10 @@ pub fn open(address: &str) -> Result<(), OpError> {
 /// Starts a launcher's registered command without waiting for the launcher.
 pub fn start_only(line: &str) -> Result<bool, OpError> {
     let (program, args) = parts(line)?;
-    Ok(start(&program, &args, true)?.is_some())
+    Ok(!matches!(
+        start(&program, &args, None)?,
+        Started::NotAllowed
+    ))
 }
 
 /// Removes a Store app for the current user. Windows closes it when it runs and
@@ -158,26 +293,79 @@ fn parts(line: &str) -> Result<(String, String), OpError> {
         .ok_or_else(|| OpError::Refused(format!("Can't find {program}.")))
 }
 
+/// What became of a program that was to start.
+enum Started {
+    Here(First),
+    /// Windows handed it to a program that already runs.
+    Elsewhere,
+    /// The user said no to Windows' administrator question.
+    NotAllowed,
+}
+
 struct First {
     process: Handle,
     pid: u32,
     job: Option<Handle>,
 }
 
-/// Starts it, with Windows' administrator question when it needs one. `None`
-/// when the user says no.
-fn start(program: &str, args: &str, normal: bool) -> Result<Option<First>, OpError> {
-    let line = format!("\"{program}\" {args}");
-    if let Some(made) = normal
-        .then(|| crate::rights::suspended(program, line.trim_end()))
-        .flatten()
-    {
-        match made {
-            Ok(info) => return Ok(Some(follow_in_job(&info))),
-            // It wants an administrator, which Residue is already.
-            Err(e) if code(&e) == ERROR_ELEVATION_REQUIRED.0 => {}
-            Err(e) => return Err(from_win(e)),
+/// Whether only an administrator can change this program and the files that its arguments
+/// name. When in doubt it is no: Windows then asks, and shows which file it is.
+fn is_only_for_admins(program: &str, args: &str) -> bool {
+    let sure = |p: &str| crate::own::only_admins_change(Path::new(p));
+    let there = |p: &str| Path::new(p).exists();
+    cmdline::files_in(args, &there).is_some_and(|all| all.iter().all(|p| sure(p))) && sure(program)
+}
+
+/// A folder for temporary files that only administrators can change, for one uninstaller. In
+/// the person's own any program could change what it puts there and runs.
+struct Room(PathBuf);
+
+impl Room {
+    fn new() -> Result<Self, OpError> {
+        let up = crate::machine::uninstallers()?;
+        // What an earlier one was still using.
+        const DAY: Duration = Duration::from_secs(24 * 3600);
+        for old in std::fs::read_dir(&up).into_iter().flatten().flatten() {
+            let made = old.metadata().and_then(|m| m.modified()).ok();
+            let age = made.and_then(|t| t.elapsed().ok());
+            if age.is_some_and(|a| a > DAY) {
+                let _ = crate::fsops::delete_tree(&old.path());
+            }
         }
+        let dir = up.join(format!("{:x}", residue_core::time::nanos()));
+        crate::machine::make_private(&dir, crate::machine::ADMINS)?;
+        Ok(Room(dir))
+    }
+
+    fn variables(&self) -> Vec<u16> {
+        let dir = self.0.to_string_lossy();
+        crate::environment::own_with(&[("TEMP", &dir), ("TMP", &dir)])
+    }
+}
+
+impl Drop for Room {
+    fn drop(&mut self) {
+        // What is still in use goes the next time.
+        let _ = crate::fsops::delete_tree(&self.0);
+    }
+}
+
+/// Starts it with the desktop's rights, as Settings would. One that says that it wants an
+/// administrator gets Residue's rights when it may have them, with a `room` of its own, and
+/// otherwise Windows asks.
+fn start(program: &str, args: &str, room: Option<&Room>) -> Result<Started, OpError> {
+    let line = format!("\"{program}\" {args}");
+    match crate::rights::suspended(program, line.trim_end(), &[], false)? {
+        Start::Waits(info) => return Ok(Started::Here(follow_in_job(&info))),
+        Start::WantsAdmin if room.is_none() => {
+            return match crate::rights::open_setup(Path::new(program), Some(args)) {
+                Ok(p) if p.pid == 0 => Ok(Started::Elsewhere),
+                Ok(p) => First::of(p).map(Started::Here),
+                Err(OpError::Refused(_)) => Ok(Started::NotAllowed),
+                Err(e) => Err(e),
+            };
+        }
+        Start::WantsAdmin | Start::AsWeAre => {}
     }
     let exe = wide(program);
     let mut line = wide(format!("\"{program}\" {args}").trim_end());
@@ -188,8 +376,9 @@ fn start(program: &str, args: &str, normal: bool) -> Result<Option<First>, OpErr
         ..Default::default()
     };
     let mut info = PROCESS_INFORMATION::default();
-    // SAFETY: every string is zero-terminated and outlives the call, and `line`
-    // is writable. The process is put in the job before it runs.
+    let variables = room.map(Room::variables);
+    // SAFETY: every string is zero-terminated and outlives the call, `line` is writable, and
+    // the variables are the kind of block that the flag promises. The process is put in the job before it runs.
     unsafe {
         let made = CreateProcessW(
             PCWSTR(exe.as_ptr()),
@@ -197,8 +386,8 @@ fn start(program: &str, args: &str, normal: bool) -> Result<Option<First>, OpErr
             None,
             None,
             false,
-            CREATE_SUSPENDED,
-            None,
+            CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT,
+            variables.as_ref().map(|v| v.as_ptr().cast()),
             PCWSTR(cwd.as_ptr()),
             &setup,
             &mut info,
@@ -206,18 +395,33 @@ fn start(program: &str, args: &str, normal: bool) -> Result<Option<First>, OpErr
         match made {
             Ok(()) => {}
             Err(e) if code(&e) == ERROR_ELEVATION_REQUIRED.0 => {
-                return shell("runas", program, args).map(|p| {
-                    p.map(|process| First {
+                return shell("runas", program, args).map(|p| match p {
+                    Some(process) => Started::Here(First {
                         pid: GetProcessId(process.0),
                         process,
                         job: None,
-                    })
+                    }),
+                    None => Started::NotAllowed,
                 });
             }
             Err(e) => return Err(from_win(e)),
         }
     }
-    Ok(Some(follow_in_job(&info)))
+    Ok(Started::Here(follow_in_job(&info)))
+}
+
+impl First {
+    /// A program that Windows started after a question.
+    fn of(p: crate::setup::Program) -> Result<Self, OpError> {
+        let rights = PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION;
+        // SAFETY: only asks for the right to look at it and to wait for it.
+        let process = unsafe { OpenProcess(rights, false, p.pid) }.map_err(from_win)?;
+        Ok(First {
+            process: Handle(process),
+            pid: p.pid,
+            job: None,
+        })
+    }
 }
 
 /// Puts a program that waits to start in a job of its own, and lets it run.
@@ -320,6 +524,11 @@ fn processes() -> Vec<Process> {
     out
 }
 
+/// A process's program file, as a full path. Works for administrators' processes too.
+pub(crate) fn image_of(pid: u32) -> Option<String> {
+    about(pid).map(|(_, path)| path).filter(|p| !p.is_empty())
+}
+
 /// When a process started, and its program's full path. Works for
 /// administrators' processes too, which give only this much away.
 fn about(pid: u32) -> Option<(u64, String)> {
@@ -362,7 +571,7 @@ fn job_members(job: &Handle) -> Vec<u32> {
     }
 }
 
-fn wait(first: First, follow: &Follow) -> Ended {
+fn wait(first: First, follow: &Follow, room: Option<&Room>) -> Ended {
     // Everyone ever seen in the family, by process id, with the start time that
     // tells a member from a later process that got the same number.
     let mut family: HashMap<u32, u64> = HashMap::new();
@@ -370,8 +579,11 @@ fn wait(first: First, follow: &Follow) -> Ended {
     // The variable can hold a short name (ANNLON~1) that no program path has.
     let temp = [
         std::env::temp_dir().to_string_lossy().into_owned(),
+        residue_winsys::places::variable("TEMP").unwrap_or_default(),
         folder("LOCALAPPDATA")
             .map(|l| format!(r"{l}\Temp"))
+            .unwrap_or_default(),
+        room.map(|r| r.0.to_string_lossy().into_owned())
             .unwrap_or_default(),
     ];
     let windows = folder("SystemRoot").unwrap_or_default();
@@ -456,5 +668,78 @@ fn wait(first: First, follow: &Follow) -> Ended {
     let read = unsafe { GetExitCodeProcess(first.process.0, &mut exit) };
     Ended::Finished {
         code: read.ok().map(|()| exit),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Any program of the person can tell Windows Installer about a product of the same code.
+    #[test]
+    fn windows_installer_gets_no_rights_of_residue() {
+        let system = folder("SystemRoot").unwrap() + r"\System32";
+        let ours = |name: &str, args: &str| may_have_ours(&format!(r"{system}\{name}"), args);
+        let code = "/x {5E51D0E0-1111-4222-8333-444455556666} /norestart";
+        assert!(!ours("msiexec.exe", code) && !ours("MSIEXEC.EXE", "/x"));
+    }
+
+    /// They also read what any program of the person can write, before what they are given.
+    #[test]
+    fn what_runs_scripts_gets_no_rights_of_residue() {
+        let files = folder("ProgramFiles").unwrap();
+        let system = folder("SystemRoot").unwrap() + r"\System32";
+        for (program, args) in [
+            (format!(r"{system}\cmd.exe"), "/c msiexec /x orbit"),
+            (
+                format!(r"{system}\WindowsPowerShell\v1.0\powershell.exe"),
+                "-File x",
+            ),
+            (format!(r"{system}\rundll32.exe"), "orbit.dll,Uninstall"),
+            (format!(r"{files}\Orbit\uninstall.cmd"), "/x"),
+            (format!(r"{files}\Orbit\python3.12.exe"), "-m orbit"),
+            (format!(r"{files}\Orbit\tool.exe"), r#""remove.js" -q"#),
+        ] {
+            assert!(!may_have_ours(&program, args), "{program}");
+        }
+        for args in ["", "/x /log=orbit.json", "-uninst.pyx"] {
+            assert!(!runs_others(&format!(r"{files}\Orbit\unins000.exe"), args));
+        }
+    }
+
+    #[test]
+    fn only_one_that_says_so_itself_gets_the_rights_of_residue() {
+        let windows = folder("SystemRoot").unwrap();
+        // Older setups put their uninstallers there.
+        assert!(!may_have_ours(&format!(r"{windows}\explorer.exe"), ""));
+        assert!(may_have_ours(&format!(r"{windows}\regedit.exe"), ""));
+        let says = |level: &str| {
+            level_wants_admin(&format!(
+                "<!-- a level --><x:requestedExecutionLevel level={level} uiAccess='false'/>"
+            ))
+        };
+        assert!(says("\"requireAdministrator\"") && says("'highestAvailable'"));
+        assert!(!says("\"asInvoker\"") && !level_wants_admin(""));
+        let out_of_use = "<!-- <requestedExecutionLevel level=\"requireAdministrator\"/> -->";
+        assert!(!level_wants_admin(out_of_use));
+    }
+
+    /// It copies itself there and runs the copy.
+    #[test]
+    fn it_unpacks_itself_where_nobody_else_can_write() {
+        if std::env::var("RESIDUE_PLANT_TESTS").as_deref() != Ok("1") {
+            return;
+        }
+        let room = Room::new().unwrap();
+        let dir = room.0.clone();
+        assert!(crate::own::is_filled_by_admins_only(&dir).unwrap());
+        let block = String::from_utf16(&room.variables()).unwrap();
+        for name in ["TEMP", "TMP"] {
+            let line = format!("{name}={}", dir.display());
+            assert_eq!(block.split('\0').filter(|l| **l == line).count(), 1);
+        }
+        std::fs::write(dir.join("Au_.exe"), b"x").unwrap();
+        drop(room);
+        assert!(!dir.exists());
     }
 }

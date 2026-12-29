@@ -177,7 +177,10 @@ impl Name {
 
 /// Removes trailing versions, architecture tags, `(...)`/`[...]` parts and `(R)`/`(TM)`.
 pub fn clean_app_name(name: &str) -> String {
-    let mut s = name
+    /// Letters of the longest name that is looked at. Any program can write one of megabytes.
+    const LONGEST: usize = 500;
+    let end = name.char_indices().nth(LONGEST).map_or(name.len(), |c| c.0);
+    let mut s = name[..end]
         .replace("(R)", "")
         .replace("(TM)", "")
         .replace(['®', '™'], "");
@@ -214,7 +217,7 @@ pub fn clean_app_name(name: &str) -> String {
             break;
         }
     }
-    words.join(" ")
+    crate::shown::shown(&words.join(" "))
 }
 
 /// Removes company suffixes such as Inc. or GmbH, and trailing commas.

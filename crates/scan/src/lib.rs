@@ -79,6 +79,8 @@ pub fn scan_with_progress(
         history,
         findings: Vec::new(),
         coverage: Vec::new(),
+        started: Default::default(),
+        called: Default::default(),
     }
     .with_recordings();
     s.coverage
@@ -108,6 +110,8 @@ pub fn scan_with_progress(
     progress(0.55, "Checking folders…");
     unclaimed::detect(&mut s, progress);
     recorded::detect(&mut s);
+    s.of_two_apps();
+    review::placed_by_installed(&mut s);
     classes::detect(&mut s);
     progress(0.92, "Checking setup files…");
     installers::package_cache(&mut s, msi.as_ref());
@@ -115,11 +119,28 @@ pub fn scan_with_progress(
     progress(0.94, "Checking developer caches…");
     caches::detect(&mut s);
     progress(0.99, "Preparing results…");
-    let history = std::mem::take(&mut s.history);
+    let mut history = std::mem::take(&mut s.history);
+    // Residue itself built this one in this scan, so it is its own.
+    history.trusted = true;
     (s.report(), history)
 }
 
 impl Scan<'_> {
+    /// Keeps what an app that is gone used, when it holds something of one that is installed.
+    fn of_two_apps(&mut self) {
+        let mut all = std::mem::take(&mut self.findings);
+        for f in &mut all {
+            let by_name = f.evidence.iter().any(|e| {
+                [EvidenceKind::OwnerUninstalled, EvidenceKind::KnownAppGone].contains(&e.kind)
+            });
+            if by_name && f.protected.is_none() {
+                f.protected = review::used_inside(self, &f.target, &f.app_guess);
+                *f = f.clone().settle();
+            }
+        }
+        self.findings = all;
+    }
+
     /// Sorts and numbers what was found.
     fn report(self) -> Report {
         let mut findings = self.findings;
@@ -148,18 +169,31 @@ impl Scan<'_> {
 }
 
 /// Whether a file is surely gone: a full local path on a present fixed drive
-/// that does not exist. Unreadable, network, removable or absent drives give `false`.
+/// that does not exist. Unreadable, network, removable or absent drives give `false`. So
+/// does a short name (`C:\PROGRA~1`) that leads nowhere: a drive can lose all of those while
+/// everything on it stays.
 pub fn surely_missing(view: &dyn SystemView, path: &str) -> bool {
     is_judgeable(path)
+        && !has_short_name(path)
         && view.drive_kind(path) == DriveKind::Fixed
         && view.path_state(path) == PathState::Missing
+}
+
+fn has_short_name(path: &str) -> bool {
+    path.match_indices('~')
+        .any(|(i, _)| path[i + 1..].starts_with(|c: char| c.is_ascii_digit()))
 }
 
 /// Like [`surely_missing`], but when the command used `%ProgramFiles%` it also
 /// needs the `Program Files (x86)` spelling to be gone, because a 32-bit program
 /// sees that variable as the x86 folder.
-fn gone(view: &dyn SystemView, raw: &str, path: &str) -> bool {
-    if !surely_missing(view, path) {
+///
+/// And an entry for everyone that names a place each person has their own of, such as
+/// `%LocalAppData%`, can still work for someone else.
+fn gone(view: &dyn SystemView, whose: Whose, raw: &str, path: &str) -> bool {
+    if whose == Whose::Everyones && residue_core::paths::names_own_place(raw)
+        || !surely_missing(view, path)
+    {
         return false;
     }
     let raw_l = raw.to_lowercase();
@@ -175,6 +209,24 @@ fn gone(view: &dyn SystemView, raw: &str, path: &str) -> bool {
         }
     }
     true
+}
+
+/// Who an entry is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Whose {
+    /// The person whose Residue this is.
+    Mine,
+    /// Everyone on this PC, or someone else.
+    Everyones,
+}
+
+impl Whose {
+    pub(crate) fn of(hive: Option<Hive>) -> Self {
+        match hive {
+            Some(Hive::CurrentUser) => Whose::Mine,
+            _ => Whose::Everyones,
+        }
+    }
 }
 
 pub(crate) type Source<T> =
@@ -242,6 +294,10 @@ pub(crate) struct Scan<'a> {
     history: residue_core::history::OwnerHistory,
     findings: Vec<Finding>,
     coverage: Vec<Coverage>,
+    /// What starts programs, with the names in its path, see `proofs::seems_there`.
+    started: std::cell::OnceCell<Vec<(String, String)>>,
+    /// What the things of an app on a record are called, see `apps::record::names_of`.
+    called: std::cell::RefCell<Option<apps::Called>>,
 }
 
 impl<'a> Scan<'a> {
@@ -260,17 +316,22 @@ impl<'a> Scan<'a> {
             history: config.history.clone(),
             findings: Vec::new(),
             coverage: Vec::new(),
+            started: Default::default(),
+            called: Default::default(),
         }
     }
 }
 
 impl Scan<'_> {
-    /// Whether a program belongs to the app that is looked past.
+    /// Whether a program belongs to the app that is looked past. A folder that only a recording
+    /// names can be that of a tool which came with the app, and which the person uses.
     pub(crate) fn past(&self, program: &str) -> bool {
         self.without.is_some_and(|r| {
-            r.items
-                .iter()
-                .any(|i| matches!(&i.target, Target::Folder { path } if is_within(program, path)))
+            r.items.iter().any(|i| {
+                let more = |e: &Evidence| !e.kind.is_from_a_recording();
+                matches!(&i.target, Target::Folder { path } if is_within(program, path))
+                    && i.evidence.iter().any(more)
+            })
         })
     }
 

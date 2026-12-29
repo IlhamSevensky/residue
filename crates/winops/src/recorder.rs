@@ -33,8 +33,18 @@ fn refuse<T>(why: &str) -> Result<T, OpError> {
     Err(OpError::Refused(why.into()))
 }
 
-/// The service's folder.
+/// The service's folder, or `None` when it isn't the one that Residue made: where there is no
+/// Residue yet, any program can make a folder with this name, or a link.
 pub fn notes() -> Option<Folder> {
+    place().filter(is_ours)
+}
+
+fn is_ours(n: &Folder) -> bool {
+    let base = n.path().parent();
+    base.is_some_and(machine::is_known) && machine::is_real_folder(n.path())
+}
+
+fn place() -> Option<Folder> {
     folder("ProgramData").map(|p| Folder::inside(Path::new(&p)))
 }
 
@@ -57,7 +67,8 @@ pub fn health() -> Option<Health> {
 /// doesn't work, nothing of it stays.
 pub fn turn_on(dir: &str) -> Result<(), OpError> {
     let program = program_in(dir);
-    if !machine::is_locked_folder(Path::new(dir)) || !program.is_file() {
+    let above = crate::own::is_safe_above(dir).unwrap_or(false);
+    if !above || !machine::is_known(Path::new(dir)) || !program.is_file() {
         return refuse("The recorder is missing. Install Residue again.");
     }
     let new = state() == State::Off;
@@ -101,18 +112,28 @@ pub fn turn_off(all: bool) -> Result<(), OpError> {
         Err(e) => return Err(e),
     }
     // Only a folder of Windows'.
-    let _ = service::delete_profile(name());
-    let Some(notes) = notes().filter(|n| n.path().exists()) else {
+    let _ = service::delete_profile(name(), account.as_deref());
+    let Some(notes) = notes() else {
         return Ok(());
     };
-    let unfinished = |n: &residue_watch::note::Note| n.stage != Stage::Done;
-    if all || notes.notes().iter().all(unfinished) {
+    // One that can't be read now can be a finished one.
+    let ids = notes.ids();
+    let (finished, rest): (Vec<_>, Vec<_>) = ids.into_iter().partition(|id| {
+        let n = notes.look(id);
+        n.is_err() || n.is_ok_and(|n| n.is_some_and(|n| n.stage == Stage::Done))
+    });
+    if all || finished.is_empty() {
         return fsops::delete_tree(notes.path());
     }
-    for n in notes.notes().iter().filter(|n| unfinished(n)) {
-        let _ = notes.drop_note(&n.id);
+    for id in rest {
+        let _ = notes.drop_note(&id);
     }
     Ok(())
+}
+
+/// Whether something recorded waits for the person it is for.
+pub fn has_notes() -> bool {
+    notes().is_some()
 }
 
 /// Removes what a service that is gone left: its rules in Windows' firewall and the folder
@@ -161,10 +182,13 @@ pub fn start() -> Result<(), OpError> {
 /// it says what was installed, also by others. The service may add and change files, but
 /// not the folder itself.
 fn prepare_folder(account: &str) -> Result<(), OpError> {
-    let notes = notes().ok_or(OpError::Missing)?;
+    let notes = place().ok_or(OpError::Missing)?;
     let base = notes.path().parent().ok_or(OpError::Missing)?;
     machine::lock_down(base)?;
-    machine::make_private(notes.path(), &rights_for(account))
+    machine::make_private(notes.path(), &rights_for(account))?;
+    // Windows makes a link only of an empty folder, and the service can't delete this one.
+    // So it can't lead Residue, which reads and deletes notes here, to other files.
+    machine::make_private(&notes.path().join("keep"), machine::ADMINS)
 }
 
 fn rights_for(account: &str) -> String {
@@ -188,10 +212,25 @@ fn keep_offline(program: &Path, on: bool) -> Result<(), OpError> {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let policy: INetFwPolicy2 =
-            CoCreateInstance(&NetFwPolicy2, None, CLSCTX_INPROC_SERVER).map_err(from_win)?;
+            residue_winsys::create_inbox(&NetFwPolicy2).map_err(from_win)?;
         let rules = policy.ServiceRestriction().map_err(from_win)?;
         rules
             .RestrictService(&BSTR::from(name()), &program, yes(on), yes(on))
             .map_err(from_win)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Anyone can make this folder on a PC where Residue has made none yet.
+    #[test]
+    fn a_folder_of_someone_else_is_not_the_services() {
+        let base = std::env::temp_dir().join(format!("residue-notes-{}", std::process::id()));
+        let notes = Folder::inside(&base);
+        std::fs::create_dir_all(notes.path()).unwrap();
+        assert!(!is_ours(&notes));
+        std::fs::remove_dir_all(&base).unwrap();
     }
 }

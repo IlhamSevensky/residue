@@ -4,7 +4,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use residue_core::app::AppRecord;
+use residue_core::app::{AppRecord, RecordState};
 use residue_core::keep::{self, Kept};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
@@ -49,7 +49,7 @@ fn write_whole(path: &Path, value: &impl Serialize) -> io::Result<()> {
 }
 
 fn read<T: DeserializeOwned>(path: &Path) -> Option<T> {
-    serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+    serde_json::from_slice(&keep::bytes(path).ok()?).ok()
 }
 
 impl Files {
@@ -92,14 +92,9 @@ impl Files {
 
     /// Every readable app record. Damaged ones are left alone and left out.
     pub fn records(&self) -> Vec<AppRecord> {
-        let mut out: Vec<AppRecord> = std::fs::read_dir(self.apps())
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
-            .filter_map(|e| std::fs::read_to_string(e.path()).ok())
-            .filter_map(|t| AppRecord::from_json(&t))
-            .collect();
+        let names = keep::list(&self.apps(), ".json").into_iter();
+        let read = |n: String| AppRecord::read(&n, &keep::bytes(&self.apps().join(&n)).ok()?);
+        let mut out: Vec<AppRecord> = names.filter_map(read).collect();
         out.sort_by_key(|r| r.app.name.to_lowercase());
         out
     }
@@ -113,20 +108,45 @@ impl Files {
 
     /// Saves a record. What an earlier one of the same app knew stays.
     pub fn save(&self, mut r: AppRecord) -> io::Result<()> {
-        let path = self.apps().join(AppRecord::file_name(&r.app.id));
-        let parse = |b: &[u8]| AppRecord::from_json(std::str::from_utf8(b).ok()?);
+        let file = AppRecord::file_name(&r.app.id);
+        let path = self.apps().join(&file);
+        let parse = |b: &[u8]| AppRecord::read(&file, b);
         match keep::read(&path, parse) {
-            Kept::Good(old) => r.take_over(old),
+            Kept::Good(mut old) => {
+                if old.origin != residue_core::app::RecordOrigin::InstallRecording {
+                    old.only_seen();
+                }
+                // An uninstall that waits for its end still does.
+                let waits = !old.doubted
+                    && matches!(
+                        old.state,
+                        RecordState::Uninstalling | RecordState::AwaitingRestart { .. }
+                    );
+                if waits && r.state == RecordState::Installed {
+                    r.state = old.state.clone();
+                }
+                r.take_over(old);
+            }
             Kept::Busy(e) => return Err(e),
             Kept::Missing | Kept::Damaged => {}
         }
-        keep::write(&path, &serde_json::to_vec(&r)?, |b| parse(b).is_some())
+        self.write(&file, &r)
+    }
+
+    fn write(&self, file: &str, r: &AppRecord) -> io::Result<()> {
+        let bytes = serde_json::to_vec(r)?;
+        keep::write(&self.apps().join(file), &bytes, |b| {
+            AppRecord::read(file, b).is_some()
+        })?;
+        AppRecord::seal(file, &bytes);
+        Ok(())
     }
 
     /// Notes that someone has looked at a recording that was made on its own.
     pub fn mark_seen(&self, id: &str) -> io::Result<()> {
-        let path = self.apps().join(AppRecord::file_name(id));
-        let parse = |b: &[u8]| AppRecord::from_json(std::str::from_utf8(b).ok()?);
+        let file = AppRecord::file_name(id);
+        let path = self.apps().join(&file);
+        let parse = |b: &[u8]| AppRecord::read(&file, b);
         let Kept::Good(mut r) = keep::read(&path, parse) else {
             return Ok(());
         };
@@ -134,11 +154,14 @@ impl Files {
             return Ok(());
         }
         r.unseen = false;
-        keep::write(&path, &serde_json::to_vec(&r)?, |b| parse(b).is_some())
+        self.write(&file, &r)
     }
 
     /// Deletes a record. Nothing the app made is touched.
     pub fn delete(&self, id: &str) -> io::Result<()> {
-        keep::forget(&self.apps().join(AppRecord::file_name(id)))
+        let file = AppRecord::file_name(id);
+        keep::forget(&self.apps().join(&file))?;
+        AppRecord::forget_seal(&file);
+        Ok(())
     }
 }

@@ -1,10 +1,13 @@
 //! Reading the registry: which places, and how a key that can't be read is told.
 
+use crate::Listed;
 use std::io;
 
 use residue_core::model::{Hive, RegView};
 use winreg::enums::*;
 use winreg::RegKey;
+
+use crate::short::with_long_names;
 
 /// The registry places to read, with the view flag. HKCU\Software is shared
 /// between views on 64-bit Windows, so it is read once.
@@ -34,8 +37,9 @@ pub(super) fn shown_path(view: RegView, hive: Hive, path: &str) -> String {
     }
 }
 
+/// Paths in it have their long names.
 pub(super) fn text_value(k: &RegKey, name: &str) -> String {
-    k.get_value::<String, _>(name).unwrap_or_default()
+    with_long_names(k.get_value::<String, _>(name).unwrap_or_default())
 }
 
 pub(super) fn number_value(k: &RegKey, name: &str) -> u32 {
@@ -62,16 +66,34 @@ pub(super) fn open(hive: Hive, key: &str, flag: u32, errors: &mut Vec<String>) -
     }
 }
 
-/// The command of every verb in a `shell` key.
+/// What a list in the registry has. That a part of it can't be read goes into `errors`.
+pub(super) fn listed<T>(
+    all: impl Iterator<Item = io::Result<T>>,
+    of: &str,
+    errors: &mut Vec<String>,
+) -> Vec<T> {
+    let mut out = Vec::new();
+    for one in all {
+        match one {
+            Ok(one) => out.push(one),
+            Err(e) => errors.push(format!("{of}: {}", describe(&e))),
+        }
+    }
+    out
+}
+
+/// The command of every verb in a `shell` key. Empty for one that can't be read or that
+/// starts something without a command, so that nobody takes the others for all of them.
 pub(super) fn verb_commands(shell: &RegKey, flag: u32) -> Vec<String> {
     shell
-        .enum_keys()
-        .flatten()
-        .filter_map(|verb| {
+        .keys()
+        .map(|verb| {
+            let Ok(verb) = verb else {
+                return String::new();
+            };
             let command = format!(r"{verb}\command");
-            shell.open_subkey_with_flags(command, KEY_READ | flag).ok()
+            let key = shell.open_subkey_with_flags(command, KEY_READ | flag);
+            key.map(|c| text_value(&c, "")).unwrap_or_default()
         })
-        .map(|c| text_value(&c, ""))
-        .filter(|c| !c.trim().is_empty())
         .collect()
 }

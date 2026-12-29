@@ -4,11 +4,11 @@
 //! is still among the installed apps, and not being able to read that is never
 //! taken for "gone".
 
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use residue_core::app::{AppRecord, AppSource, RecordState};
+use residue_core::keep;
 
 /// What became of an uninstall.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -98,23 +98,23 @@ impl Records {
 
     pub fn save(&self, r: &AppRecord) -> io::Result<()> {
         // Whole or not at all: a half-written record would be lost knowledge.
-        let path = self.dir.join(AppRecord::file_name(&r.app.id));
-        residue_core::keep::replace(&path, &serde_json::to_vec_pretty(r)?)
+        let file = AppRecord::file_name(&r.app.id);
+        let bytes = serde_json::to_vec_pretty(r)?;
+        keep::replace(&self.dir.join(&file), &bytes)?;
+        AppRecord::seal(&file, &bytes);
+        Ok(())
     }
 
     pub fn load(&self, id: &str) -> Option<AppRecord> {
-        let text = fs::read_to_string(self.dir.join(AppRecord::file_name(id))).ok()?;
-        AppRecord::from_json(&text).filter(|r| r.app.id.eq_ignore_ascii_case(id))
+        let file = AppRecord::file_name(id);
+        let bytes = keep::bytes(&self.dir.join(&file)).ok()?;
+        AppRecord::read(&file, &bytes).filter(|r| r.app.id.eq_ignore_ascii_case(id))
     }
 
     pub fn all(&self) -> Vec<AppRecord> {
-        let mut out: Vec<AppRecord> = fs::read_dir(&self.dir)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
-            .filter_map(|e| AppRecord::from_json(&fs::read_to_string(e.path()).ok()?))
-            .collect();
+        let names = keep::list(&self.dir, ".json").into_iter();
+        let read = |n: String| AppRecord::read(&n, &keep::bytes(&self.dir.join(&n)).ok()?);
+        let mut out: Vec<AppRecord> = names.filter_map(read).collect();
         out.sort_by(|a, b| b.recorded_at.cmp(&a.recorded_at));
         out
     }
@@ -136,6 +136,7 @@ impl Records {
 mod tests {
     use super::*;
     use residue_core::app::{AppIdentity, RecordOrigin};
+    use std::fs;
 
     #[test]
     fn the_installed_apps_have_the_last_word() {

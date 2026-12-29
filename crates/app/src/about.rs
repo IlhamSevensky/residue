@@ -155,7 +155,8 @@ pub fn connect(app: &MainWindow) {
     let channel = Channel::current();
     let about = app.global::<About>();
     say_again(app);
-    let seen = crate::data_dir().and_then(|d| std::fs::read_to_string(d.join(SEEN)).ok());
+    let seen = crate::data_dir().and_then(|d| residue_core::keep::bytes(&d.join(SEEN)).ok());
+    let seen = seen.map(|b| String::from_utf8_lossy(&b).into_owned());
     if seen.is_none() {
         note_seen();
     }
@@ -184,6 +185,7 @@ pub fn connect(app: &MainWindow) {
         show_remembered(&app);
     });
     about.on_open_known_apps(|| win::open_page(WINAPP2));
+    about.on_open_slint(|| win::open_page("https://slint.dev"));
 }
 
 #[cfg(test)]

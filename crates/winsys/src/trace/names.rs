@@ -1,8 +1,9 @@
 //! From the kernel's names of files and keys to the ones that people know.
 
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use residue_core::model::Hive;
+use residue_core::paths::is_judgeable;
 use residue_core::trace::Key;
 use windows::core::PCWSTR;
 use windows::Win32::Storage::FileSystem::QueryDosDeviceW;
@@ -55,7 +56,8 @@ impl Names {
             self.looked = Instant::now();
             return self.on_drive(name);
         }
-        known
+        // Any program can report one on the network.
+        known.filter(|p| is_judgeable(p))
     }
 
     fn on_drive(&self, name: &str) -> Option<String> {
@@ -80,8 +82,16 @@ impl Names {
         if !first.eq_ignore_ascii_case("software") {
             return None;
         }
-        let pc = key_written(Hive::LocalMachine, end, user).is_some();
-        match (pc, key_written(Hive::CurrentUser, end, user).is_some()) {
+        // One that was made just now. An old one can have the same end.
+        const JUST_NOW: u64 = 10 * 60 * 1000;
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).ok()?;
+        let since = (now.as_millis() as u64).saturating_sub(JUST_NOW);
+        let is_new = |hive| key_written(hive, end, user).map(|t| t >= since);
+        let (pc, own) = (is_new(Hive::LocalMachine), is_new(Hive::CurrentUser));
+        if pc == Some(false) || own == Some(false) {
+            return None;
+        }
+        match (pc.is_some(), own.is_some()) {
             (true, false) => Some(format!(r"\REGISTRY\MACHINE\{end}")),
             (false, true) => Some(format!(r"\REGISTRY\USER\{user}\{end}")),
             // In both or in none: nobody can say.
@@ -161,6 +171,11 @@ pub fn key_written(hive: Hive, path: &str, user: &str) -> Option<u64> {
     let key = winreg::RegKey::predef(root)
         .open_subkey_with_flags(path, KEY_QUERY_VALUE | KEY_WOW64_64KEY)
         .ok()?;
+    written(&key)
+}
+
+/// The same for an open key.
+pub fn written(key: &winreg::RegKey) -> Option<u64> {
     let t = key.query_info().ok()?.last_write_time;
     let ticks = i64::from(t.dwHighDateTime) << 32 | i64::from(t.dwLowDateTime);
     Some(since_1970(ticks))

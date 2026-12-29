@@ -1,11 +1,14 @@
 //! Store apps of the current user, and the files Windows Installer keeps track
 //! of. Read-only.
 
+use crate::Listed;
+use residue_core::paths::{expand_env, is_judgeable, is_within};
 use residue_core::system::{SourceError, StorePackage};
 use windows::core::HSTRING;
 use windows::ApplicationModel::{Package, PackageSignatureKind};
 use windows::Management::Deployment::PackageManager;
 use winreg::enums::*;
+use winreg::types::FromRegValue;
 use winreg::RegKey;
 
 pub fn packages() -> Result<Vec<StorePackage>, SourceError> {
@@ -14,7 +17,7 @@ pub fn packages() -> Result<Vec<StorePackage>, SourceError> {
         let all = PackageManager::new()?.FindPackagesByUserSecurityId(&HSTRING::new())?;
         Ok(all.into_iter().filter_map(|p| read(&p).ok()).collect())
     };
-    list().map_err(|e| SourceError::new(e.message().to_string()))
+    crate::own_rights(list).map_err(|e| SourceError::new(e.message().to_string()))
 }
 
 fn read(p: &Package) -> windows::core::Result<StorePackage> {
@@ -56,37 +59,144 @@ fn day(ticks: i64) -> Option<String> {
 
 const USER_DATA: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData";
 
+/// The products that Windows Installer has for one person only, whoever that is, as far as
+/// they can be seen.
+pub fn msi_products_of_people() -> Vec<String> {
+    const EVERYONE: &str = "S-1-5-18";
+    let flags = KEY_READ | KEY_WOW64_64KEY;
+    let users = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(USER_DATA, flags);
+    let Ok(users) = users else {
+        return Vec::new();
+    };
+    let others = users.keys().flatten().filter(|s| s != EVERYONE);
+    let products = others.filter_map(|sid| {
+        let key = users.open_subkey_with_flags(format!(r"{sid}\Products"), flags);
+        Some(key.ok()?.keys().flatten().collect::<Vec<_>>())
+    });
+    products
+        .flatten()
+        .filter_map(|p| crate::unpack_code(&p))
+        .collect()
+}
+
 /// The key files of a product's components. Windows Installer has a call for
 /// this too, but it goes through every component of every product for each one.
 pub fn msi_files(code: &str) -> Vec<String> {
-    let mut out = Vec::new();
     let Some(product) = packed(code) else {
-        return out;
+        return Vec::new();
     };
-    let open = |path: &str| {
-        RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(path, KEY_READ | KEY_WOW64_64KEY)
-    };
-    let Ok(users) = open(USER_DATA) else {
-        return out;
-    };
-    for sid in users.enum_keys().flatten() {
-        let Ok(components) = open(&format!(r"{USER_DATA}\{sid}\Components")) else {
-            continue;
-        };
-        for c in components.enum_keys().flatten() {
-            let Ok(k) = components.open_subkey_with_flags(&c, KEY_READ | KEY_WOW64_64KEY) else {
+    each_component(&|k, out| {
+        let file = k.get_value::<String, _>(&product).ok();
+        out.extend(file.and_then(|f| key_file(&f)));
+    })
+}
+
+/// The key files in these folders, each with the code of its product.
+pub fn msi_files_in(folders: &[String]) -> Vec<(String, String)> {
+    msi_files_where(&|file| folders.iter().any(|d| is_within(file, d)))
+}
+
+/// The key files of every product that `wanted` says yes to, each with the code of its product.
+pub fn msi_files_where(wanted: &(dyn Fn(&str) -> bool + Sync)) -> Vec<(String, String)> {
+    each_component(&|k, out| {
+        for (name, value) in k.values().flatten() {
+            let file = String::from_reg_value(&value).ok();
+            let Some(file) = file.and_then(|f| key_file(&f)) else {
                 continue;
             };
-            // A file is C:\..., or C?\... when it is shared; 02:\... is a registry key.
-            if let Ok(v) = k.get_value::<String, _>(&product) {
-                let f = v.replacen('?', ":", 1);
-                if residue_core::paths::is_judgeable(&f) {
-                    out.push(f);
+            if wanted(&file) {
+                out.extend(crate::unpack_code(&name).map(|code| (code, file)));
+            }
+        }
+    })
+}
+
+/// The files that Windows loads into every program that uses the network, for apps that added
+/// themselves there. Without one of them nothing on this PC reaches the network.
+pub fn network_parts() -> Vec<String> {
+    const LIST: &str = r"SYSTEM\CurrentControlSet\Services\WinSock2\Parameters";
+    let mut out = Vec::new();
+    let list = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(LIST, KEY_READ);
+    let Ok(list) = list else {
+        return out;
+    };
+    for (catalog, value) in [
+        ("Protocol_Catalog9", "PackedCatalogItem"),
+        ("NameSpace_Catalog5", "LibraryPath"),
+    ] {
+        for entries in ["Catalog_Entries", "Catalog_Entries64"] {
+            let Ok(all) = list.open_subkey_with_flags(format!(r"{catalog}\{entries}"), KEY_READ)
+            else {
+                continue;
+            };
+            for name in all.keys().flatten() {
+                let one = all.open_subkey_with_flags(&name, KEY_READ);
+                let Ok(v) = one.and_then(|k| k.get_raw_value(value)) else {
+                    continue;
+                };
+                let path = match v.vtype {
+                    // One byte for each letter, and other data after a zero.
+                    RegType::REG_BINARY => {
+                        let end = v.bytes.iter().position(|b| *b == 0);
+                        String::from_utf8_lossy(&v.bytes[..end.unwrap_or(0)]).into_owned()
+                    }
+                    _ => String::from_reg_value(&v).unwrap_or_default(),
+                };
+                let path = expand_env(&path, &crate::places::variable_for_all);
+                if is_judgeable(&path) && !out.contains(&path) {
+                    out.push(path);
                 }
             }
         }
     }
     out
+}
+
+/// What `look` finds in the components of every product. A PC can have tens of thousands of
+/// them, so a few threads share them.
+fn each_component<T: Send>(look: &(dyn Fn(&RegKey, &mut Vec<T>) + Sync)) -> Vec<T> {
+    const THREADS: usize = 4;
+    let flags = KEY_READ | KEY_WOW64_64KEY;
+    let users = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(USER_DATA, flags);
+    let Ok(users) = users else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for sid in users.keys().flatten() {
+        let open = || users.open_subkey_with_flags(format!(r"{sid}\Components"), flags);
+        let Ok(all) = open() else {
+            continue;
+        };
+        let names: Vec<String> = all.keys().flatten().collect();
+        let shares = names.chunks(names.len().div_ceil(THREADS).max(1));
+        // A key can't be used by two threads at once.
+        let shares: Vec<_> = shares.filter_map(|n| Some((open().ok()?, n))).collect();
+        std::thread::scope(|s| {
+            let work = |(all, names): (RegKey, &[String])| {
+                let mut out = Vec::new();
+                for c in names {
+                    if let Ok(k) = all.open_subkey_with_flags(c, flags) {
+                        look(&k, &mut out);
+                    }
+                }
+                out
+            };
+            let all: Vec<_> = shares
+                .into_iter()
+                .map(|x| s.spawn(move || work(x)))
+                .collect();
+            for t in all {
+                out.extend(t.join().expect("reading the registry doesn't stop"));
+            }
+        });
+    }
+    out
+}
+
+/// A file is `C:\...`, or `C?\...` when it is shared; `02:\...` is a registry key.
+fn key_file(value: &str) -> Option<String> {
+    let file = value.replacen('?', ":", 1);
+    is_judgeable(&file).then_some(file)
 }
 
 /// `{23170F69-40C1-2702-0938-000001000000}` as `96F071321C0420729083000010000000`,
@@ -139,6 +249,10 @@ mod tests {
     #[test]
     fn this_machine_can_be_read() {
         assert!(packages().is_ok());
+        // Windows' own are always there.
+        assert!(network_parts()
+            .iter()
+            .any(|p| p.to_lowercase().ends_with(".dll")));
         assert!(msi_files("{6B1A44E0-6E1D-4D0C-9B6E-6B0C0D0E5AFF}").is_empty());
     }
 }

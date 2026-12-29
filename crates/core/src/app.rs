@@ -6,6 +6,8 @@
 //!
 //! Records are JSON files in Residue's own data folder. Nothing leaves the PC.
 
+use std::collections::HashMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::model::{Evidence, FolderFacts, Target};
@@ -93,6 +95,9 @@ pub struct RecordItem {
     pub target: Target,
     /// Why Residue says it is the app's.
     pub evidence: Vec<Evidence>,
+    /// It comes from a file that anyone could have written, so what it says is no proof.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub doubted: bool,
     /// Names of other installed apps that use it too.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub used_by: Vec<String>,
@@ -134,6 +139,9 @@ pub struct AppRecord {
     /// Recorded on its own, and nobody has looked at it yet.
     #[serde(default, skip_serializing_if = "is_false")]
     pub unseen: bool,
+    /// It isn't as Residue wrote it, so anyone can have written it, see [`AppRecord::doubt`].
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub doubted: bool,
 }
 
 /// One recorded installation or update.
@@ -158,6 +166,30 @@ pub struct InstallNote {
     pub automatic: bool,
 }
 
+/// How it is remembered, where only administrators can write, which records are Residue's
+/// own. Any program of the person can change the files themselves.
+pub struct Seals {
+    /// Remembers the fingerprint of a record by the name of its file, or forgets it.
+    pub put: fn(&str, Option<&str>),
+    /// Whether this is the fingerprint that was remembered.
+    pub holds: fn(&str, &str) -> bool,
+}
+
+static SEALS: std::sync::OnceLock<Seals> = std::sync::OnceLock::new();
+
+/// Says how records are sealed on this system. Without it every record counts as Residue's.
+pub fn seal_with(seals: Seals) {
+    let _ = SEALS.set(seals);
+}
+
+/// Whether these bytes in the file called `file` are sealed as Residue's own. Without a seal
+/// store (as in tests), everything counts as Residue's, as records do. Used for files other
+/// than records, such as the owner history, which a program of the person's can also write.
+pub fn blob_is_ours(file: &str, bytes: &[u8]) -> bool {
+    let digest = crate::release::hex(&crate::release::sha256(bytes));
+    SEALS.get().is_none_or(|s| (s.holds)(file, &digest))
+}
+
 fn is_false(b: &bool) -> bool {
     !b
 }
@@ -178,6 +210,7 @@ impl AppRecord {
             programs: Vec::new(),
             names: Vec::new(),
             unseen: false,
+            doubted: false,
         }
     }
 
@@ -188,41 +221,103 @@ impl AppRecord {
             .filter(|r| r.record_version == APP_RECORD_VERSION)
     }
 
-    /// Adds an item, or its reasons when the thing is already there.
+    /// Reads the record in the file called `file`. When it isn't as Residue wrote it, every
+    /// item is [doubted](RecordItem::doubted).
+    pub fn read(file: &str, bytes: &[u8]) -> Option<Self> {
+        let mut r = Self::from_json(std::str::from_utf8(bytes).ok()?)?;
+        let digest = || crate::release::hex(&crate::release::sha256(bytes));
+        r.items.truncate(MOST_ITEMS);
+        r.unconfirmed.truncate(MOST_ITEMS);
+        if SEALS.get().is_some_and(|s| !(s.holds)(file, &digest())) {
+            r.doubt();
+        }
+        Some(r)
+    }
+
+    /// Call it when these bytes are in the file called `file`.
+    pub fn seal(file: &str, bytes: &[u8]) {
+        if let Some(s) = SEALS.get() {
+            let digest = crate::release::hex(&crate::release::sha256(bytes));
+            (s.put)(file, Some(&digest));
+        }
+    }
+
+    /// Call it when that file is gone.
+    pub fn forget_seal(file: &str) {
+        if let Some(s) = SEALS.get() {
+            (s.put)(file, None);
+        }
+    }
+
+    pub fn doubt(&mut self) {
+        self.names.clear();
+        for n in &mut self.installs {
+            n.setup_path = None;
+        }
+        self.doubted = true;
+        let all = self.items.iter_mut().chain(&mut self.unconfirmed);
+        all.for_each(|i| i.doubted = true);
+    }
+
+    /// Adds an item, or its reasons when the thing is already there. A doubted one adds to
+    /// one that isn't only that it was seen during an installation.
     pub fn add(&mut self, item: RecordItem) {
-        match self
-            .items
-            .iter_mut()
-            .find(|i| same_target(&i.target, &item.target))
-        {
-            Some(have) => {
-                for e in item.evidence {
-                    if !have.evidence.contains(&e) {
-                        have.evidence.push(e);
-                    }
-                }
-                for u in item.used_by {
-                    if !have.used_by.contains(&u) {
-                        have.used_by.push(u);
-                    }
-                }
-                if have.contents.is_none() {
-                    have.contents = item.contents;
-                }
-            }
+        let mut all = self.items.iter_mut();
+        match all.find(|i| same_target(&i.target, &item.target)) {
+            Some(have) => have.merge(item),
             None => self.items.push(item),
         }
+    }
+
+    /// Keeps only what was seen during an installation. The other reasons say how things
+    /// were when the record was made: the app can have been in another folder then, and an
+    /// entry can start something else by now.
+    pub fn only_seen(&mut self) {
+        let seen = |e: &Evidence| e.kind.is_from_a_recording();
+        for i in &mut self.items {
+            i.evidence.retain(seen);
+        }
+        self.items.retain(|i| !i.evidence.is_empty());
+    }
+
+    /// The app of an uninstall that waited is gone. Nobody looked at it right before when a new
+    /// recording of its setup came in between, and a recording alone is never enough.
+    pub fn is_gone_now(&mut self) {
+        if self.origin == RecordOrigin::InstallRecording {
+            self.only_seen();
+        }
+        self.state = RecordState::Gone {
+            without_uninstaller: false,
+        };
     }
 
     /// Takes over what an earlier record of the same app knew, such as one made
     /// while it was installed.
     pub fn take_over(&mut self, earlier: AppRecord) {
         self.unseen |= earlier.unseen;
+        // Looked up and not compared one by one: there can be thousands.
+        let names = |all: &[RecordItem]| -> HashMap<String, usize> {
+            let all = all.iter().enumerate();
+            all.map(|(i, r)| (name_of_target(&r.target), i)).collect()
+        };
+        let mut known = names(&self.items);
         for i in earlier.items {
-            self.add(i);
+            let name = name_of_target(&i.target);
+            match known.get(&name) {
+                Some(&at) => self.items[at].merge(i),
+                None if self.items.len() < MOST_ITEMS => {
+                    known.insert(name, self.items.len());
+                    self.items.push(i);
+                }
+                None => {}
+            }
         }
+        let mut unsure = names(&self.unconfirmed);
         for i in earlier.unconfirmed {
-            if !self.has(&i.target) && !self.unconfirmed.contains(&i) {
+            let name = name_of_target(&i.target);
+            let is_new = !known.contains_key(&name) && !unsure.contains_key(&name);
+            if is_new && self.unconfirmed.len() < MOST_ITEMS {
+                unsure.insert(name, self.unconfirmed.len());
                 self.unconfirmed.push(i);
             }
         }
@@ -233,7 +328,12 @@ impl AppRecord {
         }
         self.installs
             .sort_by(|a, b| a.started_at.cmp(&b.started_at));
-        for p in earlier.programs {
+        // Whoever wrote that one can have named programs of other apps.
+        let programs = match earlier.doubted {
+            true => Vec::new(),
+            false => earlier.programs,
+        };
+        for p in programs {
             if !self.programs.contains(&p) {
                 self.programs.push(p);
             }
@@ -281,6 +381,57 @@ impl AppRecord {
         format!("{}-{hash:016x}.json", words.trim_matches('-'))
     }
 }
+
+/// Equal for two targets exactly when they are the same thing: see [`same_target`].
+pub fn name_of_target(t: &Target) -> String {
+    let (kind, hive, view, path, name) = match t {
+        Target::File { path } => ("file", None, None, path, ""),
+        Target::Folder { path } => ("folder", None, None, path, ""),
+        Target::Shortcut { path } => ("shortcut", None, None, path, ""),
+        Target::Service { name } => ("service", None, None, name, ""),
+        Target::Task { path } => ("task", None, None, path, ""),
+        Target::RegKey { hive, view, key } => ("key", Some(hive), Some(view), key, ""),
+        Target::RegValue {
+            hive,
+            view,
+            key,
+            name,
+        } => ("value", Some(hive), Some(view), key, name.as_str()),
+    };
+    let (path, name) = (normalize(path), normalize(name));
+    format!("{kind}\0{hive:?}\0{view:?}\0{path}\0{name}")
+}
+
+impl RecordItem {
+    /// Adds what is known about the same thing from elsewhere.
+    fn merge(&mut self, mut item: RecordItem) {
+        let seen = |e: &Evidence| e.kind.is_from_a_recording();
+        if item.doubted && !self.doubted {
+            item.evidence.retain(seen);
+            item.contents = None;
+        } else if self.doubted && !item.doubted {
+            self.evidence.retain(seen);
+            self.contents = None;
+            self.doubted = false;
+        }
+        for e in item.evidence {
+            if !self.evidence.contains(&e) {
+                self.evidence.push(e);
+            }
+        }
+        for u in item.used_by {
+            if !self.used_by.contains(&u) {
+                self.used_by.push(u);
+            }
+        }
+        if self.contents.is_none() {
+            self.contents = item.contents;
+        }
+    }
+}
+
+/// More things than an app has, however often it is updated. Every one is looked at.
+const MOST_ITEMS: usize = 50_000;
 
 /// Whether two targets are the same thing. Windows ignores upper and lower case
 /// in all of these names.
@@ -361,6 +512,7 @@ mod tests {
 
     fn item(target: Target, kind: EvidenceKind) -> RecordItem {
         RecordItem {
+            doubted: false,
             target,
             evidence: vec![Evidence::new(kind, "d")],
             used_by: vec![],
@@ -381,6 +533,57 @@ mod tests {
             RecordOrigin::BeforeUninstall,
             "2026-12-26T14:00:00Z".into(),
         )
+    }
+
+    #[test]
+    fn the_name_of_a_target_tells_what_is_the_same() {
+        let key = |hive, view, key: &str| Target::RegKey {
+            hive,
+            view,
+            key: key.into(),
+        };
+        let (lm, cu) = (Hive::LocalMachine, Hive::CurrentUser);
+        let (n, w) = (RegView::Native64, RegView::Wow32);
+        let value = |key: &str, name: &str| Target::RegValue {
+            hive: cu,
+            view: n,
+            key: key.into(),
+            name: name.into(),
+        };
+        let path = |p: &str| p.to_string();
+        let all = [
+            Target::File {
+                path: path(r"C:\Orbit\a"),
+            },
+            Target::File {
+                path: path(r"c:\orbit\A"),
+            },
+            Target::Folder {
+                path: path(r"C:\Orbit\a"),
+            },
+            Target::Folder {
+                path: path(r"C:\Orbit\a\"),
+            },
+            Target::Service {
+                name: path("Orbit"),
+            },
+            Target::Task {
+                path: path("Orbit"),
+            },
+            key(lm, n, r"Software\Orbit"),
+            key(lm, w, r"Software\Orbit"),
+            key(cu, n, r"Software\Orbit"),
+            key(cu, n, r"SOFTWARE\orbit"),
+            value(r"Software\Orbit", "a"),
+            value(r"Software\Orbit", "A"),
+            value(r"Software", r"Orbit\a"),
+        ];
+        for a in &all {
+            for b in &all {
+                let same = name_of_target(a) == name_of_target(b);
+                assert_eq!(same, same_target(a, b), "{a:?} {b:?}");
+            }
+        }
     }
 
     #[test]

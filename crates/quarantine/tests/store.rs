@@ -62,6 +62,26 @@ struct Fake {
     /// What was made to go to disk, with the record as it was then.
     flushed: RefCell<Vec<(Target, State)>>,
     flush_fails: Cell<bool>,
+    /// What every item starts.
+    starts: Cell<Starts>,
+    /// Something that stays starts a program in every folder.
+    /// The same for a second program of each item.
+    other: Cell<Starts>,
+    needed: Cell<bool>,
+    /// Who decides about the name of a folder.
+    folder: Cell<Starts>,
+    /// Whether an item names any folder that is asked about.
+    names: Cell<bool>,
+    /// Who can take a folder's name while it is away, when that is something else.
+    taken: Cell<Option<Starts>>,
+    /// What has the name that others can take, for every program and folder.
+    home: Cell<Option<&'static str>>,
+    /// Whether putting a folder back makes the one above it again.
+    makes: Cell<bool>,
+    /// Where a link in every kept folder leads to.
+    link: Cell<Option<&'static str>>,
+    /// Kept files with this name can't be read.
+    closed: Cell<&'static str>,
     root: PathBuf,
 }
 
@@ -78,6 +98,16 @@ impl Fake {
             held_until: Cell::new(None),
             flushed: Default::default(),
             flush_fails: Cell::new(false),
+            starts: Cell::new(Starts::Safely),
+            other: Cell::new(Starts::Safely),
+            folder: Cell::new(Starts::Safely),
+            needed: Cell::new(false),
+            names: Cell::new(false),
+            link: Cell::new(None),
+            taken: Cell::new(None),
+            home: Cell::new(None),
+            makes: Cell::new(false),
+            closed: Cell::new("-"),
             root: t.0.join("quarantine"),
         };
         let app = f.real(APP);
@@ -195,13 +225,24 @@ impl Ops for Fake {
         }
     }
 
-    fn put_back(&self, t: &Target, s: &Saved, slot: &Path, fill: bool) -> Result<(), OpError> {
+    fn put_back(
+        &self,
+        t: &Target,
+        s: &Saved,
+        slot: &Path,
+        fill: bool,
+    ) -> Result<Vec<String>, OpError> {
         if self.present(t)? && !fill {
             return Err(OpError::Exists);
         }
         match (t, s) {
             (Target::Folder { path }, Saved::Path { name }) => {
-                fs::rename(slot.join(name), self.real(path)).map_err(|e| OpError::Io(e.to_string()))
+                fs::rename(slot.join(name), self.real(path))
+                    .map_err(|e| OpError::Io(e.to_string()))?;
+                if self.home.get().is_none() && self.makes.get() {
+                    self.home.set(Some("made"));
+                }
+                Ok(vec!["made".into()])
             }
             (Target::RegKey { key, .. }, Saved::RegKey { key: k }) => {
                 let mut k = k.clone();
@@ -213,13 +254,13 @@ impl Ops for Fake {
                 }
                 self.keys.borrow_mut().insert(key.clone(), k);
                 assert!(half.is_none(), "power cut");
-                Ok(())
+                Ok(Vec::new())
             }
             (_, Saved::RegValue { value }) => {
                 self.values
                     .borrow_mut()
                     .insert(t.display()[5..].into(), value.clone());
-                Ok(())
+                Ok(Vec::new())
             }
             _ => unreachable!(),
         }
@@ -233,6 +274,80 @@ impl Ops for Fake {
         })
     }
 
+    fn starts(&self, _: &Saved, _: Option<&Path>, _: bool) -> Vec<(String, Starts)> {
+        let all = [("orbit", self.starts.get()), ("helper", self.other.get())];
+        let named = all.map(|(p, s)| (format!(r"C:\{p}.exe"), s));
+        let open = |(_, s): &(String, Starts)| *s != Starts::Safely;
+        named.into_iter().filter(open).collect()
+    }
+
+    fn others_decide(&self, _: &str) -> Starts {
+        self.folder.get()
+    }
+
+    fn names(&self, _: &Saved, _: Option<&Path>, _: &str) -> Result<bool, OpError> {
+        Ok(self.names.get())
+    }
+
+    fn others_take(&self, folder: &str) -> Starts {
+        self.taken
+            .get()
+            .unwrap_or_else(|| self.others_decide(folder))
+    }
+
+    fn homes(&self, _: &Saved, _: Option<&Path>, _: bool) -> Result<Vec<(String, Home)>, OpError> {
+        let home = self.home_of("")?;
+        Ok(home.map(|h| ("orbit".into(), h)).into_iter().collect())
+    }
+
+    fn home_of(&self, _: &str) -> Result<Option<Home>, OpError> {
+        Ok(self.home.get().map(|id| Home {
+            path: r"c:\programdata\pixelforge".into(),
+            id: id.into(),
+        }))
+    }
+
+    fn links_in(&self, _: &Path, _: &str) -> Result<Vec<String>, OpError> {
+        Ok(self.link.get().map(Into::into).into_iter().collect())
+    }
+
+    fn still_needed(&self, folder: &str) -> Result<(), OpError> {
+        match self.needed.get() {
+            true => Err(OpError::Refused(format!("{folder} is needed."))),
+            false => Ok(()),
+        }
+    }
+
+    fn open_kept(&self, path: &Path, _: bool) -> Result<fs::File, OpError> {
+        if path.ends_with(self.closed.get()) {
+            return Err(OpError::AccessDenied);
+        }
+        self.open_chosen(path)
+    }
+
+    fn open_chosen(&self, path: &Path) -> Result<fs::File, OpError> {
+        let mut how = fs::OpenOptions::new();
+        how.read(true);
+        // Windows opens a folder only with this.
+        #[cfg(windows)]
+        std::os::windows::fs::OpenOptionsExt::custom_flags(&mut how, 0x0200_0000);
+        how.open(path).map_err(|e| OpError::Io(e.to_string()))
+    }
+
+    fn new_in(&self, _: &fs::File, path: &Path, is_file: bool) -> Result<fs::File, OpError> {
+        let taken = |e: std::io::Error| match e.kind() {
+            std::io::ErrorKind::AlreadyExists => OpError::Exists,
+            _ => OpError::Io(e.to_string()),
+        };
+        match is_file {
+            true => fs::File::create_new(path).map_err(taken),
+            false => {
+                fs::create_dir(path).map_err(taken)?;
+                self.open_chosen(path)
+            }
+        }
+    }
+
     fn delete_tree(&self, p: &Path) -> Result<(), OpError> {
         fs::remove_dir_all(p).map_err(|e| OpError::Io(e.to_string()))
     }
@@ -242,15 +357,14 @@ impl Ops for Fake {
             return Err(OpError::Io("Not on disk.".into()));
         }
         // The record as it is on disk now, and the copy it stands for.
-        let batch = fs::read_dir(&self.root)
-            .unwrap()
-            .flatten()
-            .map(|e| e.path())
-            .find(|p| p.is_dir())
-            .unwrap();
-        let m: Manifest =
-            serde_json::from_slice(&fs::read(batch.join("manifest.json")).unwrap()).unwrap();
-        let item = m.items.iter().find(|i| i.target == *t).unwrap();
+        let all = fs::read_dir(&self.root).unwrap().flatten();
+        let one = all.map(|e| e.path()).filter(|p| p.is_dir()).find_map(|b| {
+            let m = fs::read(b.join("manifest.json")).unwrap();
+            let m: Manifest = serde_json::from_slice(&m).unwrap();
+            let item = m.items.into_iter().find(|i| i.target == *t)?;
+            Some((b, item))
+        });
+        let (batch, item) = one.unwrap();
         assert!(batch.join(format!("items/{}/saved.json", item.n)).exists());
         self.flushed.borrow_mut().push((t.clone(), item.state));
         Ok(())
@@ -276,9 +390,14 @@ impl Ops for Fake {
     }
 }
 
-/// Remembers fingerprints like the registry does on Windows.
+/// Remembers fingerprints like the registry does on Windows. While the second one is true
+/// they can't be read.
 #[derive(Default)]
-struct Seals(RefCell<BTreeMap<String, Vec<String>>>);
+struct Seals(
+    RefCell<BTreeMap<String, Vec<String>>>,
+    Cell<bool>,
+    RefCell<Vec<(String, String)>>,
+);
 
 impl Seal for Seals {
     fn prepare(&self, b: &str, now: Option<&str>, new: &str) -> Result<(), OpError> {
@@ -290,14 +409,25 @@ impl Seal for Seals {
         self.0.borrow_mut().insert(b.into(), vec![new.into()]);
         Ok(())
     }
-    fn accepts(&self, b: &str, d: &str) -> bool {
-        self.0
-            .borrow()
-            .get(b)
-            .is_some_and(|v| v.iter().any(|x| x == d))
+    fn accepts(&self, b: &str, d: &str) -> Result<bool, OpError> {
+        if self.1.get() {
+            return Err(OpError::AccessDenied);
+        }
+        let all = self.0.borrow();
+        Ok(all.get(b).is_some_and(|v| v.iter().any(|x| x == d)))
     }
     fn forget(&self, b: &str) {
         self.0.borrow_mut().remove(b);
+    }
+    fn lose(&self, folder: &str, when: &str) -> Result<(), OpError> {
+        self.2.borrow_mut().push((folder.into(), when.into()));
+        Ok(())
+    }
+    fn lost(&self) -> Result<Vec<(String, String)>, OpError> {
+        Ok(self.2.borrow().clone())
+    }
+    fn find(&self, folder: &str) {
+        self.2.borrow_mut().retain(|(f, _)| f != folder);
     }
 }
 
@@ -314,8 +444,12 @@ fn allow() -> AllowList {
             never_inside: vec![r"C:\Windows".into()],
             never_exact: vec![r"C:\Users\ann\AppData\Local".into()],
         },
+        // As the engine has them.
         folder_parents: vec![
+            r"C:\Program Files".into(),
+            r"C:\Program Files (x86)".into(),
             r"C:\Users\ann\AppData\Local".into(),
+            r"C:\Users\ann\AppData\Roaming".into(),
             r"C:\ProgramData".into(),
         ],
         known_nested: [r"C:\ProgramData\Harbor Lane\Notes*".to_string()].into(),
@@ -382,7 +516,7 @@ fn round_trip_leaves_the_machine_as_it_was() {
     let m = store.remove("g", &picked(), &hooks()).unwrap();
     assert!(m.items.iter().all(|i| i.state == State::Moved), "{m:?}");
     assert!(ops.keys.borrow().is_empty() && !ops.real(APP).exists());
-    assert_eq!(store.list(), vec![Listed::Batch(m.clone())]);
+    assert_eq!(store.list().unwrap(), vec![Listed::Batch(m.clone())]);
     assert_eq!(m.held_bytes(), 27);
     let slot = store.root.join(&m.batch).join("items").join("2");
     assert!(slot.join("key.reg").exists(), "a copy for Registry Editor");
@@ -395,7 +529,7 @@ fn round_trip_leaves_the_machine_as_it_was() {
     let (_, bad) = store.restore(&m.batch, None, &hooks()).unwrap();
     assert!(bad.is_empty());
     assert_eq!(ops.state(), before);
-    assert!(store.list().is_empty(), "nothing left to undo");
+    assert!(store.list().unwrap().is_empty(), "nothing left to undo");
     assert!(!store.root.join(&m.batch).exists());
 }
 
@@ -434,7 +568,7 @@ fn a_crash_at_any_point_is_told_apart_and_undone() {
         if !crashed {
             continue; // BatchWritten happens once
         }
-        let list = store.list();
+        let list = store.list().unwrap();
         let [Listed::Batch(m)] = list.as_slice() else {
             panic!("{at:?} {nth}: {list:?}");
         };
@@ -449,7 +583,7 @@ fn a_crash_at_any_point_is_told_apart_and_undone() {
             assert!(bad.is_empty(), "{at:?} {nth}: {bad:?}");
         }
         assert_eq!(ops.state(), before, "{at:?} {nth}");
-        assert!(store.list().is_empty(), "{at:?} {nth}");
+        assert!(store.list().unwrap().is_empty(), "{at:?} {nth}");
     }
 }
 
@@ -505,7 +639,7 @@ fn many_small_items_share_a_record_and_lose_nothing() {
         let whole = catch_unwind(AssertUnwindSafe(run)).is_ok();
         assert_eq!(whole, at.is_none(), "{at:?} {nth}");
         assert!(records.get() > 30 || !whole, "every item is told");
-        if let [Listed::Batch(m)] = store.list().as_slice() {
+        if let [Listed::Batch(m)] = store.list().unwrap().as_slice() {
             let m = store.settle(&m.batch).unwrap();
             for i in &m.items {
                 let there = ops.present(&i.target).unwrap();
@@ -515,7 +649,7 @@ fn many_small_items_share_a_record_and_lose_nothing() {
             assert!(bad.is_empty(), "{at:?} {nth}: {bad:?}");
         }
         assert_eq!(ops.state(), before, "{at:?} {nth}");
-        assert!(store.list().is_empty(), "{at:?} {nth}");
+        assert!(store.list().unwrap().is_empty(), "{at:?} {nth}");
     }
 }
 
@@ -529,7 +663,7 @@ fn a_half_removed_key_is_completed() {
     ops.half_key.set(true);
     let only_key = &picked()[1..2];
     assert!(catch_unwind(AssertUnwindSafe(|| store.remove("g", only_key, &hooks()))).is_err());
-    let list = store.list();
+    let list = store.list().unwrap();
     let [Listed::Batch(m)] = list.as_slice() else {
         panic!("{list:?}")
     };
@@ -540,6 +674,38 @@ fn a_half_removed_key_is_completed() {
     let (_, bad) = store.restore(&m.batch, None, &hooks()).unwrap();
     assert!(bad.is_empty());
     assert_eq!(ops.state(), before);
+}
+
+/// Windows didn't say after the crash that some of the key was there.
+#[test]
+fn a_part_that_nobody_noticed_is_completed_too() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let store = store!(t, &ops, &seals, &guard);
+    let before = ops.state();
+    let mut part = key();
+    part.keys.clear();
+    let closed = KeySnapshot {
+        sddl: Some("D:P(A;;KA;;;BA)".into()),
+        ..key()
+    };
+    for there in [part, closed] {
+        let m = store.remove("g", &picked()[1..2], &hooks()).unwrap();
+        assert_eq!(m.items[0].state, State::Moved);
+        ops.keys.borrow_mut().insert(KEY.into(), there);
+        let (_, bad) = store.restore(&m.batch, None, &hooks()).unwrap();
+        assert!(bad.is_empty(), "{bad:?}");
+        assert_eq!(ops.state(), before);
+    }
+    // Another one with this name stays as it is.
+    let m = store.remove("g", &picked()[1..2], &hooks()).unwrap();
+    let mut other = key();
+    other.values[0].data = vec![7];
+    ops.keys.borrow_mut().insert(KEY.into(), other.clone());
+    let (_, bad) = store.restore(&m.batch, None, &hooks()).unwrap();
+    assert_eq!(bad.len(), 1);
+    assert_eq!(ops.keys.borrow()[KEY], other);
 }
 
 #[test]
@@ -557,7 +723,7 @@ fn what_cannot_be_moved_stays_and_says_why() {
         Some("In use by Reel Player. Close the app and try again.")
     );
     assert_eq!(ops.state(), before);
-    assert!(store.list().is_empty());
+    assert!(store.list().unwrap().is_empty());
 
     // The last check can say no, and stop leaves the rest alone.
     let verify = |p: &Picked| match p.class {
@@ -600,7 +766,9 @@ fn files_that_cannot_go_back_can_be_copied() {
     assert_eq!(bad, vec![(3, OpError::Exists)]);
     let to = t.0.join("mine");
     fs::create_dir(&to).unwrap();
-    let (files, left) = store.copy_out(&m.batch, Some(&[2, 3]), &to).unwrap();
+    let (files, left) = store
+        .copy_out(&m.batch, Some(&[2, 3]), &to, &|f| f())
+        .unwrap();
     assert!(files > 0 && left.is_empty());
     let name = residue_core::paths::file_name(APP);
     let copy = to.join(format!("Residue {}", m.batch)).join(name);
@@ -668,7 +836,10 @@ fn a_planted_or_edited_record_is_refused() {
     let text = String::from_utf8(good.clone()).unwrap();
     fs::write(&path, text.replace("Pixelforge\"", "Other\"")).unwrap();
     assert!(store.restore(&m.batch, None, &hooks()).is_err());
-    assert!(matches!(store.list().as_slice(), [Listed::Damaged { .. }]));
+    assert!(matches!(
+        store.list().unwrap().as_slice(),
+        [Listed::Damaged { .. }]
+    ));
     assert!(store.delete(&m.batch).is_err(), "never deleted by itself");
     fs::write(&path, good).unwrap();
     let planted = "20260101-000000-beef";
@@ -692,7 +863,7 @@ fn deleting_is_final_and_finishes_after_a_crash() {
     let store = store!(t, &ops, &seals, &guard);
     let m = store.remove("g", &picked(), &hooks()).unwrap();
     store.delete(&m.batch).unwrap();
-    assert!(store.list().is_empty());
+    assert!(store.list().unwrap().is_empty());
     assert!(!store.root.join(&m.batch).exists());
     assert!(store.restore(&m.batch, None, &hooks()).is_err());
 }
@@ -730,7 +901,7 @@ fn a_restore_cut_at_any_point_can_be_finished() {
         // The last two are registry entries, which share a record.
         if at == Some(RestoreDone) && nth > 1 {
             // Everything is back; only the folder is left over.
-            assert!(store.list().is_empty());
+            assert!(store.list().unwrap().is_empty());
             for b in store.left_over() {
                 store.tidy(&b);
             }
@@ -738,7 +909,7 @@ fn a_restore_cut_at_any_point_can_be_finished() {
             assert_eq!(ops.state(), before);
             continue;
         }
-        let list = store.list();
+        let list = store.list().unwrap();
         let [Listed::Batch(m)] = list.as_slice() else {
             panic!("{at:?} {nth}: {list:?}");
         };
@@ -760,7 +931,7 @@ fn a_restore_cut_at_any_point_can_be_finished() {
         let (_, bad) = store.restore(&m.batch, Some(&left), &hooks()).unwrap();
         assert!(bad.is_empty(), "{at:?} {nth}: {bad:?}");
         assert_eq!(ops.state(), before, "{at:?} {nth}");
-        assert!(store.list().is_empty(), "{at:?} {nth}");
+        assert!(store.list().unwrap().is_empty(), "{at:?} {nth}");
     }
 }
 
@@ -819,7 +990,7 @@ fn a_full_drive_stops_a_removal_and_locks_nothing() {
             Err(e) => {
                 assert_eq!(e, OpError::Full);
                 assert_eq!(ops.state(), before, "{room}");
-                assert!(store.list().is_empty(), "{room}");
+                assert!(store.list().unwrap().is_empty(), "{room}");
                 stopped += 1;
                 continue;
             }
@@ -839,7 +1010,7 @@ fn a_full_drive_stops_a_removal_and_locks_nothing() {
             assert!(bad.is_empty(), "{room}: {bad:?}");
         }
         assert_eq!(ops.state(), before, "{room}");
-        assert!(store.list().is_empty(), "{room}");
+        assert!(store.list().unwrap().is_empty(), "{room}");
     }
     assert!(stopped > 5, "{stopped}");
 }
@@ -854,7 +1025,7 @@ fn quarantine_can_be_emptied_on_a_full_drive() {
     ops.room.set(Some(0));
     store.delete(&m.batch).unwrap();
     assert!(!store.root.join(&m.batch).exists());
-    assert!(store.list().is_empty());
+    assert!(store.list().unwrap().is_empty());
 }
 
 #[test]
@@ -908,7 +1079,7 @@ fn a_record_that_is_held_for_a_moment_or_for_long() {
             assert_eq!(there, i.state == State::Skipped, "{hold}: {i:?}");
         }
         ops.held_until.set(None);
-        let list = store.list();
+        let list = store.list().unwrap();
         let [Listed::Batch(kept)] = list.as_slice() else {
             panic!("{list:?}");
         };
@@ -949,7 +1120,7 @@ fn files_that_the_record_can_not_explain_are_kept() {
         for b in store.left_over() {
             store.tidy(&b);
         }
-        let list = store.list();
+        let list = store.list().unwrap();
         assert!(matches!(list.as_slice(), [Listed::Batch(_)]), "{list:?}");
         let m = store.settle(&m.batch).unwrap();
         assert_eq!(m.items[0].state, State::Moved, "{state:?}");
@@ -980,9 +1151,15 @@ fn records_of_an_older_version_still_work_and_newer_ones_are_left_alone() {
     let mut m = store.remove("g", &picked(), &hooks()).unwrap();
     m.manifest_version = 3;
     rewind(&store, &seals, &m);
-    let list = store.list();
+    let list = store.list().unwrap();
     assert!(
-        matches!(list.as_slice(), [Listed::Damaged { newer: true, .. }]),
+        matches!(
+            list.as_slice(),
+            [Listed::Damaged {
+                fault: Fault::Newer,
+                ..
+            }]
+        ),
         "{list:?}"
     );
     m.manifest_version = 1;
@@ -1014,7 +1191,7 @@ fn a_restore_can_stop_between_items_and_go_on_later() {
     assert_eq!(m.ended, Some(Ended::Shutdown));
     // The first item wasn't asked for, so going on doesn't bring it back either.
     assert_eq!((m.held().count(), m.to_restore()), (2, vec![2]));
-    assert_eq!(store.list(), vec![Listed::Batch(m.clone())]);
+    assert_eq!(store.list().unwrap(), vec![Listed::Batch(m.clone())]);
     let left = m.to_restore();
     let (m, _) = store
         .restore(&m.batch, Some(&left), &Hooks::none())
@@ -1190,6 +1367,8 @@ fn folders_among_those_of_other_apps_go_only_when_the_record_names_them() {
     };
     let named = |p: &str| Reach::App(vec![Target::Folder { path: p.into() }]);
     for p in [
+        r"C:\Users\ann\AppData\Local\Microsoft\OneDrive",
+        r"C:\ProgramData\Quillmark\Zephyrnote",
         r"C:\Program Files\Common Files\Zephyrnote",
         r"C:\Program Files\Common Files\Quillmark\Zephyrnote",
         r"C:\Users\ann\AppData\Local\Temp\Zephyrnote",
@@ -1205,6 +1384,13 @@ fn folders_among_those_of_other_apps_go_only_when_the_record_names_them() {
         r"C:\Program Files\Common Files",
         r"C:\Program Files\Common Files\Microsoft Shared",
         r"C:\Program Files\Common Files\System\Ole DB",
+        r"C:\Program Files\Common Files\Services",
+        r"C:\Program Files\Common Files\System",
+        r"C:\Program Files\WindowsApps\Zephyrnote",
+        r"C:\Program Files\Windows Defender\Offline",
+        r"C:\ProgramData\Microsoft\Crypto",
+        r"C:\ProgramData\Microsoft\\Vault",
+        r"C:\Users\ann\AppData\Roaming\Microsoft\Protect",
         r"C:\Program Files\Common Files\Quillmark\Zephyrnote\Deeper",
         r"C:\Users\ann\AppData\Local\Temp",
         r"C:\Users\ann\AppData\Local\Temp\Zephyrnote\Deeper",
@@ -1286,4 +1472,773 @@ fn batch_names() {
     ] {
         assert!(!valid_batch(bad), "{bad}");
     }
+}
+
+/// A record that can't be read for a moment looks like a damaged one, and deleting that
+/// deletes what could still come back.
+#[test]
+fn a_record_that_another_program_holds_is_not_a_damaged_one() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let store = store!(t, &ops, &seals, &guard);
+    let before = ops.state();
+    let m = store.remove("g", &picked(), &hooks()).unwrap();
+    let record = store.root.join(&m.batch).join("manifest.json");
+    let aside = t.0.join("aside.json");
+    // A folder can't be read as a file, whoever asks.
+    fs::rename(&record, &aside).unwrap();
+    fs::create_dir(&record).unwrap();
+    let list = store.list().unwrap();
+    assert!(
+        matches!(
+            list.as_slice(),
+            [Listed::Damaged {
+                fault: Fault::Unread,
+                ..
+            }]
+        ),
+        "{list:?}"
+    );
+    assert!(store.discard(&m.batch).is_err());
+    // By the time that someone presses Delete it is fine again.
+    fs::remove_dir(&record).unwrap();
+    fs::rename(&aside, &record).unwrap();
+    assert!(store.discard(&m.batch).is_err());
+    let (_, bad) = store.restore(&m.batch, None, &hooks()).unwrap();
+    assert!(bad.is_empty());
+    assert_eq!(ops.state(), before);
+
+    let m = store.remove("g", &picked(), &hooks()).unwrap();
+    fs::write(store.root.join(&m.batch).join("manifest.json"), "{}").unwrap();
+    assert!(store.discard(&m.batch).is_ok());
+    assert!(store.list().unwrap().is_empty());
+}
+
+/// A key can be as deep as anyone makes it. What Residue couldn't read again is not moved.
+#[test]
+fn what_could_not_come_back_is_not_taken() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let store = store!(t, &ops, &seals, &guard);
+    let deep = (0..200).fold(key(), |below, n| KeySnapshot {
+        name: format!("k{n}"),
+        keys: vec![below],
+        ..Default::default()
+    });
+    ops.keys.borrow_mut().insert(KEY.into(), deep);
+    let before = ops.state();
+    let m = store.remove("g", &picked()[1..2], &hooks()).unwrap();
+    assert_eq!(m.items[0].state, State::Skipped);
+    assert_eq!(ops.state(), before);
+}
+
+/// While an app's folder is in quarantine, anyone can take its name. A service or a task
+/// that comes back then would start what they put there.
+#[test]
+fn what_starts_a_program_comes_back_only_when_that_is_still_the_one() {
+    let restored = |then: Starts, now: Starts, scope: Scope| {
+        let t = Temp::new();
+        let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+        let guard = |x: &Target| allow.check(x);
+        let mut store = store!(t, &ops, &seals, &guard);
+        store.scope = scope;
+        ops.starts.set(then);
+        let m = store.remove("g", &picked()[..1], &hooks()).unwrap();
+        ops.starts.set(now);
+        let (after, bad) = store.restore(&m.batch, None, &hooks()).unwrap();
+        assert_eq!(after.items[0].state == State::Restored, bad.is_empty());
+        bad.is_empty()
+    };
+    use Starts::*;
+    let everyone = |then, now| restored(then, now, Scope::Machine);
+    assert!(everyone(Safely, Safely));
+    assert!(!everyone(Safely, NothingYet));
+    assert!(!everyone(Safely, SomethingOpen));
+    // It was like that before, so it is not worse than it was.
+    assert!(everyone(NothingYet, NothingYet));
+    assert!(everyone(SomethingOpen, SomethingOpen));
+    // The same for what only one person starts.
+    assert!(!restored(Safely, SomethingOpen, Scope::User));
+}
+
+/// One program that was open to others before says nothing about the next one.
+#[test]
+fn each_program_of_an_item_counts() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let mut store = store!(t, &ops, &seals, &guard);
+    store.scope = Scope::Machine;
+    let before = ops.state();
+    ops.other.set(Starts::NothingYet);
+    let m = store.remove("g", &picked()[..1], &hooks()).unwrap();
+    assert_eq!(m.items[0].open_programs, [r"c:\helper.exe"]);
+    for now in [Starts::NothingYet, Starts::SomethingOpen, Starts::Unknown] {
+        ops.starts.set(now);
+        let (_, bad) = store.restore(&m.batch, None, &hooks()).unwrap();
+        assert_eq!(bad.len(), 1, "{now:?}");
+    }
+    ops.starts.set(Starts::Safely);
+    ops.other.set(Starts::SomethingOpen);
+    let (_, bad) = store.restore(&m.batch, None, &hooks()).unwrap();
+    assert!(bad.is_empty());
+    assert_eq!(ops.state(), before);
+}
+
+/// A program can look for its folder in a way that no setting shows.
+#[test]
+fn what_starts_waits_for_the_folders_of_its_app() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let mut store = store!(t, &ops, &seals, &guard);
+    store.scope = Scope::Machine;
+    let before = ops.state();
+    let m = store.remove("g", &picked(), &hooks()).unwrap();
+    let of = |is: fn(&Target) -> bool| m.items.iter().find(|i| is(&i.target)).unwrap().n;
+    let value = of(|t| matches!(t, Target::RegValue { .. }));
+    for now in [Starts::NothingYet, Starts::SomethingOpen, Starts::Unknown] {
+        ops.folder.set(now);
+        let (_, bad) = store.restore(&m.batch, Some(&[value]), &hooks()).unwrap();
+        assert_eq!(bad.len(), 1, "{now:?}");
+    }
+    // With the folder everything comes back.
+    ops.folder.set(Starts::Safely);
+    let (_, bad) = store.restore(&m.batch, None, &hooks()).unwrap();
+    assert!(bad.is_empty(), "{bad:?}");
+    assert_eq!(ops.state(), before);
+    // Also when others could always change it, but not when they can only by now.
+    for (then, now, back) in [
+        (Starts::SomethingOpen, Starts::SomethingOpen, true),
+        (Starts::Safely, Starts::SomethingOpen, false),
+    ] {
+        ops.folder.set(then);
+        let m = store.remove("g", &picked(), &hooks()).unwrap();
+        ops.folder.set(now);
+        let (m, bad) = store.restore(&m.batch, None, &hooks()).unwrap();
+        assert_eq!(bad.is_empty(), back, "{bad:?}");
+        let held: Vec<u32> = m.held().map(|i| i.n).collect();
+        assert_eq!(held.contains(&value), !back);
+        ops.folder.set(Starts::Safely);
+        if !back {
+            assert!(store
+                .restore(&m.batch, None, &hooks())
+                .unwrap()
+                .1
+                .is_empty());
+        }
+    }
+}
+
+/// A person's own startup entry must not start what another account put into a folder whose
+/// name was free.
+#[test]
+fn an_entry_of_the_person_waits_for_the_folder_for_everyone() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let store = store!(t, &ops, &seals, &guard);
+    let m = store.remove("g", &picked()[..1], &hooks()).unwrap();
+    ops.starts.set(Starts::SomethingOpen);
+    let restore = || store.restore(&m.batch, None, &hooks()).unwrap().1.len();
+    assert_eq!(restore(), 1);
+    ops.starts.set(Starts::NothingYet);
+    assert_eq!(restore(), 1);
+    ops.starts.set(Starts::Safely);
+    assert_eq!(restore(), 0);
+    // What was open to others before is no worse than it was.
+    ops.starts.set(Starts::SomethingOpen);
+    let m = store.remove("g", &picked()[..1], &hooks()).unwrap();
+    assert_eq!(store.restore(&m.batch, None, &hooks()).unwrap().1.len(), 0);
+}
+
+/// Someone else's folder with the same name isn't the empty one that was removed.
+#[test]
+fn an_empty_folder_is_not_back_because_someone_made_one() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let mut store = store!(t, &ops, &seals, &guard);
+    store.scope = Scope::Machine;
+    let folder = picked()
+        .into_iter()
+        .find(|p| matches!(p.target, Target::Folder { .. }));
+    let folder = folder.unwrap();
+    let Target::Folder { path } = &folder.target else {
+        unreachable!()
+    };
+    let real = ops.real(path);
+    fs::remove_dir_all(&real).unwrap();
+    fs::create_dir_all(&real).unwrap();
+    let m = store
+        .remove("g", std::slice::from_ref(&folder), &hooks())
+        .unwrap();
+    fs::create_dir_all(&real).unwrap();
+    fs::write(real.join("evil.dll"), b"x").unwrap();
+    ops.folder.set(Starts::SomethingOpen);
+    let (_, bad) = store.restore(&m.batch, None, &hooks()).unwrap();
+    assert_eq!(bad.len(), 1);
+    fs::remove_dir_all(&real).unwrap();
+    ops.folder.set(Starts::Safely);
+    let (_, bad) = store.restore(&m.batch, None, &hooks()).unwrap();
+    assert!(bad.is_empty(), "{bad:?}");
+}
+
+/// A seal that can't be read for a moment says nothing about the record.
+#[test]
+fn a_seal_that_cannot_be_read_loses_nothing() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let store = store!(t, &ops, &seals, &guard);
+    let before = ops.state();
+    let m = store.remove("g", &picked(), &hooks()).unwrap();
+    seals.1.set(true);
+    let all = store.list().unwrap();
+    assert!(
+        matches!(
+            &all[..],
+            [Listed::Damaged {
+                fault: Fault::Unread,
+                ..
+            }]
+        ),
+        "{all:?}"
+    );
+    assert!(store.discard(&m.batch).is_err());
+    seals.1.set(false);
+    store.restore(&m.batch, None, &hooks()).unwrap();
+    assert_eq!(ops.state(), before);
+}
+
+/// Another program can keep a folder closed for a moment. An item that is taken away then
+/// could come back without the check above.
+#[test]
+fn what_cannot_be_told_now_stays_where_it_is() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let mut store = store!(t, &ops, &seals, &guard);
+    store.scope = Scope::Machine;
+    let before = ops.state();
+    ops.starts.set(Starts::Unknown);
+    let m = store.remove("g", &picked()[..1], &hooks()).unwrap();
+    assert_eq!(m.items[0].state, State::Skipped);
+    assert_eq!(ops.state(), before);
+    for then in [Starts::Safely, Starts::NothingYet] {
+        ops.starts.set(then);
+        let m = store.remove("g", &picked()[..1], &hooks()).unwrap();
+        ops.starts.set(Starts::Unknown);
+        let (_, bad) = store.restore(&m.batch, None, &hooks()).unwrap();
+        // What was open to others before may come back as it was.
+        assert_eq!(bad.is_empty(), then == Starts::NothingYet);
+        ops.starts.set(Starts::Safely);
+        let _ = store.restore(&m.batch, None, &hooks());
+        assert_eq!(ops.state(), before);
+    }
+}
+
+/// Once a folder is gone, anyone can take its name, and what still starts a program in it
+/// would start theirs.
+#[test]
+fn a_folder_that_something_else_needs_stays() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let mut store = store!(t, &ops, &seals, &guard);
+    ops.needed.set(true);
+    let whole = |m: &Manifest| m.items.iter().filter(|i| i.state == State::Moved).count();
+    store.scope = Scope::Machine;
+    let m = store.remove("g", &picked(), &hooks()).unwrap();
+    assert_eq!((whole(&m), m.items[2].state), (2, State::Skipped));
+    assert!(ops.real(APP).join("save.dat").exists());
+    // What is the person's own only starts what is theirs.
+    store.scope = Scope::User;
+    assert_eq!(
+        whole(&store.remove("g", &picked()[2..], &hooks()).unwrap()),
+        1
+    );
+}
+
+/// Whoever empties the quarantine or removes Residue has to know that it wasn't looked at.
+#[test]
+fn a_quarantine_that_cannot_be_looked_at_is_not_an_empty_one() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let store = store!(t, &ops, &seals, &guard);
+    assert_eq!(store.list(), Ok(vec![]), "there is none yet");
+    fs::write(&store.root, b"in the way").unwrap();
+    assert!(store.list().is_err());
+    assert!(store.left_over().is_empty());
+}
+
+#[test]
+fn a_copy_tells_what_it_could_not_read() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let store = store!(t, &ops, &seals, &guard);
+    let m = store.remove("g", &picked()[2..], &hooks()).unwrap();
+    let to = t.0.join("mine");
+    fs::create_dir(&to).unwrap();
+    let copied = |closed, items| {
+        ops.closed.set(closed);
+        let (n, left) = store.copy_out(&m.batch, items, &to, &|f| f()).unwrap();
+        (n, left.len())
+    };
+    assert_eq!(copied("save.dat", Some(&[1][..])), (1, 1));
+    assert_eq!(copied("items", None), (0, 1));
+    ops.closed.set("-");
+    // Everything new is made with the rights that are meant for it.
+    let no = |_: &mut dyn FnMut() -> std::io::Result<()>| {
+        Err(std::io::ErrorKind::PermissionDenied.into())
+    };
+    let r = store.copy_out(&m.batch, None, &to, &no);
+    assert_eq!(r, Err(OpError::AccessDenied));
+}
+
+/// After a power cut, something else can be where the item was. Its copy is all there is of
+/// the old one then.
+#[test]
+fn something_new_in_its_place_is_not_the_item() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let store = store!(t, &ops, &seals, &guard);
+    let settled = |new: bool| {
+        let step = |s| assert!(s != Step::Taken, "power cut");
+        let cut = Hooks {
+            step: &step,
+            ..hooks()
+        };
+        let old = ops.values.borrow().clone();
+        let run = || store.remove("g", &picked()[..1], &cut);
+        assert!(catch_unwind(AssertUnwindSafe(run)).is_err());
+        assert!(ops.values.borrow().is_empty());
+        *ops.values.borrow_mut() = old;
+        if new {
+            let mut all = ops.values.borrow_mut();
+            all.values_mut().for_each(|v| v.data = vec![66, 0, 0, 0]);
+        }
+        let list = store.list().unwrap();
+        let [Listed::Batch(m)] = list.as_slice() else {
+            panic!("{list:?}")
+        };
+        store.settle(&m.batch).unwrap().items[0].state
+    };
+    assert_eq!(settled(false), State::Skipped);
+    for b in store.left_over() {
+        store.tidy(&b);
+    }
+    assert_eq!(settled(true), State::Moved);
+}
+
+/// Any program can write a record in the person's own store, with anything in it.
+#[test]
+fn what_could_never_be_moved_is_not_looked_for() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let store = store!(t, &ops, &seals, &guard);
+    let step = |s| assert!(s != Step::Taken, "power cut");
+    let cut = Hooks {
+        step: &step,
+        ..hooks()
+    };
+    let run = || store.remove("g", &picked()[..1], &cut);
+    assert!(catch_unwind(AssertUnwindSafe(run)).is_err());
+    let list = store.list().unwrap();
+    let [Listed::Batch(m)] = list.as_slice() else {
+        panic!("{list:?}")
+    };
+    let none = |_: &Target| Err(OpError::Refused("Not in there.".into()));
+    let strict = store!(t, &ops, &seals, &none);
+    assert_eq!(
+        strict.settled(&m.batch).unwrap().items[0].state,
+        m.items[0].state
+    );
+    assert_ne!(
+        store.settled(&m.batch).unwrap().items[0].state,
+        m.items[0].state
+    );
+}
+
+#[test]
+fn copies_of_names_that_differ_only_in_their_case() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let store = store!(t, &ops, &seals, &guard);
+    let other = r"C:\ProgramData\PIXELFORGE";
+    fs::create_dir_all(ops.real(other)).unwrap();
+    fs::write(ops.real(other).join("other.dat"), b"o").unwrap();
+    let mut both = picked()[2..].to_vec();
+    both.push(Picked {
+        target: Target::Folder { path: other.into() },
+        ..both[0].clone()
+    });
+    let m = store.remove("g", &both, &hooks()).unwrap();
+    assert_eq!(m.held().count(), 2);
+    let to = t.0.join("mine");
+    fs::create_dir(&to).unwrap();
+    store.copy_out(&m.batch, None, &to, &|f| f()).unwrap();
+    let out = fs::read_dir(to.join(format!("Residue {}", m.batch))).unwrap();
+    let names: Vec<String> = out
+        .map(|e| e.unwrap().file_name().to_string_lossy().to_lowercase())
+        .collect();
+    assert_eq!(names.len(), 2);
+    assert_ne!(names[0], names[1]);
+}
+
+#[test]
+fn names_that_show_as_something_else_are_not_allowed() {
+    let allow = allow();
+    let key = |key: &str| Target::RegKey {
+        hive: Hive::CurrentUser,
+        view: RegView::Native64,
+        key: key.into(),
+    };
+    let value = |name: &str| Target::RegValue {
+        hive: Hive::CurrentUser,
+        view: RegView::Native64,
+        key: RUN.into(),
+        name: name.into(),
+    };
+    assert!(allow.check(&key(KEY)).is_ok() && allow.check(&value("Tray")).is_ok());
+    for odd in ["\0", "\r\n[HKEY_LOCAL_MACHINE", "\u{1b}"] {
+        assert!(allow.check(&key(&format!("{KEY}{odd}"))).is_err());
+        assert!(allow.check(&value(&format!("Tray{odd}"))).is_err());
+    }
+}
+
+/// Folder and service can go in two removals. While the folder is away, anyone can take its
+/// name, however the service names it.
+#[test]
+fn what_starts_waits_for_a_folder_of_another_removal() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let mut store = store!(t, &ops, &seals, &guard);
+    store.scope = Scope::Machine;
+    let before = ops.state();
+    let (folder, value): (Vec<_>, Vec<_>) = picked()
+        .into_iter()
+        .partition(|p| matches!(p.target, Target::Folder { .. }));
+    let one = store.remove("a", &folder, &hooks()).unwrap();
+    let two = store.remove("b", &value, &hooks()).unwrap();
+    ops.folder.set(Starts::NothingYet);
+    ops.names.set(true);
+    let (_, bad) = store.restore(&two.batch, None, &hooks()).unwrap();
+    assert_eq!(bad.len(), value.len(), "{bad:?}");
+    let (_, bad) = store.restore(&one.batch, None, &hooks()).unwrap();
+    assert!(bad.is_empty(), "{bad:?}");
+    let (_, bad) = store.restore(&two.batch, None, &hooks()).unwrap();
+    assert!(bad.is_empty(), "{bad:?}");
+    assert_eq!(ops.state(), before);
+}
+
+/// An item of which the record says that it is still in its place, though it is in Quarantine,
+/// and that can't come back now.
+#[test]
+fn what_the_record_lost_stays_when_everything_else_is_back() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let store = store!(t, &ops, &seals, &guard);
+    let mut m = store.remove("g", &picked(), &hooks()).unwrap();
+    m.items[2].state = State::Pending;
+    m.items[2].saved_sha256 = None;
+    rewind(&store, &seals, &m);
+    let strict = |x: &Target| match x {
+        Target::Folder { .. } => Err(OpError::Refused("no".into())),
+        x => allow.check(x),
+    };
+    let careful = store!(t, &ops, &seals, &strict);
+    let _ = careful.restore(&m.batch, None, &hooks()).unwrap();
+    let slot = store.root.join(&m.batch).join("items").join("3");
+    let kept = slot.join("Pixelforge").join("save.dat");
+    assert!(kept.exists() || ops.real(APP).join("save.dat").exists());
+}
+
+/// Every account may read the records for everyone, and a program that has one open can keep
+/// others from reading it.
+#[test]
+fn a_record_that_cannot_be_read_now_may_keep_the_folder() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let mut store = store!(t, &ops, &seals, &guard);
+    store.scope = Scope::Machine;
+    let (folder, value): (Vec<_>, Vec<_>) = picked()
+        .into_iter()
+        .partition(|p| matches!(p.target, Target::Folder { .. }));
+    let one = store.remove("a", &folder, &hooks()).unwrap();
+    let two = store.remove("b", &value, &hooks()).unwrap();
+    // It is there, and can't be read.
+    let record = store.root.join(&one.batch).join("manifest.json");
+    let aside = record.with_extension("aside");
+    fs::rename(&record, &aside).unwrap();
+    fs::create_dir(&record).unwrap();
+    assert!(store.free_names(None, "").is_err());
+    let (_, bad) = store.restore(&two.batch, None, &hooks()).unwrap();
+    assert_eq!(bad.len(), value.len(), "{bad:?}");
+    fs::remove_dir(&record).unwrap();
+    fs::rename(&aside, &record).unwrap();
+    let (_, bad) = store.restore(&two.batch, None, &hooks()).unwrap();
+    assert!(bad.is_empty(), "{bad:?}");
+}
+
+/// A command of a file type can name the folder in a way that only its text shows.
+#[test]
+fn a_key_waits_for_the_folder_that_it_names() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let mut store = store!(t, &ops, &seals, &guard);
+    store.scope = Scope::Machine;
+    let m = store.remove("a", &picked(), &hooks()).unwrap();
+    ops.folder.set(Starts::SomethingOpen);
+    ops.names.set(true);
+    // Someone else took its name.
+    fs::create_dir_all(ops.real(APP)).unwrap();
+    fs::write(ops.real(APP).join("run.bat"), b"theirs").unwrap();
+    let (_, bad) = store.restore(&m.batch, None, &hooks()).unwrap();
+    assert_eq!(bad.len(), picked().len(), "{bad:?}");
+    assert!(!ops.keys.borrow().contains_key(KEY));
+}
+
+/// The folder in ProgramData is in the Quarantine for everyone, and the entry that starts a
+/// program in it in the person's own.
+#[test]
+fn what_the_person_starts_waits_for_a_folder_for_everyone() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let store = store!(t, &ops, &seals, &guard);
+    let m = store.remove("g", &picked()[..1], &hooks()).unwrap();
+    ops.names.set(true);
+    let restore = |beside: Result<Vec<String>, OpError>| {
+        let beside = || beside.clone();
+        let done = store.restore_beside(&m.batch, None, &beside, &hooks());
+        done.unwrap().1.len()
+    };
+    assert_eq!(restore(Ok(vec![r"C:\ProgramData\Orbit".into()])), 1);
+    assert_eq!(restore(Err(OpError::AccessDenied)), 1);
+    assert_eq!(restore(Ok(vec![])), 0);
+}
+
+/// Then nobody keeps it any more, and its name is as free as before.
+#[test]
+fn an_entry_waits_for_good_for_a_folder_that_was_deleted() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let mut store = store!(t, &ops, &seals, &guard);
+    store.scope = Scope::Machine;
+    let (folder, value): (Vec<_>, Vec<_>) = picked()
+        .into_iter()
+        .partition(|p| matches!(p.target, Target::Folder { .. }));
+    let entry = store.remove("a", &value, &hooks()).unwrap();
+    ops.taken.set(Some(Starts::NothingYet));
+    ops.names.set(true);
+    let kept = store.remove("b", &folder, &hooks()).unwrap();
+    store.delete(&kept.batch).unwrap();
+    let left = |store: &Store| {
+        let (_, bad) = store.restore(&entry.batch, None, &hooks()).unwrap();
+        bad.len()
+    };
+    assert_eq!(left(&store), value.len());
+    // The person's own entries ask the same.
+    assert!(!store.free_names(None, &entry.batch).unwrap().is_empty());
+    // A later removal saw the PC without it, or with the folder of an app that is new.
+    let later = "99991231-000000-0000";
+    assert!(store.free_names(None, later).unwrap().is_empty());
+    // Nobody but an administrator can take the name.
+    ops.taken.set(Some(Starts::Safely));
+    assert_eq!(left(&store), 0);
+}
+
+#[test]
+fn a_folder_whose_deletion_failed_is_not_gone() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let mut store = store!(t, &ops, &seals, &guard);
+    store.scope = Scope::Machine;
+    let m = store.remove("a", &picked(), &hooks()).unwrap();
+    ops.taken.set(Some(Starts::NothingYet));
+    ops.held_until
+        .set(Some(Instant::now() + Duration::from_secs(3)));
+    assert!(store.delete(&m.batch).is_err());
+    ops.held_until.set(None);
+    assert!(store.free_names(None, "").is_ok_and(|all| all.len() == 1));
+    assert!(seals.lost().unwrap().is_empty());
+    assert_eq!(store.load(&m.batch).unwrap().held().count(), picked().len());
+}
+
+/// Something that stayed can start a program through a link in a folder that is in Quarantine.
+#[test]
+fn a_link_in_a_folder_waits_for_the_folder_it_leads_to() {
+    const DATA: &str = r"C:\ProgramData\Pixelforge";
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let mut store = store!(t, &ops, &seals, &guard);
+    store.scope = Scope::Machine;
+    fs::create_dir_all(ops.real(DATA)).unwrap();
+    let before = ops.state();
+    let of = |path: &str| {
+        let mut p = picked().remove(0);
+        p.class = EvidenceClass::Proof;
+        p.target = Target::Folder { path: path.into() };
+        [p]
+    };
+    let one = store.remove("a", &of(APP), &hooks()).unwrap();
+    let two = store.remove("b", &of(DATA), &hooks()).unwrap();
+    assert!(one.held().count() == 1 && two.held().count() == 1);
+    ops.folder.set(Starts::NothingYet);
+    ops.link.set(Some(r"C:\ProgramData\Pixelforge\bin"));
+    let (_, bad) = store.restore(&one.batch, None, &hooks()).unwrap();
+    assert_eq!(bad.len(), 1);
+    // A link to anywhere else is no reason.
+    ops.link.set(Some(r"C:\ProgramData\Zephyr"));
+    let (_, bad) = store.restore(&one.batch, None, &hooks()).unwrap();
+    assert!(bad.is_empty(), "{bad:?}");
+    ops.link.set(None);
+    let (_, bad) = store.restore(&two.batch, None, &hooks()).unwrap();
+    assert!(bad.is_empty(), "{bad:?}");
+    assert_eq!(ops.state(), before);
+}
+
+/// Any program can move an administrator's folder to a free name and close it. Then nothing
+/// tells it from the app's but that it is another one.
+#[test]
+fn a_closed_folder_in_its_place_is_not_the_apps() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let mut store = store!(t, &ops, &seals, &guard);
+    store.scope = Scope::Machine;
+    let before = ops.state();
+    let count = picked().len();
+    ops.home.set(Some("1"));
+    let m = store.remove("g", &picked(), &hooks()).unwrap();
+    assert_eq!(m.held().count(), count);
+    // The folder's name is taken, and what has it looks like an administrator's.
+    fs::create_dir(ops.real(APP)).unwrap();
+    ops.taken.set(Some(Starts::NothingYet));
+    ops.home.set(Some("2"));
+    let (_, bad) = store.restore(&m.batch, None, &hooks()).unwrap();
+    assert_eq!(bad.len(), count, "{bad:?}");
+    // The same when the folder isn't in Quarantine any more, and for a person's own.
+    ops.taken.set(None);
+    let value = m.items.iter().find(|i| i.target.display().contains("Tray"));
+    let value = [value.unwrap().n];
+    let (_, bad) = store.restore(&m.batch, Some(&value), &hooks()).unwrap();
+    assert_eq!(bad.len(), 1, "{bad:?}");
+    fs::remove_dir(ops.real(APP)).unwrap();
+    // What was there before is there again.
+    ops.home.set(Some("1"));
+    let (_, bad) = store.restore(&m.batch, None, &hooks()).unwrap();
+    assert!(bad.is_empty(), "{bad:?}");
+    assert_eq!(ops.state(), before);
+}
+
+/// Between the check and the act anyone can put a closed folder there.
+#[test]
+fn a_folder_that_arrives_during_a_restore_is_not_the_apps() {
+    for is_empty in [true, false] {
+        let t = Temp::new();
+        let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+        let guard = |x: &Target| allow.check(x);
+        let mut store = store!(t, &ops, &seals, &guard);
+        store.scope = Scope::Machine;
+        if is_empty {
+            fs::remove_dir_all(ops.real(APP)).unwrap();
+            fs::create_dir(ops.real(APP)).unwrap();
+        }
+        ops.home.set(Some("1"));
+        let m = store.remove("g", &picked(), &hooks()).unwrap();
+        ops.taken.set(Some(Starts::NothingYet));
+        ops.home.set(None);
+        let step = |s: Step| {
+            if s == Step::RestoreWritten && ops.home.get().is_none() {
+                ops.home.set(Some("theirs"));
+                if is_empty {
+                    fs::create_dir(ops.real(APP)).unwrap();
+                }
+            }
+        };
+        let during = Hooks {
+            step: &step,
+            ..Hooks::none()
+        };
+        let (m, bad) = store.restore(&m.batch, None, &during).unwrap();
+        assert_eq!(bad.len(), picked().len() - 1, "{bad:?}");
+        assert!(m.items.iter().flat_map(|i| &i.homes).all(|h| h.id == "1"));
+        // Nobody was in between: all of it comes back, in a folder that was made again.
+        let t = Temp::new();
+        let ops = Fake::new(&t);
+        let mut store = store!(t, &ops, &seals, &guard);
+        store.scope = Scope::Machine;
+        ops.home.set(Some("1"));
+        let m = store.remove("g", &picked(), &hooks()).unwrap();
+        ops.taken.set(Some(Starts::NothingYet));
+        ops.home.set(None);
+        ops.makes.set(true);
+        let (_, bad) = store.restore(&m.batch, None, &hooks()).unwrap();
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+}
+
+/// Another account can take the name of a shared folder that is away, and a link in one of the
+/// person's own can lead there.
+#[test]
+fn a_link_waits_for_the_shared_folder_that_it_leads_to() {
+    for scope in [Scope::Machine, Scope::User] {
+        let t = Temp::new();
+        let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+        let guard = |x: &Target| allow.check(x);
+        let mut store = store!(t, &ops, &seals, &guard);
+        store.scope = scope;
+        let m = store.remove("g", &picked(), &hooks()).unwrap();
+        ops.link.set(Some(r"C:\ProgramData\Orbit\bin"));
+        let is_folder = |i: &&Item| matches!(i.target, Target::Folder { .. });
+        let folder = [m.items.iter().find(is_folder).unwrap().n];
+        let beside = || Ok(vec![r"C:\ProgramData\Orbit".to_string()]);
+        let back = |beside: &dyn Fn() -> Result<Vec<String>, OpError>| {
+            let r = store.restore_beside(&m.batch, Some(&folder), beside, &hooks());
+            r.unwrap().1.len()
+        };
+        assert_eq!(back(&beside), 1, "{scope:?}");
+        assert_eq!(back(&|| Ok(Vec::new())), 0, "{scope:?}");
+    }
+}
+
+/// The record didn't get to disk, and then something else took the item away.
+#[test]
+fn what_went_after_a_crash_is_not_excused() {
+    let t = Temp::new();
+    let (ops, seals, allow) = (Fake::new(&t), Seals::default(), allow());
+    let guard = |x: &Target| allow.check(x);
+    let mut store = store!(t, &ops, &seals, &guard);
+    store.scope = Scope::Machine;
+    let mut one = picked();
+    one.retain(|p| p.target.display().contains("Tray"));
+    let cut = |s: Step| assert!(s != Step::SavedWritten, "power cut");
+    let h = Hooks {
+        step: &cut,
+        ..Hooks::none()
+    };
+    catch_unwind(AssertUnwindSafe(|| store.remove("g", &one, &h))).unwrap_err();
+    ops.values.borrow_mut().clear();
+    let Listed::Batch(m) = store.list().unwrap().remove(0) else {
+        panic!("the record is lost");
+    };
+    ops.starts.set(Starts::NothingYet);
+    let (_, bad) = store.restore(&m.batch, None, &hooks()).unwrap();
+    assert_eq!(bad.len(), 1, "{bad:?}");
 }

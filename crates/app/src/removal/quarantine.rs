@@ -6,7 +6,7 @@ use std::time::SystemTime;
 
 use residue_core::Target;
 use residue_removal::{
-    Ended, Entry, Manifest, OpError, Phase, Removal, Scope, State as Moved, Watch,
+    Ended, Entry, Fault, Manifest, OpError, Phase, Removal, Scope, State as Moved, Watch,
     REMIND_AFTER_DAYS,
 };
 use residue_text::{bytes as size_of, day, show, tr, trn};
@@ -50,25 +50,25 @@ fn entry_row(desk: &dyn Desk, e: &Entry) -> QuarantineEntry {
             scope,
             why,
             batch,
-            newer,
+            fault,
             ..
         } => {
             return QuarantineEntry {
                 title: when_of(batch).into(),
-                apps: if *newer {
-                    tr!("Can't be restored with this version")
-                } else {
-                    tr!("Can't be restored automatically")
+                apps: match fault {
+                    Fault::Newer => tr!("Can't be restored with this version"),
+                    Fault::Lost => tr!("Can't be restored automatically"),
+                    Fault::Unread => tr!("Can't be read right now"),
                 }
                 .into(),
-                damaged: if *newer {
+                damaged: if *fault != Fault::Lost {
                     show(why).into()
                 } else {
                     tr!("{0}, so Residue can't tell where everything belongs. The files are still here. Save a copy before you delete them.", show(why).trim_end_matches('.'))
                     .into()
                 },
-                newer: *newer,
-                admin: *scope == Scope::Machine && !*newer,
+                newer: *fault != Fault::Lost,
+                admin: *scope == Scope::Machine && *fault == Fault::Lost,
                 ..Default::default()
             }
         }
@@ -339,8 +339,13 @@ pub fn tidy(app: &MainWindow) {
 /// Copies files out of Quarantine; `entry` is the removal whose button asked for it.
 pub(super) fn save_copy(app: &MainWindow, what: Kept, entry: Option<i32>) {
     let title = tr!("Choose where to save the copy");
-    let Some(to) = win::ask_folder(app, &title, &crate::documents()) else {
-        return;
+    let to = match win::Ask::folder(&title, &crate::documents()).show(app) {
+        Ok(Some(to)) => to,
+        Ok(None) => return,
+        Err(e) => {
+            app.set_notice(e.into());
+            return;
+        }
     };
     let shown = to.clone();
     run(
@@ -355,7 +360,11 @@ pub(super) fn save_copy(app: &MainWindow, what: Kept, entry: Option<i32>) {
         move |_| desk().save_copy(&what, &to),
         move |app, r| {
             let note = match r {
-                Ok((0, _)) => tr!("There were no files to copy."),
+                Ok((0, 0)) => tr!("There were no files to copy."),
+                Ok((0, left)) => tr!(
+                    "Couldn't save a copy. {0} couldn't be read. Run Residue as administrator, then try again.",
+                    trn!(left, "{n} file", "{n} files")
+                ),
                 Ok((n, 0)) => tr!(
                     "{0} copied to {1}.",
                     trn!(n as usize, "{n} file", "{n} files"),
@@ -441,6 +450,9 @@ pub fn show_refused(app: &MainWindow) {
         class: residue_core::EvidenceClass::Weak,
         size_bytes: Some(48 << 20),
         saved_sha256: None,
+        open_to_others: None,
+        open_programs: Vec::new(),
+        homes: Vec::new(),
         note: None,
     };
     let mut r = with(|s| {

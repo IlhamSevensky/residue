@@ -2,6 +2,7 @@
 
 use std::io;
 use std::path::PathBuf;
+use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use residue_core::channel::Channel;
@@ -19,6 +20,13 @@ const TURN: Duration = Duration::from_millis(50);
 const SAVE: Duration = Duration::from_secs(10);
 /// Notes that nobody picked up are looked at once a day.
 const TIDY: Duration = Duration::from_secs(24 * 3600);
+/// How often the programs are counted again while there seem to be too many, and while
+/// something is installed: the end of one can be missed.
+const RECOUNT: Duration = Duration::from_secs(10);
+const RECOUNT_SETUP: Duration = Duration::from_secs(60);
+/// Reports that are read before it looks at anything else. A program that reports without
+/// end must not keep it from the rest.
+const AT_ONCE: usize = 20_000;
 
 fn now() -> Now {
     let wall = SystemTime::now().duration_since(UNIX_EPOCH);
@@ -79,6 +87,7 @@ fn watch(folder: &Folder, health: &mut Health, stop: &Stop) -> io::Result<()> {
         &residue_winsys::processes(),
         boot,
     );
+    watcher.sessions(&residue_winsys::sessions());
     folder.tidy(now().wall);
     let notes = folder.notes();
     let again = |n: &Note| residue_winsys::restarted_since(&n.booted_at, n.up_seconds);
@@ -100,12 +109,29 @@ fn watch(folder: &Folder, health: &mut Health, stop: &Stop) -> io::Result<()> {
     };
     let mut looked = Instant::now();
     let mut tidied = Instant::now();
+    let mut counted = Instant::now();
+    let mut asked = Instant::now();
     loop {
         // While nothing is installed it sleeps for as long as nothing starts.
         let wait = if r.all { TURN } else { LOOK };
         let first = r.news.recv_timeout(wait);
-        for e in first.into_iter().chain(r.news.try_iter()) {
+        if let Err(RecvTimeoutError::Disconnected) = first {
+            // Someone ended the session. Windows starts the service again after an error.
+            return Err(io::Error::other("Windows reports nothing any more"));
+        }
+        for e in first.into_iter().chain(r.news.try_iter().take(AT_ONCE)) {
             r.watcher.take(now(), e);
+        }
+        let again = (r.watcher.is_crowded() && counted.elapsed() >= RECOUNT)
+            || (r.all && counted.elapsed() >= RECOUNT_SETUP);
+        if again {
+            r.watcher.recount(&residue_winsys::processes());
+            r.watcher.sessions(&residue_winsys::sessions());
+            counted = Instant::now();
+        }
+        if asked.elapsed() >= LOOK && r.watcher.wants_sessions() {
+            r.watcher.sessions(&residue_winsys::sessions());
+            asked = Instant::now();
         }
         r.follow()?;
         if stop.within(Duration::ZERO) {
@@ -170,7 +196,7 @@ impl Recorder {
     /// What is still being installed goes on when the service is back.
     fn stop(mut self) -> io::Result<()> {
         self.trace.flush();
-        for e in self.news.try_iter() {
+        for e in self.news.try_iter().take(10 * AT_ONCE) {
             self.watcher.take(now(), e);
         }
         self.save();

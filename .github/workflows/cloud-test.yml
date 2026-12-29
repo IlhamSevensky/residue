@@ -53,6 +53,7 @@ jobs:
             $e | ForEach-Object { "$($f.Name):$($_.Extent.StartLineNumber) $($_.Message)" }
           }
           if ($bad) { $bad; exit 1 }
+      - run: tests/cloud/workflow-scripts.test.sh
       - id: pick
         env:
           WANTED: ${{ inputs.apps }}
@@ -76,10 +77,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CI_RUN: ${{ inputs.ci_run }}
         run: |
-          $run = $env:CI_RUN
-          if (!$run) { $run = gh run list --workflow ci.yml --branch staging --status success --limit 1 --json databaseId --jq '.[0].databaseId' }
+          $run = ./tests/cloud/get-build.ps1 -Run $env:CI_RUN -To dist
           "Testing the build of CI run $run" | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
-          gh run download $run --name residue-staging-windows --dir dist
       - name: Test
         shell: pwsh
         timeout-minutes: 25
@@ -102,6 +101,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          path: repo
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: cloud-test
@@ -111,14 +114,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd out
-          echo "Run ${{ github.run_id }}" > run.txt
-          git init -q -b cloud-test-results
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -A
-          git commit -q -m "Cloud test results of run ${{ github.run_id }}"
-          git -c credential.helper='!f() { echo username=x; echo "password=$GH_TOKEN"; }; f' push -q -f "https://github.com/${{ github.repository }}" cloud-test-results
+          repo/tests/cloud/publish.sh out cloud-test-results "Cloud test results"
 
   popular:
     name: ${{ matrix.app }}
@@ -140,9 +136,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CI_RUN: ${{ inputs.ci_run }}
         run: |
-          $run = $env:CI_RUN
-          if (!$run) { $run = gh run list --workflow ci.yml --branch staging --status success --limit 1 --json databaseId --jq '.[0].databaseId' }
-          gh run download $run --name residue-staging-windows --dir dist
+          ./tests/cloud/get-build.ps1 -Run $env:CI_RUN -To dist
       - name: Test
         shell: pwsh
         timeout-minutes: 30
@@ -180,20 +174,14 @@ jobs:
           PART: ${{ inputs.part }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          find out -type l -delete
           python3 repo/tests/cloud/table.py out | tee -a "$GITHUB_STEP_SUMMARY"
           # Only the popular part has a branch. The reports of the others go in this log, packed.
           if [ "$PART" != popular ]; then
-            echo '--- reports, tar.gz as text'; (cd out && find . -name 'app.json' -o -name 'offers*.json' -o -name 'record*.json' | tar cz -T - | base64); echo '--- end'
+            echo '--- reports, tar.gz as text'; (cd out && find . \( -name 'app.json' -o -name 'offers*.json' -o -name 'record*.json' \) -print0 | tar cz --null --verbatim-files-from -T - | base64); echo '--- end'
             exit 0
           fi
-          cd out
-          echo "Run ${{ github.run_id }}" > run.txt
-          git init -q -b cloud-test-popular
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -A
-          git commit -q -m "Popular apps, run ${{ github.run_id }}"
-          git -c credential.helper='!f() { echo username=x; echo "password=$GH_TOKEN"; }; f' push -q -f "https://github.com/${{ github.repository }}" cloud-test-popular
+          repo/tests/cloud/publish.sh out cloud-test-popular "Popular apps"
 
   features:
     name: ${{ matrix.case }}
@@ -217,11 +205,9 @@ jobs:
           OLD_RUN: ${{ inputs.old_run }}
           OLDER_RUN: ${{ (matrix.case == 'updated' || matrix.case == 'recorder') && inputs.older_run || '' }}
         run: |
-          $run = $env:CI_RUN
-          if (!$run) { $run = gh run list --workflow ci.yml --branch staging --status success --limit 1 --json databaseId --jq '.[0].databaseId' }
-          gh run download $run --name residue-staging-windows --dir dist
-          if ($env:OLD_RUN) { gh run download $env:OLD_RUN --name residue-staging-windows --dir dist-old }
-          if ($env:OLDER_RUN) { gh run download $env:OLDER_RUN --name residue-staging-windows --dir dist-older }
+          ./tests/cloud/get-build.ps1 -Run $env:CI_RUN -To dist
+          if ($env:OLD_RUN) { ./tests/cloud/get-build.ps1 -Run $env:OLD_RUN -To dist-old }
+          if ($env:OLDER_RUN) { ./tests/cloud/get-build.ps1 -Run $env:OLDER_RUN -To dist-older }
       - name: Test
         shell: pwsh
         timeout-minutes: 68
@@ -244,6 +230,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          path: repo
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: feature-*
@@ -252,12 +242,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          find out -type l -delete
           cat out/*/results.md >> "$GITHUB_STEP_SUMMARY"
-          cd out
-          echo "Run ${{ github.run_id }}" > run.txt
-          git init -q -b cloud-test-features
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -A
-          git commit -q -m "New features, run ${{ github.run_id }}"
-          git -c credential.helper='!f() { echo username=x; echo "password=$GH_TOKEN"; }; f' push -q -f "https://github.com/${{ github.repository }}" cloud-test-features
+          repo/tests/cloud/publish.sh out cloud-test-features "New features"
