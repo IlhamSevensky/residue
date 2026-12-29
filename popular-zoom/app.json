@@ -1,0 +1,176 @@
+{
+  "id": "zoom",
+  "name": "Zoom",
+  "residue": "residue 0.0.0-staging+fef64d3",
+  "version": "7.3.55624",
+  "type": "msi",
+  "recorded": 29,
+  "automatic": "",
+  "asked": 1,
+  "result": "uninstalled",
+  "recording": "hand",
+  "left": [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\ZoomUMX",
+    "HKEY_CURRENT_USER\\Software\\Zoom",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Clients\\ZoomPBX",
+    "HKEY_CURRENT_USER\\Software\\Clients\\ZoomPBX",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Zoom"
+  ],
+  "shown": [
+    "strong: HKCU\\Software\\Zoom",
+    "strong: HKCU\\Software\\Classes\\ZoomContactCenterCall",
+    "strong: HKCU\\Software\\Classes\\ZoomPhoneCall",
+    "strong: HKCU\\Software\\Classes\\ZoomPhoneSMS"
+  ],
+  "missed": [],
+  "held": [
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\ZoomUMX: Only its name says whose it is, so it can only be viewed.",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Clients\\ZoomPBX: Shared key (clients)",
+    "HKEY_CURRENT_USER\\Software\\Clients\\ZoomPBX: Shared key (clients)",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Zoom: Only its name says whose it is, so it can only be viewed."
+  ],
+  "wrong": [],
+  "restored": true,
+  "notes": [
+    "also new on the machine: C:\\Users\\runneradmin\\AppData\\Local\\D3DSCache\\4fd1bd4f3533d234; HKEY_CURRENT_USER\\Software\\Clients"
+  ],
+  "all_left": [
+    "HKEY_CURRENT_USER\\Software\\Classes\\ZoomContactCenterCall",
+    "HKEY_CURRENT_USER\\Software\\Classes\\ZoomPhoneCall",
+    "HKEY_CURRENT_USER\\Software\\Classes\\ZoomPhoneSMS",
+    "HKEY_CURRENT_USER\\Software\\Clients\\ZoomPBX",
+    "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Compatibility Assistant\\Store > C:\\Program Files\\Zoom\\bin\\zSafeChecker.exe",
+    "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Search\\JumplistData > zoom.us.Zoom Video Meetings",
+    "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\ZoomContactCenterCall",
+    "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\ZoomPhoneCall",
+    "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\ZoomPhoneSMS",
+    "HKEY_CURRENT_USER\\Software\\Zoom",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Classes\\ZoomContactCenterCall",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Classes\\ZoomPhoneCall",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Classes\\ZoomPhoneSMS",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Clients\\ZoomPBX",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Zoom\\resources\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\ZoomContactCenterCall",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\ZoomPhoneCall",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\ZoomPhoneSMS",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Wow6432Node\\Clients\\ZoomPBX",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Zoom",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\ZoomUMX",
+    "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules > {50138D46-5BF4-4505-8E9E-9CCA51EFC447}",
+    "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules > {5D9FA772-1C12-4AC2-9AF2-1022D22393C1}",
+    "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules > {F4485F25-5EFA-4E89-890E-3BB09A49872A}",
+    "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules > {FE844496-7BC4-4086-AD26-CBF158C656D2}"
+  ],
+  "all_missed": [
+    "HKEY_CURRENT_USER\\Software\\Clients\\ZoomPBX",
+    "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Compatibility Assistant\\Store > C:\\Program Files\\Zoom\\bin\\zSafeChecker.exe",
+    "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Search\\JumplistData > zoom.us.Zoom Video Meetings",
+    "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\ZoomContactCenterCall",
+    "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\ZoomPhoneCall",
+    "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\ZoomPhoneSMS",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Classes\\ZoomContactCenterCall",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Classes\\ZoomPhoneCall",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Classes\\ZoomPhoneSMS",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Clients\\ZoomPBX",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Zoom\\resources\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\ZoomContactCenterCall",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\ZoomPhoneCall",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\ZoomPhoneSMS",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Wow6432Node\\Clients\\ZoomPBX",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Zoom",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\ZoomUMX",
+    "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules > {50138D46-5BF4-4505-8E9E-9CCA51EFC447}",
+    "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules > {5D9FA772-1C12-4AC2-9AF2-1022D22393C1}",
+    "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules > {F4485F25-5EFA-4E89-890E-3BB09A49872A}",
+    "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules > {FE844496-7BC4-4086-AD26-CBF158C656D2}"
+  ],
+  "passed": 17,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "The installation was recorded",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "It is on the list of installed apps",
+      "ok": true,
+      "detail": "Zoom Workplace (64-bit) [HKLM:64:{FBFA7D1E-0384-45C0-BE31-1A23D56A4573}]"
+    },
+    {
+      "name": "The recording belongs to this app",
+      "ok": true,
+      "detail": "29 items"
+    },
+    {
+      "name": "Nothing on the record was there before the installation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "While it is installed, a first scan offers nothing new",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Residue says it was uninstalled",
+      "ok": true,
+      "detail": "asked 1 times: Windows Installer: Yes  "
+    },
+    {
+      "name": "When Residue says it is gone, it is gone",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "What is held back says who holds it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Nothing is shown that was there before the app",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Nothing is offered of an app that is still installed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "No personal folder is shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Everything it left is shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "All of it moved to Quarantine",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Restored the same (4 items)",
+      "ok": true,
+      "detail": " "
+    },
+    {
+      "name": "A scan afterwards blames nothing that was there before",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "All other apps are still installed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "All personal files are unchanged",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

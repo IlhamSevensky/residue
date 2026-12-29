@@ -1,0 +1,198 @@
+[
+  {
+    "item": "HKCU\\Software\\Zoom",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Still here after Zoom Workplace (64-bit) was uninstalled",
+      "Has the name of the app or one of its programs"
+    ],
+    "says": "[SystemInfo]; [SystemInfo\\Intel_Processor]; count = 0; [SystemInfo\\NPU_Info]; count = 0; [SystemInfo\\Win32_ComputerSystem]; count = 1; [SystemInfo\\Win32_ComputerSystem\\0]; Manufacturer = Microsoft Corporation; Model = Virtual Machine; SystemType = x64-based PC; [SystemInfo\\Win32_PhysicalMemory]; count = 2; [SystemInfo\\Win32_PhysicalMemory\\0]; BankLabel = None; Capacity = 1073741824; ConfiguredClockSpeed = 0; ConfiguredVoltage = 0; DeviceLocator = M0001; FormFactor = 0; [SystemInfo\\Win32_PhysicalMemory\\1]; BankLabel = None; Capacity = 16106127360; ConfiguredClockSpeed = 0; ConfiguredVoltage = 0; DeviceLocator = M0002; FormFactor = 0; [SystemInfo\\Win32_Processor]; count = 1; [SystemInfo\\Win32_"
+  },
+  {
+    "item": "HKLM\\SOFTWARE\\Zoom",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "Only its name says whose it is, so it can only be viewed.",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Still here after Zoom Workplace (64-bit) was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": ""
+  },
+  {
+    "item": "HKLM\\Software\\ZoomUMX",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "Only its name says whose it is, so it can only be viewed.",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Still here after Zoom Workplace (64-bit) was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": ""
+  },
+  {
+    "item": "HKCU\\Software\\Classes\\ZoomContactCenterCall",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Still here after Zoom Workplace (64-bit) was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": ""
+  },
+  {
+    "item": "HKCU\\Software\\Classes\\ZoomPhoneCall",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Still here after Zoom Workplace (64-bit) was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": " = URL:ZoomPhoneCall Protocol; URL Protocol = ; [DefaultIcon]; [shell]; [shell\\open]; [shell\\open\\command]"
+  },
+  {
+    "item": "HKCU\\Software\\Classes\\ZoomPhoneSMS",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Still here after Zoom Workplace (64-bit) was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": ""
+  },
+  {
+    "item": "HKLM\\SOFTWARE\\Classes\\ZoomPhoneCall",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Shared key (classes)",
+    "before": false,
+    "why": [
+      "Still here after Zoom Workplace (64-bit) was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": " = URL:ZoomPhoneCall Protocol; URL Protocol = ; [DefaultIcon]; [shell]; [shell\\open]; [shell\\open\\command]"
+  },
+  {
+    "item": "HKLM\\Software\\Clients\\ZoomPBX",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Shared key (clients)",
+    "before": false,
+    "why": [
+      "Still here after Zoom Workplace (64-bit) was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": ""
+  },
+  {
+    "item": "HKCU\\Software\\Classes\\callto",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Every app that opens callto links uses this key",
+    "before": false,
+    "why": [
+      "Still here after Zoom Workplace (64-bit) was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": ""
+  },
+  {
+    "item": "HKCU\\Software\\Classes\\IM",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Every app that opens im links uses this key",
+    "before": false,
+    "why": [
+      "Still here after Zoom Workplace (64-bit) was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": ""
+  },
+  {
+    "item": "HKCU\\Software\\Classes\\mailto",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Every app that opens mailto links uses this key",
+    "before": false,
+    "why": [
+      "Still here after Zoom Workplace (64-bit) was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": ""
+  },
+  {
+    "item": "HKCU\\Software\\Classes\\sip",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Every app that opens sip links uses this key",
+    "before": false,
+    "why": [
+      "Still here after Zoom Workplace (64-bit) was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": ""
+  },
+  {
+    "item": "HKCU\\Software\\Classes\\tel",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Every app that opens tel links uses this key",
+    "before": false,
+    "why": [
+      "Still here after Zoom Workplace (64-bit) was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": ""
+  },
+  {
+    "item": "HKCU\\Software\\Clients",
+    "kind": "reg_key",
+    "class": "weak",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Shared key (clients)",
+    "before": false,
+    "why": [
+      "Still here after Zoom Workplace (64-bit) was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": "[ZoomPBX]"
+  }
+]

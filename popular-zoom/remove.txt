@@ -1,0 +1,7 @@
+Checking the selected items again...
+Working...
+Moved    HKCU\Software\Zoom
+Moved    HKCU\Software\Classes\ZoomContactCenterCall
+Moved    HKCU\Software\Classes\ZoomPhoneCall
+Moved    HKCU\Software\Classes\ZoomPhoneSMS
+In quarantine as 20261229-120816-23e992b0

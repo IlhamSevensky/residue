@@ -1,0 +1,64 @@
+Waiting for administrator permission…
+Looking at this PC…
+Recording. Install the app now.
+Comparing…
+Zoom Workplace 7.3.55624  [HKLM:64:{FBFA7D1E-0384-45C0-BE31-1A23D56A4573}]
+  C:\Program Files\Common Files\Zoom
+    - Created when the app was opened on 2026-12-29
+  C:\Program Files\Zoom
+    - Created by the installer on 2026-12-29
+  C:\Users\Public\Desktop\Zoom Workplace.lnk
+    - Created by the installer on 2026-12-29
+  HKLM\Software\Classes\.zoom
+    - Created by the installer on 2026-12-29
+  HKLM\Software\Classes\.zoommtg
+    - Created by the installer on 2026-12-29
+  HKLM\Software\Classes\MIME\Database\Content Type\application/x-zoommtg-launcher
+    - Created by the installer on 2026-12-29
+  HKLM\Software\Classes\ZoomLauncher
+    - Created by the installer on 2026-12-29
+  HKLM\Software\Classes\zoommtg
+    - Created by the installer on 2026-12-29
+  HKLM\SOFTWARE\Classes\ZoomPbx.zoomphonecall
+    - Created by the installer on 2026-12-29
+  HKLM\SOFTWARE\Classes\ZoomPhoneCall
+    - Created by the installer on 2026-12-29
+  HKLM\Software\Classes\ZoomRecording
+    - Created by the installer on 2026-12-29
+  HKLM\Software\Classes\zoomus
+    - Created by the installer on 2026-12-29
+  HKLM\Software\Clients\ZoomPBX
+    - Created by the installer on 2026-12-29
+  HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\{FBFA7D1E-0384-45C0-BE31-1A23D56A4573}
+    - Created by the installer on 2026-12-29
+    - The app's line in Installed apps
+  HKLM\SOFTWARE\Zoom
+    - Created by the installer on 2026-12-29
+  HKLM\Software\ZoomUMX
+    - Created by the installer on 2026-12-29
+  HKCU\Software\Classes\callto
+    - Created by the installer on 2026-12-29
+  HKCU\Software\Classes\IM
+    - Created by the installer on 2026-12-29
+  HKCU\Software\Classes\mailto
+    - Created by the installer on 2026-12-29
+  HKCU\Software\Classes\sip
+    - Created by the installer on 2026-12-29
+  HKCU\Software\Classes\tel
+    - Created by the installer on 2026-12-29
+  HKCU\Software\Classes\ZoomContactCenterCall
+    - Created by the installer on 2026-12-29
+  HKCU\Software\Classes\ZoomPbx.zoomphonecall
+    - Created by the installer on 2026-12-29
+  HKCU\Software\Classes\ZoomPhoneCall
+    - Created by the installer on 2026-12-29
+  HKCU\Software\Classes\ZoomPhoneSMS
+    - Created by the installer on 2026-12-29
+  HKCU\Software\Clients
+    - Created by the installer on 2026-12-29
+  HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce : zoommsirepair
+    - Added on 2026-12-29 and uses C:\Program Files\Zoom\bin\installer.exe
+  Service ZoomCptService
+    - Added on 2026-12-29 and uses C:\Program Files\Common Files\Zoom\Support\CptService.exe
+  C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Zoom\Zoom Workplace.lnk
+    - Added on 2026-12-29 and uses C:\Program Files\Zoom\bin\Zoom.exe

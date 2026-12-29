@@ -1,0 +1,138 @@
+[
+  {
+    "item": "HKCU\\Software\\Zoom",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "A scan can only show this. Right after an uninstall, Residue can move it if only that app uses it.",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Still here after Zoom Workplace (64-bit) was uninstalled",
+      "Has the name of the app or one of its programs"
+    ],
+    "says": "[SystemInfo]; [SystemInfo\\Intel_Processor]; count = 0; [SystemInfo\\NPU_Info]; count = 0; [SystemInfo\\Win32_ComputerSystem]; count = 1; [SystemInfo\\Win32_ComputerSystem\\0]; Manufacturer = Microsoft Corporation; Model = Virtual Machine; SystemType = x64-based PC; [SystemInfo\\Win32_PhysicalMemory]; count = 2; [SystemInfo\\Win32_PhysicalMemory\\0]; BankLabel = None; Capacity = 1073741824; ConfiguredClockSpeed = 0; ConfiguredVoltage = 0; DeviceLocator = M0001; FormFactor = 0; [SystemInfo\\Win32_PhysicalMemory\\1]; BankLabel = None; Capacity = 16106127360; ConfiguredClockSpeed = 0; ConfiguredVoltage = 0; DeviceLocator = M0002; FormFactor = 0; [SystemInfo\\Win32_Processor]; count = 1; [SystemInfo\\Win32_"
+  },
+  {
+    "item": "HKLM\\SOFTWARE\\Zoom",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "A scan can only show this. Right after an uninstall, Residue can move it if only that app uses it.",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Still here after Zoom Workplace (64-bit) was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": ""
+  },
+  {
+    "item": "HKLM\\Software\\ZoomUMX",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "A scan can only show this. Right after an uninstall, Residue can move it if only that app uses it.",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Still here after Zoom Workplace (64-bit) was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": ""
+  },
+  {
+    "item": "HKCU\\Software\\Classes\\ZoomContactCenterCall",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Still here after Zoom Workplace (64-bit) was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": ""
+  },
+  {
+    "item": "HKCU\\Software\\Classes\\ZoomPhoneCall",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Still here after Zoom Workplace (64-bit) was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": " = URL:ZoomPhoneCall Protocol; URL Protocol = ; [DefaultIcon]; [shell]; [shell\\open]; [shell\\open\\command]"
+  },
+  {
+    "item": "HKCU\\Software\\Classes\\ZoomPhoneSMS",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Still here after Zoom Workplace (64-bit) was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": ""
+  },
+  {
+    "item": "HKLM\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules > {FE844496-7BC4-4086-AD26-CBF158C656D2}",
+    "kind": "reg_value",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Lets C:\\Program Files\\Zoom\\bin\\airhost.exe through the firewall; it no longer exists"
+    ],
+    "says": "{FE844496-7BC4-4086-AD26-CBF158C656D2} = v2.33|Action=Allow|Active=TRUE|Dir=In|Protocol=6|LPort=5000|LPort=7000|LPort=7100|LPort=50000|LPort2_10=7200-17210|LPort=8888|App=C:\\Program Files\\Zoom\\bin\\airhost.exe|Name=Airhost service for Zoom Video Meetings|Desc=Allow network traffic for Zoom Video Conference|EmbedCtxt=Zoom Video Conference|"
+  },
+  {
+    "item": "HKLM\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules > {5D9FA772-1C12-4AC2-9AF2-1022D22393C1}",
+    "kind": "reg_value",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Lets C:\\Program Files\\Zoom\\bin\\airhost.exe through the firewall; it no longer exists"
+    ],
+    "says": "{5D9FA772-1C12-4AC2-9AF2-1022D22393C1} = v2.33|Action=Allow|Active=TRUE|Dir=In|Protocol=17|LPort=5353|LPort2_10=7200-17210|LPort=8889|App=C:\\Program Files\\Zoom\\bin\\airhost.exe|Name=Airhost service for Zoom Video Meetings|Desc=Allow network traffic for Zoom Video Conference|EmbedCtxt=Zoom Video Conference|"
+  },
+  {
+    "item": "HKLM\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules > {50138D46-5BF4-4505-8E9E-9CCA51EFC447}",
+    "kind": "reg_value",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Lets C:\\Program Files\\Zoom\\bin\\ZoomHybridConf.exe through the firewall; it no longer exists"
+    ],
+    "says": "{50138D46-5BF4-4505-8E9E-9CCA51EFC447} = v2.33|Action=Allow|Active=TRUE|Dir=In|Protocol=17|LPort2_10=7200-17210|App=C:\\Program Files\\Zoom\\bin\\ZoomHybridConf.exe|Name=Hybrid Conference for Zoom Video Meetings|Desc=Allow network traffic for Zoom Video Conference|EmbedCtxt=Zoom Video Conference|"
+  },
+  {
+    "item": "HKLM\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules > {F4485F25-5EFA-4E89-890E-3BB09A49872A}",
+    "kind": "reg_value",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Lets C:\\Program Files\\Zoom\\bin\\Zoom.exe through the firewall; it no longer exists"
+    ],
+    "says": "{F4485F25-5EFA-4E89-890E-3BB09A49872A} = v2.33|Action=Allow|Active=TRUE|Dir=In|Protocol=17|LPort2_10=7200-17210|App=C:\\Program Files\\Zoom\\bin\\Zoom.exe|Name=Zoom Video Meeting|Desc=Allow network traffic for Zoom Video Conference|EmbedCtxt=Zoom Video Conference|"
+  }
+]

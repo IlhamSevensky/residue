@@ -1,0 +1,77 @@
+[
+  {
+    "item": "C:\\Program Files (x86)\\Epic Games",
+    "kind": "folder",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Something in it changed today",
+      "Still here after Epic Games Launcher was uninstalled",
+      "Has the name of the app or one of its programs"
+    ],
+    "says": ""
+  },
+  {
+    "item": "HKCU\\Software\\Epic Games",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "A scan can only show this. Right after an uninstall, Residue can move it if only that app uses it.",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Has the name of the app or one of its programs",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": "[Unreal Engine]; [Unreal Engine\\Identifiers]; MachineId = 81AB9DED4DE3FD6CC16B9F9B7BECBAA7"
+  },
+  {
+    "item": "HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesUpdater.exe.FriendlyAppName",
+    "kind": "reg_value",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "A scan can only show this. Right after an uninstall, Residue can move it if only that app uses it.",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Names C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesUpdater.exe, which belongs to the app"
+    ],
+    "says": "C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesUpdater.exe.FriendlyAppName = Epic Games Updater"
+  },
+  {
+    "item": "HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesUpdater.exe.ApplicationCompany",
+    "kind": "reg_value",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "A scan can only show this. Right after an uninstall, Residue can move it if only that app uses it.",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Names C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesUpdater.exe, which belongs to the app"
+    ],
+    "says": "C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesUpdater.exe.ApplicationCompany = Epic Games, Inc."
+  },
+  {
+    "item": "C:\\ProgramData\\Epic",
+    "kind": "folder",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "",
+    "before": false,
+    "why": [
+      "No installed app, service, task, shortcut or startup entry uses this folder",
+      "Epic Games Launcher used it (last seen installed on 2026-12-29) and is no longer installed",
+      "Something in it changed today",
+      "Still here after Epic Games Launcher was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": "EpicOnlineServices; EpicOnlineServicesShared; NotAllowedUnattendedBugReports"
+  }
+]

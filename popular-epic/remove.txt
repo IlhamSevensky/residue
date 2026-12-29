@@ -1,0 +1,9 @@
+Checking the selected items again...
+Working...
+Working...
+Moved    HKCU\Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache : C:\Program Files\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesUpdater.exe.FriendlyAppName
+Moved    HKCU\Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache : C:\Program Files\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesUpdater.exe.ApplicationCompany
+Moved    HKCU\Software\Epic Games
+Moved    C:\ProgramData\Epic
+Moved    C:\Program Files (x86)\Epic Games
+In quarantine as 20261229-120949-0146061c

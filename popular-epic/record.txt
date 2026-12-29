@@ -1,0 +1,56 @@
+Waiting for administrator permission…
+Looking at this PC…
+Recording. Install the app now.
+Comparing…
+Epic Games Launcher 1.3.210.0  [HKLM:64:{0716D12C-C7A6-4C1B-A5BB-E23B7160250D}]
+  C:\Program Files (x86)\Windows Kits\10\Catalogs\cat2efa787e78d3dcd94c85b16407b2e2ce.cat
+    - Created by the installer on 2026-12-29
+  C:\Program Files\Epic Games
+    - Created by the installer on 2026-12-29
+  C:\Program Files\Microsoft GameInput
+    - Created by the installer on 2026-12-29
+  C:\ProgramData\Epic
+    - Created by the installer on 2026-12-29
+  C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Epic Games Launcher.lnk
+    - Created by the installer on 2026-12-29
+  C:\Users\Public\Desktop\Epic Games Launcher.lnk
+    - Created by the installer on 2026-12-29
+  HKLM\Software\Classes\AppID\{501FB925-9428-47FF-A5C6-E267C26FFEEE}
+    - Created by the installer on 2026-12-29
+  HKLM\SOFTWARE\CLASSES\CLSID\{5a508685-a254-4fba-9b82-9a24b00306af}
+    - Created by the installer on 2026-12-29
+  HKLM\SOFTWARE\CLASSES\CLSID\{6a93130e-1d53-41d1-a9cf-e758800bb179}
+    - Created by the installer on 2026-12-29
+  HKLM\Software\Classes\CLSID\{6F64F9F3-42D4-4D3B-90D5-1FAFECB8D53B}
+    - Created by the installer on 2026-12-29
+  HKLM\Software\Classes\CLSID\{B773D0F8-01F8-41E7-9F23-6871DA0AACFF}
+    - Created by the installer on 2026-12-29
+  HKLM\SOFTWARE\CLASSES\CLSID\{cac1105f-619b-4d04-831a-44e1cbf12d57}
+    - Created by the installer on 2026-12-29
+  HKLM\Software\Classes\com.epicgames.launcher
+    - Created by the installer on 2026-12-29
+  HKLM\Software\Classes\Interface\{52AD8B46-10E9-4724-AE93-116BB850CAED}
+    - Created by the installer on 2026-12-29
+  HKLM\Software\Classes\Interface\{56032ADD-4E48-40B6-8A09-E7EBC026AB29}
+    - Created by the installer on 2026-12-29
+  HKLM\SOFTWARE\Classes\WOW6432Node\CLSID\{5a508685-a254-4fba-9b82-9a24b00306af}
+    - Created when the app was opened on 2026-12-29
+  HKLM\SOFTWARE\Classes\WOW6432Node\CLSID\{6a93130e-1d53-41d1-a9cf-e758800bb179}
+    - Created when the app was opened on 2026-12-29
+  HKLM\SOFTWARE\Classes\WOW6432Node\CLSID\{cac1105f-619b-4d04-831a-44e1cbf12d57}
+    - Created when the app was opened on 2026-12-29
+  HKLM\SOFTWARE\Epic Games
+    - Created by the installer on 2026-12-29
+  HKLM\Software\EpicGames
+    - Created by the installer on 2026-12-29
+  HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\{0716D12C-C7A6-4C1B-A5BB-E23B7160250D}
+    - Created by the installer on 2026-12-29
+    - The app's line in Installed apps
+  HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\{ECB4BDD1-984C-9F25-299C-A9EF75C14197}
+    - Created by the installer on 2026-12-29
+  HKCU\Software\Epic Games
+    - Created by the installer on 2026-12-29
+  Service EpicGamesUpdater
+    - Added on 2026-12-29 and uses C:\Program Files\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesUpdater.exe
+  Service GameInputRedistService
+    - Added on 2026-12-29 and uses C:\Program Files\Microsoft GameInput\x64\GameInputRedistService.exe

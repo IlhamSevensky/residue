@@ -1,0 +1,229 @@
+{
+  "id": "epic",
+  "name": "Epic Games Launcher",
+  "residue": "residue 0.0.0-staging+fef64d3",
+  "version": "1.3.210.0",
+  "type": "wix",
+  "recorded": 25,
+  "automatic": "",
+  "asked": 1,
+  "result": "uninstalled",
+  "recording": "hand",
+  "left": [
+    "HKEY_CURRENT_USER\\Software\\Epic Games",
+    "C:\\Program Files (x86)\\Epic Games",
+    "C:\\Users\\runneradmin\\AppData\\Local\\UnrealEngine",
+    "C:\\ProgramData\\Epic"
+  ],
+  "shown": [
+    "strong: C:\\ProgramData\\Epic",
+    "strong: C:\\Program Files (x86)\\Epic Games",
+    "strong: HKCU\\Software\\Epic Games",
+    "strong: HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesUpdater.exe.FriendlyAppName",
+    "strong: HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesUpdater.exe.ApplicationCompany"
+  ],
+  "missed": [],
+  "held": [],
+  "wrong": [],
+  "restored": true,
+  "notes": [
+    "its setup added 2 lines: Epic Games Launcher, Microsoft GameInput",
+    "also new on the machine: HKEY_CURRENT_USER\\Software\\Mozilla; HKEY_LOCAL_MACHINE\\SOFTWARE\\Khronos\\Vulkan; HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Khronos; HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Khronos\\Vulkan; HKEY_LOCAL_MACHINE\\SOFTWARE\\Khronos; HKEY_CURRENT_USER\\Software\\Mozilla\\Firefox; C:\\Users\\runneradmin\\AppData\\Roaming\\Mozilla; C:\\Users\\runneradmin\\AppData\\Roaming\\Mozilla\\Firefox\\Crash Reports; C:\\Users\\runneradmin\\AppData\\Roaming\\Mozilla\\Firefox; C:\\Users\\runneradmin\\AppData\\Roaming\\Mozilla\\Firefox\\Pending Pings; C:\\Users\\runneradmin\\AppData\\Roaming\\Mozilla\\Firefox\\Background Tasks Profiles; C:\\Users\\runneradmin\\AppData\\Local\\Mozilla\\Firefox",
+    "not in the review, on purpose: C:\\Users\\runneradmin\\AppData\\Local\\UnrealEngine"
+  ],
+  "all_left": [
+    "C:\\Program Files (x86)\\Epic Games",
+    "C:\\ProgramData\\Epic",
+    "C:\\Users\\runneradmin\\AppData\\Local\\UnrealEngine",
+    "HKEY_CURRENT_USER\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesUpdater.exe.ApplicationCompany",
+    "HKEY_CURRENT_USER\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesUpdater.exe.FriendlyAppName",
+    "HKEY_CURRENT_USER\\Software\\Epic Games",
+    "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FeatureUsage\\AppBadgeUpdated > {6D809377-6AF0-444B-8957-A3773F02200E}\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesLauncher.exe",
+    "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\UFH\\SHC > 64",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Classes\\Installer\\Products\\1DDB4BCEC48952F992C99AFE571C1479\\SourceList > LastUsedSource",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Classes\\Installer\\Products\\1DDB4BCEC48952F992C99AFE571C1479\\SourceList\\Net > 1",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Khronos\\Vulkan\\ImplicitLayers > C:\\Program Files (x86)\\Epic Games\\Epic Online Services\\managedArtifacts\\98bc04bc842e4906993fd6d6644ffb8d\\EOSOverlayVkLayer-Win64.json",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files (x86)\\Epic Games\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files (x86)\\Epic Games\\Epic Online Services\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Binaries\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Binaries\\ThirdParty\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Binaries\\ThirdParty\\DbgHelp\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Binaries\\ThirdParty\\Windows\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Binaries\\ThirdParty\\Windows\\DirectX\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Binaries\\ThirdParty\\Windows\\DirectX\\x64\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Binaries\\Win64\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Content\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Content\\Slate\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Content\\Slate\\Fonts\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Content\\Slate\\Icons\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Content\\Slate\\Old\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Plugins\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Plugins\\Messaging\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Plugins\\Messaging\\MessagingDebugger\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Content\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Content\\Font\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Content\\New UI\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Content\\New UI\\UE\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Content\\UI\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Content\\UI\\LoginPage\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Extras\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Extras\\EOS\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\SysFiles\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\ProgramData\\Epic\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\ProgramData\\Epic\\EpicGamesLauncher\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\EMS\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\EMS\\EpicGamesLauncher\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\UserData\\S-1-5-18\\Products\\1DDB4BCEC48952F992C99AFE571C1479\\InstallProperties > InstallSource",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{ECB4BDD1-984C-9F25-299C-A9EF75C14197} > InstallSource",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Wow6432Node\\Khronos\\Vulkan\\ImplicitLayers > C:\\Program Files (x86)\\Epic Games\\Epic Online Services\\managedArtifacts\\98bc04bc842e4906993fd6d6644ffb8d\\EOSOverlayVkLayer-Win32.json"
+  ],
+  "all_missed": [
+    "C:\\Users\\runneradmin\\AppData\\Local\\UnrealEngine",
+    "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FeatureUsage\\AppBadgeUpdated > {6D809377-6AF0-444B-8957-A3773F02200E}\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesLauncher.exe",
+    "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\UFH\\SHC > 64",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Classes\\Installer\\Products\\1DDB4BCEC48952F992C99AFE571C1479\\SourceList > LastUsedSource",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Classes\\Installer\\Products\\1DDB4BCEC48952F992C99AFE571C1479\\SourceList\\Net > 1",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Khronos\\Vulkan\\ImplicitLayers > C:\\Program Files (x86)\\Epic Games\\Epic Online Services\\managedArtifacts\\98bc04bc842e4906993fd6d6644ffb8d\\EOSOverlayVkLayer-Win64.json",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files (x86)\\Epic Games\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files (x86)\\Epic Games\\Epic Online Services\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Binaries\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Binaries\\ThirdParty\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Binaries\\ThirdParty\\DbgHelp\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Binaries\\ThirdParty\\Windows\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Binaries\\ThirdParty\\Windows\\DirectX\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Binaries\\ThirdParty\\Windows\\DirectX\\x64\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Binaries\\Win64\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Content\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Content\\Slate\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Content\\Slate\\Fonts\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Content\\Slate\\Icons\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Content\\Slate\\Old\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Plugins\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Plugins\\Messaging\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Engine\\Plugins\\Messaging\\MessagingDebugger\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Content\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Content\\Font\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Content\\New UI\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Content\\New UI\\UE\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Content\\UI\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Content\\UI\\LoginPage\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Extras\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Extras\\EOS\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\Program Files\\Epic Games\\Launcher\\Portal\\SysFiles\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\ProgramData\\Epic\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\ProgramData\\Epic\\EpicGamesLauncher\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\EMS\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\Folders > C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\EMS\\EpicGamesLauncher\\",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\UserData\\S-1-5-18\\Products\\1DDB4BCEC48952F992C99AFE571C1479\\InstallProperties > InstallSource",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{ECB4BDD1-984C-9F25-299C-A9EF75C14197} > InstallSource",
+    "HKEY_LOCAL_MACHINE\\SOFTWARE\\Wow6432Node\\Khronos\\Vulkan\\ImplicitLayers > C:\\Program Files (x86)\\Epic Games\\Epic Online Services\\managedArtifacts\\98bc04bc842e4906993fd6d6644ffb8d\\EOSOverlayVkLayer-Win32.json"
+  ],
+  "passed": 18,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "The installation was recorded",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "It is on the list of installed apps",
+      "ok": true,
+      "detail": "Epic Games Launcher [HKLM:64:{0716D12C-C7A6-4C1B-A5BB-E23B7160250D}]; Microsoft GameInput [HKLM:64:{ECB4BDD1-984C-9F25-299C-A9EF75C14197}]"
+    },
+    {
+      "name": "The recording belongs to this app",
+      "ok": true,
+      "detail": "25 items"
+    },
+    {
+      "name": "Nothing on the record was there before the installation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "While it is installed, a first scan offers nothing new",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Residue says it was uninstalled",
+      "ok": true,
+      "detail": "asked 1 times: Windows Installer: Yes  "
+    },
+    {
+      "name": "When Residue says it is gone, it is gone",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "What is held back says who holds it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Nothing is shown that was there before the app",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Nothing is offered of an app that is still installed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "No personal folder is shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Everything it left is shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "What else its setup installed is untouched (Microsoft GameInput)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "All of it moved to Quarantine",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Restored the same (5 items)",
+      "ok": true,
+      "detail": " "
+    },
+    {
+      "name": "A scan afterwards blames nothing that was there before",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "All other apps are still installed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "All personal files are unchanged",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

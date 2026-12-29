@@ -1,0 +1,61 @@
+Zoom Workplace (64-bit)  7.3.55624
+Uninstalls with: Windows Installer {FBFA7D1E-0384-45C0-BE31-1A23D56A4573}
+  HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{FBFA7D1E-0384-45C0-BE31-1A23D56A4573}
+  C:\Program Files\Zoom (also used by the startup entry zoommsirepair)
+  C:\Users\runneradmin\AppData\Roaming\Zoom (also used by installer.exe)
+  C:\Users\runneradmin\AppData\Local\Zoom (also used by installer.exe)
+  C:\Program Files\Common Files\Zoom (also used by the service Zoom Sharing Service)
+  HKCU\Software\Zoom (also used by installer.exe)
+  C:\Users\Public\Desktop\Zoom Workplace.lnk
+  HKLM\Software\Classes\.zoom
+  HKLM\Software\Classes\.zoommtg
+  HKLM\Software\Classes\MIME\Database\Content Type\application/x-zoommtg-launcher
+  HKLM\Software\Classes\ZoomLauncher
+  HKLM\Software\Classes\zoommtg
+  HKLM\SOFTWARE\Classes\ZoomPbx.zoomphonecall
+  HKLM\SOFTWARE\Classes\ZoomPhoneCall
+  HKLM\Software\Classes\ZoomRecording
+  HKLM\Software\Classes\zoomus
+  HKLM\Software\Clients\ZoomPBX
+  HKLM\SOFTWARE\Zoom
+  HKLM\Software\ZoomUMX
+  HKCU\Software\Classes\callto
+  HKCU\Software\Classes\IM
+  HKCU\Software\Classes\mailto
+  HKCU\Software\Classes\sip
+  HKCU\Software\Classes\tel
+  HKCU\Software\Classes\ZoomContactCenterCall
+  HKCU\Software\Classes\ZoomPbx.zoomphonecall
+  HKCU\Software\Classes\ZoomPhoneCall
+  HKCU\Software\Classes\ZoomPhoneSMS
+  HKCU\Software\Clients
+  HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce : zoommsirepair
+  Service ZoomCptService
+  C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Zoom\Zoom Workplace.lnk
+Uninstalled.
+Left behind:
+  u-0001  Likely leftover    HKCU\Software\Zoom
+  u-0002  View only          HKLM\SOFTWARE\Zoom
+          Only its name says whose it is, so it can only be viewed.
+  u-0003  View only          HKLM\Software\ZoomUMX
+          Only its name says whose it is, so it can only be viewed.
+  u-0004  Likely leftover    HKCU\Software\Classes\ZoomContactCenterCall
+  u-0005  Likely leftover    HKCU\Software\Classes\ZoomPhoneCall
+  u-0006  Likely leftover    HKCU\Software\Classes\ZoomPhoneSMS
+  u-0007  Protected          HKLM\SOFTWARE\Classes\ZoomPhoneCall
+          Shared key (classes)
+  u-0008  Protected          HKLM\Software\Clients\ZoomPBX
+          Shared key (clients)
+  u-0009  Protected          HKCU\Software\Classes\callto
+          Every app that opens callto links uses this key
+  u-0010  Protected          HKCU\Software\Classes\IM
+          Every app that opens im links uses this key
+  u-0011  Protected          HKCU\Software\Classes\mailto
+          Every app that opens mailto links uses this key
+  u-0012  Protected          HKCU\Software\Classes\sip
+          Every app that opens sip links uses this key
+  u-0013  Protected          HKCU\Software\Classes\tel
+          Every app that opens tel links uses this key
+  u-0014  Protected          HKCU\Software\Clients
+          Shared key (clients)
+Remove with: residue remove <report> <ids> --app "HKLM:64:{FBFA7D1E-0384-45C0-BE31-1A23D56A4573}"

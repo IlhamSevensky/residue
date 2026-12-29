@@ -1,0 +1,555 @@
+{
+  "schema_version": 1,
+  "tool_version": "0.0.0-staging+fef64d3",
+  "channel": "staging",
+  "scanned_at": "2026-12-29T12:09:09Z",
+  "machine": {
+    "os": "Windows 11 24H2 (build 26100)",
+    "elevated": true
+  },
+  "coverage": [],
+  "findings": [
+    {
+      "id": "u-0001",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\ProgramData\\Epic"
+      },
+      "app_guess": "Epic Games Launcher",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Epic Games Launcher was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Settings and data of Epic Games Launcher. Keep it if you plan to reinstall the app.",
+      "protected": null,
+      "size_bytes": 257601948,
+      "contents": {
+        "bytes": 257601948,
+        "files": 15,
+        "changed_at": "2026-12-29T12:08:59Z",
+        "written_at": "2026-12-29T12:08:59Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    },
+    {
+      "id": "u-0002",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Program Files (x86)\\Epic Games"
+      },
+      "app_guess": "Epic Games Launcher",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Epic Games Launcher was uninstalled"
+        },
+        {
+          "kind": "named_after_app",
+          "detail": "Has the name of the app or one of its programs"
+        }
+      ],
+      "verdict": "Settings and data of Epic Games Launcher. Keep it if you plan to reinstall the app.",
+      "protected": null,
+      "size_bytes": 0,
+      "contents": {
+        "bytes": 0,
+        "files": 0,
+        "changed_at": "2026-12-29T12:09:00Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    },
+    {
+      "id": "u-0003",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Epic Games"
+      },
+      "app_guess": "Epic Games Launcher",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Epic Games Launcher was uninstalled"
+        },
+        {
+          "kind": "named_after_app",
+          "detail": "Has the name of the app or one of its programs"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Settings of Epic Games Launcher. Keep them if you plan to reinstall the app.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "u-0004",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache",
+        "name": "C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesUpdater.exe.FriendlyAppName"
+      },
+      "app_guess": "Epic Games Launcher",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Epic Games Launcher was uninstalled"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Names C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesUpdater.exe, which belongs to the app"
+        }
+      ],
+      "verdict": "The name that Windows shows for Epic Games Launcher.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "u-0005",
+      "target": {
+        "kind": "reg_value",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache",
+        "name": "C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesUpdater.exe.ApplicationCompany"
+      },
+      "app_guess": "Epic Games Launcher",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Epic Games Launcher was uninstalled"
+        },
+        {
+          "kind": "points_to_app",
+          "detail": "Names C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesUpdater.exe, which belongs to the app"
+        }
+      ],
+      "verdict": "The name that Windows shows for Epic Games Launcher.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "u-0006",
+      "target": {
+        "kind": "file",
+        "path": "C:\\Program Files (x86)\\Windows Kits\\10\\Catalogs\\cat2efa787e78d3dcd94c85b16407b2e2ce.cat"
+      },
+      "app_guess": "Epic Games Launcher",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Epic Games Launcher was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Installed with Epic Games Launcher.",
+      "protected": "Part of Microsoft GameInput, which is installed",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0007",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\AppID\\{501FB925-9428-47FF-A5C6-E267C26FFEEE}"
+      },
+      "app_guess": "Epic Games Launcher",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Epic Games Launcher was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Added while Epic Games Launcher was installed.",
+      "protected": "Shared key (classes)",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0008",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\CLASSES\\CLSID\\{5a508685-a254-4fba-9b82-9a24b00306af}"
+      },
+      "app_guess": "Epic Games Launcher",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Epic Games Launcher was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Component of Epic Games Launcher that other programs could load.",
+      "protected": "Shared key (classes)",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0009",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\CLASSES\\CLSID\\{6a93130e-1d53-41d1-a9cf-e758800bb179}"
+      },
+      "app_guess": "Epic Games Launcher",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Epic Games Launcher was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Component of Epic Games Launcher that other programs could load.",
+      "protected": "Shared key (classes)",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0010",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\CLSID\\{6F64F9F3-42D4-4D3B-90D5-1FAFECB8D53B}"
+      },
+      "app_guess": "Epic Games Launcher",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Epic Games Launcher was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Component of Epic Games Launcher that other programs could load.",
+      "protected": "Shared key (classes)",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0011",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\CLSID\\{B773D0F8-01F8-41E7-9F23-6871DA0AACFF}"
+      },
+      "app_guess": "Epic Games Launcher",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Epic Games Launcher was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Component of Epic Games Launcher that other programs could load.",
+      "protected": "Shared key (classes)",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0012",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\CLASSES\\CLSID\\{cac1105f-619b-4d04-831a-44e1cbf12d57}"
+      },
+      "app_guess": "Epic Games Launcher",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Epic Games Launcher was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Component of Epic Games Launcher that other programs could load.",
+      "protected": "Shared key (classes)",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0013",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Interface\\{52AD8B46-10E9-4724-AE93-116BB850CAED}"
+      },
+      "app_guess": "Epic Games Launcher",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Epic Games Launcher was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Added while Epic Games Launcher was installed.",
+      "protected": "Shared key (classes)",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0014",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Classes\\Interface\\{56032ADD-4E48-40B6-8A09-E7EBC026AB29}"
+      },
+      "app_guess": "Epic Games Launcher",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Epic Games Launcher was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Added while Epic Games Launcher was installed.",
+      "protected": "Shared key (classes)",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0015",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\Classes\\WOW6432Node\\CLSID\\{5a508685-a254-4fba-9b82-9a24b00306af}"
+      },
+      "app_guess": "Epic Games Launcher",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Epic Games Launcher was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created when the app was opened on 2026-12-29"
+        }
+      ],
+      "verdict": "Component of Epic Games Launcher that other programs could load.",
+      "protected": "Shared key (classes)",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0016",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\Classes\\WOW6432Node\\CLSID\\{6a93130e-1d53-41d1-a9cf-e758800bb179}"
+      },
+      "app_guess": "Epic Games Launcher",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Epic Games Launcher was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created when the app was opened on 2026-12-29"
+        }
+      ],
+      "verdict": "Component of Epic Games Launcher that other programs could load.",
+      "protected": "Shared key (classes)",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0017",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "wow32",
+        "key": "SOFTWARE\\Classes\\WOW6432Node\\CLSID\\{cac1105f-619b-4d04-831a-44e1cbf12d57}"
+      },
+      "app_guess": "Epic Games Launcher",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Epic Games Launcher was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created when the app was opened on 2026-12-29"
+        }
+      ],
+      "verdict": "Component of Epic Games Launcher that other programs could load.",
+      "protected": "Shared key (classes)",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0018",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{ECB4BDD1-984C-9F25-299C-A9EF75C14197}"
+      },
+      "app_guess": "Epic Games Launcher",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Epic Games Launcher was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Added while Epic Games Launcher was installed.",
+      "protected": "Part of Microsoft GameInput, which is installed",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0019",
+      "target": {
+        "kind": "service",
+        "name": "GameInputRedistService"
+      },
+      "app_guess": "Epic Games Launcher",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Epic Games Launcher was uninstalled"
+        },
+        {
+          "kind": "linked_during_install",
+          "detail": "Added on 2026-12-29 and uses C:\\Program Files\\Microsoft GameInput\\x64\\GameInputRedistService.exe"
+        }
+      ],
+      "verdict": "Added while Epic Games Launcher was installed.",
+      "protected": "Part of Microsoft GameInput, which is installed",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0020",
+      "target": {
+        "kind": "folder",
+        "path": "C:\\Program Files\\Microsoft GameInput"
+      },
+      "app_guess": "Epic Games Launcher",
+      "class": "weak",
+      "score": 45,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Epic Games Launcher was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Made while Epic Games Launcher was installed or opened. Its name doesn't say whose it is, so other apps may use it too. Keep it if you aren't sure.",
+      "protected": "Part of Microsoft GameInput, which is installed",
+      "size_bytes": 1310568,
+      "contents": {
+        "bytes": 1310568,
+        "files": 5,
+        "changed_at": "2026-12-29T12:07:44Z",
+        "written_at": "2025-10-20T11:32:12Z",
+        "personal": 0,
+        "cloud": 0,
+        "complete": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,379 @@
+{
+  "schema_version": 1,
+  "tool_version": "0.0.0-staging+fef64d3",
+  "channel": "staging",
+  "scanned_at": "2026-12-29T12:08:03Z",
+  "machine": {
+    "os": "Windows 11 24H2 (build 26100)",
+    "elevated": true
+  },
+  "coverage": [],
+  "findings": [
+    {
+      "id": "u-0001",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Zoom"
+      },
+      "app_guess": "Zoom Workplace (64-bit)",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Zoom Workplace (64-bit) was uninstalled"
+        },
+        {
+          "kind": "named_after_app",
+          "detail": "Has the name of the app or one of its programs"
+        }
+      ],
+      "verdict": "Settings of Zoom Workplace (64-bit). Keep them if you plan to reinstall the app.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "u-0002",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\Zoom"
+      },
+      "app_guess": "Zoom Workplace (64-bit)",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Zoom Workplace (64-bit) was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Settings of Zoom Workplace (64-bit) for all users. Keep them if you plan to reinstall the app.",
+      "protected": null,
+      "view_only": "Only its name says whose it is, so it can only be viewed.",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0003",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\ZoomUMX"
+      },
+      "app_guess": "Zoom Workplace (64-bit)",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Zoom Workplace (64-bit) was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Settings of Zoom Workplace (64-bit) for all users. Keep them if you plan to reinstall the app.",
+      "protected": null,
+      "view_only": "Only its name says whose it is, so it can only be viewed.",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0004",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Classes\\ZoomContactCenterCall"
+      },
+      "app_guess": "Zoom Workplace (64-bit)",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Zoom Workplace (64-bit) was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Added while Zoom Workplace (64-bit) was installed.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "u-0005",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Classes\\ZoomPhoneCall"
+      },
+      "app_guess": "Zoom Workplace (64-bit)",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Zoom Workplace (64-bit) was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Added while Zoom Workplace (64-bit) was installed.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "u-0006",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Classes\\ZoomPhoneSMS"
+      },
+      "app_guess": "Zoom Workplace (64-bit)",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Zoom Workplace (64-bit) was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Added while Zoom Workplace (64-bit) was installed.",
+      "protected": null,
+      "size_bytes": null
+    },
+    {
+      "id": "u-0007",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "SOFTWARE\\Classes\\ZoomPhoneCall"
+      },
+      "app_guess": "Zoom Workplace (64-bit)",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Zoom Workplace (64-bit) was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "File type that opens with Zoom Workplace (64-bit).",
+      "protected": "Shared key (classes)",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0008",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKLM",
+        "view": "native64",
+        "key": "Software\\Clients\\ZoomPBX"
+      },
+      "app_guess": "Zoom Workplace (64-bit)",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Zoom Workplace (64-bit) was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Settings of Zoom Workplace (64-bit). Keep them if you plan to reinstall the app.",
+      "protected": "Shared key (clients)",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0009",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Classes\\callto"
+      },
+      "app_guess": "Zoom Workplace (64-bit)",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Zoom Workplace (64-bit) was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Added while Zoom Workplace (64-bit) was installed.",
+      "protected": "Every app that opens callto links uses this key",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0010",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Classes\\IM"
+      },
+      "app_guess": "Zoom Workplace (64-bit)",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Zoom Workplace (64-bit) was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Added while Zoom Workplace (64-bit) was installed.",
+      "protected": "Every app that opens im links uses this key",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0011",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Classes\\mailto"
+      },
+      "app_guess": "Zoom Workplace (64-bit)",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Zoom Workplace (64-bit) was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Added while Zoom Workplace (64-bit) was installed.",
+      "protected": "Every app that opens mailto links uses this key",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0012",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Classes\\sip"
+      },
+      "app_guess": "Zoom Workplace (64-bit)",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Zoom Workplace (64-bit) was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Added while Zoom Workplace (64-bit) was installed.",
+      "protected": "Every app that opens sip links uses this key",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0013",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Classes\\tel"
+      },
+      "app_guess": "Zoom Workplace (64-bit)",
+      "class": "strong",
+      "score": 75,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Zoom Workplace (64-bit) was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Added while Zoom Workplace (64-bit) was installed.",
+      "protected": "Every app that opens tel links uses this key",
+      "size_bytes": null
+    },
+    {
+      "id": "u-0014",
+      "target": {
+        "kind": "reg_key",
+        "hive": "HKCU",
+        "view": "native64",
+        "key": "Software\\Clients"
+      },
+      "app_guess": "Zoom Workplace (64-bit)",
+      "class": "weak",
+      "score": 45,
+      "would_preselect": false,
+      "evidence": [
+        {
+          "kind": "left_by_uninstall",
+          "detail": "Still here after Zoom Workplace (64-bit) was uninstalled"
+        },
+        {
+          "kind": "created_during_install",
+          "detail": "Created by the installer on 2026-12-29"
+        }
+      ],
+      "verdict": "Made while Zoom Workplace (64-bit) was installed or opened. Its name doesn't say whose it is, so other apps may use it too. Keep it if you aren't sure.",
+      "protected": "Shared key (clients)",
+      "size_bytes": null
+    }
+  ]
+}

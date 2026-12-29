@@ -1,0 +1,283 @@
+[
+  {
+    "item": "C:\\ProgramData\\Epic",
+    "kind": "folder",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": "EpicOnlineServices; EpicOnlineServicesShared; NotAllowedUnattendedBugReports"
+  },
+  {
+    "item": "C:\\Program Files (x86)\\Epic Games",
+    "kind": "folder",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Has the name of the app or one of its programs"
+    ],
+    "says": ""
+  },
+  {
+    "item": "HKCU\\Software\\Epic Games",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Has the name of the app or one of its programs",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": "[Unreal Engine]; [Unreal Engine\\Identifiers]; MachineId = 81AB9DED4DE3FD6CC16B9F9B7BECBAA7"
+  },
+  {
+    "item": "HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesUpdater.exe.FriendlyAppName",
+    "kind": "reg_value",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Names C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesUpdater.exe, which belongs to the app"
+    ],
+    "says": "C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesUpdater.exe.FriendlyAppName = Epic Games Updater"
+  },
+  {
+    "item": "HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache > C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesUpdater.exe.ApplicationCompany",
+    "kind": "reg_value",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Names C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesUpdater.exe, which belongs to the app"
+    ],
+    "says": "C:\\Program Files\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesUpdater.exe.ApplicationCompany = Epic Games, Inc."
+  },
+  {
+    "item": "C:\\Program Files (x86)\\Windows Kits\\10\\Catalogs\\cat2efa787e78d3dcd94c85b16407b2e2ce.cat",
+    "kind": "file",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Part of Microsoft GameInput, which is installed",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": ""
+  },
+  {
+    "item": "HKLM\\Software\\Classes\\AppID\\{501FB925-9428-47FF-A5C6-E267C26FFEEE}",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Shared key (classes)",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": "AccessPermission = 1 0 20 128 184 0 0 0 200 0 0 0 20 0 0 0 48 0 0 0 2 0 28 0 1 0 0 0 17 0 20 0 4 0 0 0 1 1 0 0; = GameInput Redist Service; LocalService = GameInputRedistService; LaunchPermission = 1 0 20 128 164 0 0 0 180 0 0 0 20 0 0 0 48 0 0 0 2 0 28 0 1 0 0 0 17 0 20 0 4 0 0 0 1 1 0 0"
+  },
+  {
+    "item": "HKLM\\SOFTWARE\\CLASSES\\CLSID\\{5a508685-a254-4fba-9b82-9a24b00306af}",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Shared key (classes)",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": " = XAudio2; [InProcServer32]; = C:\\Windows\\system32\\XAudio2_7.dll; ThreadingModel = Both"
+  },
+  {
+    "item": "HKLM\\SOFTWARE\\CLASSES\\CLSID\\{6a93130e-1d53-41d1-a9cf-e758800bb179}",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Shared key (classes)",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": " = AudioReverb; [InProcServer32]; = C:\\Windows\\system32\\XAudio2_7.dll; ThreadingModel = Both"
+  },
+  {
+    "item": "HKLM\\Software\\Classes\\CLSID\\{6F64F9F3-42D4-4D3B-90D5-1FAFECB8D53B}",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Shared key (classes)",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": " = PSFactoryBuffer; [InProcServer32]; = C:\\Windows\\system32\\GameInputRedist.dll; ThreadingModel = Free"
+  },
+  {
+    "item": "HKLM\\Software\\Classes\\CLSID\\{B773D0F8-01F8-41E7-9F23-6871DA0AACFF}",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Shared key (classes)",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": " = GameInputService; AppID = {501FB925-9428-47FF-A5C6-E267C26FFEEE}"
+  },
+  {
+    "item": "HKLM\\SOFTWARE\\CLASSES\\CLSID\\{cac1105f-619b-4d04-831a-44e1cbf12d57}",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Shared key (classes)",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": " = AudioVolumeMeter; [InProcServer32]; = C:\\Windows\\system32\\XAudio2_7.dll; ThreadingModel = Both"
+  },
+  {
+    "item": "HKLM\\Software\\Classes\\Interface\\{52AD8B46-10E9-4724-AE93-116BB850CAED}",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Shared key (classes)",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": "[NumMethods]; = 5; [ProxyStubClsid32]; = {6F64F9F3-42D4-4D3B-90D5-1FAFECB8D53B}"
+  },
+  {
+    "item": "HKLM\\Software\\Classes\\Interface\\{56032ADD-4E48-40B6-8A09-E7EBC026AB29}",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Shared key (classes)",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": "[NumMethods]; = 5; [ProxyStubClsid32]; = {6F64F9F3-42D4-4D3B-90D5-1FAFECB8D53B}"
+  },
+  {
+    "item": "HKLM\\SOFTWARE\\Classes\\WOW6432Node\\CLSID\\{5a508685-a254-4fba-9b82-9a24b00306af} (32-bit)",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Shared key (classes)",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Created when the app was opened on 2026-12-29"
+    ],
+    "says": " = XAudio2; [InProcServer32]; = C:\\Windows\\SysWow64\\XAudio2_7.dll; ThreadingModel = Both"
+  },
+  {
+    "item": "HKLM\\SOFTWARE\\Classes\\WOW6432Node\\CLSID\\{6a93130e-1d53-41d1-a9cf-e758800bb179} (32-bit)",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Shared key (classes)",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Created when the app was opened on 2026-12-29"
+    ],
+    "says": " = AudioReverb; [InProcServer32]; = C:\\Windows\\SysWow64\\XAudio2_7.dll; ThreadingModel = Both"
+  },
+  {
+    "item": "HKLM\\SOFTWARE\\Classes\\WOW6432Node\\CLSID\\{cac1105f-619b-4d04-831a-44e1cbf12d57} (32-bit)",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Shared key (classes)",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Created when the app was opened on 2026-12-29"
+    ],
+    "says": " = AudioVolumeMeter; [InProcServer32]; = C:\\Windows\\SysWow64\\XAudio2_7.dll; ThreadingModel = Both"
+  },
+  {
+    "item": "HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{ECB4BDD1-984C-9F25-299C-A9EF75C14197}",
+    "kind": "reg_key",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Part of Microsoft GameInput, which is installed",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": "AuthorizedCDFPrefix = ; Comments = ; Contact = ; DisplayVersion = 10.1.26100.6879; HelpLink = ; HelpTelephone = ; InstallDate = 20261229; InstallLocation = ; InstallSource = C:\\Program Files\\Epic Games\\GameInputRedist\\; ModifyPath = MsiExec.exe /I{ECB4BDD1-984C-9F25-299C-A9EF75C14197}; Publisher = Microsoft Corporation; Readme = "
+  },
+  {
+    "item": "service GameInputRedistService",
+    "kind": "service",
+    "class": "strong",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Part of Microsoft GameInput, which is installed",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Added on 2026-12-29 and uses C:\\Program Files\\Microsoft GameInput\\x64\\GameInputRedistService.exe"
+    ],
+    "says": ""
+  },
+  {
+    "item": "C:\\Program Files\\Microsoft GameInput",
+    "kind": "folder",
+    "class": "weak",
+    "ticked": false,
+    "view_only": "",
+    "protected": "Part of Microsoft GameInput, which is installed",
+    "before": false,
+    "why": [
+      "Still here after Epic Games Launcher was uninstalled",
+      "Created by the installer on 2026-12-29"
+    ],
+    "says": "x64; x86"
+  }
+]
