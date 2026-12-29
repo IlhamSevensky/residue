@@ -65,9 +65,28 @@ pub struct Item {
     /// SHA-256 of the item's `saved.json`, set once that is written.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saved_sha256: Option<String>,
+    /// Whether what it starts already lay where someone who isn't an administrator could
+    /// have put another program. Only for items for everyone; `None` in older records.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open_to_others: Option<bool>,
+    /// Which programs those were, in small letters. Empty in older records.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub open_programs: Vec<String>,
+    /// What had the names that others can take on the way to the programs it starts, or to the
+    /// folder itself.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub homes: Vec<Home>,
     /// Why it was skipped or could not be restored, in plain words.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+}
+
+/// A file or folder, and what tells it from another one that has its name later.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Home {
+    /// In small letters.
+    pub path: String,
+    pub id: String,
 }
 
 /// Why a removal or a restore ended before its last item.
@@ -93,6 +112,10 @@ pub struct Manifest {
     /// The same for both halves of one removal: what this user owns and what
     /// needed an administrator are recorded in different places.
     pub group: String,
+    /// In the administrators' half, the batch of the person's own half. Any program of the
+    /// person can write a record with the same group, but not one here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub partner: Option<String>,
     pub tool_version: String,
     pub channel: Channel,
     pub scope: Scope,
@@ -134,13 +157,13 @@ impl Manifest {
     }
 }
 
-/// Which store an item belongs to, from the target alone. `profile` is the
-/// signed-in user's profile folder.
-pub fn scope_of(target: &Target, profile: &str) -> Scope {
+/// Which store an item belongs to, from the target alone. `own` are the folders of the
+/// signed-in user: the profile, and a desktop or Start menu that was moved out of it.
+pub fn scope_of(target: &Target, own: &[String]) -> Scope {
     use residue_core::Hive;
     match target {
         Target::File { path } | Target::Folder { path } | Target::Shortcut { path }
-            if residue_core::paths::is_within(path, profile) =>
+            if own.iter().any(|o| residue_core::paths::is_within(path, o)) =>
         {
             Scope::User
         }

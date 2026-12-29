@@ -1,7 +1,5 @@
 //! The entry in Windows' list of services.
 
-use std::fs;
-use std::os::windows::fs::FileTypeExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -16,7 +14,7 @@ use windows::Win32::Storage::FileSystem::DELETE;
 use windows::Win32::System::Services::*;
 use windows::Win32::System::Threading::*;
 
-use crate::account::{folder, sid_text};
+use crate::account::{folder, sid_text, PROFILES};
 use crate::svcops::{err, manager, open, Sc};
 use crate::{code, from_wide, from_win, fsops, regops, wide, Handle};
 
@@ -113,7 +111,7 @@ pub fn set_up(name: &str, program: &Path) -> Result<(), OpError> {
     let about = SERVICE_DESCRIPTIONW {
         lpDescription: PWSTR(about.as_mut_ptr()),
     };
-    // It can write only where its own account is named, not where everyone may.
+    // It can write only where its own account is named, or where every program may.
     const SERVICE_SID_TYPE_RESTRICTED: u32 = 3;
     let own = SERVICE_SID_INFO {
         dwServiceSidType: SERVICE_SID_TYPE_RESTRICTED,
@@ -202,10 +200,21 @@ pub fn start(name: &str) -> Result<(), OpError> {
 
 /// Stops it and waits until its program has ended, so that the file is free.
 pub fn stop(name: &str) -> Result<bool, OpError> {
+    let (ran, by_force) = stop_once(name)?;
+    if by_force {
+        // Windows starts a service again that ended this way, a second later.
+        std::thread::sleep(Duration::from_secs(2));
+        stop_once(name)?;
+    }
+    Ok(ran)
+}
+
+/// Whether it ran, and whether its program had to be ended.
+fn stop_once(name: &str) -> Result<(bool, bool), OpError> {
     let s = open(name, SERVICE_STOP | SERVICE_QUERY_STATUS)?;
     let now = status(&s)?;
     if now.dwCurrentState == SERVICE_STOPPED {
-        return Ok(false);
+        return Ok((false, false));
     }
     // SAFETY: the number is of a running process; the handle closes itself.
     let program = unsafe {
@@ -218,9 +227,7 @@ pub fn stop(name: &str) -> Result<bool, OpError> {
         Err(e) if code(&e) != ERROR_SERVICE_NOT_ACTIVE.0 => return Err(err(e)),
         _ => {}
     }
-    if let Ok(p) = &program {
-        end(p.0);
-    }
+    let by_force = program.is_ok_and(|p| end(p.0));
     let since = Instant::now();
     while status(&s)?.dwCurrentState != SERVICE_STOPPED {
         if since.elapsed() > PATIENCE {
@@ -228,16 +235,19 @@ pub fn stop(name: &str) -> Result<bool, OpError> {
         }
         std::thread::sleep(Duration::from_millis(50));
     }
-    Ok(true)
+    Ok((true, by_force))
 }
 
-fn end(program: HANDLE) {
+/// Waits until it has ended. One that takes too long is ended, and that is the answer.
+fn end(program: HANDLE) -> bool {
     // SAFETY: the handle has the rights to wait and to end it.
     unsafe {
-        if WaitForSingleObject(program, PATIENCE.as_millis() as u32).0 != 0 {
+        let too_long = WaitForSingleObject(program, PATIENCE.as_millis() as u32).0 != 0;
+        if too_long {
             let _ = TerminateProcess(program, 1);
             let _ = WaitForSingleObject(program, 5000);
         }
+        too_long
     }
 }
 
@@ -255,9 +265,6 @@ pub fn program(name: &str) -> Option<PathBuf> {
     };
     Some(PathBuf::from(image.trim_matches('"')))
 }
-
-/// Where Windows lists the folders of all accounts.
-const PROFILES: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList";
 
 /// The folder that Windows makes for the service's account, as for every account that a
 /// program has run as.
@@ -290,15 +297,23 @@ fn profile_lines(dir: &Path) -> Vec<String> {
 /// Windows has a call for this, but not for the accounts of services, and it keeps such an
 /// account's settings open until it restarts. So the few files of those go with the next
 /// start. When the service comes back before that, Windows makes the folder anew then.
-pub fn delete_profile(name: &str) -> Result<(), OpError> {
+pub fn delete_profile(name: &str, account: Option<&str>) -> Result<(), OpError> {
     let dir = profile(name).ok_or(OpError::Missing)?;
-    for line in profile_lines(&dir) {
+    let lines = profile_lines(&dir);
+    // The lines are named after the account.
+    let accounts = lines.iter().map(String::as_str).chain(account);
+    for account in accounts {
+        end_programs_of(account)?;
+    }
+    for line in lines {
         let (hive, view) = (Hive::LocalMachine, RegView::Native64);
         let path = format!(r"{PROFILES}\{line}");
         let now = regops::snapshot(hive, view, &path)?;
         regops::remove_key(hive, view, &path, &now)?;
     }
-    delete_now_or_at_restart(&dir);
+    fsops::clear_out(&dir)
+        .iter()
+        .for_each(|p| fsops::delete_at_restart(p));
     Ok(())
 }
 
@@ -308,38 +323,40 @@ pub fn sweep_profile(name: &str) {
         return;
     };
     if profile_lines(&dir).is_empty() {
-        let _ = fsops::delete_tree(&dir);
+        fsops::clear_out(&dir);
     } else {
-        let _ = delete_profile(name);
+        let _ = delete_profile(name, None);
     }
 }
 
-/// Links are deleted and not followed.
-fn delete_now_or_at_restart(path: &Path) {
-    let Ok(about) = fs::symlink_metadata(path) else {
-        return;
-    };
-    let is_folder = about.is_dir() && !about.is_symlink();
-    if is_folder {
-        // Windows marks some of them, such as Desktop, as read-only, and doesn't delete
-        // those. Nobody else can change this one any more.
-        let mut may = about.permissions();
-        if may.readonly() {
-            #[allow(clippy::permissions_set_readonly_false)] // Only means more on Unix.
-            may.set_readonly(false);
-            let _ = fs::set_permissions(path, may);
+/// Ends every program that runs as this account: the service is gone, so nothing of it has
+/// a reason to run. An error means that some still do.
+fn end_programs_of(account: &str) -> Result<(), OpError> {
+    for _ in 0..20 {
+        let all = programs_of(account)?;
+        if all.is_empty() {
+            return Ok(());
         }
-        for e in fs::read_dir(path).into_iter().flatten().flatten() {
-            delete_now_or_at_restart(&e.path());
+        for pid in all {
+            // SAFETY: the handle closes itself, and is only used to end the program.
+            unsafe {
+                if let Ok(p) = OpenProcess(PROCESS_TERMINATE | PROCESS_SYNCHRONIZE, false, pid) {
+                    let p = Handle(p);
+                    let _ = TerminateProcess(p.0, 1);
+                    let _ = WaitForSingleObject(p.0, 1000);
+                }
+            }
         }
+        std::thread::sleep(Duration::from_millis(50));
     }
-    let done = match about.is_dir() || about.file_type().is_symlink_dir() {
-        true => fs::remove_dir(path),
-        false => fs::remove_file(path),
-    };
-    if done.is_err() && path.symlink_metadata().is_ok() {
-        fsops::delete_at_restart(path);
-    }
+    super::refuse("A program of the recorder doesn't end. Restart Windows, then try again.")
+}
+
+/// The numbers of the programs that run as this account, of all sessions.
+fn programs_of(account: &str) -> Result<Vec<u32>, OpError> {
+    let all = crate::account::programs()?.into_iter();
+    let theirs = all.filter(|p| p.account.eq_ignore_ascii_case(account));
+    Ok(theirs.map(|p| p.pid).collect())
 }
 
 fn words(bytes: &[u8]) -> Vec<u16> {
@@ -351,4 +368,18 @@ pub fn delete(name: &str) -> Result<(), OpError> {
     let s = open(name, DELETE.0)?;
     // SAFETY: the handle has the right to delete.
     unsafe { DeleteService(s.0) }.map_err(err)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn programs_of_an_account_are_found_and_ended() {
+        let mine = crate::account::own_sid().unwrap();
+        assert!(programs_of(&mine).unwrap().contains(&std::process::id()));
+        let nobody = "S-1-5-80-1-2-3-4-5";
+        assert!(programs_of(nobody).unwrap().is_empty());
+        assert_eq!(end_programs_of(nobody), Ok(()));
+    }
 }

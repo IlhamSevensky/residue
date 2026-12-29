@@ -88,8 +88,15 @@ impl Watch for Link {
 }
 
 fn run(pipe: &str, sha: &str) -> Result<(), OpError> {
-    residue_winops::own::start_safely(true);
     let mut pipe = Pipe::connect(pipe)?;
+    // The command line alone proves nothing: a program of the person's could start this helper
+    // with a job of its own and wait for the person to say yes to Windows. So the helper does
+    // the chosen job only when Residue's own file made the pipe, not some other program.
+    if !pipe.made_by_our_program()? {
+        return Err(OpError::Refused(
+            "This administrator step was not started by Residue.".into(),
+        ));
+    }
     let text = pipe.wait()?;
     let link = Link {
         pipe: RefCell::new(pipe),

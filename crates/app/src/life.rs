@@ -170,6 +170,8 @@ pub fn answer_the_bell(app: &MainWindow) {
                 if shown.is_err() {
                     return;
                 }
+                // Any program of the person can ring all the time.
+                std::thread::sleep(std::time::Duration::from_millis(500));
             }
         });
     }
@@ -227,12 +229,9 @@ pub fn end(result: Option<Result<(), slint::PlatformError>>, shown: bool) -> boo
         updates::change(|s| s.drawing_failed_at = Some(failed_at));
         // It can draw without the graphics card, so nobody has to do anything.
         #[cfg(windows)]
-        if !simply {
+        if !simply && updates::settings().draw_simply(now) {
             session::end();
-            let args = std::env::args().skip(1);
-            let again = std::env::current_exe()
-                .and_then(|me| std::process::Command::new(me).args(args).spawn());
-            if again.is_ok() {
+            if crate::own::start_this_again().is_ok() {
                 return false;
             }
         }

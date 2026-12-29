@@ -1,5 +1,6 @@
 //! Programs that run now, and programs Windows remembers starting.
 
+use crate::Listed;
 use windows::core::PWSTR;
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::System::Diagnostics::ToolHelp::*;
@@ -55,6 +56,50 @@ pub fn processes() -> Vec<(u32, u32, String)> {
     let all = snapshot().into_iter();
     all.map(|(pid, parent, file)| (pid, parent, image_path(pid).unwrap_or(file)))
         .collect()
+}
+
+/// The Windows session of every process that runs now.
+pub fn sessions() -> Vec<(u32, u32)> {
+    use windows::Wdk::System::SystemInformation::{
+        NtQuerySystemInformation, SystemProcessInformation,
+    };
+    use windows::Win32::System::WindowsProgramming::SYSTEM_PROCESS_INFORMATION;
+    let mut buf = vec![0u64; 128 * 1024];
+    let mut len = 0u32;
+    let mut read = false;
+    for _ in 0..5 {
+        // SAFETY: Windows writes at most the size that is passed.
+        let said = unsafe {
+            let size = (buf.len() * 8) as u32;
+            NtQuerySystemInformation(
+                SystemProcessInformation,
+                buf.as_mut_ptr().cast(),
+                size,
+                &mut len,
+            )
+        };
+        read = said.is_ok();
+        if read {
+            break;
+        }
+        // New ones start all the time.
+        buf.resize((len as usize / 8 + 64 * 1024).min(16 << 20), 0);
+    }
+    let mut out = Vec::new();
+    let (mut at, end) = (0, (len as usize).min(buf.len() * 8));
+    while read && at + size_of::<SYSTEM_PROCESS_INFORMATION>() <= end {
+        // SAFETY: inside of what Windows has written; it keeps each entry aligned.
+        let one = unsafe {
+            let p = buf.as_ptr().cast::<u8>().add(at);
+            &*p.cast::<SYSTEM_PROCESS_INFORMATION>()
+        };
+        out.push((one.UniqueProcessId.0 as usize as u32, one.SessionId));
+        if one.NextEntryOffset == 0 {
+            break;
+        }
+        at += one.NextEntryOffset as usize;
+    }
+    out
 }
 
 /// For how many seconds Windows has been running. It keeps counting over "Shut down"
@@ -133,13 +178,9 @@ pub fn remembered() -> Vec<String> {
     let mut out: Vec<String> = [MUI, COMPAT]
         .into_iter()
         .filter_map(|k| hkcu.open_subkey_with_flags(k, KEY_READ).ok())
-        .flat_map(|k| {
-            k.enum_values()
-                .flatten()
-                .map(|(n, _)| n)
-                .collect::<Vec<_>>()
-        })
+        .flat_map(|k| k.values().flatten().map(|(n, _)| n).collect::<Vec<_>>())
         .filter_map(|n| program_in(&n))
+        .map(crate::short::with_long_names)
         .collect();
     out.sort();
     out.dedup();
@@ -162,6 +203,16 @@ mod tests {
         let me = std::env::current_exe().unwrap();
         let me = me.to_string_lossy().to_lowercase();
         assert!(running().iter().any(|p| p.to_lowercase() == me));
+    }
+
+    #[test]
+    fn every_program_has_its_session() {
+        use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
+        let (me, mut mine) = (std::process::id(), 0);
+        // SAFETY: a live out pointer.
+        unsafe { ProcessIdToSessionId(me, &mut mine) }.unwrap();
+        let all = sessions();
+        assert!(all.contains(&(me, mine)) && all.len() > 20, "{all:?}");
     }
 
     #[test]

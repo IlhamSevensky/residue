@@ -22,12 +22,12 @@ use std::thread::JoinHandle;
 
 use residue_core::channel::Channel;
 use windows::core::{GUID, PCWSTR, PWSTR};
-use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, WIN32_ERROR};
+use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, ERROR_TIMEOUT, WAIT_TIMEOUT, WIN32_ERROR};
 use windows::Win32::System::Diagnostics::Etw::*;
 
 use decode::Decoder;
-pub use names::key_written;
 use names::Whose;
+pub use names::{key_written, written};
 pub use queue::{queue, Inbox, Outbox};
 
 /// Windows' own reports, which this program listens to.
@@ -215,10 +215,10 @@ impl Trace {
             EnableProperty: EVENT_ENABLE_PROPERTY_SID,
             ..Default::default()
         };
-        let more = (provider == PROCESS && self.number.is_some() && keywords != 0).then_some(&more);
+        let more = (provider == PROCESS && keywords != 0).then_some(&more);
         // SAFETY: a live session handle, and parameters that live through the call. With a
         // timeout the call returns only once the provider is on.
-        check(unsafe {
+        let said = unsafe {
             EnableTraceEx2(
                 self.handle,
                 &provider,
@@ -226,10 +226,16 @@ impl Trace {
                 5,
                 keywords,
                 0,
-                10_000,
+                1_000,
                 more.map(std::ptr::from_ref),
             )
-        })
+        };
+        // The provider is on. Windows only waited for every program that says it reports the
+        // same things, and any program can say so and not answer.
+        if said == ERROR_TIMEOUT || said.0 == WAIT_TIMEOUT.0 {
+            return Ok(());
+        }
+        check(said)
     }
 
     /// Ends the session of this name that a recorder left behind when it was ended by

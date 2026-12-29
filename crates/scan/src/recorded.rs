@@ -117,14 +117,28 @@ pub(crate) fn detect(s: &mut Scan) {
             history: s.history.clone(),
             findings: Vec::new(),
             coverage: Vec::new(),
+            started: Default::default(),
+            called: Default::default(),
+            running: Default::default(),
+            remembered: Default::default(),
         };
         for f in review::left_by(look, rec, false) {
             let alone = |p: &str| {
                 let n = paths::file_name(p);
                 is_system_dir(n) || left_alone_by_name(n).is_some()
             };
-            if f.protected.is_some() || matches!(&f.target, Target::Folder { path } if alone(path))
-            {
+            if matches!(&f.target, Target::Folder { path } if alone(path)) {
+                continue;
+            }
+            if f.protected.is_some() {
+                // What the record says of who else may need it holds for what the scan found
+                // by itself too.
+                let mut all = s.findings.iter_mut();
+                let have = all.find(|h| same_target(&h.target, &f.target));
+                if let Some(have) = have.filter(|h| h.protected.is_none()) {
+                    have.protected = f.protected;
+                    *have = have.clone().settle();
+                }
                 continue;
             }
             merge(&mut s.findings, f);

@@ -13,7 +13,9 @@ use crate::watcher::Now;
 
 /// An app's programs are in one or two folders. Every program that starts is compared
 /// with them, so there must not be thousands.
-const MOST_FOLDERS: usize = 50;
+const MOST_PROGRAMS: usize = 50;
+/// No setup adds that many lines to Installed apps.
+const MOST_ENTRIES: usize = 500;
 
 pub struct Take {
     pub id: String,
@@ -95,14 +97,17 @@ impl Take {
     pub fn entries(&self, crew: &Crew) -> Vec<Entry> {
         let mine = |by: usize| crew.ours.contains(&by) || crew.shared.contains(&by);
         let mut out: Vec<Entry> = Vec::new();
+        let mut known = BTreeSet::new();
         let mut add = |key: Option<&Key>, path: &str, was_there: bool| {
+            if out.len() >= MOST_ENTRIES {
+                return;
+            }
             let Some(line) = entry_in(path) else { return };
             let key = key.map(|k| Key {
                 hive: k.hive,
                 path: line.to_string(),
             });
-            let same = |e: &Entry| e.key == key && e.path.eq_ignore_ascii_case(line);
-            if !out.iter().any(same) {
+            if known.insert((key.clone(), line.to_ascii_lowercase())) {
                 out.push(Entry {
                     key,
                     path: line.to_string(),
@@ -128,13 +133,14 @@ impl Take {
     }
 
     /// The outermost new folders, where the app's programs will be.
-    pub fn folders(&self, crew: &Crew) -> Vec<String> {
+    pub fn programs(&self, crew: &Crew) -> Vec<String> {
         let mine = |by: usize| crew.ours.contains(&by) || crew.shared.contains(&by);
-        let made = self.ledger.paths().filter(|m| m.folder && mine(m.by));
-        made.map(|m| m.path.clone())
-            .filter(|p| !sign::in_temp(p) && p.split('\\').count() > 2)
-            .take(MOST_FOLDERS)
-            .collect()
+        let made = self.ledger.programs().filter(|(_, by)| mine(*by));
+        let mut all: Vec<&String> = made.map(|(p, _)| p).collect();
+        all.retain(|p| !sign::in_temp(p) && !sign::is_uninstaller(p));
+        // The app's own is most often the least deep.
+        all.sort_by_key(|p| p.matches('\\').count());
+        all.into_iter().take(MOST_PROGRAMS).cloned().collect()
     }
 
     pub fn look(&mut self, now: Now, windows: &str) -> View {
@@ -207,8 +213,9 @@ impl Take {
     }
 
     /// Whether a report is this installation's business. Settings of another person
-    /// aren't.
-    pub fn accepts(&mut self, e: &Event) -> bool {
+    /// aren't. `nobody_else` says that no other person is known to be at work: any program can
+    /// report a setting of someone else, so only then it tells whose installation this is.
+    pub fn accepts(&mut self, e: &Event, nobody_else: impl Fn(&str) -> bool) -> bool {
         let setting = matches!(
             e.change,
             Change::KeyCreated { .. } | Change::KeyDeleted { .. } | Change::KeyReopened { .. }
@@ -216,7 +223,7 @@ impl Take {
         let Some(whose) = e.person.as_ref().filter(|_| setting) else {
             return true;
         };
-        if self.person.is_none() && self.descends(e.pid) {
+        if self.person.is_none() && nobody_else(whose) && self.descends(e.pid) {
             self.person = Some(whose.clone());
         }
         self.person

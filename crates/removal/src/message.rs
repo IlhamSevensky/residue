@@ -11,6 +11,9 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 pub enum Job {
     Remove {
+        /// The person's own half of the same removal.
+        #[serde(default)]
+        partner: Option<String>,
         group: String,
         picked: Vec<Picked>,
         /// The record of the uninstalled app these items are from. The helper
@@ -59,8 +62,13 @@ pub enum Job {
     /// Takes out what Residue has outside the person's own folders.
     Uninstall {
         held: Held,
+        /// The removals that the person was told about; no other one is deleted for good.
+        #[serde(default)]
+        batches: Vec<String>,
         /// The program too, when it is installed.
         program: bool,
+        /// Everything that is of use once Residue is installed again stays.
+        keep: bool,
         /// The Residue that asks, which may stay open.
         from: u32,
     },

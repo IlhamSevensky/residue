@@ -1,10 +1,12 @@
 //! Games installed through Steam and the Epic Games Launcher, from the launchers'
 //! own manifests.
 
+use std::collections::HashMap;
+
 use residue_core::paths::{normalize, parent};
 use residue_core::system::{PathState, SystemView};
 
-use crate::Inventory;
+use crate::{surely_missing, Inventory};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Launcher {
@@ -68,8 +70,18 @@ fn vdf_pairs(text: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Steam's library folders, each with the ids Steam lists for it.
-fn steam_libraries(view: &dyn SystemView, inv: &Inventory) -> Vec<(String, Vec<String>)> {
+/// Nobody has more drives and folders for games. The list can hold anything.
+const MOST_LIBRARIES: usize = 100;
+
+struct Libraries {
+    /// Each with the ids Steam lists for it.
+    all: Vec<(String, Vec<String>)>,
+    /// Whether Steam's own list could be read, wherever there is a Steam.
+    complete: bool,
+}
+
+/// Steam's library folders.
+fn steam_libraries(view: &dyn SystemView, inv: &Inventory) -> Libraries {
     let mut roots: Vec<String> = Vec::new();
     for e in inv.uninstall.iter().flat_map(|r| &r.items) {
         if !e.display_name.trim().eq_ignore_ascii_case("steam") {
@@ -87,9 +99,12 @@ fn steam_libraries(view: &dyn SystemView, inv: &Inventory) -> Vec<(String, Vec<S
         roots.push(format!(r"{p}\Steam"));
     }
     let mut out: Vec<(String, Vec<String>)> = Vec::new();
+    let mut complete = true;
     for root in roots {
-        let text = view.read_text(&format!(r"{root}\steamapps\libraryfolders.vdf"));
+        let apps = format!(r"{root}\steamapps");
+        let text = view.read_text(&format!(r"{apps}\libraryfolders.vdf"));
         out.push((root, Vec::new()));
+        let before = out.len();
         // Each library is its "path", and later its "apps": id and size pairs.
         for (k, v) in vdf_pairs(text.as_deref().unwrap_or_default()) {
             if k == "path" {
@@ -100,18 +115,24 @@ fn steam_libraries(view: &dyn SystemView, inv: &Inventory) -> Vec<(String, Vec<S
                 }
             }
         }
-    }
-    let mut merged: Vec<(String, Vec<String>)> = Vec::new();
-    for (lib, ids) in out {
-        match merged
-            .iter_mut()
-            .find(|m| normalize(&m.0) == normalize(&lib))
-        {
-            Some(m) => m.1.extend(ids),
-            None => merged.push((lib, ids)),
+        // Steam always names its own folder first.
+        if out.len() == before && !surely_missing(view, &apps) {
+            complete = false;
         }
     }
-    merged
+    let mut all: Vec<(String, Vec<String>)> = Vec::new();
+    let mut at: HashMap<String, usize> = HashMap::new();
+    for (lib, ids) in out {
+        match at.get(&normalize(&lib)) {
+            Some(n) => all[*n].1.extend(ids),
+            None if all.len() == MOST_LIBRARIES => complete = false,
+            None => {
+                at.insert(normalize(&lib), all.len());
+                all.push((lib, ids));
+            }
+        }
+    }
+    Libraries { all, complete }
 }
 
 /// The games folder of one Steam library.
@@ -125,7 +146,8 @@ pub(crate) struct Common {
 /// The games folder of each Steam library that is there right now.
 pub(crate) fn steam_commons(view: &dyn SystemView, inv: &Inventory) -> Vec<Common> {
     let mut out = Vec::new();
-    for (lib, ids) in steam_libraries(view, inv) {
+    let libraries = steam_libraries(view, inv);
+    for (lib, ids) in libraries.all {
         let apps = format!(r"{lib}\steamapps");
         let common = format!(r"{apps}\common");
         if view.path_state(&common) != PathState::Exists {
@@ -155,6 +177,9 @@ pub(crate) fn steam_commons(view: &dyn SystemView, inv: &Inventory) -> Vec<Commo
             let name = format!("appmanifest_{id}.acf");
             records.iter().any(|f| f.eq_ignore_ascii_case(&name))
         };
+        if games.is_ok() && !libraries.complete {
+            games = Err("Steam's list of its libraries can't be read".into());
+        }
         if games.is_ok() && !ids.iter().all(there) {
             games = Err("Steam lists a game whose record is missing".into());
         }
@@ -168,7 +193,8 @@ pub(crate) fn steam_commons(view: &dyn SystemView, inv: &Inventory) -> Vec<Commo
 pub(crate) fn still_has(view: &dyn SystemView, inv: &Inventory, id: &str) -> Option<bool> {
     if let Some(key) = id.strip_prefix("STEAM:") {
         let manifest = format!("appmanifest_{key}.acf");
-        for (lib, ids) in steam_libraries(view, inv) {
+        let libraries = steam_libraries(view, inv);
+        for (lib, ids) in libraries.all {
             let apps = format!(r"{lib}\steamapps");
             if view.path_state(&apps) != PathState::Exists {
                 if ids.iter().any(|i| i == key) {
@@ -183,6 +209,9 @@ pub(crate) fn still_has(view: &dyn SystemView, inv: &Inventory, id: &str) -> Opt
             {
                 return Some(true);
             }
+        }
+        if !libraries.complete {
+            return None;
         }
     }
     if id.starts_with("EPIC:") {
@@ -207,7 +236,7 @@ const EPIC_MANIFESTS: &str = r"Epic\EpicGamesLauncher\Data\Manifests";
 
 pub(crate) fn games(view: &dyn SystemView, inv: &Inventory) -> Vec<Game> {
     let mut out = Vec::new();
-    for (lib, _) in steam_libraries(view, inv) {
+    for (lib, _) in steam_libraries(view, inv).all {
         let apps = format!(r"{lib}\steamapps");
         for f in view.list_files(&apps) {
             let lower = f.to_lowercase();

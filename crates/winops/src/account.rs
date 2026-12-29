@@ -1,17 +1,17 @@
 //! Whose account this program runs in, and Windows' own folders.
 
 use residue_quarantine::OpError;
-use windows::core::PWSTR;
-use windows::Win32::Foundation::{
-    GetLastError, LocalFree, ERROR_NOT_ALL_ASSIGNED, ERROR_NO_TOKEN, HLOCAL,
-};
+use windows::core::{PCWSTR, PWSTR};
+use windows::Win32::Foundation::{GetLastError, LocalFree, ERROR_NOT_ALL_ASSIGNED, HLOCAL};
 use windows::Win32::Security::Authorization::ConvertSidToStringSidW;
 use windows::Win32::Security::*;
-use windows::Win32::System::SystemServices::SE_GROUP_INTEGRITY;
+use windows::Win32::System::RemoteDesktop::*;
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::WindowsAndMessaging::{GetShellWindow, GetWindowThreadProcessId};
 
-use crate::{code, from_win, Handle};
+use residue_winsys::rights::{self, own_token, Before};
+
+use crate::{from_win, Handle};
 
 pub(crate) fn sid_of(process: windows::Win32::Foundation::HANDLE) -> Result<String, OpError> {
     // SAFETY: the size is asked for first; the SID points into the live buffer.
@@ -54,6 +54,50 @@ pub(crate) unsafe fn sid_text(sid: PSID) -> Result<String, OpError> {
 pub fn own_sid() -> Result<String, OpError> {
     // SAFETY: a pseudo handle that needs no closing.
     sid_of(unsafe { GetCurrentProcess() })
+}
+
+/// Calls `f` with the identifier of the account this program runs in.
+/// Where Windows lists the folders of all accounts.
+pub(crate) const PROFILES: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList";
+
+/// The own folder of the account with this identifier.
+pub fn profile_of(sid: &str) -> Result<String, OpError> {
+    let dir = crate::regops::read_text(&format!(r"{PROFILES}\{sid}"), "ProfileImagePath")?;
+    Ok(residue_core::paths::expand_env(&dir, &folder))
+}
+
+/// The own folders of all people that this PC knows.
+pub(crate) fn homes_of_people() -> Vec<String> {
+    let all = crate::regops::keys_in(PROFILES).unwrap_or_default();
+    let people = all.iter().filter(|s| residue_core::trace::is_person(s));
+    homes_from(people.filter_map(|s| profile_of(s).ok()))
+}
+
+/// The people's homes, kept as boundaries. A home is deliberately NOT filtered by
+/// `is_judgeable`: it marks a folder that belongs to someone else, which must hold even when
+/// the home is not a path Residue would ever remove (a profile moved onto a share, or one with
+/// an odd name). Dropping such a home would leave that person's files looking like the current
+/// user's, so a record or recording could offer them to the wrong account.
+fn homes_from(homes: impl IntoIterator<Item = String>) -> Vec<String> {
+    homes.into_iter().collect()
+}
+
+/// Whether this runs as Windows itself, which has no usual rights to go back to.
+pub fn is_windows_itself() -> bool {
+    own_sid().is_ok_and(|s| s == "S-1-5-18")
+}
+
+pub(crate) fn with_own_sid<T>(f: impl FnOnce(PSID) -> T) -> Result<T, OpError> {
+    let token = own_token(TOKEN_QUERY).map_err(from_win)?;
+    let mut need = 0u32;
+    // SAFETY: the size is asked for first; the SID points into the live buffer.
+    unsafe {
+        let _ = GetTokenInformation(*token, TokenUser, None, 0, &mut need);
+        let mut buf = vec![0u64; (need as usize).div_ceil(8).max(1)];
+        let at = Some(buf.as_mut_ptr().cast());
+        GetTokenInformation(*token, TokenUser, at, need, &mut need).map_err(from_win)?;
+        Ok(f((*buf.as_ptr().cast::<TOKEN_USER>()).User.Sid))
+    }
 }
 
 /// Whether Windows lets this program make someone the owner of something: its own
@@ -99,35 +143,15 @@ pub(crate) fn may_give_to(owner: Option<PSID>) -> bool {
     }
 }
 
-/// Whose rights this thread has. It has them again when this is dropped.
-struct Before(Option<Handle>);
-
-impl Before {
-    /// `None` when Windows doesn't say, so that nothing is changed that can't go back.
-    fn now() -> Option<Self> {
-        let mut token = Default::default();
-        // SAFETY: a live out pointer; the handle closes itself.
-        match unsafe { OpenThreadToken(GetCurrentThread(), TOKEN_IMPERSONATE, true, &mut token) } {
-            Ok(()) => Some(Before(Some(Handle(token)))),
-            Err(e) if code(&e) == ERROR_NO_TOKEN.0 => Some(Before(None)),
-            Err(_) => None,
-        }
-    }
-}
-
-impl Drop for Before {
-    fn drop(&mut self) {
-        // SAFETY: a live token, or none for the program's own.
-        unsafe { SetThreadToken(None, self.0.as_ref().map(|t| t.0)) }
-            .expect("the thread gets its own rights back");
-    }
-}
-
 /// Runs `f` while this thread, and only it, may give things back to any owner: a
 /// right administrators have, but that is off until it is asked for. `None`, without
 /// running `f`, when this program doesn't have it.
 pub(crate) fn with_restore_right<T>(f: impl FnOnce() -> T) -> Option<T> {
-    let _before = Before::now()?;
+    let before = Before::now()?;
+    // It would be a copy of the program's rights, and this thread has less on purpose.
+    if before.is_borrowed() {
+        return None;
+    }
     // SAFETY: the token is this thread's own copy; every pointer is to a live local.
     unsafe {
         ImpersonateSelf(SecurityImpersonation).ok()?;
@@ -150,137 +174,115 @@ pub(crate) fn with_restore_right<T>(f: impl FnOnce() -> T) -> Option<T> {
     }
 }
 
-/// Runs `f` with the rights that this account's programs have without a question.
-///
-/// Everything in the person's own folders can be changed by any program they run, also
-/// while Residue works there: a folder can turn into a link to Windows' own folder
-/// between two steps. With these rights Residue can't do anything there that such a
-/// program couldn't do itself.
+/// [`residue_winsys::rights::with_usual_rights`], for a step that can fail.
 pub fn with_usual_rights<T>(f: impl FnOnce() -> Result<T, OpError>) -> Result<T, OpError> {
-    if !has_more_than_usual()? {
-        return f();
+    rights::with_usual_rights(f).map_err(from_win)?
+}
+
+/// Whether Windows splits this account in two and this program is the half with an
+/// administrator's rights.
+pub(crate) fn is_split() -> Result<bool, OpError> {
+    rights::is_split().map_err(from_win)
+}
+
+/// Whether an administrator's program can go back to fewer rights: Windows itself can't, nor can
+/// an account whose programs all have the same.
+pub fn has_usual_rights() -> bool {
+    !is_windows_itself() && is_split().unwrap_or(false)
+}
+
+/// Whether someone else than this program's account is signed in where it runs, or Windows
+/// doesn't say. Asked where no desktop shows it: the person can end that.
+pub(crate) fn is_someone_elses_session() -> bool {
+    let ask = |what: WTS_INFO_CLASS| -> Option<String> {
+        let (mut text, mut size) = (PWSTR::null(), 0u32);
+        // SAFETY: live out pointers; Windows allocates the text, which ends with a zero and is
+        // freed once.
+        unsafe {
+            let own = Some(WTS_CURRENT_SERVER_HANDLE);
+            WTSQuerySessionInformationW(own, WTS_CURRENT_SESSION, what, &mut text, &mut size)
+                .ok()?;
+            let said = String::from_utf16_lossy(text.as_wide());
+            WTSFreeMemory(text.0.cast());
+            Some(said)
+        }
+    };
+    let (Some(name), Some(place)) = (ask(WTSUserName), ask(WTSDomainName)) else {
+        return true;
+    };
+    // Nobody is signed in where services run.
+    if name.is_empty() {
+        return false;
     }
-    let no = || OpError::Io("Windows did not say which rights Residue has.".into());
-    let _before = Before::now().ok_or_else(no)?;
-    let token = usual_token().map_err(from_win)?;
-    // SAFETY: a live token that Windows keeps for the thread.
-    unsafe { SetThreadToken(None, Some(token.0)) }.map_err(from_win)?;
-    f()
-}
-
-/// Runs `f` with this program's own rights, inside [`with_usual_rights`]: only to look at
-/// things that those rights don't show.
-pub fn with_own_rights<T>(f: impl FnOnce() -> T) -> T {
-    let before = Before::now();
-    if before.as_ref().is_some_and(|b| b.0.is_some()) {
-        // SAFETY: ends what `with_usual_rights` began on this thread.
-        let _ = unsafe { RevertToSelf() };
-    }
-    f()
-}
-
-fn own_token(rights: TOKEN_ACCESS_MASK) -> windows::core::Result<Handle> {
-    let mut token = Default::default();
-    // SAFETY: a live out pointer; the handle closes itself.
-    unsafe { OpenProcessToken(GetCurrentProcess(), rights, &mut token) }?;
-    Ok(Handle(token))
-}
-
-/// Whether this program is one half of an account that Windows splits in two, the half
-/// with an administrator's rights. Where Windows doesn't split it, every program of the
-/// account has them. Debug builds take the usual rights there as well, for the tests.
-fn has_more_than_usual() -> Result<bool, OpError> {
-    let (mut kind, mut up) = (TOKEN_ELEVATION_TYPE::default(), TOKEN_ELEVATION::default());
-    let mut len = 0u32;
-    // SAFETY: live out pointers of the sizes that are passed.
-    unsafe {
-        let token = own_token(TOKEN_QUERY).map_err(from_win)?;
-        GetTokenInformation(
-            token.0,
-            TokenElevationType,
-            Some((&raw mut kind).cast()),
-            size_of::<TOKEN_ELEVATION_TYPE>() as u32,
-            &mut len,
+    let whole = crate::wide(format!(r"{place}\{name}"));
+    let mut sid = [0u64; 16];
+    let mut domain = [0u16; 512];
+    let (mut size, mut length) = (size_of_val(&sid) as u32, domain.len() as u32);
+    let mut kind = SID_NAME_USE::default();
+    // SAFETY: a zero-terminated name and live buffers with their sizes.
+    let theirs = unsafe {
+        let at = PSID(sid.as_mut_ptr().cast());
+        LookupAccountNameW(
+            PCWSTR::null(),
+            PCWSTR(whole.as_ptr()),
+            Some(at),
+            &mut size,
+            Some(PWSTR(domain.as_mut_ptr())),
+            &mut length,
+            &mut kind,
         )
-        .map_err(from_win)?;
-        GetTokenInformation(
-            token.0,
-            TokenElevation,
-            Some((&raw mut up).cast()),
-            size_of::<TOKEN_ELEVATION>() as u32,
-            &mut len,
-        )
-        .map_err(from_win)?;
-    }
-    let for_test = cfg!(debug_assertions) && up.TokenIsElevated != 0;
-    Ok(kind == TokenElevationTypeFull || for_test)
+        .ok()
+        .and_then(|()| sid_text(at).ok())
+    };
+    theirs.is_none() || theirs != own_sid().ok()
 }
 
-/// This program's token without what makes it an administrator's.
-fn usual_token() -> windows::core::Result<Handle> {
-    let own = own_token(TOKEN_QUERY | TOKEN_DUPLICATE)?;
-    // SAFETY: live out pointers and sizes; every SID outlives the call it is used in.
+/// A program that runs now.
+pub struct Running {
+    pub pid: u32,
+    pub session: u32,
+    /// Its account's identifier.
+    pub account: String,
+}
+
+/// The programs of all sessions whose account Windows says: all of them to an administrator.
+pub fn programs() -> Result<Vec<Running>, OpError> {
+    let (mut all, mut count) = (std::ptr::null_mut(), 0u32);
+    // SAFETY: Windows allocates the list, which is read up to its length and freed once.
+    // The accounts in it live as long.
     unsafe {
-        let mut less = Default::default();
-        CreateRestrictedToken(own.0, LUA_TOKEN, None, None, None, &mut less)?;
-        let less = Handle(less);
-        let mut out = Default::default();
-        DuplicateTokenEx(
-            less.0,
-            TOKEN_QUERY | TOKEN_IMPERSONATE | TOKEN_ADJUST_DEFAULT,
-            None,
-            SecurityImpersonation,
-            TokenImpersonation,
-            &mut out,
-        )?;
-        let out = Handle(out);
-        let mut size = SECURITY_MAX_SID_SIZE;
-        let mut medium = [0u64; (SECURITY_MAX_SID_SIZE as usize).div_ceil(8)];
-        let sid = PSID(medium.as_mut_ptr().cast());
-        CreateWellKnownSid(WinMediumLabelSid, None, Some(sid), &mut size)?;
-        let mut label = TOKEN_MANDATORY_LABEL::default();
-        label.Label.Sid = sid;
-        label.Label.Attributes = SE_GROUP_INTEGRITY as u32;
-        SetTokenInformation(
-            out.0,
-            TokenIntegrityLevel,
-            (&raw const label).cast(),
-            size_of::<TOKEN_MANDATORY_LABEL>() as u32,
-        )?;
-        // What is made with it belongs to the person, not to the administrators.
-        let mut need = 0u32;
-        let _ = GetTokenInformation(out.0, TokenUser, None, 0, &mut need);
-        let mut user = vec![0u64; (need as usize).div_ceil(8).max(1)];
-        GetTokenInformation(
-            out.0,
-            TokenUser,
-            Some(user.as_mut_ptr().cast()),
-            need,
-            &mut need,
-        )?;
-        let owner = TOKEN_OWNER {
-            Owner: (*user.as_ptr().cast::<TOKEN_USER>()).User.Sid,
-        };
-        SetTokenInformation(
-            out.0,
-            TokenOwner,
-            (&raw const owner).cast(),
-            size_of::<TOKEN_OWNER>() as u32,
-        )?;
-        Ok(out)
+        WTSEnumerateProcessesW(None, 0, 1, &mut all, &mut count).map_err(from_win)?;
+        let list = std::slice::from_raw_parts(all, count as usize);
+        let known = list.iter().filter(|p| !p.pUserSid.is_invalid());
+        let known = known.filter_map(|p| {
+            Some(Running {
+                pid: p.ProcessId,
+                session: p.SessionId,
+                account: sid_text(p.pUserSid).ok()?,
+            })
+        });
+        let found = known.collect();
+        WTSFreeMemory(all.cast());
+        Ok(found)
     }
+}
+
+/// The account of a program that runs now.
+pub fn of_program(pid: u32) -> Result<String, OpError> {
+    let found = programs()?.into_iter().find(|p| p.pid == pid);
+    found.map(|p| p.account).ok_or(OpError::Missing)
 }
 
 /// Whether this program runs in the account of the person at the desktop. With
 /// "Run as administrator" and another account's password it does not, and then
-/// `HKCU` and AppData are not theirs. True when there is no desktop to compare to.
+/// `HKCU` and AppData are not theirs. Without a desktop it is who is signed in there.
 pub fn is_desktop_user() -> bool {
     // SAFETY: plain queries with live out pointers.
     let desktop = unsafe {
         let mut pid = 0u32;
         GetWindowThreadProcessId(GetShellWindow(), Some(&mut pid));
         if pid == 0 {
-            return true;
+            return !is_someone_elses_session();
         }
         match OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) {
             Ok(h) => sid_of(Handle(h).0),
@@ -302,12 +304,43 @@ pub use residue_winsys::places::folder;
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_session_is_this_accounts_or_nobodys() {
+        assert!(!is_someone_elses_session());
+    }
+
+    #[test]
+    fn a_home_we_would_never_touch_is_still_a_boundary() {
+        // A profile on a share or one with an odd name is not a path Residue would remove, but
+        // it still marks someone else's folder. Keeping it stops their files looking like ours.
+        let share = r"\\server\profiles\ann".to_string();
+        let odd = r"C:\Users\Bob ".to_string();
+        let plain = r"D:\People\Eve".to_string();
+        let kept = homes_from([share.clone(), odd.clone(), plain.clone()]);
+        assert_eq!(kept, vec![share, odd, plain]);
+    }
+
+    #[test]
+    fn programs_have_their_accounts() {
+        let me = of_program(std::process::id());
+        assert_eq!(me, Ok(own_sid().unwrap()));
+        assert!(of_program(1).is_err());
+        let up = residue_core::system::SystemView::is_elevated(&residue_winsys::WindowsView::new());
+        let all = programs().unwrap();
+        // Windows' own.
+        assert!(
+            !up || all
+                .iter()
+                .any(|p| p.session == 0 && p.account == "S-1-5-18")
+        );
+    }
+
     use super::*;
     use std::fs;
 
     #[test]
     fn usual_rights_reach_only_the_persons_own_things() {
-        if !has_more_than_usual().unwrap() {
+        if !rights::is_elevated().unwrap() {
             return;
         }
         let name = format!("ResidueTest-rights-{}", std::process::id());
@@ -320,11 +353,13 @@ mod tests {
             fs::create_dir(&own).unwrap();
             fs::write(own.join("a.txt"), b"alpha").unwrap();
             // Looking at something in between, and back again.
-            with_own_rights(|| {
+            residue_winsys::own_rights(|| {
                 fs::create_dir(&shared).unwrap();
                 fs::remove_dir(&shared).unwrap();
             });
             assert!(fs::create_dir(&shared).is_err());
+            // Not another way to the rights that this thread gave up.
+            assert!(with_restore_right(|| ()).is_none());
             Ok(())
         })
         .unwrap();

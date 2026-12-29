@@ -39,7 +39,7 @@ impl Folder {
     }
 
     fn read<T: DeserializeOwned>(&self, name: &str) -> Option<T> {
-        serde_json::from_slice(&bytes(&self.file(name))?).ok()
+        serde_json::from_slice(&read(&self.file(name)).ok()??).ok()
     }
 
     fn write(&self, name: &str, what: &impl Serialize) -> io::Result<()> {
@@ -52,8 +52,32 @@ impl Folder {
     }
 
     pub fn note(&self, id: &str) -> Option<Note> {
-        let n = Note::parse(&bytes(&self.file(id))?)?;
-        (n.id == id).then_some(n)
+        self.look(id).ok()?
+    }
+
+    /// The same, for whoever deletes what isn't a note: an error says that the file can't be
+    /// read now, which is not that there is nothing in it.
+    pub fn look(&self, id: &str) -> io::Result<Option<Note>> {
+        let n = read(&self.file(id))?.and_then(|b| Note::parse(&b));
+        Ok(n.filter(|n| n.id == id))
+    }
+
+    /// Whose installation a note is about, from its first few words.
+    fn person_of(&self, id: &str) -> Option<String> {
+        let mut start = Vec::new();
+        let file = File::open(self.file(id)).ok()?;
+        file.take(1024).read_to_end(&mut start).ok()?;
+        let start = String::from_utf8_lossy(&start);
+        // After its beginning come its programs, each with a person as well.
+        let start = start.split("\"started\"").next()?;
+        let (_, rest) = start.split_once("\"person\":\"")?;
+        Some(rest.split('"').next()?.to_string())
+    }
+
+    /// Whether a note is another account's, without reading all of it.
+    pub fn is_for_another(&self, id: &str, me: &str) -> bool {
+        let person = self.person_of(id);
+        person.is_some_and(|p| !p.is_empty() && !p.eq_ignore_ascii_case(me))
     }
 
     /// The names of its notes, the oldest first: they begin with the time.
@@ -71,31 +95,57 @@ impl Folder {
         out
     }
 
-    /// One that is bigger than Residue would read isn't written: nobody misses it later.
+    /// One that is bigger than Residue would read loses some of what it saw, and says so.
     pub fn write_note(&self, n: &Note) -> io::Result<()> {
-        let text = serde_json::to_vec(n)?;
-        if text.len() as u64 > MAX_NOTE {
-            return self.drop_note(&n.id);
+        self.write_up_to(n, MAX_NOTE)
+    }
+
+    fn write_up_to(&self, n: &Note, most: u64) -> io::Result<()> {
+        let mut text = serde_json::to_vec(n)?;
+        if text.len() as u64 > most {
+            let mut less = n.clone();
+            while text.len() as u64 > most && less.ledger.halve() {
+                text = serde_json::to_vec(&less)?;
+            }
+            if text.len() as u64 > most {
+                return self.drop_note(&n.id);
+            }
         }
-        self.make_room(&n.id, text.len() as u64, MOST_BYTES);
+        self.make_room(n, text.len() as u64, MOST_NOTES, MOST_BYTES);
         keep::replace(&self.file(&n.id), &text)
     }
 
-    /// Deletes the oldest notes when there are too many of them. `id` is about to be
-    /// written.
-    fn make_room(&self, id: &str, size: u64, most: u64) {
-        let mut all = self.ids();
-        all.retain(|x| x != id);
+    /// Deletes notes when there are too many of them: the oldest of whoever has the most, so
+    /// that nobody can push out what is for someone else. `n` is about to be written.
+    fn make_room(&self, n: &Note, size: u64, most: usize, most_bytes: u64) {
+        let mut ids = self.ids();
+        ids.retain(|x| *x != n.id);
         let size_of = |id: &String| fs::metadata(self.file(id)).map_or(0, |m| m.len());
-        let mut bytes = size + all.iter().map(size_of).sum::<u64>();
-        let mut left = all.len() + 1;
-        for old in &all {
-            if left <= MOST_NOTES && bytes <= most {
-                break;
+        let bytes: u64 = size + ids.iter().map(size_of).sum::<u64>();
+        if ids.len() < most && bytes <= most_bytes {
+            return;
+        }
+        let known = ids.into_iter().map(|id| {
+            let (person, size) = (self.person_of(&id), size_of(&id));
+            (id, person, size)
+        });
+        let mut all: Vec<(String, Option<String>, u64)> = known.collect();
+        all.push((n.id.clone(), n.person.clone(), size));
+        loop {
+            let bytes: u64 = all.iter().map(|x| x.2).sum();
+            if all.len() <= most && bytes <= most_bytes {
+                return;
             }
-            bytes -= size_of(old).min(bytes);
-            left -= 1;
-            let _ = self.drop_note(old);
+            let share = |who: &Option<String>| -> u64 {
+                let theirs = all.iter().filter(|x| x.1 == *who);
+                theirs
+                    .map(|x| if bytes > most_bytes { x.2 } else { 1 })
+                    .sum()
+            };
+            let others = all.iter().enumerate().filter(|(_, x)| x.0 != n.id);
+            let next = others.max_by_key(|(i, x)| (share(&x.1), std::cmp::Reverse(*i)));
+            let Some((i, _)) = next else { return };
+            let _ = self.drop_note(&all.remove(i).0);
         }
     }
 
@@ -153,12 +203,11 @@ impl Folder {
     }
 }
 
-/// A file's content, unless it is bigger than any of ours.
-fn bytes(path: &Path) -> Option<Vec<u8>> {
+/// A file's content, or `None` when it is bigger than any of ours.
+fn read(path: &Path) -> io::Result<Option<Vec<u8>>> {
     let mut out = Vec::new();
-    let file = File::open(path).ok()?;
-    file.take(MAX_NOTE + 1).read_to_end(&mut out).ok()?;
-    (out.len() as u64 <= MAX_NOTE).then_some(out)
+    File::open(path)?.take(MAX_NOTE + 1).read_to_end(&mut out)?;
+    Ok((out.len() as u64 <= MAX_NOTE).then_some(out))
 }
 
 #[cfg(test)]
@@ -187,23 +236,91 @@ mod tests {
     }
 
     #[test]
-    fn the_oldest_notes_go_when_there_are_too_many() {
+    fn the_oldest_notes_of_whoever_has_the_most_go() {
         let base = std::env::temp_dir().join(format!("residue-room-{}", std::process::id()));
         let f = Folder::inside(&base);
         fs::create_dir_all(f.path()).unwrap();
         let id = |t: usize| format!("{t:012x}0001");
-        for t in 1..=MOST_NOTES {
-            fs::write(f.path().join(format!("{}.json", id(t))), b"12345").unwrap();
+        let note = |t: usize, person: &str| -> Note {
+            serde_json::from_value(serde_json::json!({
+                "version": 1, "id": id(t), "kind": "setup", "stage": "done", "person": person,
+                "started": 1, "finished": 2, "heard_from": 1, "setup": "", "setup_process": 0,
+                "ledger": {"procs": [], "live": {}, "paths": {}, "keys": [], "overflow": false},
+                "entries": [], "lost": 0, "gaps": [], "booted_at": "",
+            }))
+            .unwrap()
+        };
+        let (ann, bob) = ("S-1-5-21-1-2-3-1001", "S-1-5-21-1-2-3-1002");
+        f.write_note(&note(1, ann)).unwrap();
+        for t in 2..=6 {
+            f.write_note(&note(t, bob)).unwrap();
         }
+        assert_eq!(f.person_of(&id(1)).as_deref(), Some(ann));
         // One that is there already takes no new place.
-        f.make_room(&id(7), 5, MOST_BYTES);
-        assert_eq!(f.ids().len(), MOST_NOTES);
-        f.make_room(&id(900), 5, MOST_BYTES);
-        assert_eq!(f.ids()[0], id(2));
-        assert_eq!(f.ids().len(), MOST_NOTES - 1);
-        // Three of five bytes each fit into twenty next to the new one.
-        f.make_room(&id(901), 5, 20);
-        assert_eq!(f.ids(), [id(198), id(199), id(200)]);
+        f.make_room(&note(3, bob), 5, 6, u64::MAX);
+        assert_eq!(f.ids().len(), 6);
+        f.make_room(&note(7, bob), 5, 6, u64::MAX);
+        assert_eq!(f.ids(), [id(1), id(3), id(4), id(5), id(6)]);
+        // Also when it is about their size.
+        let one = fs::metadata(f.file(&id(1))).unwrap().len();
+        f.make_room(&note(8, bob), one, 100, 3 * one);
+        assert_eq!(f.ids(), [id(1), id(6)]);
+        f.make_room(&note(9, ann), one, 100, 2 * one);
+        assert_eq!(f.ids(), [id(6)], "its own older one, when nobody has more");
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn a_note_that_is_too_big_keeps_what_fits() {
+        let base = std::env::temp_dir().join(format!("residue-big-{}", std::process::id()));
+        let f = Folder::inside(&base);
+        fs::create_dir_all(f.path()).unwrap();
+        let made = |i: usize| {
+            let path = format!(r"C:\Program Files\Orbit\{i:04}.dll");
+            (
+                path.to_lowercase(),
+                serde_json::json!({"path": path, "folder": false, "by": 0, "moved": false}),
+            )
+        };
+        let paths: serde_json::Map<String, serde_json::Value> = (0..500).map(made).collect();
+        let n: Note = serde_json::from_value(serde_json::json!({
+            "version": 1, "id": "0123456789abcdef", "kind": "setup", "stage": "done",
+            "started": 1, "finished": 2, "heard_from": 1, "setup": "", "setup_process": 0,
+            "ledger": {"procs": [{"pid": 1, "parent": null, "image": r"C:\setup.exe",
+                "before": false, "ended": true}], "live": {},
+                "paths": paths, "keys": [], "overflow": false},
+            "entries": [], "lost": 0, "gaps": [], "booted_at": "",
+        }))
+        .unwrap();
+        f.write_up_to(&n, 20_000).unwrap();
+        let kept = f.note(&n.id).unwrap();
+        assert!(kept.ledger.overflow && kept.ledger.count() > 50);
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn a_note_without_a_person_is_nobody_elses() {
+        let base = std::env::temp_dir().join(format!("residue-whose-{}", std::process::id()));
+        let f = Folder::inside(&base);
+        fs::create_dir_all(f.path()).unwrap();
+        // As older versions wrote them, with a person only next to each program.
+        let id = "0123456789abcdef";
+        let text = r#"{"version": 1, "id": "0123456789abcdef", "started": 1,
+            "ledger": {"procs": [{"pid": 1, "person": "S-1-5-18"}]}}"#;
+        fs::write(f.file(id), text.replace([' ', '\n'], "")).unwrap();
+        assert!(!f.is_for_another(id, "S-1-5-21-1-2-3-1001"));
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    /// Whoever picks notes up deletes what isn't one.
+    #[test]
+    fn a_note_that_cannot_be_read_now_is_not_a_bad_one() {
+        let base = std::env::temp_dir().join(format!("residue-look-{}", std::process::id()));
+        let f = Folder::inside(&base);
+        fs::create_dir_all(f.path()).unwrap();
+        fs::write(f.file("0123456789abcdef"), b"{}").unwrap();
+        assert_eq!(f.look("0123456789abcdef").unwrap(), None);
+        assert!(f.look("0123456789abcde0").is_err());
         fs::remove_dir_all(&base).unwrap();
     }
 }

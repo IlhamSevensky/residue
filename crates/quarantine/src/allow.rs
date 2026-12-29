@@ -37,16 +37,6 @@ pub struct AllowList {
     pub reach: Reach,
 }
 
-/// What Windows and Office have in Common Files themselves.
-const WINDOWS_COMMON: [&str; 6] = [
-    "designer",
-    "microsoft shared",
-    "odbc",
-    "services",
-    "speechengines",
-    "system",
-];
-
 /// See [`AllowList::shared`]. An empty text is a place that isn't there.
 #[derive(Debug, Clone, Default)]
 pub struct SharedPlaces {
@@ -99,7 +89,7 @@ impl SharedPlaces {
         let common = |p: &str| self.common_files.iter().any(|c| same(c, p));
         let of_windows = [path, &up].iter().any(|p| {
             let name = file_name(p).to_lowercase();
-            WINDOWS_COMMON.contains(&name.as_str())
+            protect::WINDOWS_COMMON.contains(&name.as_str())
         });
         (!of_windows && (common(&up) || parent(&up).is_some_and(|p| common(&p))))
             || same(&self.temp, &up)
@@ -164,6 +154,13 @@ impl AllowList {
         if let Some(why) = forbidden {
             return Err(OpError::Refused(format!("Protected: {why}.")));
         }
+        // The registry can hold names that no app has and that read as something else.
+        let odd = |t: &str| t.chars().any(char::is_control);
+        if matches!(target, Target::RegKey { key, .. } if odd(key))
+            || matches!(target, Target::RegValue { key, name, .. } if odd(key) || odd(name))
+        {
+            return no("Its name holds characters that can't be shown.");
+        }
         // What was moved before this rule may still go back.
         if let (Some(why), false) = (
             protect::shared_link(target),
@@ -206,8 +203,9 @@ impl AllowList {
                         && up.any(|p| self.check(&Target::Folder { path: p }).is_ok())
                 };
                 let shared = || named && self.shared.holds(path);
+                let windows = protect::is_part_of_windows(path);
                 if direct
-                    || (named && deeper)
+                    || (named && deeper && !windows)
                     || shared()
                     || (!app && (game || cache() || known()))
                     || part()

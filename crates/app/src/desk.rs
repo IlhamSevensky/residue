@@ -198,6 +198,9 @@ pub mod fake {
             class: residue_core::EvidenceClass::Proof,
             size_bytes: Some(31_000_000),
             saved_sha256: None,
+            open_to_others: None,
+            open_programs: Vec::new(),
+            homes: Vec::new(),
             note: None,
         };
         let created_at = residue_core::time::rfc3339(std::time::SystemTime::now());
@@ -214,6 +217,7 @@ pub mod fake {
                 wanted: (done + 1..=all).filter(|_| restoring).collect(),
                 batch: "cut".into(),
                 group: "cut".into(),
+                partner: None,
                 tool_version: String::new(),
                 channel: residue_core::channel::Channel::Staging,
                 scope: Scope::User,
@@ -269,19 +273,22 @@ pub mod fake {
             });
             let held = HELD.lock().unwrap();
             let made = held.iter().rev().cloned().map(Entry::Removal);
-            let damaged = |why: &str, newer| Entry::Damaged {
+            let damaged = |why: &str, fault| Entry::Damaged {
                 scope: Scope::User,
                 batch: "20261226-194205-7f3a".into(),
                 folder: PathBuf::new(),
                 why: why.into(),
-                newer,
+                fault,
             };
             let odd = match set("RESIDUE_PREVIEW_DAMAGED").as_deref() {
                 Some("newer") => Some(damaged(
                     "Made by a newer version of Residue. Update Residue to restore it.",
-                    true,
+                    residue_removal::Fault::Newer,
                 )),
-                Some(_) => Some(damaged("The record was changed outside Residue.", false)),
+                Some(_) => Some(damaged(
+                    "The record was changed outside Residue.",
+                    residue_removal::Fault::Lost,
+                )),
                 None => None,
             };
             made.chain(odd).collect()
@@ -310,6 +317,7 @@ pub mod fake {
                     wanted: Vec::new(),
                     batch: format!("{group}{s:?}"),
                     group: group.clone(),
+                    partner: None,
                     tool_version: String::new(),
                     channel: residue_core::channel::Channel::Staging,
                     scope: s,
@@ -325,6 +333,9 @@ pub mod fake {
                             class: p.class,
                             size_bytes: p.size_bytes,
                             saved_sha256: None,
+                            open_to_others: None,
+                            open_programs: Vec::new(),
+                            homes: Vec::new(),
                             note: None,
                         })
                         .collect(),

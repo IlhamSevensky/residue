@@ -1,5 +1,6 @@
 //! What is in a Software\Classes key: components, file types and Explorer's menu entries.
 
+use crate::Listed;
 use winreg::enums::KEY_READ;
 use winreg::RegKey;
 
@@ -50,7 +51,7 @@ pub(super) fn classes_in(classes: &RegKey, flag: u32) -> Vec<(String, Vec<String
     };
     for id in open(classes, "CLSID")
         .iter()
-        .flat_map(|k| k.enum_keys().flatten())
+        .flat_map(|k| k.keys().flatten())
     {
         let all = servers(&id);
         if !all.is_empty() {
@@ -60,7 +61,7 @@ pub(super) fn classes_in(classes: &RegKey, flag: u32) -> Vec<(String, Vec<String
     // The command of each verb, or nothing when one of them isn't a command.
     let verbs = |shell: &RegKey| -> Vec<String> {
         let mut all = Vec::new();
-        for verb in shell.enum_keys().flatten() {
+        for verb in shell.keys().flatten() {
             match open(shell, &format!(r"{verb}\command")).map(|c| text_value(&c, "")) {
                 Some(c) if !c.trim().is_empty() => all.push(c),
                 _ => return Vec::new(),
@@ -68,7 +69,7 @@ pub(super) fn classes_in(classes: &RegKey, flag: u32) -> Vec<(String, Vec<String
         }
         all
     };
-    for name in classes.enum_keys().flatten() {
+    for name in classes.keys().flatten() {
         let lower = name.to_lowercase();
         if name.starts_with('.') || residue_core::protect::CLASSES_NEVER.contains(&lower.as_str()) {
             continue;
@@ -86,7 +87,7 @@ pub(super) fn classes_in(classes: &RegKey, flag: u32) -> Vec<(String, Vec<String
     for menu in MENUS {
         for verb in open(classes, &format!(r"{menu}\shell"))
             .iter()
-            .flat_map(|k| k.enum_keys().flatten())
+            .flat_map(|k| k.keys().flatten())
         {
             let place = format!(r"{menu}\shell\{verb}");
             let command = open(classes, &format!(r"{place}\command")).map(|c| text_value(&c, ""));
@@ -96,7 +97,7 @@ pub(super) fn classes_in(classes: &RegKey, flag: u32) -> Vec<(String, Vec<String
         }
         for name in open(classes, &format!(r"{menu}\shellex\ContextMenuHandlers"))
             .iter()
-            .flat_map(|k| k.enum_keys().flatten())
+            .flat_map(|k| k.keys().flatten())
         {
             let place = format!(r"{menu}\shellex\ContextMenuHandlers\{name}");
             let id = open(classes, &place).map(|k| text_value(&k, ""));

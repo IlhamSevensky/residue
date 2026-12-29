@@ -132,12 +132,18 @@ fn export(app: &MainWindow) {
     // The suggested folder has to exist for the dialog to start in it.
     let _ = keep::changing(|| std::fs::create_dir_all(&folder));
     // Cancelled: nothing is saved and nothing is said.
-    let Some(path) = win::ask_save_path(app, &folder, &format!("scan-{stamp}.json")) else {
-        return;
+    let ask = win::Ask::report(&folder, &format!("residue-report-{stamp}.json"));
+    let path = match ask.show(app) {
+        Ok(Some(path)) => path,
+        Ok(None) => return,
+        Err(e) => {
+            app.set_notice(format!("{} {e}", tr!("Couldn't save the report.")).into());
+            return;
+        }
     };
     let saved = serde_json::to_string_pretty(&report)
         .map_err(|e| e.to_string())
-        .and_then(|text| keep::replace(&path, text.as_bytes()).map_err(|e| e.to_string()));
+        .and_then(|text| residue_removal::save(&path, text.as_bytes()).map_err(|e| e.to_string()));
     match saved {
         Ok(()) => {
             app.set_notice(tr!("Report saved to {0}", path.display()).into());

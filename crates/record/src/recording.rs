@@ -4,11 +4,13 @@
 //! made it, or when it points to something they made. Everything else that is
 //! new is kept apart as not confirmed, or left out when another program made it.
 
+use std::collections::HashMap;
+
 use residue_core::app::*;
 use residue_core::names::{clean_app_name, is_generic_name};
-use residue_core::paths::{file_name, is_within, normalize, parent};
+use residue_core::paths::{file_name, is_someone_elses, is_within, normalize, parent};
 use residue_core::system::{PathState, SystemView};
-use residue_core::{Evidence, EvidenceKind, Hive, Target};
+use residue_core::{Evidence, EvidenceKind, Hive, RegView, Target};
 
 use crate::baseline::{compare, App, Baseline, Fresh, Thing};
 use crate::ledger::{Crew, Ledger, Made, Trail};
@@ -85,6 +87,8 @@ fn target_key(t: &Target) -> Option<residue_core::trace::Key> {
 struct Build<'a> {
     view: &'a dyn SystemView,
     i: &'a Input<'a>,
+    /// The person's own folder.
+    profile: String,
     windows: String,
     /// Places whose contents come and go, or belong to Windows.
     noise: Vec<String>,
@@ -171,6 +175,7 @@ pub fn build(view: &dyn SystemView, i: &Input) -> Output {
     Build {
         view,
         i,
+        profile: env("USERPROFILE"),
         windows,
         noise,
         crew,
@@ -211,27 +216,36 @@ fn in_microsoft_folder(path: &str) -> bool {
 impl Build<'_> {
     fn run(self) -> Output {
         let mut out = Output::default();
-        let mut items: Vec<RecordItem> = Vec::new();
-        let mut unsure: Vec<RecordItem> = Vec::new();
+        let mut items = Items::default();
+        let mut unsure = Items::default();
         let when = self.i.before.taken_at.get(..10).unwrap_or_default();
         let made = |detail: String| Evidence::new(EvidenceKind::CreatedDuringInstall, detail);
-        let push = |list: &mut Vec<RecordItem>, target: Target, e: Evidence| {
-            if !list.iter().any(|i| same_target(&i.target, &target)) {
-                list.push(RecordItem {
-                    target,
-                    evidence: vec![e],
-                    used_by: Vec::new(),
-                    contents: None,
-                });
-            }
-        };
-
         // What the installation's own processes made and is still there.
         if let Some(l) = self.i.ledger {
+            {
+                let path = r"C:\Windows\Temp\recdump.txt";
+                let bn = |s: &str| s.rsplit(['\\', '/']).next().unwrap_or(s).to_string();
+                let mut d = format!("ours={:?} shared={:?}\n", self.crew.ours, self.crew.shared);
+                for (i, p) in l.procs.iter().enumerate() {
+                    d += &format!(
+                        "proc {} pid={} img={} parent={:?} before={} person={:?} ours={} shared={}\n",
+                        i, p.pid, bn(&p.image), p.parent, p.before, p.person,
+                        self.crew.ours.contains(&i), self.crew.shared.contains(&i)
+                    );
+                }
+                for m in l.paths() {
+                    d += &format!("PATH keep={} by={} {}\n", self.crew.ours.contains(&m.by), m.by, m.path);
+                }
+                for k in l.keys() {
+                    d += &format!("KEY keep={} by={} {:?}|{}\n", self.crew.ours.contains(&k.by), k.by, k.key.hive, k.key.path);
+                }
+                let _ = std::fs::write(&path, d);
+            }
             let made_by_us: Vec<Made> = l
                 .paths()
                 .filter(|m| self.crew.ours.contains(&m.by))
-                .flat_map(|m| self.off_the_shelf(m))
+                .filter(|m| !self.is_shelf(m))
+                .cloned()
                 .collect();
             for m in &made_by_us {
                 let Some(target) = self.path_target(&m.path, m.folder) else {
@@ -240,15 +254,15 @@ impl Build<'_> {
                 if m.moved {
                     let detail =
                         "The installer renamed it from something that may be older".to_string();
-                    push(&mut unsure, target, unconfirmed(detail));
+                    unsure.push(target, unconfirmed(detail));
                 } else {
-                    push(&mut items, target, made(self.made_text(m.by, when)));
+                    items.push(target, made(self.made_text(m.by, when)));
                 }
             }
             for k in l.keys().filter(|k| self.crew.ours.contains(&k.by)) {
                 let key = &k.key;
                 if is_windows_key(key.hive, &key.path)
-                    || self.view.key_exists(key.hive, &key.path) == Some(false)
+                    || self.view.key_exists(key.hive, &key.path) != Some(true)
                 {
                     continue;
                 }
@@ -257,7 +271,7 @@ impl Build<'_> {
                     view: key.view(),
                     key: key.path.clone(),
                 };
-                push(&mut items, target, made(self.made_text(k.by, when)));
+                items.push(target, made(self.made_text(k.by, when)));
             }
         }
         for key in self.i.auto.iter().flat_map(|a| &a.doubtful) {
@@ -269,9 +283,9 @@ impl Build<'_> {
                 view: key.view(),
                 key: key.path.clone(),
             };
-            if !items.iter().any(|i| same_target(&i.target, &target)) {
+            if !items.has(&target) {
                 let detail = "The installer created a setting with this name, but Residue couldn't see whether it was this one";
-                push(&mut unsure, target, unconfirmed(detail.into()));
+                unsure.push(target, unconfirmed(detail.into()));
             }
         }
         // The app's own line in Installed apps, and the folder it names. That is
@@ -288,14 +302,14 @@ impl Build<'_> {
                     EvidenceKind::UninstallEntry,
                     "The app's line in Installed apps",
                 );
-                match items.iter_mut().find(|i| same_target(&i.target, &target)) {
+                match items.get(&target) {
                     Some(i) => i.evidence.push(e),
-                    None => push(&mut items, target, e),
+                    None => items.push(target, e),
                 }
             }
             let dir = &a.install_dir;
             let new = self.is_new_folder(dir);
-            if new && self.path_target(dir, true).is_some() && !covered(&items, dir) {
+            if new && self.path_target(dir, true).is_some() && !items.covers(dir) {
                 let e = Evidence::new(
                     EvidenceKind::InstallFolder,
                     format!(
@@ -303,22 +317,22 @@ impl Build<'_> {
                         clean_app_name(&a.identity.name)
                     ),
                 );
-                push(&mut items, Target::Folder { path: dir.clone() }, e);
+                items.push(Target::Folder { path: dir.clone() }, e);
             }
         }
 
         // What is new in Windows' lists.
         for t in &self.fresh.things {
-            if self.skip(t) || self.already(&items, &t.target) {
+            if self.skip(t) || items.has_with_what_is_in_it(&t.target) {
                 continue;
             }
-            let into = t.points_to.iter().find(|p| covered(&items, p));
+            let into = t.points_to.iter().find(|p| items.covers(p));
             if let Some(p) = into {
                 let e = Evidence::new(
                     EvidenceKind::LinkedDuringInstall,
                     format!("Added on {when} and uses {p}"),
                 );
-                push(&mut items, t.target.clone(), e);
+                items.push(t.target.clone(), e);
                 continue;
             }
             // It uses a program of something else.
@@ -327,31 +341,26 @@ impl Build<'_> {
                 continue;
             }
             match self.maker(&t.target) {
-                Some(by) if self.crew.ours.contains(&by) => push(
-                    &mut items,
-                    t.target.clone(),
+                Some(by) if self.crew.ours.contains(&by) => items.push(t.target.clone(),
                     made(format!("Created by the installer on {when}")),
                 ),
-                Some(by) if self.crew.shared.contains(&by) => push(
-                    &mut unsure,
-                    t.target.clone(),
+                Some(by) if self.crew.shared.contains(&by) => unsure.push(t.target.clone(),
                     unconfirmed("Created by Windows Installer while another installation was running too".into()),
                 ),
-                Some(by) if self.launchers.contains(&by) => push(
-                    &mut unsure,
-                    t.target.clone(),
+                Some(by) if self.launchers.contains(&by) => unsure.push(t.target.clone(),
                     unconfirmed(format!("Created by {}, which was already open and does other things too", self.name_of(by))),
                 ),
                 Some(_) => out.left_out += 1,
-                None => push(
-                    &mut unsure,
-                    t.target.clone(),
+                None => unsure.push(t.target.clone(),
                     unconfirmed("Appeared during the installation, but Residue couldn't see which program created it".into()),
                 ),
             }
         }
         // Not seen being made, but it has the app's name.
+        let full = items.full || unsure.full;
+        let mut items = items.list;
         let (named, unsure): (Vec<_>, Vec<_>) = unsure
+            .list
             .into_iter()
             .partition(|i| self.named_after(&i.target).is_some());
         for mut i in named {
@@ -362,7 +371,7 @@ impl Build<'_> {
             ));
             items.push(i);
         }
-        self.records(&mut out, items, unsure);
+        self.records(&mut out, items, unsure, full);
         out
     }
 
@@ -385,22 +394,10 @@ impl Build<'_> {
         }
     }
 
-    /// What is in a new folder that holds many apps, in place of that folder.
-    fn off_the_shelf(&self, m: &Made) -> Vec<Made> {
-        let is_shelf = |p: &str| self.shelves.iter().any(|s| is_within(s, p));
-        if !m.folder || !is_shelf(&m.path) {
-            return vec![m.clone()];
-        }
-        let inside = self.view.list_dirs(&m.path).unwrap_or_default();
-        inside
-            .into_iter()
-            .filter(|d| !d.is_link)
-            .map(|d| Made {
-                path: d.path,
-                ..m.clone()
-            })
-            .flat_map(|m| self.off_the_shelf(&m))
-            .collect()
+    /// Whether this is a new folder that holds many apps. What is in it by now can be
+    /// anyone's.
+    fn is_shelf(&self, m: &Made) -> bool {
+        self.shelves.iter().any(|s| is_within(s, &m.path))
     }
 
     fn named_after(&self, t: &Target) -> Option<String> {
@@ -431,18 +428,6 @@ impl Build<'_> {
                 .is_some_and(|m| !m.moved)
     }
 
-    fn already(&self, items: &[RecordItem], t: &Target) -> bool {
-        if items.iter().any(|i| same_target(&i.target, t)) {
-            return true;
-        }
-        match t {
-            Target::RegKey { hive, key, .. } => items.iter().any(|i| {
-                matches!(&i.target, Target::RegKey { hive: h, key: k, .. } if h == hive && is_within(key, k))
-            }),
-            _ => target_path(t).is_some_and(|p| covered(items, p)),
-        }
-    }
-
     /// Windows' own additions, such as a service that points into its folder.
     fn skip(&self, t: &Thing) -> bool {
         if let Some(p) = target_path(&t.target) {
@@ -465,7 +450,10 @@ impl Build<'_> {
     }
 
     fn is_noise(&self, path: &str) -> bool {
-        self.noise.iter().any(|n| is_within(path, n))
+        // Any program can report what never happened, and an administrator's Residue reads
+        // more than the person may.
+        is_someone_elses(path, &self.profile)
+            || self.noise.iter().any(|n| is_within(path, n))
             || (in_microsoft_folder(path) && !normalize(path).ends_with(".lnk"))
     }
 
@@ -491,9 +479,10 @@ impl Build<'_> {
         }
     }
 
-    /// The target for a path that is still there and is an app's business.
+    /// The target for a path that is still there and is an app's business. One that the person
+    /// can't see may be another person's.
     fn path_target(&self, path: &str, folder: bool) -> Option<Target> {
-        if self.is_noise(path) || self.view.path_state(path) == PathState::Missing {
+        if self.is_noise(path) || self.view.path_state(path) != PathState::Exists {
             return None;
         }
         let path = path.to_string();
@@ -511,7 +500,13 @@ impl Build<'_> {
 
     /// Deals the items out: what is in an app's own folder is that app's, the
     /// rest is the main app's.
-    fn records(self, out: &mut Output, mut items: Vec<RecordItem>, unsure: Vec<RecordItem>) {
+    fn records(
+        self,
+        out: &mut Output,
+        mut items: Vec<RecordItem>,
+        unsure: Vec<RecordItem>,
+        full: bool,
+    ) {
         for i in items.iter_mut() {
             if let Target::Folder { path } = &i.target {
                 i.contents = self.view.folder_facts(path);
@@ -536,7 +531,7 @@ impl Build<'_> {
             apps.push(self.unregistered(&items));
             dirs.push(String::new());
         }
-        let not_read = self.not_read();
+        let not_read = self.not_read(full);
         let note = InstallNote {
             started_at: self.i.before.taken_at.clone(),
             finished_at: self.i.finished_at.clone(),
@@ -582,11 +577,12 @@ impl Build<'_> {
                     i.used_by = others.clone();
                 }
             }
-            out.records[owner.unwrap_or(0)].add(i);
+            // Each of them is there once.
+            out.records[owner.unwrap_or(0)].items.push(i);
         }
         out.records[0].unconfirmed = unsure;
-        for r in &mut out.records {
-            r.programs = self.programs(&r.items);
+        for (r, home) in out.records.iter_mut().zip(&dirs) {
+            r.programs = self.programs(r, home);
         }
     }
 
@@ -641,19 +637,35 @@ impl Build<'_> {
     }
 
     /// Programs in the recorded folders: what says that an app without a line in
-    /// Installed apps is still there.
-    fn programs(&self, items: &[RecordItem]) -> Vec<String> {
+    /// Installed apps is still there. They also say what else is the app's, so not those of
+    /// others: a setup can be the first to make `Games`, and the person looks at the recording
+    /// days later.
+    fn programs(&self, app: &AppRecord, home: &str) -> Vec<String> {
         const MAX: usize = 50;
+        /// Seconds. A setup can end before what it started does.
+        const LATER: i64 = 60 * 60;
+        // An app without a line can have brought itself up to date since.
+        let has_line = !app.app.id.starts_with("RECORDED:");
+        let end = residue_core::time::seconds(&self.i.finished_at).filter(|_| has_line);
+        let came_later = |p: &str| {
+            let made = end.zip(self.view.made_at(p));
+            made.is_some_and(|(end, ms)| (ms / 1000) as i64 - end > LATER)
+        };
         let mut out = Vec::new();
         let mut look = |dir: &str| {
             for f in self.view.list_files(dir) {
-                if f.to_lowercase().ends_with(".exe") && out.len() < MAX {
-                    out.push(format!(r"{dir}\{f}"));
+                let p = format!(r"{dir}\{f}");
+                if f.to_lowercase().ends_with(".exe") && out.len() < MAX && !came_later(&p) {
+                    out.push(p);
                 }
             }
         };
-        for i in items {
+        for i in &app.items {
             if let Target::Folder { path } = &i.target {
+                let path = match !home.is_empty() && is_within(home, path) {
+                    true => home,
+                    false => path,
+                };
                 look(path);
                 for d in self.view.list_dirs(path).unwrap_or_default() {
                     if !d.is_link {
@@ -663,10 +675,11 @@ impl Build<'_> {
             }
         }
         out.sort();
+        out.dedup();
         out
     }
 
-    fn not_read(&self) -> Vec<String> {
+    fn not_read(&self, full: bool) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
         match self.i.interrupted {
             Some(Interruption::Restart) => {
@@ -688,7 +701,7 @@ impl Build<'_> {
                 out.push("The setup stayed open for hours, so the end wasn't recorded".into());
             }
         }
-        if self.i.lost > 0 || self.i.ledger.is_some_and(|l| l.overflow) {
+        if full || self.i.lost > 0 || self.i.ledger.is_some_and(|l| l.overflow) {
             out.push("Too much happened at once, so some changes were missed".into());
         }
         if !self.crew.shared.is_empty() {
@@ -712,7 +725,81 @@ fn unconfirmed(detail: String) -> Evidence {
     Evidence::new(EvidenceKind::AppearedDuringInstall, detail)
 }
 
-/// Whether a recorded folder is or holds this path, or a recorded file is it.
+/// More things than any app has outside its folders. Every one is looked at.
+const MOST_ITEMS: usize = 20_000;
+
+/// The things of a recording, each of them once. An installation can make a hundred
+/// thousand, so a thing is looked up and not compared with all others.
+#[derive(Default)]
+struct Items {
+    list: Vec<RecordItem>,
+    places: HashMap<String, usize>,
+    /// There were more than fit.
+    full: bool,
+}
+
+impl Items {
+    fn push(&mut self, target: Target, e: Evidence) {
+        let name = name_of_target(&target);
+        if self.places.contains_key(&name) {
+            return;
+        }
+        if self.list.len() >= MOST_ITEMS {
+            self.full = true;
+            return;
+        }
+        self.places.insert(name, self.list.len());
+        self.list.push(RecordItem {
+            doubted: false,
+            target,
+            evidence: vec![e],
+            used_by: Vec::new(),
+            contents: None,
+        });
+    }
+
+    fn get(&mut self, t: &Target) -> Option<&mut RecordItem> {
+        let i = *self.places.get(&name_of_target(t))?;
+        self.list.get_mut(i)
+    }
+
+    fn has(&self, t: &Target) -> bool {
+        self.places.contains_key(&name_of_target(t))
+    }
+
+    /// Whether a folder in it is or holds this path, or a file in it is it.
+    fn covers(&self, path: &str) -> bool {
+        let path = normalize(path);
+        let folder = |path: &str| Target::Folder { path: path.into() };
+        self.has(&Target::File { path: path.clone() })
+            || up_from(&path).any(|p| self.has(&folder(p)))
+    }
+
+    fn has_with_what_is_in_it(&self, t: &Target) -> bool {
+        if self.has(t) {
+            return true;
+        }
+        match t {
+            Target::RegKey { hive, key, .. } => up_from(&normalize(key)).any(|k| {
+                [RegView::Native64, RegView::Wow32].iter().any(|view| {
+                    self.has(&Target::RegKey {
+                        hive: *hive,
+                        view: *view,
+                        key: k.into(),
+                    })
+                })
+            }),
+            _ => target_path(t).is_some_and(|p| self.covers(p)),
+        }
+    }
+}
+
+/// A path and everything above it.
+fn up_from(path: &str) -> impl Iterator<Item = &str> {
+    std::iter::successors(Some(path), |p| Some(&p[..p.rfind('\\')?]))
+}
+
+/// The same for things that are already in a list.
 fn covered(items: &[RecordItem], path: &str) -> bool {
     items.iter().any(|i| match &i.target {
         Target::Folder { path: f } => is_within(path, f),

@@ -18,6 +18,10 @@ pub struct Fake {
     pub uninstall: Vec<UninstallEntry>,
     pub services: Vec<ServiceEntry>,
     pub shortcuts: Vec<ShortcutEntry>,
+    /// Parts of the shortcuts source that could not be read.
+    pub shortcut_errors: Vec<String>,
+    /// Folders that exist but whose contents can't be read now (folder_facts returns None).
+    pub unreadable: Vec<String>,
     pub tasks: Vec<TaskEntry>,
     pub app_paths: Vec<AppPathEntry>,
     pub shared: Vec<SharedDllEntry>,
@@ -31,6 +35,9 @@ pub struct Fake {
     /// Days since a folder changed, by lower-case path.
     pub idle: HashMap<String, u32>,
     pub families: Vec<String>,
+    pub store: Vec<StorePackage>,
+    /// What every program that uses the network loads.
+    pub network: Vec<String>,
     pub user_keys: Vec<String>,
     pub msi: Option<Vec<String>>,
     /// Files in a folder, by lower-case folder path.
@@ -62,6 +69,8 @@ pub struct Fake {
     pub key_texts: HashMap<String, Vec<String>>,
     /// The keys directly in a key without values.
     pub only_keys: HashMap<String, Vec<String>>,
+    /// The files of Windows Installer's products, by the product's code.
+    pub msi_files: Vec<(String, String)>,
 }
 
 impl Fake {
@@ -96,10 +105,11 @@ impl Fake {
 
 impl SystemView for Fake {
     fn path_state(&self, path: &str) -> PathState {
-        *self
-            .files
-            .get(&path.to_lowercase())
-            .unwrap_or(&PathState::Missing)
+        let gone = match self.drive_kind(path) {
+            DriveKind::Absent if paths::is_drive_absolute(path) => PathState::Unreadable,
+            _ => PathState::Missing,
+        };
+        *self.files.get(&path.to_lowercase()).unwrap_or(&gone)
     }
     fn drive_kind(&self, path: &str) -> DriveKind {
         let c = path.chars().next().unwrap_or('?').to_ascii_lowercase();
@@ -176,7 +186,10 @@ impl SystemView for Fake {
         Ok(Read::ok(self.services.clone()))
     }
     fn shortcuts(&self) -> Result<Read<ShortcutEntry>, SourceError> {
-        Ok(Read::ok(self.shortcuts.clone()))
+        Ok(Read {
+            items: self.shortcuts.clone(),
+            errors: self.shortcut_errors.clone(),
+        })
     }
     fn tasks(&self) -> Result<Read<TaskEntry>, SourceError> {
         Ok(Read::ok(self.tasks.clone()))
@@ -222,6 +235,9 @@ impl SystemView for Fake {
         self.idle.get(&path.to_lowercase()).copied()
     }
     fn folder_facts(&self, path: &str) -> Option<FolderFacts> {
+        if self.unreadable.iter().any(|p| p.eq_ignore_ascii_case(path)) {
+            return None;
+        }
         Some(
             self.facts
                 .get(&path.to_lowercase())
@@ -240,6 +256,12 @@ impl SystemView for Fake {
     fn remembered_programs(&self) -> Vec<String> {
         self.remembered.clone()
     }
+    fn store_packages(&self) -> Result<Vec<StorePackage>, SourceError> {
+        Ok(self.store.clone())
+    }
+    fn network_parts(&self) -> Vec<String> {
+        self.network.clone()
+    }
     fn store_families(&self) -> Result<Vec<String>, SourceError> {
         Ok(self.families.clone())
     }
@@ -250,6 +272,11 @@ impl SystemView for Fake {
         self.msi
             .clone()
             .ok_or_else(|| SourceError::new("not readable"))
+    }
+    fn msi_files_in(&self, folders: &[String]) -> Vec<(String, String)> {
+        let is_in = |f: &str| folders.iter().any(|d| paths::is_within(f, d));
+        let all = self.msi_files.iter();
+        all.filter(|(_, f)| is_in(f)).cloned().collect()
     }
     fn program_maker(&self, path: &str) -> Option<String> {
         self.makers.get(&path.to_lowercase()).cloned()

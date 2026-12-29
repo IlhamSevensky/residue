@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+use residue_core::paths::{is_someone_elses, parent};
 use residue_core::trace::{is_person, Key};
 use serde::{Deserialize, Serialize};
 
@@ -88,6 +89,9 @@ pub struct Note {
     pub up_seconds: Option<u64>,
 }
 
+/// The year 3000, in milliseconds. Windows can't turn every number into a time.
+const LAST_TIME: u64 = 32_503_680_000_000;
+
 impl Note {
     /// Reads a file of the service. It runs with few rights, but still: whatever could
     /// write there could write anything, so nothing in it is taken on trust.
@@ -104,7 +108,27 @@ impl Note {
             && self.setup_process < self.ledger.procs.len()
             && self.ledger.holds_together()
             && self.started <= self.finished
+            && self.finished < LAST_TIME
             && self.entries.len() < 1000
+    }
+
+    /// Whether it is about an installation of the person `me`, whose own folder is
+    /// `profile`. Without a person, as with a setup that Windows itself started, it is
+    /// anyone's, unless it names something in the folder of someone else.
+    pub fn is_of(&self, me: &str, profile: &str) -> bool {
+        if let Some(p) = &self.person {
+            return p.eq_ignore_ascii_case(me);
+        }
+        if parent(profile).is_none() {
+            return false;
+        }
+        let foreign = |path: &str| is_someone_elses(path, profile);
+        let made = self.ledger.paths().map(|m| m.path.as_str());
+        let programs = self.ledger.procs.iter().map(|p| p.image.as_str());
+        !made
+            .chain(programs)
+            .chain([self.setup.as_str()])
+            .any(foreign)
     }
 
     pub fn file_name(id: &str) -> String {
@@ -121,7 +145,9 @@ pub fn valid_id(id: &str) -> bool {
 /// An app that wasn't opened yet when its recording ended.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Unopened {
-    pub folders: Vec<String>,
+    /// The programs that its setup made, normalized.
+    #[serde(default)]
+    pub programs: Vec<String>,
     pub person: Option<String>,
     pub entries: Vec<Entry>,
     /// Milliseconds since 1970.

@@ -9,7 +9,7 @@ use residue_core::*;
 use crate::Scan;
 
 /// An uninstaller, or the app while it closes, can still write for a while.
-const GRACE: i64 = 60 * 60;
+pub(crate) const GRACE: i64 = 60 * 60;
 
 /// Only a folder that was written to in the last days is worth asking Windows about.
 const LATELY: i64 = 2 * 24 * 60 * 60;

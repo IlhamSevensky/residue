@@ -86,6 +86,13 @@ impl Newest {
     pub fn page(&self) -> String {
         format!("{PROJECT}/releases/tag/v{}", self.version)
     }
+
+    /// The text about what is new, only from its own place in this release. This record is
+    /// kept in the person's settings, where any program can write another address.
+    pub fn news_from(&self, base: &str) -> Option<&Download> {
+        let place = format!("{base}/releases/download/v{}/whats-new.json", self.version);
+        self.news.as_ref().filter(|d| d.url == place)
+    }
 }
 
 /// The setup file's name in a release.
@@ -152,6 +159,14 @@ pub fn sha256(bytes: &[u8]) -> [u8; 32] {
 
 pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// What [`hex`] made a text of. `None` for anything else.
+pub fn unhex(text: &str) -> Option<Vec<u8>> {
+    let pairs = (0..text.len()).step_by(2);
+    pairs
+        .map(|i| u8::from_str_radix(text.get(i..i + 2)?, 16).ok())
+        .collect()
 }
 
 /// What a setup file holds.
@@ -228,6 +243,22 @@ mod tests {
         assert_eq!(n.version, Version([0, 2, 0]));
         assert_eq!(n.setup.as_ref().unwrap().sha256, sha);
         assert_eq!(n.page(), format!("{PROJECT}/releases/tag/v0.2.0"));
+        let news = |url: String| {
+            let mut n = n.clone();
+            n.news = Some(Download {
+                url,
+                size: 9,
+                sha256: sha.clone(),
+            });
+            n.news_from(PROJECT).is_some()
+        };
+        assert!(news(format!(
+            "{PROJECT}/releases/download/v0.2.0/whats-new.json"
+        )));
+        assert!(!news("https://orbit.example/whats-new.json".into()));
+        assert!(!news(format!(
+            "{PROJECT}/releases/download/v0.1.0/whats-new.json"
+        )));
         let none = |tag, name, url: &str, digest: &str| {
             read(&answer(tag, name, url, digest), PROJECT)
                 .unwrap()

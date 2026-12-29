@@ -6,10 +6,11 @@ use std::time::{Duration, Instant, SystemTime};
 use residue_core::app::*;
 use residue_core::paths::is_within;
 use residue_core::system::SystemView;
-use residue_core::{EvidenceKind, Finding, Target};
+use residue_core::{Finding, Target};
 use residue_quarantine::OpError;
 use residue_scan::apps::{self, AppList, Others};
 use residue_scan::review;
+use residue_winops::account;
 use residue_winops::inuse;
 use residue_winops::launch::{self, Ended, Follow};
 use residue_winsys::WindowsView;
@@ -25,6 +26,17 @@ const LOOK: Duration = Duration::from_secs(2);
 pub struct Uninstaller {
     records: Records,
     view: WindowsView,
+}
+
+/// Whether nothing keeps a folder closed to this thread.
+pub(crate) fn may_see(t: &Target) -> bool {
+    let Target::Folder { path } = t else {
+        return true;
+    };
+    match std::fs::read_dir(path) {
+        Ok(_) => true,
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+    }
 }
 
 impl Uninstaller {
@@ -43,19 +55,26 @@ impl Uninstaller {
     /// Reads what belongs to the app. Changes nothing.
     pub fn before(&self, app: &InstalledApp) -> Before {
         let mut record = apps::record_app(&self.view, &scan_config(None), app);
+        // Any program of the person can say that such an app is in any folder. The record
+        // tells what is in there, so it leaves out what the person may not see.
+        let source = app.identity.source;
+        if !app.identity.all_users || matches!(source, AppSource::Steam | AppSource::Epic) {
+            let before = record.items.len();
+            let seen = account::with_usual_rights(|| {
+                record.items.retain(|i| may_see(&i.target));
+                Ok(())
+            });
+            if seen.is_err() {
+                record.items.clear();
+            }
+            if record.items.len() < before {
+                record.names.clear();
+            }
+        }
         // A recording of its installation knows more, also after a first try to
         // uninstall it was saved over that recording.
         if let Some(mut old) = self.records.load(&app.identity.id) {
-            if old.origin != RecordOrigin::InstallRecording {
-                old.items.retain(|i| {
-                    let seen = [
-                        EvidenceKind::CreatedDuringInstall,
-                        EvidenceKind::LinkedDuringInstall,
-                        EvidenceKind::AppearedDuringInstall,
-                    ];
-                    i.evidence.iter().any(|e| seen.contains(&e.kind))
-                });
-            }
+            old.only_seen();
             record.take_over(old);
         }
         let mut running: Vec<String> = Vec::new();
@@ -264,10 +283,8 @@ impl Uninstaller {
             match self.installed(&r.app) {
                 Some(false) if !self.others(&r).same.is_empty() => {}
                 Some(false) => {
+                    r.is_gone_now();
                     self.look_again(&mut r);
-                    r.state = RecordState::Gone {
-                        without_uninstaller: false,
-                    };
                     if self.keep(&r).is_ok() {
                         out.push(r);
                     }

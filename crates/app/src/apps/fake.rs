@@ -65,6 +65,7 @@ fn made_up() -> Vec<InstalledApp> {
 
 fn folder(path: &str, mb: u64, personal: u64, kind: EvidenceKind) -> RecordItem {
     RecordItem {
+        doubted: false,
         target: Target::Folder { path: path.into() },
         evidence: vec![Evidence::new(kind, "Belonged to the app")],
         used_by: vec![],

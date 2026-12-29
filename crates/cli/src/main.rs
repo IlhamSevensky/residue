@@ -1,6 +1,16 @@
 //! `residue`: the command line for Residue.
 #![forbid(unsafe_code)]
 
+/// Prints what may hold a name from this PC, which can be made to fool a terminal.
+macro_rules! println {
+    () => {
+        std::println!()
+    };
+    ($($what:tt)*) => {
+        std::println!("{}", residue_core::shown::printed(&format!($($what)*)))
+    };
+}
+
 #[cfg(windows)]
 mod record;
 #[cfg(windows)]
@@ -13,6 +23,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use residue_core::channel::Channel;
+use residue_core::shown::shown;
 use residue_core::{EvidenceClass, Report};
 
 #[derive(Parser)]
@@ -137,10 +148,20 @@ enum Command {
     },
 }
 
-fn main() -> Result<()> {
+fn main() -> std::process::ExitCode {
+    match run() {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("Error: {}", residue_core::shown::printed(&format!("{e:?}")));
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
+fn run() -> Result<()> {
     use clap::{CommandFactory, FromArgMatches};
     #[cfg(windows)]
-    residue_removal::own::start_safely(false);
+    residue_removal::own::start_safely();
     #[cfg(windows)]
     if let Some(code) = residue_removal::own::run_if_opening() {
         std::process::exit(code);
@@ -248,27 +269,20 @@ fn default_out() -> Result<PathBuf> {
         .join(format!("scan-{stamp}.json")))
 }
 
+/// Other programs can put a link in the place of the file, so it is written with the rights
+/// that they have too, where this account has such.
+fn write(path: &std::path::Path, text: &str) -> Result<()> {
+    residue_removal::save(path, text.as_bytes())
+        .with_context(|| format!("writing {}", path.display()))
+}
+
 fn scan(json: bool, out: Option<PathBuf>) -> Result<()> {
     let report = run_scan()?;
     let text = serde_json::to_string_pretty(&report)?;
-    let path = match out {
-        Some(p) => {
-            if let Some(dir) = p.parent() {
-                std::fs::create_dir_all(dir)
-                    .with_context(|| format!("creating {}", dir.display()))?;
-            }
-            std::fs::write(&p, &text).with_context(|| format!("writing {}", p.display()))?;
-            p
-        }
-        None => {
-            let p = default_out()?;
-            residue_core::keep::replace(&p, text.as_bytes())
-                .with_context(|| format!("writing {}", p.display()))?;
-            p
-        }
-    };
+    let path = out.map_or_else(default_out, Ok)?;
+    write(&path, &text)?;
     if json {
-        println!("{text}");
+        std::println!("{}", residue_core::shown::printed_json(&text));
         return Ok(());
     }
     println!(
@@ -286,7 +300,7 @@ fn scan(json: bool, out: Option<PathBuf>) -> Result<()> {
         let note = c
             .reason
             .as_deref()
-            .map(|r| format!(" ({r})"))
+            .map(|r| format!(" ({})", residue_core::shown::shown(r)))
             .unwrap_or_default();
         println!(
             "  {:<20} {:?}, {} items{}",
@@ -307,7 +321,12 @@ fn scan(json: bool, out: Option<PathBuf>) -> Result<()> {
         } else {
             f.class.label()
         };
-        println!("{:<14} {}  {}", label, f.app_guess, f.target.display());
+        println!(
+            "{:<14} {}  {}",
+            label,
+            f.app_guess,
+            shown(&f.target.display())
+        );
         for e in &f.evidence {
             println!("               - {}", e.detail);
         }
@@ -326,7 +345,7 @@ fn scan(json: bool, out: Option<PathBuf>) -> Result<()> {
             "{:<14} {}  {}",
             size.unwrap_or_default(),
             f.app_guess,
-            f.target.display()
+            shown(&f.target.display())
         );
         println!("               - {}", f.verdict);
         if let Some(why) = &f.view_only {

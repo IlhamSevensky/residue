@@ -136,6 +136,11 @@ fn unclaimed_folder(
         .config
         .history
         .owner_of(&d.path)
+        // A program of the person's can write the history file, so an unsealed one is only a
+        // hint: it never raises a folder's verdict.
+        .filter(|_| s.config.history.trusted)
+        // An app whose line can't be read isn't gone.
+        .filter(|_| s.inv.uninstall.as_ref().is_ok_and(|r| r.errors.is_empty()))
         .filter(|o| !alive.apps.contains(&o.app));
     let (owner, begins_like) = match owner {
         Some(o) if o.by_longer_name => (None, Some(o)),

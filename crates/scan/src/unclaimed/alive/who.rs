@@ -5,7 +5,7 @@
 //! one is asked for more: could it be what uses this? When it could and nothing shows it,
 //! that is a doubt, and the person decides.
 
-use residue_core::names::{Likeness, Name};
+use residue_core::names::{clean_app_name, Likeness, Name};
 use residue_core::paths::{is_within, normalize};
 use residue_core::*;
 
@@ -108,6 +108,28 @@ impl Alive {
             .filter(|_| maker.len() >= 3)
     }
 
+    /// An installed app of this maker that says nowhere where it is, so that it can be in any
+    /// folder of the maker's apps.
+    pub(crate) fn placeless_of_maker(&self, maker: &str) -> Option<&str> {
+        let of_maker = self.makers.iter().filter(|(_, m)| *m == maker);
+        let mut placeless = of_maker.map(|(app, _)| app.as_str());
+        placeless.find(|app| maker.len() >= 3 && self.apps.contains(*app) && !self.has_place(app))
+    }
+
+    /// The same for one with this name, whoever made it: "Orbit" next to "Orbit 2". Nothing
+    /// that starts it tells the two apart.
+    pub(crate) fn placeless_called(&self, name: &Name) -> Option<&str> {
+        let is_called = |app: &str| Name::of(&clean_app_name(app)).likeness(name) == Likeness::Same;
+        let mut all = self.apps.iter().map(String::as_str);
+        all.find(|app| is_called(app) && !self.has_place(app))
+    }
+
+    fn has_place(&self, app: &str) -> bool {
+        let holder = |by: &Holder| matches!(by, Holder::App(a) if a == app);
+        let mut all = self.paths.iter();
+        all.any(|(at, by)| holder(by) && !is_of_setups(at))
+    }
+
     /// What has its own things in this folder: an app, when there is one.
     fn inside(&self, path: &str) -> Option<&Holder> {
         let path = normalize(path);
@@ -132,7 +154,7 @@ impl Alive {
         };
         let elsewhere = |by: &Holder| {
             let mut all = self.paths.iter();
-            all.any(|(a, b)| b.is_with(by) && !is_within(&path, a))
+            all.any(|(a, b)| b.is_with(by) && !is_within(&path, a) && !is_of_setups(a))
         };
         let mut named = self.names.iter().filter(|(n, by)| alike(n, by)).peekable();
         let first = named.peek().map(|(_, by)| by);
@@ -260,4 +282,15 @@ fn may_share(by: &Holder, same_maker: bool) -> Evidence {
         }
     };
     Evidence::new(EvidenceKind::SimilarName, why)
+}
+
+/// Whether setups keep their uninstallers there, which says nothing about where the app is.
+pub(crate) fn is_of_setups(path: &str) -> bool {
+    let path = format!(r"{}\", normalize(path));
+    [
+        r"\installshield installation information\",
+        r"\package cache\",
+    ]
+    .iter()
+    .any(|p| path.contains(p))
 }

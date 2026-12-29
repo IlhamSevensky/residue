@@ -126,8 +126,8 @@ mod fake {
     pub fn another_is_open() -> bool {
         false
     }
-    pub fn stays() -> Option<PathBuf> {
-        set("RESIDUE_PREVIEW_STAYS").map(PathBuf::from)
+    pub fn stays() -> Option<String> {
+        set("RESIDUE_PREVIEW_STAYS")
     }
     pub fn has_machine_part() -> bool {
         true
@@ -178,7 +178,13 @@ mod fake {
         crate::tape::pretend(if on { Automatic::On } else { Automatic::Off });
         Ok(())
     }
-    pub fn uninstall(_: Role, _: Held, _: bool, watch: &dyn Watch) -> Result<(), OpError> {
+    pub fn uninstall(
+        _: Role,
+        _: Held,
+        _: Option<Holding>,
+        _: bool,
+        watch: &dyn Watch,
+    ) -> Result<(), OpError> {
         work(watch, &["Closing Residue…", "Removing Residue…"])
     }
     pub fn update(watch: &dyn Watch) -> Result<(), OpError> {

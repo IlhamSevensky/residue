@@ -122,3 +122,21 @@ fn texts_are_found_in_the_sources() {
     assert_eq!(found[0].many.as_deref(), Some("{n} apps"));
     assert!(!found[1].marked);
 }
+
+/// Residue often runs as administrator, and what the toolkit opens gets the same rights. So
+/// every page is opened by Residue's own code, and the one part of the toolkit that opens
+/// one lies under something that takes the clicks.
+#[test]
+fn the_toolkit_opens_nothing_itself() {
+    let mut badges = 0;
+    for file in fs::read_dir(sources::root().join("app/ui")).unwrap() {
+        let text = fs::read_to_string(file.unwrap().path()).unwrap();
+        assert!(!text.contains("open-url"));
+        for (at, _) in text.match_indices("AboutSlint {") {
+            badges += 1;
+            let next = text[at..].lines().nth(1).unwrap();
+            assert_eq!(next.trim(), "TouchArea {");
+        }
+    }
+    assert_eq!(badges, 1);
+}

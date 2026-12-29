@@ -1,6 +1,7 @@
 //! Protected rules. A protected finding is shown with its reason but can never
 //! be selected. The same checks run again right before a removal and a restore.
 
+use crate::channel::Channel;
 use crate::model::{Hive, Target};
 use crate::paths::{is_judgeable, is_within, normalize};
 
@@ -252,8 +253,33 @@ pub fn is_windows_menu_folder(name: &str) -> bool {
 /// More keys under HKCU\Software that Windows itself keeps.
 const HKCU_NEVER_KEYS: [&str; 1] = ["appdatalow"];
 
+/// Residue's own settings and its service. Only its setup takes them away.
+fn is_residues_own(target: &Target) -> bool {
+    let channels = [Channel::Prod, Channel::Staging];
+    match target {
+        Target::Service { name } => channels
+            .iter()
+            .any(|c| c.service_name().eq_ignore_ascii_case(name.trim())),
+        Target::RegKey { key, .. } | Target::RegValue { key, .. } => {
+            let k = normalize(key);
+            let mut parts = k
+                .split('\\')
+                .filter(|p| !p.is_empty() && *p != "wow6432node");
+            parts.next() == Some("software")
+                && parts.next().is_some_and(|top| {
+                    let mut names = channels.iter().map(|c| c.app_name());
+                    names.any(|n| n.eq_ignore_ascii_case(top))
+                })
+        }
+        _ => false,
+    }
+}
+
 /// Returns the reason the target is protected, or `None`.
 pub fn check(target: &Target, roots: &ProtectedRoots) -> Option<String> {
+    if is_residues_own(target) {
+        return Some("Part of Residue itself".into());
+    }
     if is_told_by_scan(target) {
         return None;
     }
@@ -298,6 +324,47 @@ fn check_path(path: &str, roots: &ProtectedRoots) -> Option<String> {
         return Some(format!("Folder name \"{name}\" is never removed"));
     }
     None
+}
+
+/// What Windows and Office have in Common Files themselves.
+pub const WINDOWS_COMMON: [&str; 6] = [
+    "designer",
+    "microsoft shared",
+    "odbc",
+    "services",
+    "speechengines",
+    "system",
+];
+
+/// Whether a folder is in one where Windows keeps its own: `ProgramData\Microsoft\Crypto`,
+/// `Program Files\WindowsApps\...`. Any program can say that an app is in there. In Microsoft's
+/// own folder only those that people uninstall are apps.
+pub fn is_part_of_windows(path: &str) -> bool {
+    const APPS: [&str; 14] = [
+        "bingwallpaper",
+        "edge",
+        "edge beta",
+        "edge dev",
+        "edgeupdate",
+        "onedrive",
+        "powertoys",
+        "skype",
+        "skype for desktop",
+        "sql server management studio",
+        "teams",
+        "visual studio",
+        "visualstudio",
+        "vscommon",
+    ];
+    let path = normalize(path);
+    let parts: Vec<&str> = path.split('\\').collect();
+    parts.windows(2).any(|p| match p {
+        ["microsoft", name] => !APPS.contains(name),
+        ["common files", name] => WINDOWS_COMMON.contains(name),
+        ["windowsapps" | "modifiablewindowsapps", _] => true,
+        [up, _] => up.starts_with("windows ") || *up == "windowspowershell",
+        _ => false,
+    })
 }
 
 /// The one key with this PC's own Windows Firewall rules.
@@ -414,8 +481,8 @@ pub fn trace(target: &Target) -> Option<Trace> {
 /// keeps about the app.
 pub fn check_named(target: &Target, roots: &ProtectedRoots) -> Option<String> {
     match trace(target) {
-        Some(_) => None,
-        None => check(target, roots),
+        Some(_) if !is_residues_own(target) => None,
+        _ => check(target, roots),
     }
 }
 
@@ -495,6 +562,27 @@ mod tests {
                 r"C:\Users\Ann\AppData\Roaming".into(),
             ],
         }
+    }
+
+    #[test]
+    fn residue_never_takes_a_part_of_itself() {
+        let key = |hive, key: &str| Target::RegKey {
+            hive,
+            view: RegView::Native64,
+            key: key.into(),
+        };
+        let service = |name: &str| Target::Service { name: name.into() };
+        for t in [
+            key(Hive::LocalMachine, r"SOFTWARE\Residue"),
+            key(Hive::LocalMachine, r"SOFTWARE\WOW6432Node\residue staging"),
+            key(Hive::CurrentUser, r"Software\Residue\Seals"),
+            service("ResidueRecorder"),
+            service("residuestagingrecorder"),
+        ] {
+            assert!(check(&t, &roots()).is_some(), "{t:?}");
+            assert!(check_named(&t, &roots()).is_some(), "{t:?}");
+        }
+        assert_eq!(check(&service("ResidueTools"), &roots()), None);
     }
 
     #[test]

@@ -9,7 +9,9 @@ use crate::manifest::{KeySnapshot, ValueSnapshot};
 /// (`HKEY_CURRENT_USER\Software\...`). Write it as UTF-16 with a byte order mark.
 pub fn reg_file(full_path: &str, key: &KeySnapshot) -> String {
     let mut out = String::from("Windows Registry Editor Version 5.00\r\n");
-    section(&mut out, full_path, key);
+    if fits_in_a_line(full_path) {
+        section(&mut out, full_path, key);
+    }
     out
 }
 
@@ -93,5 +95,10 @@ mod tests {
         let t = reg_file(r"HKEY_CURRENT_USER\Software\Tool", &key);
         assert_eq!(t.matches('[').count(), 1, "{t}");
         assert!(t.contains("\"Mode\"="));
+        let t = reg_file(
+            "HKEY_CURRENT_USER\\Software\\a]\r\n[HKEY_LOCAL_MACHINE",
+            &key,
+        );
+        assert_eq!(t.matches('[').count(), 0, "{t}");
     }
 }

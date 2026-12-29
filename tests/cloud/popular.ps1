@@ -180,6 +180,7 @@ try {
   } else {
     $code = Run-Residue "record `"$($setup.file)`" --args `"$($setup.args)`" --until-done" 'record' 900
     Check 'The installation was recorded' ($code -eq 0) (Get-Content "$Out\record-errors.txt" -Raw)
+    if (Test-Path 'C:\Windows\Temp\recdump.txt') { Write-Host '---RECDUMP---'; Get-Content 'C:\Windows\Temp\recdump.txt' | Write-Host; Write-Host '---ENDRECDUMP---' }
   }
   for ($i = 0; $i -lt 30 -and !(Listed | Where-Object { $_.identity.name -match $a.main }); $i++) { Start-Sleep 2 }
   $known = @($listed0.identity.id)
